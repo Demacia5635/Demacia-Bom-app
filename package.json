@@ -1,0 +1,46 @@
+{
+  "name": "bom-app",
+  "private": true,
+  "version": "4.0.0",
+  "type": "module",
+  "scripts": {
+    "predeploy": "npm run build",
+    "deploy": "gh-pages -d dist",
+    "dev": "vite",
+    "build": "vite build",
+    "build:extension": "vite build --config vite.extension.config.ts",
+    "build:extension:firefox": "vite build --config vite.extension.firefox.config.ts",
+    "package:extension": "node scripts/package-extension.mjs",
+    "watch:extension": "vite build --config vite.extension.config.ts --watch --mode development",
+    "lint": "oxlint",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "googleapis": "^182.0.0",
+    "lucide-react": "^1.39.0",
+    "mongodb": "^7.6.0",
+    "mongoose": "^9.9.4",
+    "morgan": "^1.12.1",
+    "node-fetch": "^3.3.2",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.3",
+    "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.7",
+    "@types/node": "^26.6.4",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.1.0",
+    "gh-pages": "^6.3.0",
+    "oxlint": "^1.79.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.2.2"
+  }
+}

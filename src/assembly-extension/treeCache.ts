@@ -1,0 +1,179 @@
+/**
+ * Saved copy of each resolved assembly tree, so reopening an assembly shows
+ * its last tree at once while AssemblyBomPage reloads the fresh one in the
+ * background.
+ *
+ * Stored in localStorage (per browser; the Chrome extension and the web app
+ * each have their own). Every access is wrapped: storage can be unavailable or
+ * full, and the page must work without it. Only the most recent MAX_ENTRIES
+ * trees are kept.
+ */
+import type AssemblyBomRow from "./AssemblyBomRow";
+import type { BomModel } from "../util/Models";
+import type { OnshapeKey } from "./BomApi";
+import { keyString } from "./onshapeKeys";
+
+/** Bump when the stored shape changes, so old copies are ignored. */
+// 2: saved-image addresses gained the /api prefix.
+// 3: rows from Onshape (+ pending edits, saved file IDs); root keeps description/part number.
+// 4: assembly images are live renders instead of Onshape's stored thumbnails.
+// 5: rows track baseline/loaded values for change marking.
+// 6: rows carry isStandardContent.
+// 7: Standard Content rows: engineer "Standard Part", no files or Onshape link.
+// 8: parts carry wantStl / wantParasolid and the saved files' model version.
+// 9: rows carry dbUpdatedAt (Publish BOM's check for newer publishes).
+// 10: vendor parts and sub-assemblies are always marked standard.
+// 11: parts modeled several times in one Part Studio are one row with its copies (copies, copyGroup, keepSeparate).
+// 12: parts are combined by catalog number only when the user says so; no copyGroup / keepSeparate.
+const VERSION = 12;
+const PREFIX = "demacia-bom-tree:";
+const INDEX_KEY = "demacia-bom-tree-index";
+const MAX_ENTRIES = 20;
+
+export interface CachedTree {
+  v: number;
+  savedAt: number;
+  rows: AssemblyBomRow[];
+  rootBomDB: BomModel | null;
+  /** Just what the page reads from the root Onshape BOM. */
+  rootBom: { id: string; name: string; description?: string; partNumber?: string } | null;
+}
+
+export function treeCacheKey(k: OnshapeKey): string {
+  return `${PREFIX}${keyString(k)}`;
+}
+
+function readIndex(): Record<string, number> {
+  try {
+    return JSON.parse(localStorage.getItem(INDEX_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeIndex(index: Record<string, number>): void {
+  try {
+    localStorage.setItem(INDEX_KEY, JSON.stringify(index));
+  } catch {
+    /* ignore */
+  }
+}
+
+function remove(key: string, index: Record<string, number>): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+  delete index[key];
+}
+
+export function readTreeCache(key: string): CachedTree | null {
+  flushPendingWrite(key); // a write still waiting must not be read as stale
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedTree;
+    return parsed?.v === VERSION && Array.isArray(parsed.rows) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `savedAt`: when the tree was loaded from Onshape (defaults to now). */
+export function writeTreeCache(key: string, data: Omit<CachedTree, "v" | "savedAt">, savedAt: number = Date.now()): void {
+  cancelPendingWrite(key); // this newer write replaces one still waiting
+  const entry: CachedTree = { v: VERSION, savedAt, ...data };
+  const json = JSON.stringify(entry);
+  const index = readIndex();
+
+  const trySet = () => {
+    try {
+      localStorage.setItem(key, json);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  let saved = trySet();
+  if (!saved) {
+    // Probably full: drop the oldest other saved trees, one at a time, until
+    // this one fits (rather than every other tree at once).
+    const oldestFirst = Object.entries(index)
+      .filter(([other]) => other !== key)
+      .sort((a, b) => a[1] - b[1]);
+    for (const [other] of oldestFirst) {
+      remove(other, index);
+      if ((saved = trySet())) break;
+    }
+    // Otherwise it's too big to store; the page works without it.
+  }
+
+  if (saved) index[key] = entry.savedAt;
+  else delete index[key];
+
+  // Keep only the most recent trees.
+  const byAge = Object.entries(index).sort((a, b) => b[1] - a[1]);
+  for (const [oldKey] of byAge.slice(MAX_ENTRIES)) remove(oldKey, index);
+  writeIndex(index);
+}
+
+/** How long writeTreeCacheSoon waits for more changes before writing. */
+const WRITE_DELAY_MS = 500;
+
+interface PendingWrite {
+  timer: ReturnType<typeof setTimeout>;
+  write: () => void;
+}
+const pendingWrites = new Map<string, PendingWrite>();
+
+function cancelPendingWrite(key: string): void {
+  const pending = pendingWrites.get(key);
+  if (!pending) return;
+  clearTimeout(pending.timer);
+  pendingWrites.delete(key);
+}
+
+function flushPendingWrite(key: string): void {
+  const pending = pendingWrites.get(key);
+  if (pending) pending.write(); // write() removes it from pendingWrites
+}
+
+/** Writes every tree still waiting (e.g. when the panel closes). */
+export function flushTreeCacheWrites(): void {
+  for (const key of Array.from(pendingWrites.keys())) flushPendingWrite(key);
+}
+
+/**
+ * Like writeTreeCache, but waits until edits pause: typing or expanding rows
+ * quickly writes the (possibly large) tree once instead of on every change.
+ * The latest data wins; pending writes are flushed when the page is hidden or
+ * closed, so edits still survive closing the panel.
+ */
+export function writeTreeCacheSoon(key: string, data: Omit<CachedTree, "v" | "savedAt">, savedAt: number = Date.now()): void {
+  cancelPendingWrite(key);
+  const write = () => {
+    cancelPendingWrite(key);
+    writeTreeCache(key, data, savedAt);
+  };
+  pendingWrites.set(key, { timer: setTimeout(write, WRITE_DELAY_MS), write });
+}
+
+if (typeof addEventListener === "function") {
+  addEventListener("pagehide", flushTreeCacheWrites);
+  addEventListener("visibilitychange", () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") flushTreeCacheWrites();
+  });
+}
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago". */
+export function describeAge(savedAt: number, now: number = Date.now()): string {
+  const minutes = Math.round((now - savedAt) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
