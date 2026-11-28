@@ -27,7 +27,7 @@ const wrongTries = new Map<string, { count: number; last: number }>();
 const OVERALL = "*";
 
 /** The client's IP: the first X-Forwarded-For entry (Render's proxy adds it), else the socket's. */
-function clientIP(req: Request): string {
+export function clientIP(req: Request): string {
   const forwarded = req.headers["x-forwarded-for"];
   const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
   return first || req.socket.remoteAddress || "unknown";

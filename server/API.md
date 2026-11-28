@@ -6,7 +6,9 @@ Every route of the Express server in `server/`, its body and its replies. The ro
 
 - **Base URL:** `https://demacia-bom-app-n2ag.onrender.com/api` (local: `http://localhost:5050/api`).
 - **Auth:** every `/api` route needs the `x-client-secret` header (the shared `CLIENT_SECRET`). Two routes are public: `GET /api` and `GET /api/drive/file/id/:fileID` (so images load in `<img>` tags). A browser `Origin` must be in `ALLOWED_ORIGINS` (localhost is allowed too, unless `NODE_ENV=production`).
-- **Bodies** are JSON, up to 2 MB. File uploads are the exception: they send the raw file.
+- **Bodies** are JSON: up to 2 MB on a BOM save and a whole work-order save, 256 KB everywhere else (`413` above that). File uploads are the exception: they send the raw file.
+- **Write limit, per IP:** at most 3000 writes, refilled 5 per second, and 30 MB of JSON, refilled 30 KB per second. Beyond that the server answers `429` with `Retry-After`. A big real publish (about 300 parts) uses about 1300 writes and 2 MB.
+- **New parts and BOMs** must have an Onshape-shaped ID, `documentID_wvmType_wvmID_elementID_entityID` (`400` otherwise). Existing records with other IDs can still be edited.
 - **X-Request-Id:** every reply has one. It is also in the server's log line and in error replies, so an error can be found in Render's logs. A caller may send its own (1-64 letters, digits, `-` or `_`).
 - **X-Updated-By** (optional, on writes): who is saving, URL-encoded with `encodeURIComponent` (header values can't carry Hebrew). The extension sends the Onshape user name; the website sends `website`. It's stored as `updatedBy` on the record. Nothing checks it, so it's a convenience, not an audit trail.
 - **Caching:** `GET /api/db/...` replies have an `ETag` and `Cache-Control: private, no-cache`, so the browser revalidates and an unchanged reply comes back as an empty `304`.

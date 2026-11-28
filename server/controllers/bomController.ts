@@ -4,7 +4,7 @@ import Part from '../models/Part';
 import { loadBoms, partIDsOf } from './bomTree';
 import { bomSaveClash, publishedElsewhere } from './bomNameClash';
 import { plainRecord, recordAudit } from '../services/audit';
-import { validBodyOnshapeID } from '../onshapeIds';
+import { RECORD_ID, validBodyOnshapeID } from '../onshapeIds';
 import { scheduleOrganizeAfterSave } from '../services/driveOrganizer';
 import { cleanUpdateBody, updatedByOf, upsertByID } from './upsert';
 import { makeGetByIds } from './getByIds';
@@ -187,6 +187,10 @@ export async function upsertBomByID(
         // worked out before saving.
         // The whole stored BOM: for the dropped parts and the audit log.
         const before = await Bom.findOne({ id }).lean<Record<string, any>>();
+        // A new BOM's ID must look like Onshape's (security review H2).
+        if (!before && !RECORD_ID.test(id)) {
+            return res.status(400).json({ message: "A new BOM's ID must be documentID_wvmType_wvmID_elementID_bomID (Onshape IDs)", fields: ["id"] });
+        }
         let dropped: string[] = [];
         if (Array.isArray(fields.parts)) {
             const listed = new Set((fields.parts as Record<string, any>[]).map((p) => p?.partID));

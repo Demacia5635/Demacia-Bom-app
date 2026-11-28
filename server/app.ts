@@ -8,6 +8,7 @@ import { allowedOrigins, isAllowedOrigin } from "./config";
 import { recordRequestTimes } from "./services/requestStats";
 import { attachSession } from "./services/session";
 import { requireAccess } from "./access";
+import { limitWrites } from "./services/writeLimiter";
 
 const app: Express = express();
 
@@ -81,9 +82,16 @@ app.use(cors({
     maxAge: 7200,
 }));
 
-// Big enough for a whole BOM or a new work order with all its parts
-// (the default 100 KB is about 400 work-order parts).
-app.use(express.json({ limit: "2mb" }));
+// Writes per IP, counted before the body is read (security review H2).
+app.use('/api', limitWrites);
+// JSON bodies: 2 MB only where a whole BOM or a new work order with all its
+// parts comes in (the default 100 KB is about 400 work-order parts); 256 KB
+// everywhere else (security review H2).
+const bigJson = express.json({ limit: "2mb" });
+const smallJson = express.json({ limit: "256kb" });
+const BIG_BODY = /^\/api\/db\/(bom\/(id|d)\/|workOrder\/id\/[^/]+\/?$)/;
+app.use((req: Request, res: Response, next: NextFunction) =>
+    (req.method === "POST" && BIG_BODY.test(req.path) ? bigJson : smallJson)(req, res, next));
 // morgan's "dev" format plus the request ID.
 app.use(morgan(":method :url :status :response-time ms - :res[content-length] [:id]"));
 // Response times for the #/server admin page.

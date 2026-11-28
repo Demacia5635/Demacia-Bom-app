@@ -5,7 +5,7 @@ import { partInUse } from "./orphanParts";
 import { changedFields, isStandardPart, revisionUpdate } from "./partRevision";
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, recordAudit } from "../services/audit";
-import { validBodyOnshapeID } from "../onshapeIds";
+import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
 import { makeGetByIds } from "./getByIds";
 import { makeListAll } from "./listAll";
 
@@ -77,6 +77,11 @@ export async function upsertPartByID(
     // The stored part: for the name below and the revision (200 vs 201 comes
     // from the write itself).
     const existing = await Part.findOne({ id: id }).lean<Record<string, any>>();
+    // A new part's ID must look like Onshape's (security review H2); existing
+    // records with other IDs can still be edited.
+    if (!existing && !RECORD_ID.test(id)) {
+      return res.status(400).json({ message: "A new part's ID must be documentID_wvmType_wvmID_elementID_partID (Onshape IDs)", fields: ["id"] });
+    }
 
     const updateData: any = { ...cleanUpdateBody(req.body), id: id };
 
