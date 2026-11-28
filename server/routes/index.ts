@@ -6,6 +6,7 @@ import telemetryRoutes from './telemetryRoutes';
 import { SERVER_VERSION, STARTED_AT } from '../config';
 import { isConnected } from '../db/connection';
 import adminRoutes from './adminRoutes';
+import authRoutes from './authRoutes';
 
 const router = express.Router();
 
@@ -23,6 +24,8 @@ router.get('/', (req, res) => {
 
 // The website's admin pages (x-admin-secret on every route).
 router.use('/admin', adminRoutes);
+// Google sign-in for the website.
+router.use('/auth', authRoutes);
 
 router.use('/db', dbRoutes);
 router.use('/enum', enumRoutes);

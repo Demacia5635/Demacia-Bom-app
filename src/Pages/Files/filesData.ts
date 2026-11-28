@@ -1,5 +1,6 @@
 import { fetchFromApi } from "../../util/ApiService";
 import { runDeleteBatches, type DeleteOutcome } from "../../components/bulkDelete/bulkDelete";
+import { adminSecretHeader } from "../../util/adminUnlock";
 
 /** The Drive overview (server: GET /api/admin/files, cached 10 minutes; ?refresh=1 lists Drive again). */
 export interface FileRef {
@@ -56,7 +57,7 @@ export function deleteFiles(ids: string[], secret: string, onProgress?: (done: n
     async (batch) => {
       const reply = await fetchFromApi<{ deleted: { fileId: string }[]; refused: { fileId: string; reason: string }[] }>("/admin/files/delete", {
         method: "POST",
-        headers: { "x-admin-secret": secret },
+        headers: adminSecretHeader(secret),
         body: JSON.stringify({ ids: batch }),
       });
       return {

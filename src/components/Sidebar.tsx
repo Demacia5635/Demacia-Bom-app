@@ -1,22 +1,23 @@
-import { HomeIcon, SearchIcon, ClipboardList, Package, X, Activity, HeartPulse, PackageX, ShieldCheck, Server, Factory, HardDrive, History, GitCompareArrows, ClockAlert, type LucideProps } from "lucide-react";
+import { HomeIcon, SearchIcon, ClipboardList, Package, X, Activity, HeartPulse, PackageX, ShieldCheck, Server, Factory, HardDrive, History, GitCompareArrows, ClockAlert, ScrollText, type LucideProps } from "lucide-react";
 import { type ForwardRefExoticComponent, type RefAttributes } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useThemeSync } from "../util/misc/useThemeSync";
 import { hasUnsavedEdits } from "../util/saveTracker";
 import { LEAVE_WITH_UNSAVED_EDITS } from "./useUnsavedEditsGuard";
-import { useAdminUnlocked } from "../util/adminUnlock";
+import { useAdminAccess } from "../util/adminUnlock";
+import { useSession } from "../util/auth";
 
 type NavIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>;
 
 /** The unlisted pages, at the bottom of the sidebar once this browser is unlocked (#/admin). */
 const ADMIN_ITEMS: { label: string; path: string; icon: NavIcon }[] = [
     { label: 'Activity', path: '/activity', icon: History },
+    { label: 'Change Log', path: '/changes', icon: ScrollText },
     { label: 'Production', path: '/production', icon: Factory },
     { label: 'Revisions', path: '/revisions', icon: GitCompareArrows },
     { label: 'Stale Orders', path: '/stale', icon: ClockAlert },
     { label: 'Files', path: '/files', icon: HardDrive },
     { label: 'Onshape Footprint', path: '/tele', icon: Activity },
-    { label: 'Data Health', path: '/health', icon: HeartPulse },
     { label: 'Parts in No Assembly', path: '/orphans', icon: PackageX },
     { label: 'Server', path: '/server', icon: Server },
     { label: 'Admin', path: '/admin', icon: ShieldCheck },
@@ -26,13 +27,17 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
     const navigate = useNavigate();
     const location = useLocation();
     const { isLight } = useThemeSync();
-    const adminUnlocked = useAdminUnlocked();
+    const { allowed: adminAllowed } = useAdminAccess();
+    const session = useSession();
 
     const navItems: { label: string; path: string; icon: NavIcon }[] = [
         { label: 'Home', path: '/home', icon: HomeIcon },
         { label: 'Search Parts', path: '/partSearch', icon: SearchIcon },
         { label: 'Standard Parts', path: '/standardParts', icon: Package },
-        { label: 'Work Orders', path: '/workorders', icon: ClipboardList },
+        // Work orders are for signed-in team members.
+        ...(session ? [{ label: 'Work Orders', path: '/workorders', icon: ClipboardList }] : []),
+        // Problems in the saved data: for every signed-in member (not admin-only).
+        ...(session ? [{ label: 'Data Health', path: '/health', icon: HeartPulse }] : []),
     ];
 
     const handleNavigation = (path: string) => {
@@ -107,7 +112,7 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                 </nav>
 
                 {/* Admin pages (this browser unlocked them at #/admin): at the bottom. */}
-                {adminUnlocked && (
+                {adminAllowed && (
                     <nav aria-label="Admin pages" className={`px-2 pt-2 pb-3 space-y-1 border-t ${isLight ? "border-zinc-200" : "border-gray-800"}`}>
                         <div className={`px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider ${isLight ? "text-zinc-400" : "text-gray-500"}`}>Admin</div>
                         {ADMIN_ITEMS.map((item) => {

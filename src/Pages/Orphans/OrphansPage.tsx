@@ -5,12 +5,12 @@
  * Route /orphans - deliberately not linked from the sidebar or anywhere else.
  */
 import { useEffect, useMemo, useState } from "react";
-import { downloadDriveFile, fetchFromApi, type ApiError } from "../../util/ApiService";
+import { downloadDriveFile, type ApiError } from "../../util/ApiService";
 import type { PartModel } from "../../util/Models";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { recordImageSrc } from "../../util/recordImage";
 import { driveFileAttrs } from "../../util/driveLinks";
-import { openExternal } from "../../util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../util/openExternal";
 import { AuthenticatedImage } from "../../components/AuthenticatedImage";
 import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
 import RecordDialog from "../../components/RecordDialog";
@@ -20,6 +20,8 @@ import DeleteOrphanDialog from "./DeleteOrphanDialog";
 import { BulkDeleteBar, BulkDeleteButton } from "../../components/bulkDelete/BulkDeleteBar";
 import { useBulkSelection } from "../../components/bulkDelete/useBulkSelection";
 import { revisionLabel } from "../../util/partRevision";
+import { adminFetch } from "../../util/adminUnlock";
+import { formatGrams } from "../../util/mass";
 
 export interface OrphanPart extends PartModel {
   /** How many of its Drive files no other record points at (they go to the Drive trash on delete). */
@@ -65,7 +67,7 @@ export default function OrphansPage() {
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    fetchFromApi<OrphanPart[]>("/db/part/orphans")
+    adminFetch<OrphanPart[]>("/db/part/orphans")
       .then((list) => { if (!cancelled) setParts(list ?? []); })
       .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -200,9 +202,9 @@ function OrphanCard({ part, onOpen, onDelete, selection }: {
     ["Revision", revisionLabel(part)],
     ["Engineer", part.engineer],
     ["Material", part.material],
-    ["Mass", part.mass != null && part.mass !== 0 ? `${part.mass} kg` : ""],
+    ["Mass", formatGrams(part.mass)],
     ["Size", part.size],
-    ["Price", part.price ? `$${part.price}` : ""],
+    ["Price", part.price ? `${part.price}` : ""],
     ["Bought", boughtLabel(part)],
     ["Keeps STL / Parasolid", [part.wantStl ? "STL" : "", part.wantParasolid ? "Parasolid" : ""].filter(Boolean).join(", ") || (part.wantStl === false && part.wantParasolid === false ? "Neither" : "")],
     ["Description", part.description],
@@ -262,7 +264,7 @@ function OrphanCard({ part, onOpen, onDelete, selection }: {
           </dl>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" disabled={!part.onshapeURL} onClick={() => openExternal(part.onshapeURL)} className={fileButton}>
+            <button type="button" disabled={!safeOnshapeUrl(part.onshapeURL)} onClick={() => openOnshape(part.onshapeURL)} className={fileButton}>
               Open Onshape
             </button>
             <button

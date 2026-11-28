@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesEvent, mergeNewest, recordLink, timeAgo, type ActivityEvent } from "./activityData";
+import { matchesEvent, mergeNewest, partLabel, readableMessage, recordLink, timeAgo, type ActivityEvent } from "./activityData";
 
 const ev = (id: string, over: Partial<ActivityEvent> = {}): ActivityEvent => ({ id, at: "2026-11-24T10:00:00Z", kind: "part.revision", message: `m${id}`, ...over });
 
@@ -36,5 +36,36 @@ describe("recordLink", () => {
     expect(recordLink({ kind: "bom", id: "b1" })).toBe("/bom/b1");
     expect(recordLink({ kind: "workOrder", id: "w1" })).toBe("/workOrder/w1");
     expect(recordLink(undefined)).toBeNull();
+  });
+});
+
+describe("readableMessage", () => {
+  const raw = {
+    id: "e1", at: "2026-11-28T10:00:00Z", kind: "workOrder.part", who: "Eyal Bar",
+    record: { kind: "workOrder" as const, id: "wo1", name: "2714-0000" },
+    message: "Eyal Bar changed statusCode, Priority of d73d2bb7_w_R0CD in work order 2714-0000",
+    details: { partID: "d73d2bb7_w_R0CD", fields: ["statusCode", "Priority"] },
+  };
+  const labels = (f: string) => ({ statusCode: "status", Priority: "priority" })[f] ?? f;
+
+  it("writes a work-order line edit in words, with the part's catalog # and name", () => {
+    const parts = new Map([["d73d2bb7_w_R0CD", { name: "Bracket", catalogNumber: "2714-1111" }]]);
+    expect(readableMessage(raw, parts, labels)).toBe("Eyal Bar changed status, priority of 2714-1111 (Bracket) in work order 2714-0000");
+  });
+
+  it("falls back to the id until the part is known, and keeps other messages", () => {
+    expect(readableMessage(raw, new Map(), labels)).toBe("Eyal Bar changed status, priority of d73d2bb7_w_R0CD in work order 2714-0000");
+    expect(readableMessage({ ...raw, kind: "bom.publish", message: "Noa published Chassis" }, new Map(), labels)).toBe("Noa published Chassis");
+  });
+
+  it("keeps the server's own line for newer events (details.changes)", () => {
+    const newer = { ...raw, message: "Eyal Bar changed 2714-1111 Bracket in work order 2714-0000: status In Planning → In manufacturing", details: { ...raw.details, changes: [{ field: "statusCode", label: "status", from: "In Planning", to: "In manufacturing" }] } };
+    expect(readableMessage(newer, new Map(), labels)).toBe(newer.message);
+  });
+
+  it("names a part by what's known", () => {
+    expect(partLabel("p1", { name: "Bracket" })).toBe("Bracket");
+    expect(partLabel("p1", { catalogNumber: "2714-1111", name: "2714-1111" })).toBe("2714-1111");
+    expect(partLabel("p1", undefined)).toBe("p1");
   });
 });

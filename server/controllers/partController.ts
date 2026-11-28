@@ -4,6 +4,8 @@ import { cleanUpdateBody, updatedByOf, upsertByID } from "./upsert";
 import { partInUse } from "./orphanParts";
 import { changedFields, isStandardPart, revisionUpdate } from "./partRevision";
 import { recordEvent, whoOf } from "../services/events";
+import { plainRecord, recordAudit } from "../services/audit";
+import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
 import { makeGetByIds } from "./getByIds";
 import { makeListAll } from "./listAll";
 
@@ -68,9 +70,18 @@ export async function upsertPartByID(
 ) {
   try {
     const id = req.params.id;
+    // Well-formed Onshape IDs only, checked before any query (security review H1).
+    if (!validBodyOnshapeID(req.body?.onshapeID, "partID")) {
+      return res.status(400).json({ message: "onshapeID must hold Onshape IDs (24-character hex, wvmType w, v or m)", fields: ["onshapeID"] });
+    }
     // The stored part: for the name below and the revision (200 vs 201 comes
     // from the write itself).
     const existing = await Part.findOne({ id: id }).lean<Record<string, any>>();
+    // A new part's ID must look like Onshape's (security review H2); existing
+    // records with other IDs can still be edited.
+    if (!existing && !RECORD_ID.test(id)) {
+      return res.status(400).json({ message: "A new part's ID must be documentID_wvmType_wvmID_elementID_partID (Onshape IDs)", fields: ["id"] });
+    }
 
     const updateData: any = { ...cleanUpdateBody(req.body), id: id };
 
@@ -90,6 +101,10 @@ export async function upsertPartByID(
       $set: { ...updateData, ...updatedByOf(req), ...(revision.$set ?? {}) },
     });
 
+    recordAudit(req, res, {
+      action: created ? "create" : "update", collection: "part", recordId: id,
+      recordName: (part as Record<string, any> | null)?.name, before: existing, after: plainRecord(part),
+    });
     // #/activity and #/revisions: a new part, or a revision bump (from -> to and what changed).
     const saved = part as Record<string, any> | null;
     const who = updatedByOf(req).updatedBy;
@@ -127,6 +142,7 @@ export async function deletePartByID(req: Request<{ id: string }>, res: Response
     const deleted = await Part.findOneAndDelete({ id: id }).lean<Record<string, any>>();
     if (!deleted) return res.status(404).json({ message: `Part ${id} not found` });
     const { _id, __v, ...record } = deleted;
+    recordAudit(req, res, { action: "delete", collection: "part", recordId: id, recordName: deleted.name, before: plainRecord(deleted), after: null });
     const who = updatedByOf(req).updatedBy;
     console.log(`[part delete ${res.locals.requestId}] by ${who || "unknown"}: deleted part ${id} "${deleted.name ?? ""}"; record: ${JSON.stringify(record)}`);
     recordEvent({ kind: "part.delete", who, record: { kind: "part", id, name: deleted.name }, message: `${whoOf(who)} deleted part ${deleted.name || id}` });

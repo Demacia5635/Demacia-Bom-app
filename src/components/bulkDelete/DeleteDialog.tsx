@@ -3,6 +3,7 @@ import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import RecordDialog from "../RecordDialog";
 import { readTabSecret, writeTabSecret } from "../../util/adminUnlock";
 import { isSecretRejected, type DeleteOutcome } from "./bulkDelete";
+import { isAdmin, useSession } from "../../util/auth";
 
 export interface DeleteItem {
   id: string;
@@ -34,6 +35,9 @@ export default function DeleteDialog({ items, noun, warning, deletedText, run, o
 }) {
   const theme = useThemeClasses();
   const [secret, setSecret] = useState(readTabSecret);
+  // Signed in as the admin account: no secret needed (the session is enough).
+  const admin = isAdmin(useSession());
+  const ready = admin || !!secret.trim();
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [outcome, setOutcome] = useState<DeleteOutcome | null>(null);
   const single = items.length === 1;
@@ -47,8 +51,10 @@ export default function DeleteDialog({ items, noun, warning, deletedText, run, o
     const typed = secret.trim();
     const result = await run(items.map((i) => i.id), typed, (done, total) => setProgress({ done, total }));
     setProgress(null);
-    if (result.error && isSecretRejected(result.error)) writeTabSecret(null);
-    else if (!result.error || result.deleted.size > 0) writeTabSecret(typed);
+    if (!admin) {
+      if (result.error && isSecretRejected(result.error)) writeTabSecret(null);
+      else if (!result.error || result.deleted.size > 0) writeTabSecret(typed);
+    }
     if (result.deleted.size > 0) onDeleted([...result.deleted.keys()]);
     setOutcome(result);
   };
@@ -71,9 +77,10 @@ export default function DeleteDialog({ items, noun, warning, deletedText, run, o
               className="space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (secret.trim() && !busy) void handleDelete();
+                if (ready && !busy) void handleDelete();
               }}
             >
+              {!admin && (
               <label className={`block text-xs font-semibold ${theme.textLabel}`}>
                 Admin secret
                 <input
@@ -86,6 +93,7 @@ export default function DeleteDialog({ items, noun, warning, deletedText, run, o
                   className={`mt-1 w-full border rounded-lg px-3 py-2 text-sm font-normal ${theme.input}`}
                 />
               </label>
+              )}
               {outcome?.stopped && <p className="text-sm text-red-500">{outcome.stopped}</p>}
               {progress && progress.total > 1 && <p className={`text-sm ${theme.textLabel}`}>Deleting… {progress.done} of {progress.total}</p>}
               <div className="flex justify-end gap-2">
@@ -94,7 +102,7 @@ export default function DeleteDialog({ items, noun, warning, deletedText, run, o
                 </button>
                 <button
                   type="submit"
-                  disabled={!secret.trim() || busy}
+                  disabled={!ready || busy}
                   className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-xs font-semibold"
                 >
                   {busy ? "Deleting…" : single ? "Delete" : `Delete ${countText}`}

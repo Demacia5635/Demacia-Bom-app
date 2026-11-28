@@ -1,10 +1,12 @@
 import { randomUUID } from "crypto";
 import { NextFunction, Request, Response } from "express";
 import WorkOrder from "../models/WorkOrder";
+import Part from "../models/Part";
 import { cleanUpdateBody, updatedByOf, upsertByID } from "./upsert";
 import { makeListAll } from "./listAll";
 import { recordEvent, whoOf } from "../services/events";
 import { creationSnapshot } from "./workOrderSummary";
+import { diffRecords, plainRecord, recordAudit } from "../services/audit";
 
 interface SubPartBody {
   partID: string;
@@ -105,7 +107,12 @@ export async function upsertWorkOrderByID(
       update.$setOnInsert = { parts: entries };
     }
 
+    const before = await WorkOrder.findOne({ id }).lean<Record<string, any>>();
     const { doc: workOrder, created } = await upsertByID(WorkOrder, id, update);
+    recordAudit(req, res, {
+      action: created ? "create" : "update", collection: "workOrder", recordId: id,
+      recordName: (workOrder as Record<string, any> | null)?.name, before, after: plainRecord(workOrder),
+    });
 
     const who = updatedByOf(req).updatedBy;
     const name = (workOrder as Record<string, any> | null)?.name || id;
@@ -118,6 +125,19 @@ export async function upsertWorkOrderByID(
     return next(err);
   }
 }
+
+/** How a work-order line's fields read in the activity feed. */
+const FIELD_LABELS: Record<string, string> = {
+  statusCode: "status",
+  Priority: "priority",
+  manufacturingMethod: "method",
+  productionGCOwner: "G-code owner",
+  productionMakingOwner: "maker",
+  comments: "comments",
+  links: "links",
+  approxArrivalDate: "arrival date",
+  quantityMade: "quantity made",
+};
 
 /** Per-part fields the work-order table may change (the rest come from the BOM). */
 const EDITABLE_PART_FIELDS = [
@@ -157,6 +177,8 @@ export async function updateWorkOrderPart(
     }
     if (Object.keys(changes).length === 0) return res.status(400).json({ message: "No editable fields in changes", fields: ["changes"] });
 
+    // The line before the change, for the audit log.
+    const beforeOrder = await WorkOrder.findOne({ id }, { name: 1, parts: { $elemMatch: { partID } } }).lean<Record<string, any>>();
     const now = new Date();
     const by = updatedByOf(req);
     const set = Object.fromEntries(Object.entries({ ...changes, ...by }).map(([k, v]) => [`parts.$.${k}`, v]));
@@ -183,10 +205,23 @@ export async function updateWorkOrderPart(
 
     const part = (result.parts as unknown as { partID: string }[]).find((p) => p.partID === partID);
     const woName = (result as Record<string, any>).name || id;
+    recordAudit(req, res, {
+      action: "update", collection: "workOrder", recordId: id, recordName: woName,
+      changes: diffRecords(beforeOrder?.parts?.[0] ?? null, plainRecord(part))
+        .filter((c) => c.field !== "partID")
+        .map((c) => ({ ...c, field: `parts[${partID}].${c.field}` })),
+    });
+    // #/activity: a readable line (field labels, the part's name and catalog
+    // number, from -> to); the page can also format it from the details.
+    const partRecord = await Part.findOne({ id: partID }, { name: 1, catalogNumber: 1 }).lean<Record<string, any>>();
+    const before = beforeOrder?.parts?.[0] ?? {};
+    const fieldChanges = Object.keys(changes).map((field) => ({ field, label: FIELD_LABELS[field] ?? field, from: before[field] ?? null, to: changes[field] ?? null }));
+    const partLabel = [partRecord?.catalogNumber, partRecord?.name].filter(Boolean).join(" ") || partID;
     recordEvent({
       kind: "workOrder.part", who: by.updatedBy, record: { kind: "workOrder", id, name: woName },
-      message: `${whoOf(by.updatedBy)} changed ${Object.keys(changes).join(", ")} of ${partID} in work order ${woName}`,
-      details: { partID, fields: Object.keys(changes) },
+      message: `${whoOf(by.updatedBy)} changed ${partLabel} in work order ${woName}: `
+        + fieldChanges.map((c) => `${c.label} ${c.from ?? "–"} → ${c.to ?? "–"}`).join(", "),
+      details: { partID, fields: Object.keys(changes), partName: partRecord?.name, catalogNumber: partRecord?.catalogNumber, changes: fieldChanges },
     });
     return res.status(200).json(part ?? null);
   } catch (err) {
@@ -205,6 +240,7 @@ export async function deleteWorkOrderByID(
 
     if (!deleted)
       return res.status(404).json({ message: `Work order ${id} not found` });
+    recordAudit(req, res, { action: "delete", collection: "workOrder", recordId: id, recordName: (deleted as Record<string, any>).name, before: plainRecord(deleted), after: null });
     return res.status(204).json();
   } catch (err) {
     return next(err);
@@ -315,6 +351,7 @@ export async function updateCncGroup(
       },
     ];
 
+    const beforeGroups = await WorkOrder.findOne({ id }, { cncGroups: 1 }).lean<Record<string, any>>();
     // Native driver: one atomic pipeline update.
     const result = await WorkOrder.collection.findOneAndUpdate({ id }, pipeline, { returnDocument: "after" });
     if (!result) return res.status(404).json({ message: `Work order ${id} not found` });
@@ -323,6 +360,10 @@ export async function updateCncGroup(
     if (keepParts && !cncGroups.some((g) => g.id === groupID))
       return res.status(409).json({ message: "This CNC group was changed or removed by someone else; reload the page" });
     const woName = (result as Record<string, any>).name || id;
+    recordAudit(req, res, {
+      action: "update", collection: "workOrder", recordId: id, recordName: woName,
+      before: { cncGroups: beforeGroups?.cncGroups ?? [] }, after: { cncGroups: (result as Record<string, any>).cncGroups ?? [] },
+    });
     recordEvent({
       kind: "workOrder.cncGroup", who: updatedBy, record: { kind: "workOrder", id, name: woName },
       message: `${whoOf(updatedBy)} ${keepParts ? "changed the G-code links of" : partIDs.length >= 2 ? "set" : "dissolved"} a CNC job in work order ${woName}`,

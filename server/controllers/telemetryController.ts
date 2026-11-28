@@ -20,9 +20,13 @@ function sanitize(raw: any) {
       if (/^[a-zA-Z]{1,30}$/.test(kind)) counts[kind] = count(value);
     }
   }
-  const at = new Date(raw?.at);
+  // The client's time, kept within [now - 7 days, now + 1 hour] (security
+  // review H2): a far-future time would never expire.
+  const now = Date.now();
+  const given = new Date(raw?.at).getTime();
+  const at = Number.isNaN(given) ? now : Math.min(now + 60 * 60 * 1000, Math.max(now - 7 * 24 * 60 * 60 * 1000, given));
   return {
-    at: Number.isNaN(at.getTime()) ? new Date() : at,
+    at: new Date(at),
     user: text(raw?.user),
     action: text(raw?.action, 60) || "Unknown",
     assembly: text(raw?.assembly),

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { openInDrive } from "../util/driveLinks";
+import { closeMenuOnOutsideEvents } from "./useRowContextMenu";
 
 interface DriveMenuState {
   x: number;
@@ -30,23 +31,16 @@ export default function DriveFileMenu() {
       e.preventDefault();
       setMenu({ x: e.clientX, y: e.clientY, fileId, label: el?.getAttribute("data-drive-file-label") || "file" });
     };
-    const close = () => setMenu(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
     document.addEventListener("contextmenu", onContextMenu);
-    window.addEventListener("click", close);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("scroll", close, true);
-    window.addEventListener("resize", close);
-    return () => {
-      document.removeEventListener("contextmenu", onContextMenu);
-      window.removeEventListener("click", close);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("scroll", close, true);
-      window.removeEventListener("resize", close);
-    };
+    return () => document.removeEventListener("contextmenu", onContextMenu);
   }, []);
+
+  // Open, it closes on a press outside it, Escape, scrolling and resizing.
+  const isOpen = menu !== null;
+  useEffect(() => {
+    if (!isOpen) return;
+    return closeMenuOnOutsideEvents(() => setMenu(null));
+  }, [isOpen]);
 
   if (!menu) return null;
   return (
