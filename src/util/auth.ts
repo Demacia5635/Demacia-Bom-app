@@ -134,3 +134,11 @@ export function signOut(): void {
     // Google's script not loaded: nothing to tell it.
   }
 }
+
+/**
+ * A table's columns with every editable cell read-only (signed out): buttons
+ * (Open Onshape, downloads) keep their own rule, as they don't change anything.
+ */
+export function readOnlyColumns<C extends { type: string; isDisabled?: (row: never) => boolean }>(columns: C[]): C[] {
+  return columns.map((c) => (c.type === "button" ? c : { ...c, isDisabled: () => true }));
+}

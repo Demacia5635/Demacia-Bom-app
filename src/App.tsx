@@ -2,6 +2,7 @@ import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom
 import { lazy } from 'react';
 import MainLayout from './components/MainLayout';
 import AdminGate from './components/AdminGate';
+import SignInGate from './components/SignInGate';
 
 // Each page is loaded when first opened (MainLayout shows "Loading..." meanwhile),
 // so opening one page doesn't download the others, /tele included.
@@ -43,8 +44,9 @@ export default function App() {
           <Route path="/" element={<BomsPage />} />
           <Route path="/home" element={<BomsPage />} />
           <Route path="/bom/:bomId" element={<BomRoute />} />
-          <Route path="/workorders" element={<WorkOrdersPage />} />
-          <Route path="/workOrder/:workOrderID" element={<WorkOrderRoute />} />
+          {/* Work orders: signed-in team members only (a sign-in card otherwise). */}
+          <Route path="/workorders" element={<SignInGate what="work orders"><WorkOrdersPage /></SignInGate>} />
+          <Route path="/workOrder/:workOrderID" element={<SignInGate what="work orders"><WorkOrderRoute /></SignInGate>} />
           {/* Same page in two modes; the keys keep their search boxes separate. */}
           <Route path="/partSearch" element={<PartsSearchPage key="made" />} />
           <Route path="/standardParts" element={<PartsSearchPage key="standard" standard />} />
@@ -53,7 +55,7 @@ export default function App() {
           {/* Parts no assembly uses, with Delete (admin) - unlisted too. */}
           <Route path="/orphans" element={<AdminGate><OrphansPage /></AdminGate>} />
           {/* Data health: problems in the saved parts and BOMs - unlisted too. */}
-          <Route path="/health" element={<AdminGate><HealthPage /></AdminGate>} />
+          <Route path="/health" element={<SignInGate what="the data health page"><AdminGate><HealthPage /></AdminGate></SignInGate>} />
           {/* Unlocks the admin pages in this browser's sidebar - unlisted until then. */}
           <Route path="/admin" element={<AdminPage />} />
           {/* Admin pages (sidebar's ADMIN section); their data needs the admin secret. */}

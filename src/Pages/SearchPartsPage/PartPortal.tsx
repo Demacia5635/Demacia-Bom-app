@@ -15,6 +15,7 @@ import { copyToClipboard, partLink } from "../../util/clipboard";
 import { Link2 } from "lucide-react";
 import { driveFileAttrs } from "../../util/driveLinks";
 import { revisionLabel } from "../../util/partRevision";
+import { useSession } from "../../util/auth";
 
 /**
  * The fields this form edits. Everything else (files, Onshape IDs, …) belongs to
@@ -31,7 +32,9 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
     // Bought parts (a vendor, Onshape Standard Content, or marked standard in the
     // extension) are locked, as in the extension.
     // A part with no vendor field at all isn't one.
-    const locked = isPurchasedPart(part);
+    // Signed out, nothing can be changed (only looked at).
+    const session = useSession();
+    const locked = isPurchasedPart(part) || !session;
     const [formData, setFormData] = useState<PartModel>({ ...part });
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
@@ -382,7 +385,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                     {/* The note is on the wrapper: a disabled button gets no hover in some browsers. */}
                     <div
                         className="flex items-center gap-3 w-full sm:w-auto"
-                        title={locked ? "Bought parts are edited in the BOM extension." : undefined}
+                        title={!session ? "Sign in with your team Google account to edit parts." : locked ? "Bought parts are edited in the BOM extension." : undefined}
                     >
                         <button
                             type="submit"

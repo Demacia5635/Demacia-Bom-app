@@ -5,6 +5,7 @@ import { useThemeSync } from "../util/misc/useThemeSync";
 import { hasUnsavedEdits } from "../util/saveTracker";
 import { LEAVE_WITH_UNSAVED_EDITS } from "./useUnsavedEditsGuard";
 import { useAdminUnlocked } from "../util/adminUnlock";
+import { useSession } from "../util/auth";
 
 type NavIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>;
 
@@ -27,12 +28,14 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
     const location = useLocation();
     const { isLight } = useThemeSync();
     const adminUnlocked = useAdminUnlocked();
+    const session = useSession();
 
     const navItems: { label: string; path: string; icon: NavIcon }[] = [
         { label: 'Home', path: '/home', icon: HomeIcon },
         { label: 'Search Parts', path: '/partSearch', icon: SearchIcon },
         { label: 'Standard Parts', path: '/standardParts', icon: Package },
-        { label: 'Work Orders', path: '/workorders', icon: ClipboardList },
+        // Work orders are for signed-in team members.
+        ...(session ? [{ label: 'Work Orders', path: '/workorders', icon: ClipboardList }] : []),
     ];
 
     const handleNavigation = (path: string) => {
