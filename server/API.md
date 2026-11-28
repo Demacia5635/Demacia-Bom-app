@@ -156,7 +156,7 @@ An `events` collection, capped so that MongoDB keeps the last 5000, records what
 | `part.delete` | A part was deleted (`/orphans`, the cleanup after a publish, or `DELETE /part/id`). | `{ filesTrashed, source }` when unused |
 | `bom.publish` | A publish settled: one per top-level assembly, with the Drive sort run. | `{ bomSaves }` |
 | `workOrder.create`, `workOrder.save` | A work order was created or saved whole. | |
-| `workOrder.part` | One line of a work order changed. | `{ partID, fields }` |
+| `workOrder.part` | One line of a work order changed. | `{ partID, fields, partName, catalogNumber, changes: [{ field, label, from, to }] }` |
 | `workOrder.cncGroup` | A CNC job was set, changed or dissolved. | `{ groupID, partIDs?, links? }` |
 | `drive.organize` | A manual Drive sort or dry run ended. | `{ jobId, summary, ... }` |
 | `parts.cleanup` | A publish's run moved files or deleted dropped parts. | `{ jobId, summary, cleanup }` |
