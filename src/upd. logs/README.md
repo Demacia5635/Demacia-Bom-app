@@ -18,7 +18,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 
 | Version | Pushed | Highlights |
 |---|---|---|
-| [next](vNEXT.md) | Unreleased | Google sign-in, Change Log |
+| [3.0.0](v3.0.0.md) | 2026-11-29 | Google sign-in, Change Log, grams and $ |
 | [2.4.2](v2.4.2.md) | 2026-11-24 | Progress counts bought parts |
 | [2.4.1](v2.4.1.md) | 2026-11-24 | Fix: progress after un-finishing a part |
 | [2.4.0](v2.4.0.md) | 2026-11-24 | Admin pages: activity, production, revisions, stale orders, files, server |
