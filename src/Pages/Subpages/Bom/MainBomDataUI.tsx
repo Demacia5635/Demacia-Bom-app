@@ -7,6 +7,7 @@ import RecordHeaderCard from "../../../components/RecordHeaderCard";
 import { CatalogNumber } from "../../../components/CopyButton";
 import HeaderTotals from "../../../components/HeaderTotals";
 import { useSession } from "../../../util/auth";
+import { safeOnshapeUrl } from "../../../util/openExternal";
 
 const PUBLISHED = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -25,6 +26,7 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
   const [isCreatingWO, setCreatingWO] = useState(false);
   // Signed out: no work orders (only looking at the BOM).
   const session = useSession();
+  const onshapeHref = safeOnshapeUrl(bom.onshapeURL);
   // While the work order is being created, a click on the backdrop doesn't close the form.
   const [isCreatingBusy, setCreatingBusy] = useState(false);
 
@@ -52,8 +54,9 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
                 Create Work Order
               </button>
             )}
-            {bom.onshapeURL && (
-              <a href={bom.onshapeURL} target="_blank" rel="noopener noreferrer" className={ACTION_BUTTON}>
+            {/* Only a real Onshape link (https on onshape.com) is followed. */}
+            {onshapeHref && (
+              <a href={onshapeHref} target="_blank" rel="noopener noreferrer" className={ACTION_BUTTON}>
                 Open Onshape CAD
               </a>
             )}

@@ -10,7 +10,7 @@ import type { PartModel } from "../../util/Models";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { recordImageSrc } from "../../util/recordImage";
 import { driveFileAttrs } from "../../util/driveLinks";
-import { openExternal } from "../../util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../util/openExternal";
 import { AuthenticatedImage } from "../../components/AuthenticatedImage";
 import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
 import RecordDialog from "../../components/RecordDialog";
@@ -263,7 +263,7 @@ function OrphanCard({ part, onOpen, onDelete, selection }: {
           </dl>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" disabled={!part.onshapeURL} onClick={() => openExternal(part.onshapeURL)} className={fileButton}>
+            <button type="button" disabled={!safeOnshapeUrl(part.onshapeURL)} onClick={() => openOnshape(part.onshapeURL)} className={fileButton}>
               Open Onshape
             </button>
             <button

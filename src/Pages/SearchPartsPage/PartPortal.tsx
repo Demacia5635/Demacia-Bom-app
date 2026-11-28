@@ -6,7 +6,7 @@ import { isPurchasedPart, type PartModel, type BomModel } from "../../util/Model
 import { useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { recordImageSrc } from "../../util/recordImage";
-import { openExternal } from "../../util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../util/openExternal";
 import ImageLightbox from "../../components/ImageLightbox";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { showToast } from "../../util/toast";
@@ -285,8 +285,8 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         </label>
                         <button
                             type="button"
-                            disabled={!part.onshapeURL}
-                            onClick={() => openExternal(part.onshapeURL)}
+                            disabled={!safeOnshapeUrl(part.onshapeURL)}
+                            onClick={() => openOnshape(part.onshapeURL)}
                             className="mx-auto px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                             Open Onshape
