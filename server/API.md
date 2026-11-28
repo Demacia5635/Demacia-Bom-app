@@ -393,7 +393,7 @@ The whole list costs one query for the work orders, one per BOM level for all of
 |---|---|---|
 | `GET /file/id/:fileID` | | The file's content. **Public.** Only files in the three team folders are served; anything else is `404`. A malformed ID is `400`. Images keep their type; anything else is sent as `application/octet-stream`. The browser may cache it for a day (`private`). |
 | `POST /file/name/:fileName/mime/:mimeType` | The raw file, up to 20 MB | Uploads it to the image, STL or Parasolid folder, chosen by type, and returns `201` with the Drive file. Only `png`, `jpg`/`jpeg` and `webp` images, `stl`, and `x_t`/`x_b` files are accepted, with a MIME type that fits the extension (CAD files may also be `application/octet-stream`). Anything else is `415`; too large is `413`. |
-| `DELETE /file/id/:fileID` | | Moves a team-folder file to Drive's trash (Drive empties it after 30 days): `204`, or `404`. |
+| `DELETE /file/id/:fileID` | | Moves a team-folder file to Drive's trash (Drive empties it after 30 days): `204`, or `404`. Refused with `409 { code: "FILE_IN_USE", usedBy: { kind, id, name } }` while a part or BOM still points at the file. The extension deletes a replaced file only after saving the record that points at the new one, so replacing still works. Writes an event and an audit entry. |
 
 Drive requests time out after 30 s, and uploads after 120 s.
 

@@ -1,6 +1,20 @@
 import { NextFunction, Request, Response } from "express";
 import { GoogleDriveService, folderForUpload } from "../services/driveService";
 import { recordAudit } from "../services/audit";
+import { recordEvent, whoOf } from "../services/events";
+import { updatedByOf } from "./upsert";
+import Part from "../models/Part";
+import Bom from "../models/Bom";
+import { FILE_FIELDS } from "../services/driveFolderPlan";
+
+/** The part or BOM that still points at a Drive file, if any. */
+async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {
+  const filter = { $or: FILE_FIELDS.map((field) => ({ [field]: fileId })) };
+  const part = await Part.findOne(filter, { id: 1, name: 1 }).lean<Record<string, any>>();
+  if (part) return { kind: "part", id: part.id, name: part.name };
+  const bom = await Bom.findOne(filter, { id: 1, name: 1 }).lean<Record<string, any>>();
+  return bom ? { kind: "bom", id: bom.id, name: bom.name } : null;
+}
 
 /** What a Drive file ID looks like; anything else isn't sent to Drive. */
 const DRIVE_FILE_ID = /^[A-Za-z0-9_-]{10,100}$/;
@@ -158,8 +172,21 @@ export async function deleteFile(
     // Only files in the team folders may be deleted through the API.
     if (!(await client.isInTeamFolders(id)))
       return res.status(404).json({ message: `File ${id} not found` });
+    // Never a file a part or BOM still points at (security review H3). The
+    // extension deletes a replaced file only after saving the record that
+    // points at the new one, so its replacements still work.
+    const user = await recordUsingFile(id);
+    if (user) {
+      return res.status(409).json({
+        code: "FILE_IN_USE",
+        message: `This file is still used by ${user.kind === "part" ? "part" : "assembly"} ${user.name || user.id}.`,
+        usedBy: user,
+      });
+    }
     await client.deleteFile(id);
     recordAudit(req, res, { action: "delete", collection: "driveFile", recordId: id, changes: [{ field: "file", before: id, after: "Drive's trash" }] });
+    const who = updatedByOf(req).updatedBy;
+    recordEvent({ kind: "drive.fileDelete", who, message: `${whoOf(who)} moved a replaced Drive file to the trash`, details: { fileId: id } });
     return res.status(204).send();
   } catch (err) {
     return next(err);
