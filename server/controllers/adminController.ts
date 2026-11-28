@@ -11,6 +11,7 @@ import { adminLockouts } from "../auth";
 import { drive } from "../services/driveClient";
 import { listJobs } from "../services/driveOrganizer";
 import { requestTimes } from "../services/requestStats";
+import { imageCacheStats } from "../services/imageCache";
 
 /** Drive's answer, kept for a minute (each check is a Drive request). */
 const DRIVE_CHECK_MS = 60_000;
@@ -35,6 +36,7 @@ export async function getServerStatus(req: Request, res: Response, next: NextFun
             organizeJobs: listJobs(),
             lockouts: adminLockouts(),
             requests: requestTimes(),
+            imageCache: imageCacheStats(),
         });
     } catch (err) {
         return next(err);

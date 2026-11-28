@@ -12,6 +12,7 @@ import { driveFilesOf } from "./orphanParts";
 import { updatedByOf } from "./upsert";
 import { recordEvent, whoOf } from "../services/events";
 import { recordAudit } from "../services/audit";
+import { forgetFile } from "../services/imageCache";
 
 type Rec = Record<string, any>;
 
@@ -157,6 +158,7 @@ export async function deleteUnusedFiles(req: Request, res: Response, next: NextF
                     continue;
                 }
                 await drive.deleteFile(fileId); // to Drive's trash
+                forgetFile(fileId);
                 deleted.push({ fileId, name: location.name });
                 recordAudit(req, res, { action: "delete", collection: "driveFile", recordId: fileId, recordName: location.name, changes: [{ field: "file", before: location.name, after: "Drive's trash (unused)" }] });
                 console.log(`[file delete ${res.locals.requestId}] by ${who}: moved unused Drive file ${fileId} "${location.name}" to Drive's trash`);
