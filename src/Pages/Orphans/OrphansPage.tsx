@@ -203,7 +203,7 @@ function OrphanCard({ part, onOpen, onDelete, selection }: {
     ["Material", part.material],
     ["Mass", part.mass != null && part.mass !== 0 ? `${part.mass} kg` : ""],
     ["Size", part.size],
-    ["Price", part.price ? `$${part.price}` : ""],
+    ["Price", part.price ? `${part.price} ₪` : ""],
     ["Bought", boughtLabel(part)],
     ["Keeps STL / Parasolid", [part.wantStl ? "STL" : "", part.wantParasolid ? "Parasolid" : ""].filter(Boolean).join(", ") || (part.wantStl === false && part.wantParasolid === false ? "Neither" : "")],
     ["Description", part.description],

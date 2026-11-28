@@ -16,8 +16,9 @@ const BomColumns: ColumnConfig<BomTableRow>[] = [
   { key: "engineer", label: "Engineer", type: "string", isDisabled: isReadOnlyBomRow },
   { key: "quantity", label: "Quantity", type: "number", isDisabled: () => true },
   { key: "material", label: "Material", type: "string", isDisabled: isReadOnlyBomRow },
-  { key: "mass", label: "Mass", type: "number", isDisabled: isReadOnlyBomRow },
-  { key: "price", label: "Price", type: "number", isDisabled: isReadOnlyBomRow },
+  // 0 means not set: shown as "—".
+  { key: "mass", label: "Mass (kg)", type: "number", isDisabled: isReadOnlyBomRow, blankZero: true, placeholder: () => "—" },
+  { key: "price", label: "Price (₪)", type: "number", isDisabled: isReadOnlyBomRow, blankZero: true, placeholder: () => "—" },
   { key: "comments", label: "Comments", type: "string", isDisabled: isReadOnlyBomRow },
   
   // No link for Standard Content or items marked standard; the same rule as the

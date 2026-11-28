@@ -269,26 +269,27 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             type="number"
                             step="any"
                             name="mass"
-                            value={formData.mass ?? ""}
+                            // 0 means not set: shown empty, as "—".
+                            value={formData.mass ? formData.mass : ""}
                             disabled={locked}
                             onChange={handleChange}
-                            placeholder="0.00"
+                            placeholder="—"
                             className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Price ($)
+                            Price (₪)
                         </label>
                         <input
                             type="number"
                             step="any"
                             name="price"
-                            value={formData.price ?? ""}
+                            value={formData.price ? formData.price : ""}
                             disabled={locked}
                             onChange={handleChange}
-                            placeholder="0.00"
+                            placeholder="—"
                             className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>

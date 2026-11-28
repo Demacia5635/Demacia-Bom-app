@@ -57,6 +57,8 @@ export interface ColumnConfig<T extends RowData = any> {
     problem?: (row: T) => string | undefined;
     /** Grey hint shown in an empty text cell (e.g. the value used if it stays empty). */
     placeholder?: (row: T) => string | undefined;
+    /** A number cell shows 0 (unset, e.g. mass or price) as empty, with `placeholder` ("—"). Empty is saved as 0. */
+    blankZero?: boolean;
     /**
      * Merged cells, like Excel: consecutive shown rows with the same non-empty
      * key show this column as one cell spanning them (the first row's value).
