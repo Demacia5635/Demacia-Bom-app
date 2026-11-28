@@ -4,6 +4,9 @@
 import type { Request } from "express";
 import type { Model } from "mongoose";
 
+/** Keys that could reach an object's prototype (security review L2). */
+const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 /** Fields the server owns: never taken from a request body. */
 const SERVER_OWNED = new Set(["_id", "__v", "id", "createdAt", "updatedAt", "updatedBy", "revision"]);
 
@@ -19,7 +22,7 @@ export function cleanUpdateBody(body: unknown): Record<string, unknown> {
     if (!body || typeof body !== "object" || Array.isArray(body)) return {};
     const clean: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(body)) {
-        if (key.startsWith("$") || key.includes(".") || SERVER_OWNED.has(key)) continue;
+        if (key.startsWith("$") || key.includes(".") || SERVER_OWNED.has(key) || PROTOTYPE_KEYS.has(key)) continue;
         clean[key] = value;
     }
     return clean;
@@ -33,6 +36,9 @@ export function cleanUpdateBody(body: unknown): Record<string, unknown> {
  * against anything, so this is a convenience, not an audit trail.
  */
 export function updatedByOf(req: Request): { updatedBy?: string } {
+    // Signed in on the website: the name from the team list, whatever the header says.
+    const user = req.res?.locals.user;
+    if (user?.name) return { updatedBy: String(user.name).slice(0, 100) };
     const raw = req.get("X-Updated-By");
     if (!raw) return {};
     let decoded = raw;

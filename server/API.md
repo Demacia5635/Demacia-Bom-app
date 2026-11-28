@@ -6,10 +6,42 @@ Every route of the Express server in `server/`, its body and its replies. The ro
 
 - **Base URL:** `https://demacia-bom-app-n2ag.onrender.com/api` (local: `http://localhost:5050/api`).
 - **Auth:** every `/api` route needs the `x-client-secret` header (the shared `CLIENT_SECRET`). Two routes are public: `GET /api` and `GET /api/drive/file/id/:fileID` (so images load in `<img>` tags). A browser `Origin` must be in `ALLOWED_ORIGINS` (localhost is allowed too, unless `NODE_ENV=production`).
-- **Bodies** are JSON, up to 2 MB. File uploads are the exception: they send the raw file.
+- **Bodies** are JSON: up to 2 MB on a BOM save and a whole work-order save, 256 KB everywhere else (`413` above that). File uploads are the exception: they send the raw file.
+- **Write limit, per IP:** at most 3000 writes, refilled 5 per second, and 30 MB of JSON, refilled 30 KB per second. Beyond that the server answers `429` with `Retry-After`. A big real publish (about 300 parts) uses about 1300 writes and 2 MB.
+- **New parts and BOMs** must have an Onshape-shaped ID, `documentID_wvmType_wvmID_elementID_entityID` (`400` otherwise). Existing records with other IDs can still be edited.
 - **X-Request-Id:** every reply has one. It is also in the server's log line and in error replies, so an error can be found in Render's logs. A caller may send its own (1-64 letters, digits, `-` or `_`).
 - **X-Updated-By** (optional, on writes): who is saving, URL-encoded with `encodeURIComponent` (header values can't carry Hebrew). The extension sends the Onshape user name; the website sends `website`. It's stored as `updatedBy` on the record. Nothing checks it, so it's a convenience, not an audit trail.
 - **Caching:** `GET /api/db/...` replies have an `ETag` and `Cache-Control: private, no-cache`, so the browser revalidates and an unchanged reply comes back as an empty `304`.
+
+### Google sign-in (website)
+
+The website signs in with Google (Google Identity Services) and sends the resulting ID token to the server once. The server answers with its own session token, which the website sends on every request as `Authorization: Bearer <token>`, next to `x-client-secret`.
+
+| Route | Body | Reply |
+|---|---|---|
+| `POST /api/auth/google` | `{ credential }`: the Google ID token | `200 { token, expiresAt, user: { email, name, picture?, role: "member" \| "admin" } }`. `401 BAD_CREDENTIAL`: an invalid or expired token, the wrong audience, or an unverified email. `403 NOT_ALLOWED` (with `email`): a valid Google account that isn't on the team list. `503`: sign-in isn't set up (`GOOGLE_SIGNIN_CLIENT_ID` or `SESSION_SECRET` missing). |
+| `GET /api/auth/me` | | `200 { user, expiresAt }`, or `401 SIGN_IN_REQUIRED` when the token is missing, expired, tampered with, or the email has been removed from the list. |
+
+- **Checking Google's token:** googleapis' built-in google-auth-library checks it against Google's published keys, plus the audience `GOOGLE_SIGNIN_CLIENT_ID`, the issuer and the expiry. The email must also be verified.
+- **Who may sign in:** the team CSV (`email,name`), read from `ALLOWED_EMAILS_FILE`, else Render's Secret File `/etc/secrets/teamemails.csv`, else `teamemails.csv` at the repo root. It's re-read every 5 minutes. `ADMIN_EMAIL` is the one admin (`role: "admin"`) and may sign in without being in the CSV.
+- **Privacy:** emails are never logged, only how many are on the list.
+- **The session token:** signed by the server (HMAC-SHA256, `SESSION_SECRET`), valid for 30 days. It's stateless: changing `SESSION_SECRET` signs everyone out. Every request re-checks the email against the list, so removing someone takes effect within 5 minutes. Sign-out happens on the website, which just drops the token.
+
+### Who may call what
+
+Every `/api` route needs `x-client-secret` (and an allowed origin), as before. On top of that (`server/access.ts`):
+
+| Access | Routes | Without a session |
+|---|---|---|
+| **Open** | `GET /api`, `/api/auth/*`, every GET under `/db/bom` and `/db/part` (except `/db/part/orphans`), `POST /db/bom/ids` and `/db/part/ids`, `/enum/*`, `GET /drive/file/id/:id` (images) | allowed |
+| **Signed in** | everything else: every write, every `/db/workOrder` route including reads, `/db/health` | `401 { code: "SIGN_IN_REQUIRED" }` |
+| **Admin** | `/api/admin/*`, `/drive/organize*`, `/db/part/orphans` (list and delete), `/db/part/revisions/init`, GET `/telemetry/*` | an admin session or `x-admin-secret` (see Admin secret) |
+
+**The extension, until its own sign-in round:** a request without a session keeps today's rights on the routes the extension uses when its `Origin` is the extension's (our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin, since Firefox gives each install a random id), or when it has **no `Origin` at all**. The user decided on the no-`Origin` case so the Firefox build works whatever it sends; a browser page always sends its `Origin` on these calls. Any other `Origin`, the website's included, follows the website's rules. Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension.
+
+**Known limit:** this isn't protection against scripts. Outside a browser, a script can send any `Origin`, or none, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. In the audit log, a request without an `Origin` shows as `via: "extension or script (no Origin)"`. The user accepted this until the extension signs in too. Work orders and admin routes are closed to the client secret alone.
+
+**`updatedBy`:** with a session, it's the signed-in person's name from the team list, and `X-Updated-By` is ignored.
 
 ### Errors
 
@@ -39,6 +71,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 | `GET /api/admin/events?limit=&before=&kind=` | **Admin.** What happened, newest first (`#/activity`), described below. |
 | `GET /api/admin/revisions?limit=&before=` | **Admin.** Revision bumps for `#/revisions`, each with the open work orders that contain the part, described below. |
 | `POST /api/admin/workorders/repair-finished` | **Admin**, one-off. Body `{ "dryRun": true }` or `{}`. Work-order lines saved with Priority `"Finished"` but a status that isn't finished (not `"Finished Manufacturing"`, `"Finished"` or the old code `4`) counted as finished forever; this sets their Priority to `"Medium"`, leaving their `updatedAt` alone. It's one update that re-checks each line, so running it again changes nothing. Returns `{ dryRun, count, lines: [{ workOrder: { id, name }, partID, partName, status }], updated? }` (at most 1000 lines listed). The real run writes one log line and a `workOrders.repairFinished` event. |
+| `GET /api/admin/audit?limit=&before=&who=&recordId=&collection=&grouped=1` | **Admin.** The audit log: every write, by anyone, described below. |
 | `GET /api/admin/stale` | **Admin.** Work orders whose parts changed since they were created (`#/stale`), described below. |
 | `GET /api/admin/files[?refresh=1]` | **Admin.** The team's Drive files for `#/files`, described below. |
 | `POST /api/admin/files/delete` | **Admin.** `{ ids }` (1-200 Drive file IDs): moves unused files to Drive's trash. Each file is re-checked first and refused if a part or BOM uses it, if it isn't in the team folders, or if it's not found. Returns `200 { deleted: [{ fileId, name }], refused: [{ fileId, reason }] }`, with one log line per file. |
@@ -89,7 +122,11 @@ A part that no BOM lists is reported once, as `NOT_IN_ANY_ASSEMBLY`, and isn't c
 
 ### Admin secret
 
-The admin routes take the `x-admin-secret` header (the `ADMIN_SECRET` setting) as well as `x-client-secret`. The routes are:
+The admin routes let in either of two things, as well as `x-client-secret`:
+- **The admin's session:** signed in on the website as `ADMIN_EMAIL`. The admin role comes from `ADMIN_EMAIL` on every request, never from the token itself.
+- **The `x-admin-secret` header** (the `ADMIN_SECRET` setting): for curl, scripts, and the website's backup unlock.
+
+A signed-in member without the secret gets `403 { code: "ADMIN_ONLY" }` at once; that doesn't count as a wrong try. The routes are:
 - `GET /api/admin/check`
 - `POST/GET /api/drive/organize`
 - `POST /api/db/part/orphans/delete`
@@ -100,7 +137,7 @@ Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they
 Against guessing:
 - **Delay:** every wrong try is answered after 1 s.
 - **Lock:** after 10 wrong tries from one IP within 15 minutes, or 100 overall, every admin call answers `429 TOO_MANY_REQUESTS`, even one with the right secret, until 15 minutes pass with no tries.
-- **IP:** it's the first `X-Forwarded-For` entry, which Render's proxy adds. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
+- **IP:** Express's `req.ip` with `trust proxy` 1, i.e. the address Render's proxy saw. A client can't change it by adding `X-Forwarded-For` entries. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
 - **Memory:** the counts are kept in memory, and a restart clears them.
 
 ### Events: `GET /api/admin/events`
@@ -135,6 +172,21 @@ Part saves that don't change the revision aren't recorded: a publish saves every
 `{ items: [{ event, part: { id, name, catalogNumber, revisionNow }, openWorkOrders: [{ id, name, status, method }] }], next }`
 - **`event`:** a `part.revision` event, newest first, paged like `/events`.
 - **`openWorkOrders`:** the work orders open now (not 100% finished, as in `#/production`) that contain the part, with its status and method in each, whatever that status is.
+
+### The audit log: `GET /api/admin/audit`
+
+Every write to the data, by anyone, is recorded in an `audit` collection (approved by the user). It's capped at the last 50,000 entries, at most 50 MB. Recording happens in the background and never delays or fails the write.
+
+An entry is `{ id, at, who, via, requestId, action, collection, recordId, recordName, changes: [{ field, before, after }] }`:
+- **`via`:** `"website"` (signed in), `"extension"`, `"extension or script (no Origin)"`, `"admin-secret"`, `"script"`, or `"server (cleanup after a publish)"`.
+- **`action`:** `"create"`, `"update"` or `"delete"` (a delete's `before` is the whole record), or an admin run: `"repair"`, `"init"`.
+- **`collection`:** `"part"`, `"bom"`, `"workOrder"`, `"driveFile"` or `"system"`.
+- **`changes`:** only the fields that changed. Values longer than 300 characters are cut. `updatedAt`, `createdAt`, `updatedBy` and `filesModelVersion` aren't compared.
+- **Drive file IDs:** a change in `avatarID`, `driveFileId`, `stlLink` or `parasolidLink` becomes one line, `{ field: "files", after: "re-exported (stl, image)" }`, without the IDs.
+- **Lists:** a BOM's `parts` and `subAssemblies` show as `{ removed }` → `{ added, quantity: ["id: 2 → 3"] }`. A work order's lines show as `parts[<partID>].<field>`.
+- **What's skipped:** a save that changes nothing (a publish re-saves every item, but only real changes are recorded), and reads.
+
+The route returns `{ entries, next }`, newest first. `limit` is 1-500 (default 100), and `before=<next>` gets the next page. The filters are exact matches: `who`, `recordId` and `collection`. With `grouped=1` it returns `{ groups, next }`, where each group is either `{ kind: "entry", entry }` or `{ kind: "publish", who, from, to, count, entries }`. A publish group is consecutive extension entries by the same person, less than 2 minutes apart; a group may continue on the next page.
 
 ### `GET /api/admin/stale`
 
@@ -341,7 +393,7 @@ The whole list costs one query for the work orders, one per BOM level for all of
 |---|---|---|
 | `GET /file/id/:fileID` | | The file's content. **Public.** Only files in the three team folders are served; anything else is `404`. A malformed ID is `400`. Images keep their type; anything else is sent as `application/octet-stream`. The browser may cache it for a day (`private`). |
 | `POST /file/name/:fileName/mime/:mimeType` | The raw file, up to 20 MB | Uploads it to the image, STL or Parasolid folder, chosen by type, and returns `201` with the Drive file. Only `png`, `jpg`/`jpeg` and `webp` images, `stl`, and `x_t`/`x_b` files are accepted, with a MIME type that fits the extension (CAD files may also be `application/octet-stream`). Anything else is `415`; too large is `413`. |
-| `DELETE /file/id/:fileID` | | Moves a team-folder file to Drive's trash (Drive empties it after 30 days): `204`, or `404`. |
+| `DELETE /file/id/:fileID` | | Moves a team-folder file to Drive's trash (Drive empties it after 30 days): `204`, or `404`. Refused with `409 { code: "FILE_IN_USE", usedBy: { kind, id, name } }` while a part or BOM still points at the file. The extension deletes a replaced file only after saving the record that points at the new one, so replacing still works. Writes an event and an audit entry. |
 
 Drive requests time out after 30 s, and uploads after 120 s.
 

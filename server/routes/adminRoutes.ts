@@ -2,7 +2,7 @@
 // (checkAdmin: 404 when it's wrong, 429 when locked) on top of the client secret.
 import express from 'express';
 import { adminCheck, checkAdmin } from '../auth';
-import { getEvents, getRevisions, getServerStatus } from '../controllers/adminController';
+import { getAudit, getEvents, getRevisions, getServerStatus } from '../controllers/adminController';
 import { getProduction, getStale } from '../controllers/workOrderSummary';
 import { deleteUnusedFiles, getFilesOverview } from '../controllers/driveFiles';
 import { repairFinished } from '../controllers/workOrderRepair';
@@ -25,6 +25,8 @@ router.get('/events', getEvents);
 router.get('/revisions', getRevisions);
 // #/stale: work orders whose parts changed since they were created.
 router.get('/stale', getStale);
+// The audit log: every write, who, how, before -> after.
+router.get('/audit', getAudit);
 // One-off repair: lines with Priority "Finished" but a status that isn't (dry run first).
 router.post('/workorders/repair-finished', repairFinished);
 
