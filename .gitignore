@@ -46,3 +46,6 @@ claudeplans.md
 
 # Team members allowed to sign in (email,name): personal data, never committed
 teamemails.csv
+
+# Local security review notes (Claude coordinator)
+SECURITY_REVIEW.md
