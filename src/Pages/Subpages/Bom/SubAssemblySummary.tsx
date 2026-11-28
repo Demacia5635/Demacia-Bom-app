@@ -1,7 +1,7 @@
 import { AuthenticatedImage } from "../../../components/AuthenticatedImage";
 import type { BomModel } from "../../../util/Models";
 import { useThemeSync } from "../../../util/misc/useThemeSync";
-import { openExternal } from "../../../util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../../util/openExternal";
 import { partDisplayName } from "../../../util/partDisplayName";
 import { recordImageSrc } from "../../../util/recordImage";
 import { useThemeClasses } from "../../../util/misc/useThemeClasses";
@@ -57,10 +57,10 @@ export default function SubAssemblySummary({ bom }: { bom: BomModel }) {
             </dl>
 
             <div className="flex flex-wrap items-center gap-3">
-                {bom.onshapeURL && (
+                {safeOnshapeUrl(bom.onshapeURL) && (
                     <button
                         type="button"
-                        onClick={() => openExternal(bom.onshapeURL)}
+                        onClick={() => openOnshape(bom.onshapeURL)}
                         className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium"
                     >
                         Open Onshape

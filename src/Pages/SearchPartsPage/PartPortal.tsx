@@ -6,7 +6,7 @@ import { isPurchasedPart, type PartModel, type BomModel } from "../../util/Model
 import { useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { recordImageSrc } from "../../util/recordImage";
-import { openExternal } from "../../util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../util/openExternal";
 import ImageLightbox from "../../components/ImageLightbox";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { showToast } from "../../util/toast";
@@ -15,6 +15,7 @@ import { copyToClipboard, partLink } from "../../util/clipboard";
 import { Link2 } from "lucide-react";
 import { driveFileAttrs } from "../../util/driveLinks";
 import { revisionLabel } from "../../util/partRevision";
+import { useSession } from "../../util/auth";
 
 /**
  * The fields this form edits. Everything else (files, Onshape IDs, …) belongs to
@@ -31,7 +32,9 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
     // Bought parts (a vendor, Onshape Standard Content, or marked standard in the
     // extension) are locked, as in the extension.
     // A part with no vendor field at all isn't one.
-    const locked = isPurchasedPart(part);
+    // Signed out, nothing can be changed (only looked at).
+    const session = useSession();
+    const locked = isPurchasedPart(part) || !session;
     const [formData, setFormData] = useState<PartModel>({ ...part });
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
@@ -282,8 +285,8 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         </label>
                         <button
                             type="button"
-                            disabled={!part.onshapeURL}
-                            onClick={() => openExternal(part.onshapeURL)}
+                            disabled={!safeOnshapeUrl(part.onshapeURL)}
+                            onClick={() => openOnshape(part.onshapeURL)}
                             className="mx-auto px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                             Open Onshape
@@ -382,7 +385,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                     {/* The note is on the wrapper: a disabled button gets no hover in some browsers. */}
                     <div
                         className="flex items-center gap-3 w-full sm:w-auto"
-                        title={locked ? "Bought parts are edited in the BOM extension." : undefined}
+                        title={!session ? "Sign in with your team Google account to edit parts." : locked ? "Bought parts are edited in the BOM extension." : undefined}
                     >
                         <button
                             type="submit"

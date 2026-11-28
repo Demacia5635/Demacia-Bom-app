@@ -1,6 +1,7 @@
 import { SidebarIcon } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useThemeSync } from "../util/misc/useThemeSync"; // Adjust relative path if Appbar is in a different folder
+import { useThemeSync } from "../util/misc/useThemeSync";
+import AccountButton from "./AccountButton";
 
 // The running build's version (vite.config.js). Not defined in the extension's
 // build, which doesn't use this bar.
@@ -21,8 +22,8 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
     const versionColor = isLight ? "text-zinc-500" : "text-gray-400";
 
     return (
-        <header className={`print:hidden h-12 border-b px-4 flex items-center justify-between sticky top-0 z-35 transition-colors duration-200 ${headerBg}`}>
-            <div className="w-10 flex items-center">
+        <header className={`print:hidden h-12 border-b px-2 sm:px-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sticky top-0 z-35 transition-colors duration-200 ${headerBg}`}>
+            <div className="flex items-center">
                 {isSidebar && (
                     <button
                         onClick={onOpenDrawer}
@@ -41,7 +42,9 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
                 )}
             </h1>
 
-            <div className="w-10 flex items-center justify-end">
+            <div className="flex items-center justify-end gap-1 sm:gap-2 min-w-0">
+                {/* Sign in with Google / the signed-in person (util/auth.ts). */}
+                <AccountButton />
                 <button
                     type="button"
                     onClick={toggleTheme}

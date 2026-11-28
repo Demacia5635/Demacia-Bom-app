@@ -57,8 +57,9 @@ let updatedBy: string | null = null;
 
 /**
  * Names who fetchFromApi's writes come from (the server stores it as
- * `updatedBy`): the website calls setUpdatedBy("website") once. Unset, no
- * header is sent; a call's own X-Updated-By header wins.
+ * `updatedBy`): the extension sets the Onshape user's name. The website
+ * doesn't: its saves are signed in, and the server takes the name from the
+ * session. Unset, no header is sent; a call's own X-Updated-By header wins.
  */
 export function setUpdatedBy(name: string | null): void {
   updatedBy = name;
@@ -73,6 +74,22 @@ export function updatedByHeader(): Record<string, string> {
   return updatedBy ? { "X-Updated-By": encodeURIComponent(updatedBy) } : {};
 }
 
+/**
+ * The website's sign-in (util/auth.ts): its token goes with every request as
+ * `Authorization: Bearer`, and a "sign in required" answer (401
+ * SIGN_IN_REQUIRED: the token expired or the email left the team list) tells
+ * it so. Unset (the extension), nothing is sent.
+ */
+interface AuthHooks {
+  getToken: () => string | null;
+  onSignInRequired: () => void;
+}
+let authHooks: AuthHooks | null = null;
+
+export function setAuthHooks(hooks: AuthHooks | null): void {
+  authHooks = hooks;
+}
+
 export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const secret = import.meta.env.VITE_CLIENT_SECRET;
 
@@ -81,6 +98,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
   }
 
   const targetUrl = apiUrl(endpoint);
+  const authToken = authHooks?.getToken() ?? null;
 
   try {
     const response = await fetch(targetUrl, {
@@ -89,6 +107,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
         "Content-Type": "application/json",
         "Accept": "application/json",
         "x-client-secret": secret,
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         // Who saves, on writes (updatedByHeader).
         ...((options.method ?? "GET").toUpperCase() !== "GET" ? updatedByHeader() : {}),
         ...options.headers, // Merge custom headers
@@ -115,6 +134,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
     }
 
     if (!response.ok) {
+      if (response.status === 401 && parsedData?.code === "SIGN_IN_REQUIRED" && authToken) authHooks?.onSignInRequired();
       throw new ApiRequestError(
         parsedData?.message || `Failed request to ${endpoint}: ${response.statusText}`,
         response.status,

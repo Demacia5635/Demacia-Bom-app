@@ -35,6 +35,7 @@ import { isPurchasedPart } from "../../../util/Models";
 import RecordCardList, { CardViewToggle } from "../../../components/RecordCardList";
 import { usePhoneCards } from "../../../components/usePhoneCards";
 import { revisionLabel } from "../../../util/partRevision";
+import { readOnlyColumns, useSession } from "../../../util/auth";
 
 /** The table columns without Size, for when "Show size" is off. */
 const COLUMNS_WITHOUT_SIZE = BomColumns.filter((c) => c.key !== "size");
@@ -197,6 +198,8 @@ export default function BomDetailsPage() {
   const [view, setView] = useState<BomView>(savedView);
   // Phones: cards instead of the table (unless "Table view" was picked).
   const phone = usePhoneCards();
+  // Signed out: look only (no edits, no work orders).
+  const session = useSession();
   // The cards: the BOM's own rows, sorted like the table opens (catalog #);
   // flattened, every part instead (rows inside sub-assemblies are hidden otherwise).
   const cardRows = useMemo(() => {
@@ -274,6 +277,7 @@ export default function BomDetailsPage() {
   };
 
   const handleTableDataChange = (newData: BomTableRow[]) => {
+    if (!session) return; // signed out: nothing is saved (the cells are read-only too)
     // 1. Instantly update local table state so typing has 0 lag
     setRows(newData);
 
@@ -386,7 +390,7 @@ export default function BomDetailsPage() {
       {bomId && mainBomData && (
         <div className="mt-4">
           <BomUsedIn bomId={bomId} />
-          <BomWorkOrders bomId={bomId} />
+          {session && <BomWorkOrders bomId={bomId} />}
         </div>
       )}
       {Object.keys(saveErrors).length > 0 && (
@@ -476,7 +480,7 @@ export default function BomDetailsPage() {
         >
           <Table
             data={rows}
-            columnsData={showSize ? BomColumns : COLUMNS_WITHOUT_SIZE}
+            columnsData={session ? (showSize ? BomColumns : COLUMNS_WITHOUT_SIZE) : readOnlyColumns(showSize ? BomColumns : COLUMNS_WITHOUT_SIZE)}
             setData={handleTableDataChange}
             newRowFunction={undefined}
             storageKey="bom-page"

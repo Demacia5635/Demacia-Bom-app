@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiRequestError, fetchFromApi } from "./ApiService";
+import { getSession, isAdmin, useSession } from "./auth";
 
 /**
  * "Admin pages" in this browser: after the server accepts the admin secret
@@ -90,12 +91,33 @@ export async function enterTabSecret(secret: string): Promise<void> {
  * (wrong secret, e.g. it was changed) forgets it, so AdminGate asks again.
  */
 export async function adminFetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const secretHeader = adminSecretHeader(readTabSecret());
   try {
-    return await fetchFromApi<T>(endpoint, { ...options, headers: { ...options.headers, "x-admin-secret": readTabSecret() } });
+    return await fetchFromApi<T>(endpoint, { ...options, headers: { ...options.headers, ...secretHeader } });
   } catch (err) {
-    if (err instanceof ApiRequestError && err.statusCode === 404) writeTabSecret(null);
+    if (err instanceof ApiRequestError && err.statusCode === 404 && secretHeader["x-admin-secret"]) writeTabSecret(null);
     throw err;
   }
+}
+
+/**
+ * The x-admin-secret header for an admin request: none when signed in as the
+ * admin account (the session is enough), none without a secret (the server
+ * would answer a wrong or empty one with 404, even for the admin).
+ */
+export function adminSecretHeader(secret: string | null | undefined): Record<string, string> {
+  if (isAdmin(getSession()) || !secret) return {};
+  return { "x-admin-secret": secret };
+}
+
+/**
+ * Who may use the admin pages here: signed in as the admin account, or (the
+ * backup) a browser unlocked with the admin secret at #/admin.
+ */
+export function useAdminAccess(): { admin: boolean; unlocked: boolean; allowed: boolean } {
+  const admin = isAdmin(useSession());
+  const unlocked = useAdminUnlocked();
+  return { admin, unlocked, allowed: admin || unlocked };
 }
 
 /** The message for a refused admin secret: wrong (404), too many tries (429, the server's text), or another failure. */

@@ -5,7 +5,7 @@
  */
 import type { ColumnConfig, RowData } from "../../components/Table";
 import { downloadDriveFile } from "../../util/ApiService";
-import { openExternal } from "../../util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../util/openExternal";
 import { driveFileIdFromSrc } from "../../util/driveLinks";
 
 interface FileRow {
@@ -14,17 +14,17 @@ interface FileRow {
   exportParasolid?: string;
 }
 
-/** A button opening the row's Onshape page; disabled when `url` gives none. */
+/** A button opening the row's Onshape page (https on onshape.com only); disabled when `url` gives none or an unsafe one. */
 export function cadLinkColumn<Row extends RowData>(options: { label: string; buttonText: string; url: (row: Row) => string | undefined }): ColumnConfig<Row> {
   return {
     key: "onshapeURL",
     label: options.label,
     type: "button",
     buttonText: options.buttonText,
-    isDisabled: (row: Row) => !options.url(row),
+    isDisabled: (row: Row) => !safeOnshapeUrl(options.url(row)),
     onButtonClick: (row: Row) => {
       const url = options.url(row);
-      if (url) openExternal(url);
+      if (url) openOnshape(url);
     },
   };
 }
