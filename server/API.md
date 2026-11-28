@@ -25,6 +25,22 @@ The website signs in with Google (Google Identity Services) and sends the result
 - **Privacy:** emails are never logged, only how many are on the list.
 - **The session token:** signed by the server (HMAC-SHA256, `SESSION_SECRET`), valid for 30 days. It's stateless: changing `SESSION_SECRET` signs everyone out. Every request re-checks the email against the list, so removing someone takes effect within 5 minutes. Sign-out happens on the website, which just drops the token.
 
+### Who may call what
+
+Every `/api` route needs `x-client-secret` (and an allowed origin), as before. On top of that (`server/access.ts`):
+
+| Access | Routes | Without a session |
+|---|---|---|
+| **Open** | `GET /api`, `/api/auth/*`, every GET under `/db/bom` and `/db/part` (except `/db/part/orphans`), `POST /db/bom/ids` and `/db/part/ids`, `/enum/*`, `GET /drive/file/id/:id` (images) | allowed |
+| **Signed in** | everything else: every write, every `/db/workOrder` route including reads, `/db/health` | `401 { code: "SIGN_IN_REQUIRED" }` |
+| **Admin** | `/api/admin/*`, `/drive/organize*`, `/db/part/orphans` (list and delete), `/db/part/revisions/init`, GET `/telemetry/*` | an admin session or `x-admin-secret` (see Admin secret) |
+
+**The extension, until its own sign-in round:** a request without a session keeps today's rights on the routes the extension uses, but only when its `Origin` is the extension's: our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin (Firefox gives each install a random id). Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension.
+
+**Known limit:** this isn't protection against scripts. Outside a browser, a script can send any `Origin`, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. The user accepted this until the extension signs in too. Work orders and admin routes are closed to the client secret alone.
+
+**`updatedBy`:** with a session, it's the signed-in person's name from the team list, and `X-Updated-By` is ignored.
+
 ### Errors
 
 Every error reply has this shape:

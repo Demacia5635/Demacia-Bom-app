@@ -33,6 +33,9 @@ export function cleanUpdateBody(body: unknown): Record<string, unknown> {
  * against anything, so this is a convenience, not an audit trail.
  */
 export function updatedByOf(req: Request): { updatedBy?: string } {
+    // Signed in on the website: the name from the team list, whatever the header says.
+    const user = req.res?.locals.user;
+    if (user?.name) return { updatedBy: String(user.name).slice(0, 100) };
     const raw = req.get("X-Updated-By");
     if (!raw) return {};
     let decoded = raw;

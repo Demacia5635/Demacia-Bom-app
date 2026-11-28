@@ -71,7 +71,9 @@ export const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigi
 
 /** Whether a browser origin may call the API (used by both CORS and checkAuth). */
 export function isAllowedOrigin(origin: string): boolean {
-    return allowedOrigins.includes(withoutSlash(origin));
+    // Firefox gives the extension a random id per install, so any
+    // moz-extension:// origin is accepted (the user's decision).
+    return allowedOrigins.includes(withoutSlash(origin)) || /^moz-extension:\/\/[0-9a-z-]+\/?$/i.test(origin);
 }
 
 export const google = {

@@ -7,6 +7,7 @@ import morgan from "morgan";
 import { allowedOrigins, isAllowedOrigin } from "./config";
 import { recordRequestTimes } from "./services/requestStats";
 import { attachSession } from "./services/session";
+import { requireAccess } from "./access";
 
 const app: Express = express();
 
@@ -110,7 +111,7 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
         return next();
     }
     return checkAuth(req, res, next);
-}, apiRoutes);
+}, requireAccess, apiRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ message: `Route ${req.method} ${req.originalUrl} not found`});

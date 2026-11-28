@@ -11,7 +11,7 @@ router.get('/all', partController.getAllParts);
 // Read-only batch lookup: { ids: [...] } -> the parts that exist.
 router.post('/ids', partController.getPartsByIds);
 // Parts no assembly uses (the website's /orphans page). Read-only.
-router.get('/orphans', getOrphanParts);
+router.get('/orphans', checkAdmin, getOrphanParts);
 // Admin (x-admin-secret): deletes parts no BOM uses, re-checked one by one.
 router.post('/orphans/delete', checkAdmin, deleteOrphanParts);
 // Admin, one-time: revision 1 on every made part without one (dry run first).
