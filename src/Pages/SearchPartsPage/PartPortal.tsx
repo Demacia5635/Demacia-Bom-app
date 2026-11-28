@@ -35,6 +35,12 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
     // Signed out, nothing can be changed (only looked at).
     const session = useSession();
     const locked = isPurchasedPart(part) || !session;
+    /** Why the card can't be edited (shown at the top), or null. */
+    const lockNote = !session
+        ? "Sign in with your team Google account to edit parts."
+        : isPurchasedPart(part)
+            ? "Standard part: edit it in Onshape (bought parts can't be changed here)."
+            : null;
     const [formData, setFormData] = useState<PartModel>({ ...part });
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
@@ -131,6 +137,10 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
     const inputBg = isLight ? "bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-500 focus:ring-blue-600/50" : "bg-zinc-950 border-zinc-800 text-white placeholder-zinc-600 focus:ring-blue-500/50";
     const cardBg = isLight ? "bg-zinc-50 border-zinc-200" : "bg-zinc-950 border-zinc-800/80";
     const subInputBg = isLight ? "bg-white border-zinc-300 text-zinc-900 focus:ring-blue-600/50" : "bg-zinc-900 border-zinc-800 text-zinc-100 focus:ring-blue-500/50";
+    // Locked (a standard part, or signed out): the fields read as text, not inputs.
+    const readOnlyField = "bg-transparent border-transparent cursor-default focus:ring-0 px-0";
+    const fieldBg = locked ? readOnlyField : subInputBg;
+    const nameBg = locked ? `${readOnlyField} ${isLight ? "text-zinc-900" : "text-white"}` : inputBg;
     const commentsColor = isLight ? "text-zinc-700 italic" : "text-zinc-300 italic";
 
     return (
@@ -166,7 +176,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                                 onChange={handleChange}
                                 disabled={locked}
                                 placeholder="Enter Part Name"
-                                className={`w-full border rounded-lg px-3.5 py-2 text-lg font-bold focus:outline-none focus:ring-2 ${inputBg}`}
+                                className={`w-full border rounded-lg px-3.5 py-2 text-lg font-bold focus:outline-none focus:ring-2 ${nameBg}`}
                             />
                         </div>
                     </div>
@@ -177,6 +187,12 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                 <div className="p-3.5 bg-red-900/40 border border-red-500/50 rounded-xl text-xs text-red-200">
                     {saveError}
                 </div>
+            )}
+
+            {lockNote && (
+                <p role="note" className={`-mt-2 rounded-lg border px-3 py-2 text-xs font-medium ${isLight ? "border-amber-300 bg-amber-50 text-amber-800" : "border-amber-500/40 bg-amber-500/10 text-amber-300"}`}>
+                    {lockNote}
+                </p>
             )}
 
             <form onSubmit={handleUpsert} className="space-y-6">
@@ -194,7 +210,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             disabled={locked}
                             onChange={handleChange}
                             placeholder="e.g. PN-1002"
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 ${subInputBg}`}
+                            className={`w-full border rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
 
@@ -222,7 +238,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             disabled={locked}
                             onChange={handleChange}
                             placeholder="Engineer name"
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${subInputBg}`}
+                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
                 </div>
@@ -240,7 +256,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             disabled={locked}
                             onChange={handleChange}
                             placeholder="e.g. Aluminum 6061"
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${subInputBg}`}
+                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
 
@@ -256,7 +272,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             disabled={locked}
                             onChange={handleChange}
                             placeholder="0.00"
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${subInputBg}`}
+                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
 
@@ -272,7 +288,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             disabled={locked}
                             onChange={handleChange}
                             placeholder="0.00"
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${subInputBg}`}
+                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
                 </div>
@@ -350,7 +366,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         onChange={handleChange}
                         disabled={locked}
                         placeholder="Detailed description of the part..."
-                        className={`w-full border rounded-lg p-3 text-xs ${isLight ? "placeholder-zinc-500" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-y ${subInputBg} ${theme.textValue}`}
+                        className={`w-full border rounded-lg p-3 text-xs ${isLight ? "placeholder-zinc-500" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-y ${fieldBg} ${theme.textValue}`}
                     />
                 </div>
 
@@ -366,7 +382,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         onChange={handleChange}
                         disabled={locked}
                         placeholder="Additional manufacturing notes, comments, or issues..."
-                        className={`w-full border rounded-lg p-3 text-xs ${isLight ? "placeholder-zinc-500" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-y ${subInputBg} ${commentsColor}`}
+                        className={`w-full border rounded-lg p-3 text-xs ${isLight ? "placeholder-zinc-500" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-y ${fieldBg} ${commentsColor}`}
                     />
                 </div>
 
@@ -382,11 +398,9 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
                         Copy link
                     </button>
-                    {/* The note is on the wrapper: a disabled button gets no hover in some browsers. */}
-                    <div
-                        className="flex items-center gap-3 w-full sm:w-auto"
-                        title={!session ? "Sign in with your team Google account to edit parts." : locked ? "Bought parts are edited in the BOM extension." : undefined}
-                    >
+                    {/* Nothing to save on a locked card (the note above says why). */}
+                    {!locked && (
+                    <div className="flex items-center gap-3 w-full sm:w-auto">
                         <button
                             type="submit"
                             disabled={isSaving || locked}
@@ -395,6 +409,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             {isSaving ? "Saving..." : saved ? "Saved ✓" : "Save / Upsert Part"}
                         </button>
                     </div>
+                    )}
                 </div>
             </form>
 
