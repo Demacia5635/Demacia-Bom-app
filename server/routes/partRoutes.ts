@@ -1,5 +1,6 @@
 import express from 'express';
 import * as partController from '../controllers/partController';
+import { checkOnshapeParams } from '../onshapeIds';
 import { deleteOrphanParts, getOrphanParts } from '../controllers/orphanParts';
 import { checkAdmin } from '../auth';
 import { initRevisions } from '../controllers/partRevision';
@@ -23,7 +24,8 @@ router.delete('/id/:id', partController.deletePartByID);
 // Parts by Onshape identity (database only; the server never calls Onshape)
 const onshapeKeyPath = '/d/:documentID/wvmT/:wvmType/wvmI/:wvmID/e/:elementID/p/:partID';
 
-router.get(onshapeKeyPath, partController.findPartByOnshapeKey);
+// Only well-formed Onshape IDs reach the handler (400 otherwise).
+router.get(onshapeKeyPath, checkOnshapeParams('partID'), partController.findPartByOnshapeKey);
 router.delete(onshapeKeyPath, partController.deletePartByOnshapeKey);
 
 export default router;

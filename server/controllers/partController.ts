@@ -5,6 +5,7 @@ import { partInUse } from "./orphanParts";
 import { changedFields, isStandardPart, revisionUpdate } from "./partRevision";
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, recordAudit } from "../services/audit";
+import { validBodyOnshapeID } from "../onshapeIds";
 import { makeGetByIds } from "./getByIds";
 import { makeListAll } from "./listAll";
 
@@ -69,6 +70,10 @@ export async function upsertPartByID(
 ) {
   try {
     const id = req.params.id;
+    // Well-formed Onshape IDs only, checked before any query (security review H1).
+    if (!validBodyOnshapeID(req.body?.onshapeID, "partID")) {
+      return res.status(400).json({ message: "onshapeID must hold Onshape IDs (24-character hex, wvmType w, v or m)", fields: ["onshapeID"] });
+    }
     // The stored part: for the name below and the revision (200 vs 201 comes
     // from the write itself).
     const existing = await Part.findOne({ id: id }).lean<Record<string, any>>();

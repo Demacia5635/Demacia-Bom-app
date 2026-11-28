@@ -4,6 +4,7 @@ import Part from '../models/Part';
 import { loadBoms, partIDsOf } from './bomTree';
 import { bomSaveClash, publishedElsewhere } from './bomNameClash';
 import { plainRecord, recordAudit } from '../services/audit';
+import { validBodyOnshapeID } from '../onshapeIds';
 import { scheduleOrganizeAfterSave } from '../services/driveOrganizer';
 import { cleanUpdateBody, updatedByOf, upsertByID } from './upsert';
 import { makeGetByIds } from './getByIds';
@@ -176,6 +177,9 @@ export async function upsertBomByID(
         // Plain fields only, under $set: the body used to be passed as the
         // update itself, so {"$unset": ...} or {"$rename": ...} ran as operators.
         const fields = cleanUpdateBody(req.body);
+        if (!validBodyOnshapeID(fields.onshapeID, "bomID")) {
+            return res.status(400).json({ message: "onshapeID must hold Onshape IDs (24-character hex, wvmType w, v or m)", fields: ["onshapeID"] });
+        }
         // Each assembly needs its own folder name in the sorted Drive folders.
         const clash = await bomSaveClash(id, fields);
         if (clash) return res.status(409).json(clash);
