@@ -21,6 +21,7 @@ import { BulkDeleteBar, BulkDeleteButton } from "../../components/bulkDelete/Bul
 import { useBulkSelection } from "../../components/bulkDelete/useBulkSelection";
 import { revisionLabel } from "../../util/partRevision";
 import { adminFetch } from "../../util/adminUnlock";
+import { formatGrams } from "../../util/mass";
 
 export interface OrphanPart extends PartModel {
   /** How many of its Drive files no other record points at (they go to the Drive trash on delete). */
@@ -201,9 +202,9 @@ function OrphanCard({ part, onOpen, onDelete, selection }: {
     ["Revision", revisionLabel(part)],
     ["Engineer", part.engineer],
     ["Material", part.material],
-    ["Mass", part.mass != null && part.mass !== 0 ? `${part.mass} kg` : ""],
+    ["Mass", formatGrams(part.mass)],
     ["Size", part.size],
-    ["Price", part.price ? `${part.price} ₪` : ""],
+    ["Price", part.price ? `${part.price}` : ""],
     ["Bought", boughtLabel(part)],
     ["Keeps STL / Parasolid", [part.wantStl ? "STL" : "", part.wantParasolid ? "Parasolid" : ""].filter(Boolean).join(", ") || (part.wantStl === false && part.wantParasolid === false ? "Neither" : "")],
     ["Description", part.description],

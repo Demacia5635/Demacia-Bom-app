@@ -17,6 +17,7 @@ import { Link2 } from "lucide-react";
 import { driveFileAttrs } from "../../util/driveLinks";
 import { revisionLabel } from "../../util/partRevision";
 import { useSession } from "../../util/auth";
+import { gramsToKg, kgToGrams } from "../../util/mass";
 
 /**
  * The fields this form edits. Everything else (files, Onshape IDs, …) belongs to
@@ -43,6 +44,11 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
             ? "Standard part: edit it in Onshape (bought parts can't be changed here)."
             : null;
     const [formData, setFormData] = useState<PartModel>({ ...part });
+    /** The mass as typed, in grams (formData.mass stays in kg). */
+    const [massText, setMassText] = useState(() => {
+        const g = kgToGrams(part.mass);
+        return g ? String(g) : "";
+    });
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
@@ -263,16 +269,21 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Mass (kg)
+                            Mass (g)
                         </label>
                         <input
                             type="number"
                             step="any"
                             name="mass"
-                            // 0 means not set: shown empty, as "—".
-                            value={formData.mass ? formData.mass : ""}
+                            // In grams (the part stores kg); 0 means not set: shown empty, as "—".
+                            value={massText}
                             disabled={locked}
-                            onChange={handleChange}
+                            onChange={(e) => {
+                                const text = e.target.value;
+                                setMassText(text);
+                                setFormData((prev) => ({ ...prev, mass: text === "" ? undefined : gramsToKg(Number(text)) }));
+                                setSaved(false);
+                            }}
                             placeholder="—"
                             className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
@@ -280,7 +291,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Price (₪)
+                            Price ($)
                         </label>
                         <input
                             type="number"
