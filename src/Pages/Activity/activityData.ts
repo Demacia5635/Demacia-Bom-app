@@ -71,3 +71,42 @@ export function recordLink(record: ActivityEvent["record"]): string | null {
   if (record.kind === "part") return `/partSearch?part=${id}`;
   return null;
 }
+
+/** A part as an activity line names it. */
+export interface PartLabel {
+  name?: string;
+  catalogNumber?: string;
+}
+
+/** "2714-1111 (Bracket)", or whichever of the two is known, else the id. */
+export function partLabel(id: string, part: PartLabel | undefined): string {
+  const name = part?.name?.trim();
+  const catalog = part?.catalogNumber?.trim();
+  if (catalog && name && name !== catalog) return `${catalog} (${name})`;
+  return catalog || name || id;
+}
+
+/** The part ids an event names in its details (work-order line edits), to look up. */
+export function partIdsOf(e: ActivityEvent): string[] {
+  const id = e.details?.partID;
+  // Newer events (details.changes) name the part themselves.
+  return e.kind === "workOrder.part" && typeof id === "string" && !Array.isArray(e.details?.changes) ? [id] : [];
+}
+
+/**
+ * The line to show for an event. The server's message is used as it is,
+ * except an OLDER work-order line edit (before the server wrote it readably,
+ * with details.changes), written from its details in words: "Noa
+ * changed status, priority of 2714-1111 (Bracket) in work order 2714-0000"
+ * (`fieldLabel`: the Change Log's field names; `parts`: the parts looked up).
+ */
+export function readableMessage(e: ActivityEvent, parts: Map<string, PartLabel>, fieldLabel: (f: string) => string): string {
+  const partID = e.details?.partID;
+  const fields = e.details?.fields;
+  if (e.kind !== "workOrder.part" || typeof partID !== "string" || !Array.isArray(fields)) return e.message;
+  // Newer events (details.changes) already carry a readable line, with the values from → to: keep it.
+  if (Array.isArray(e.details?.changes)) return e.message;
+  const what = fields.map((f) => fieldLabel(String(f))).join(", ") || "something";
+  const order = e.record?.name || e.record?.id || "a work order";
+  return `${e.who || "Someone"} changed ${what} of ${partLabel(partID, parts.get(partID))} in work order ${order}`;
+}

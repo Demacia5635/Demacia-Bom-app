@@ -68,7 +68,8 @@ const FIELD_LABELS: Record<string, string> = {
   subAssemblies: "sub-assemblies",
 };
 
-const fieldLabel = (f: string) => FIELD_LABELS[f] ?? f;
+/** A stored field name in words ("statusCode" → "status"). */
+export const fieldLabel = (f: string) => FIELD_LABELS[f] ?? f;
 
 /** A value as one short line ("—" for none). */
 export function formatValue(v: unknown): string {
