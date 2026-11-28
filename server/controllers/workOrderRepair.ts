@@ -11,6 +11,7 @@ import Part from "../models/Part";
 import WorkOrder from "../models/WorkOrder";
 import { recordEvent, whoOf } from "../services/events";
 import { updatedByOf } from "./upsert";
+import { recordAudit } from "../services/audit";
 
 type Rec = Record<string, any>;
 
@@ -56,6 +57,10 @@ export async function repairFinished(req: Request, res: Response, next: NextFunc
         const updated = { workOrders: result.modifiedCount ?? 0, lines: stuck.length };
         const who = updatedByOf(req).updatedBy;
         console.log(`[repair finished ${res.locals.requestId}] by ${who || "unknown"}: Priority "Finished" -> "Medium" on ${stuck.length} line(s) in ${updated.workOrders} work order(s)`);
+        if (stuck.length) recordAudit(req, res, {
+            action: "repair", collection: "system", recordName: "Work-order lines stuck as finished",
+            changes: stuck.slice(0, 200).map(({ wo, line }) => ({ field: `${wo.id}.parts[${line.partID}].Priority`, before: "Finished", after: "Medium" })),
+        });
         if (stuck.length) recordEvent({
             kind: "workOrders.repairFinished", who,
             message: `${whoOf(who)} repaired ${stuck.length} work-order line(s) stuck as finished (Priority back to Medium)`,

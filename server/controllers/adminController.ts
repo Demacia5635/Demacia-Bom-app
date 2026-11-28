@@ -2,6 +2,7 @@
 import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import Event from "../models/Event";
+import AuditEntry from "../models/AuditEntry";
 import Part from "../models/Part";
 import { isOpenOrder, loadOrderLines } from "./workOrderSummary";
 import { SERVER_VERSION, STARTED_AT } from "../config";
@@ -10,6 +11,7 @@ import { adminLockouts } from "../auth";
 import { drive } from "../services/driveClient";
 import { listJobs } from "../services/driveOrganizer";
 import { requestTimes } from "../services/requestStats";
+import { imageCacheStats } from "../services/imageCache";
 
 /** Drive's answer, kept for a minute (each check is a Drive request). */
 const DRIVE_CHECK_MS = 60_000;
@@ -34,6 +36,7 @@ export async function getServerStatus(req: Request, res: Response, next: NextFun
             organizeJobs: listJobs(),
             lockouts: adminLockouts(),
             requests: requestTimes(),
+            imageCache: imageCacheStats(),
         });
     } catch (err) {
         return next(err);
@@ -109,6 +112,57 @@ export async function getRevisions(req: Request, res: Response, next: NextFuncti
             };
         });
         return res.status(200).json({ items, next: page.next });
+    } catch (err) {
+        return next(err);
+    }
+}
+
+/** Extension saves by one person less than this far apart are one publish. */
+const PUBLISH_GAP_MS = 2 * 60 * 1000;
+const MAX_AUDIT = 500;
+
+/**
+ * GET /api/admin/audit?limit=&before=&who=&recordId=&collection=&grouped=1:
+ * the audit log, newest first (every write: who, how, what, before -> after).
+ * grouped=1 folds a publish (consecutive extension entries by the same person,
+ * less than 2 minutes apart) into one group.
+ */
+export async function getAudit(req: Request, res: Response, next: NextFunction) {
+    try {
+        const limit = Math.min(MAX_AUDIT, Math.max(1, Number(req.query.limit) || 100));
+        const filter: Record<string, unknown> = {};
+        for (const key of ["who", "recordId", "collection"] as const) {
+            const value = req.query[key];
+            if (typeof value === "string" && value) filter[key] = value;
+        }
+        const before = typeof req.query.before === "string" ? req.query.before : "";
+        if (before) {
+            if (!mongoose.isValidObjectId(before)) return res.status(400).json({ message: "before must be an audit entry id", fields: ["before"] });
+            filter._id = { $lt: new mongoose.Types.ObjectId(before) };
+        }
+        const found = await AuditEntry.find(filter).sort({ _id: -1 }).limit(limit + 1).lean<Record<string, any>[]>();
+        const entries = found.slice(0, limit).map(({ _id, ...entry }): Record<string, any> & { id: string } => ({ id: String(_id), ...entry }));
+        const nextCursor = found.length > limit ? entries[entries.length - 1].id : null;
+        if (req.query.grouped !== "1" && req.query.grouped !== "true") return res.status(200).json({ entries, next: nextCursor });
+
+        // Newest first: a publish's entries are next to each other.
+        const groups: Record<string, any>[] = [];
+        for (const entry of entries) {
+            const last = groups[groups.length - 1];
+            const at = new Date(entry.at).getTime();
+            if (entry.via === "extension" && last?.kind === "publish" && last.who === entry.who && last.lastAt - at < PUBLISH_GAP_MS) {
+                last.entries.push(entry);
+                last.from = entry.at;
+                last.lastAt = at;
+                continue;
+            }
+            if (entry.via === "extension") groups.push({ kind: "publish", who: entry.who, from: entry.at, to: entry.at, lastAt: at, entries: [entry] });
+            else groups.push({ kind: "entry", entry });
+        }
+        return res.status(200).json({
+            groups: groups.map(({ lastAt: _lastAt, ...g }) => (g.kind === "publish" ? { ...g, count: g.entries.length } : g)),
+            next: nextCursor,
+        });
     } catch (err) {
         return next(err);
     }

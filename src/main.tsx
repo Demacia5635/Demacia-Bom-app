@@ -2,12 +2,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './css/index.css';
 import App from './App';
-import { setUpdatedBy } from './util/ApiService';
 import { installRequestTracking } from './util/slowRequests';
 import SlowRequestNotice from './util/SlowRequestNotice';
+import { confirmSession } from './util/auth';
 
-// The website's saves are marked as such on the records (updatedBy, QW22).
-setUpdatedBy('website');
+// Signed in with a team Google account (util/auth.ts): the token goes with every
+// request, and the server records who saved from it. Check a stored one on load.
+void confirmSession();
 
 // Pages load on first visit (App.tsx). After a new deploy, a tab opened before it
 // asks for page files that no longer exist: reload to get the new version.

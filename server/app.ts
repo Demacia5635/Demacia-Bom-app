@@ -6,8 +6,15 @@ import { checkAuth } from "./auth";
 import morgan from "morgan";
 import { allowedOrigins, isAllowedOrigin } from "./config";
 import { recordRequestTimes } from "./services/requestStats";
+import { attachSession } from "./services/session";
+import { requireAccess } from "./access";
+import { limitWrites } from "./services/writeLimiter";
 
 const app: Express = express();
+// Render puts one proxy in front of the server: trust exactly that hop, so
+// req.ip is the address the proxy saw, not whatever X-Forwarded-For a client
+// sends (security review L1).
+app.set("trust proxy", 1);
 
 // A request ID on every request (X-Request-Id, also in the log line and in
 // error replies), so a user's error can be found in Render's logs. A caller's
@@ -79,9 +86,16 @@ app.use(cors({
     maxAge: 7200,
 }));
 
-// Big enough for a whole BOM or a new work order with all its parts
-// (the default 100 KB is about 400 work-order parts).
-app.use(express.json({ limit: "2mb" }));
+// Writes per IP, counted before the body is read (security review H2).
+app.use('/api', limitWrites);
+// JSON bodies: 2 MB only where a whole BOM or a new work order with all its
+// parts comes in (the default 100 KB is about 400 work-order parts); 256 KB
+// everywhere else (security review H2).
+const bigJson = express.json({ limit: "2mb" });
+const smallJson = express.json({ limit: "256kb" });
+const BIG_BODY = /^\/api\/db\/(bom\/(id|d)\/|workOrder\/id\/[^/]+\/?$)/;
+app.use((req: Request, res: Response, next: NextFunction) =>
+    (req.method === "POST" && BIG_BODY.test(req.path) ? bigJson : smallJson)(req, res, next));
 // morgan's "dev" format plus the request ID.
 app.use(morgan(":method :url :status :response-time ms - :res[content-length] [:id]"));
 // Response times for the #/server admin page.
@@ -101,12 +115,15 @@ app.use('/api/db', (req: Request, res: Response, next: NextFunction) => {
 
 // Selective Auth Middleware: only *reading* a Drive file is public (images in
 // <img> tags can't send the client secret). Deleting one still needs the secret.
+// The website's Google sign-in: who is signed in (res.locals.user), if anyone.
+app.use('/api', attachSession);
+
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     if (req.method === "GET" && req.path.startsWith('/drive/file/id/')) {
         return next();
     }
     return checkAuth(req, res, next);
-}, apiRoutes);
+}, requireAccess, apiRoutes);
 
 app.use((req, res) => {
     res.status(404).json({ message: `Route ${req.method} ${req.originalUrl} not found`});

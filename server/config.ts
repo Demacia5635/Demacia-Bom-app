@@ -3,6 +3,7 @@
 // is imported first.
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 export const PORT = process.env.PORT || 5050;
 
@@ -38,6 +39,24 @@ if (!CLIENT_SECRET) {
  */
 export const ADMIN_SECRET: string = process.env.ADMIN_SECRET ?? "";
 
+/** Google sign-in (website): the Web OAuth client ID its ID tokens must be issued for. */
+export const GOOGLE_SIGNIN_CLIENT_ID: string = (process.env.GOOGLE_SIGNIN_CLIENT_ID ?? "").trim();
+/** Signs the website's session tokens (HMAC). Not set: sign-in is off. */
+export const SESSION_SECRET: string = process.env.SESSION_SECRET ?? "";
+// A short secret could be guessed and sessions forged (security review L5).
+if (SESSION_SECRET && SESSION_SECRET.length < 32) {
+    throw new Error("SESSION_SECRET is too short: use at least 32 characters (a long random string). Leave it empty to turn sign-in off.");
+}
+/** The one admin account (lower case); not in the CSV, so editing the CSV can't make anyone admin. */
+export const ADMIN_EMAIL: string = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+/**
+ * The CSV (email,name) of who may sign in: ALLOWED_EMAILS_FILE, else Render's
+ * Secret File, else teamemails.csv at the repo root (git-ignored).
+ */
+export const ALLOWED_EMAILS_FILES: string[] = (process.env.ALLOWED_EMAILS_FILE ?? "").trim()
+    ? [(process.env.ALLOWED_EMAILS_FILE ?? "").trim()]
+    : ["/etc/secrets/teamemails.csv", fileURLToPath(new URL("../teamemails.csv", import.meta.url))];
+
 const defaultOrigins = process.env.NODE_ENV === "production" ? [] : [
     "http://localhost:5173",
     "http://localhost:5050",
@@ -56,7 +75,9 @@ export const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigi
 
 /** Whether a browser origin may call the API (used by both CORS and checkAuth). */
 export function isAllowedOrigin(origin: string): boolean {
-    return allowedOrigins.includes(withoutSlash(origin));
+    // Firefox gives the extension a random id per install, so any
+    // moz-extension:// origin is accepted (the user's decision).
+    return allowedOrigins.includes(withoutSlash(origin)) || /^moz-extension:\/\/[0-9a-z-]+\/?$/i.test(origin);
 }
 
 export const google = {

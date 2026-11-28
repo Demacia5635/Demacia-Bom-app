@@ -2,6 +2,7 @@ import type { ColumnConfig } from "../../../components/Table";
 import { cadLinkColumn, fileDownloadColumns } from "../partColumns";
 import type BomTableRow from "./BomTableRow";
 import { isReadOnlyBomRow } from "./BomTableRow";
+import { onshapeLinkFor } from "../../../util/onshapeLink";
 
 const BomColumns: ColumnConfig<BomTableRow>[] = [
   { key: "avatar", label: "Avatar", type: "image", isDisabled: isReadOnlyBomRow },
@@ -15,25 +16,14 @@ const BomColumns: ColumnConfig<BomTableRow>[] = [
   { key: "engineer", label: "Engineer", type: "string", isDisabled: isReadOnlyBomRow },
   { key: "quantity", label: "Quantity", type: "number", isDisabled: () => true },
   { key: "material", label: "Material", type: "string", isDisabled: isReadOnlyBomRow },
-  { key: "mass", label: "Mass", type: "number", isDisabled: isReadOnlyBomRow },
-  { key: "price", label: "Price", type: "number", isDisabled: isReadOnlyBomRow },
+  // 0 means not set: shown as "—".
+  { key: "mass", label: "Mass (g)", type: "number", isDisabled: isReadOnlyBomRow, blankZero: true, placeholder: () => "—" },
+  { key: "price", label: "Price ($)", type: "number", isDisabled: isReadOnlyBomRow, blankZero: true, placeholder: () => "—" },
   { key: "comments", label: "Comments", type: "string", isDisabled: isReadOnlyBomRow },
   
-  // Standard Content lives in Onshape's library, not in your documents, and items
-  // marked standard are bought: no link (as in the extension). Without a saved
-  // URL, the link needs the document, workspace/version and element IDs.
-  cadLinkColumn<BomTableRow>({
-    label: "Links",
-    buttonText: "Open Onshape",
-    url: (row) => {
-      if (row.isStandardContent || row.markedStandard) return undefined;
-      if (row.onshapeURL) return row.onshapeURL;
-      if (row.documentID && row.wvmID && row.elementID) {
-        return `https://cad.onshape.com/documents/${row.documentID}/${row.wvmType || "w"}/${row.wvmID}/e/${row.elementID}`;
-      }
-      return undefined;
-    },
-  }),
+  // No link for Standard Content or items marked standard; the same rule as the
+  // work order and Part Portal (onshapeLinkFor).
+  cadLinkColumn<BomTableRow>({ label: "Links", buttonText: "Open Onshape", url: (row) => onshapeLinkFor(row) ?? undefined }),
   // Sub-assemblies have no files of their own.
   ...fileDownloadColumns<BomTableRow>((row) => !!row.isSubAssembly),
 ];

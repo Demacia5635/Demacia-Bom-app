@@ -10,6 +10,8 @@ import { FILE_FIELDS } from "../services/driveFolderPlan";
 import { drive } from "../services/driveClient";
 import { updatedByOf } from "./upsert";
 import { recordEvent, whoOf } from "../services/events";
+import { plainRecord, writeAudit } from "../services/audit";
+import { forgetFile } from "../services/imageCache";
 
 type Rec = Record<string, any>;
 
@@ -130,6 +132,10 @@ export async function deleteUnusedParts(ids: string[], who: string, logTag: stri
             result.refused.push({ id, reason: "not found" });
             continue;
         }
+        writeAudit(
+            { who, via: logTag.includes("cleanup") ? "server (cleanup after a publish)" : "website", requestId: logTag },
+            { action: "delete", collection: "part", recordId: id, recordName: part.name, before: plainRecord(part), after: null },
+        );
         const filesTrashed: string[] = [];
         for (const fileId of driveFilesOf(part)) {
             const left = (counts.get(fileId) ?? 1) - 1;
@@ -138,6 +144,7 @@ export async function deleteUnusedParts(ids: string[], who: string, logTag: stri
             try {
                 if (await drive.isInTeamFolders(fileId)) {
                     await drive.deleteFile(fileId); // to Drive's trash
+                    forgetFile(fileId);
                     filesTrashed.push(fileId);
                 }
             } catch (err: any) {

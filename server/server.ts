@@ -1,7 +1,8 @@
 import dns from 'node:dns';
 import type { Server } from 'node:http';
 import mongoose from 'mongoose';
-import { ADMIN_SECRET, PORT, SERVER_VERSION, allowedOrigins, google } from './config';
+import { ADMIN_EMAIL, ADMIN_SECRET, GOOGLE_SIGNIN_CLIENT_ID, PORT, SERVER_VERSION, SESSION_SECRET, allowedOrigins, google } from './config';
+import { allowedCount } from './services/allowedEmails';
 import app from './app';
 import { connect } from './db/connection';
 import { TELEMETRY_TTL_SECONDS } from './models/TelemetryEvent';
@@ -17,6 +18,7 @@ function settingsSummary(): string {
     `Drive folders: image ${set(google.imageFolderId)}, STL ${set(google.stlFolderId)}, Parasolid ${set(google.parasolidFolderId)}`,
     `telemetry kept ${Math.round(TELEMETRY_TTL_SECONDS / 86_400)} days`,
     `admin routes ${ADMIN_SECRET ? "on" : "off (ADMIN_SECRET not set)"}`,
+    `sign-in ${GOOGLE_SIGNIN_CLIENT_ID && SESSION_SECRET ? `on (${allowedCount()} allowed emails, admin email ${ADMIN_EMAIL ? "set" : "MISSING"})` : "off (GOOGLE_SIGNIN_CLIENT_ID or SESSION_SECRET not set)"}`,
   ].join(" | ");
 }
 

@@ -11,7 +11,7 @@ import { fetchFromApi, type ApiError } from "../../util/ApiService";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
 import { useDocumentTitle } from "../../components/useDocumentTitle";
-import { openExternal } from "../../util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../util/openExternal";
 import { healthSections, type HealthProblem, type HealthRecord, type HealthRecordRef, type HealthReply, type HealthSection } from "./healthGroups";
 
 /** Extra text under a section's title, by code. */
@@ -218,8 +218,8 @@ function RecordLink({ record }: { record: HealthRecord }) {
         {record.name || record.catalogNumber}
       </Link>
       {record.name && record.catalogNumber && <span className={`font-mono text-xs ${theme.textMuted}`}>{record.catalogNumber}</span>}
-      {record.onshapeURL && (
-        <button type="button" onClick={() => openExternal(record.onshapeURL)} className={`text-xs hover:underline ${theme.textMuted}`}>
+      {safeOnshapeUrl(record.onshapeURL) && (
+        <button type="button" onClick={() => openOnshape(record.onshapeURL)} className={`text-xs hover:underline ${theme.textMuted}`}>
           Onshape ↗
         </button>
       )}

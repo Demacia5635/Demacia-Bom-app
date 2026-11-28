@@ -1,5 +1,6 @@
 import { fetchFromApi } from "../../util/ApiService";
 import { runDeleteBatches, type DeleteOutcome } from "../../components/bulkDelete/bulkDelete";
+import { adminSecretHeader } from "../../util/adminUnlock";
 
 export { adminErrorMessage, chunks, DELETE_BATCH, isSecretRejected, type DeleteOutcome } from "../../components/bulkDelete/bulkDelete";
 
@@ -19,7 +20,7 @@ export function deleteOrphans(ids: string[], secret: string, onProgress?: (done:
     async (batch) => {
       const reply = await fetchFromApi<DeleteReply>("/db/part/orphans/delete", {
         method: "POST",
-        headers: { "x-admin-secret": secret },
+        headers: adminSecretHeader(secret),
         body: JSON.stringify({ ids: batch }),
       });
       return {

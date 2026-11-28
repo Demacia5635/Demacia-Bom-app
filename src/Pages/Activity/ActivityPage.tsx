@@ -15,7 +15,9 @@ import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { useDocumentTitle } from "../../components/useDocumentTitle";
 import ErrorBanner from "../../components/ErrorBanner";
 import { adminFetch } from "../../util/adminUnlock";
-import { KIND_LABELS, matchesEvent, mergeNewest, recordLink, timeAgo, type ActivityEvent, type EventsReply } from "./activityData";
+import { KIND_LABELS, matchesEvent, mergeNewest, partIdsOf, readableMessage, recordLink, timeAgo, type ActivityEvent, type EventsReply, type PartLabel } from "./activityData";
+import { fieldLabel } from "../ChangeLog/changeLogData";
+import { fetchPartsByIds } from "../../util/records";
 
 const PAGE = 100;
 const REFRESH_MS = 30_000;
@@ -99,8 +101,32 @@ export default function ActivityPage() {
     }
   };
 
+  // The parts named by work-order line edits, for "2714-1111 (Bracket)" instead of an id.
+  const [parts, setParts] = useState<Map<string, PartLabel>>(new Map());
+  useEffect(() => {
+    const wanted = [...new Set(events.flatMap(partIdsOf))].filter((id) => !parts.has(id));
+    if (wanted.length === 0) return;
+    let cancelled = false;
+    fetchPartsByIds(wanted)
+      .then((found) => {
+        if (cancelled) return;
+        setParts((known) => {
+          const merged = new Map(known);
+          // Unknown ones too, so they aren't asked for again.
+          for (const id of wanted) merged.set(id, found.get(id) ?? {});
+          return merged;
+        });
+      })
+      .catch(() => undefined); // the id is shown instead
+    return () => {
+      cancelled = true;
+    };
+  }, [events, parts]);
+  const message = (e: ActivityEvent) => readableMessage(e, parts, fieldLabel);
+
   const people = useMemo(() => [...new Set(events.map((e) => e.who).filter((w): w is string => !!w))].sort(), [events]);
-  const shown = useMemo(() => events.filter((e) => matchesEvent(e, who, text)), [events, who, text]);
+  // The text filter looks at the line as shown ("2714-1111 (Bracket)", not an id).
+  const shown = useMemo(() => events.filter((e) => matchesEvent({ ...e, message: readableMessage(e, parts, fieldLabel) }, who, text)), [events, who, text, parts]);
   const select = `border rounded-lg px-3 py-2 text-sm ${theme.input}`;
 
   return (
@@ -160,9 +186,9 @@ export default function ActivityPage() {
                 <div className="min-w-0 flex-1">
                   <div className="text-sm break-words">
                     {link ? (
-                      <Link to={link} className="hover:text-blue-500">{e.message}</Link>
+                      <Link to={link} className="hover:text-blue-500">{message(e)}</Link>
                     ) : (
-                      e.message
+                      message(e)
                     )}
                   </div>
                   <div className={`text-xs ${theme.textMuted}`}>

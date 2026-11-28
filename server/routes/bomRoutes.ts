@@ -1,5 +1,6 @@
 import express, { Request, Response } from 'express';
 import * as bomController from '../controllers/bomController';
+import { checkOnshapeParams } from '../onshapeIds';
 
 const router = express.Router();
 
@@ -29,8 +30,9 @@ router.post('/id/:id', bomController.upsertBomByID);
 router.delete('/id/:id', bomDeleteTurnedOff);
 
 const onshapeKeyPath = '/d/:documentID/wvmT/:wvmType/wvmI/:wvmID/e/:elementID/b/:bomID';
-router.get(onshapeKeyPath, bomController.getBomByOnshapeKey);
-router.post(onshapeKeyPath, bomController.upsertBomByOnshapeKey);
+// Only well-formed Onshape IDs reach the handlers (400 otherwise).
+router.get(onshapeKeyPath, checkOnshapeParams('bomID'), bomController.getBomByOnshapeKey);
+router.post(onshapeKeyPath, checkOnshapeParams('bomID'), bomController.upsertBomByOnshapeKey);
 router.delete(onshapeKeyPath, bomDeleteTurnedOff);
 
 export default router;

@@ -10,6 +10,7 @@
  * run of the Drive sort lists the existing clashes so they can be fixed first.
  */
 import Bom from "../models/Bom";
+import { escapeRegex, isOnshapeKey } from "../onshapeIds";
 
 type BomRecord = Record<string, any>;
 
@@ -40,8 +41,9 @@ const COMPOUND_ID = /^([0-9a-f]{24})_([wvm])_([0-9a-f]{24})_([0-9a-f]{24})_/;
 
 /** A BOM record's Onshape key: its onshapeID, or read from its ID. */
 export function onshapeKeyOf(record: BomRecord | null | undefined, id = record?.id): OnshapeKey | null {
+    // Only well-formed IDs (24 hex digits, w|v|m): never operators or regex text.
     const stored = record?.onshapeID;
-    if (stored?.documentID && stored?.elementID && stored?.wvmType && stored?.wvmID) {
+    if (isOnshapeKey(stored)) {
         return { documentID: stored.documentID, wvmType: stored.wvmType, wvmID: stored.wvmID, elementID: stored.elementID };
     }
     const match = typeof id === "string" ? COMPOUND_ID.exec(id) : null;
@@ -56,7 +58,8 @@ const onshapeURLOf = (record: BomRecord, key: OnshapeKey) =>
  * different workspace or version than `key`, if any (the oldest one).
  */
 export async function findPublishedElsewhere(key: OnshapeKey): Promise<{ record: BomRecord; key: OnshapeKey } | null> {
-    const prefix = new RegExp(`^${key.documentID}_[wvm]_[0-9a-f]{24}_${key.elementID}_`);
+    if (!isOnshapeKey(key)) return null;
+    const prefix = new RegExp(`^${escapeRegex(key.documentID)}_[wvm]_[0-9a-f]{24}_${escapeRegex(key.elementID)}_`);
     const candidates = await Bom.find(
         { $or: [{ "onshapeID.documentID": key.documentID, "onshapeID.elementID": key.elementID }, { id: prefix }] },
         { id: 1, name: 1, catalogNumber: 1, onshapeID: 1, onshapeURL: 1, createdAt: 1 },

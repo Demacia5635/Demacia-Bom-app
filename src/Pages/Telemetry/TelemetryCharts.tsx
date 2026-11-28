@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { fetchFromApi } from "../../util/ApiService";
+import { adminFetch } from "../../util/adminUnlock";
 import { useThemeSync } from "../../util/misc/useThemeSync";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { statsFromEvents, type ChartEvent, type Stats } from "./telemetryStats";
@@ -48,7 +48,7 @@ export default function TelemetryCharts({ days, events, userPicked }: { days: nu
     // "All time": the route covers at most 366 days.
     const from = new Date(Date.now() - (days ?? 366) * 86_400_000).toISOString();
     const to = new Date(Date.now() + 60_000).toISOString();
-    fetchFromApi<Stats>(`/telemetry/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
+    adminFetch<Stats>(`/telemetry/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
       .then((stats) => { if (!cancelled) setServerStats({ days, stats }); })
       .catch(() => { if (!cancelled) setNoRoute(true); });
     return () => { cancelled = true; };

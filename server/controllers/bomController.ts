@@ -3,6 +3,8 @@ import Bom from '../models/Bom';
 import Part from '../models/Part';
 import { loadBoms, partIDsOf } from './bomTree';
 import { bomSaveClash, publishedElsewhere } from './bomNameClash';
+import { plainRecord, recordAudit } from '../services/audit';
+import { RECORD_ID, validBodyOnshapeID } from '../onshapeIds';
 import { scheduleOrganizeAfterSave } from '../services/driveOrganizer';
 import { cleanUpdateBody, updatedByOf, upsertByID } from './upsert';
 import { makeGetByIds } from './getByIds';
@@ -175,20 +177,32 @@ export async function upsertBomByID(
         // Plain fields only, under $set: the body used to be passed as the
         // update itself, so {"$unset": ...} or {"$rename": ...} ran as operators.
         const fields = cleanUpdateBody(req.body);
+        if (!validBodyOnshapeID(fields.onshapeID, "bomID")) {
+            return res.status(400).json({ message: "onshapeID must hold Onshape IDs (24-character hex, wvmType w, v or m)", fields: ["onshapeID"] });
+        }
         // Each assembly needs its own folder name in the sorted Drive folders.
         const clash = await bomSaveClash(id, fields);
         if (clash) return res.status(409).json(clash);
         // The parts this save drops (listed before, not in the new list),
         // worked out before saving.
+        // The whole stored BOM: for the dropped parts and the audit log.
+        const before = await Bom.findOne({ id }).lean<Record<string, any>>();
+        // A new BOM's ID must look like Onshape's (security review H2).
+        if (!before && !RECORD_ID.test(id)) {
+            return res.status(400).json({ message: "A new BOM's ID must be documentID_wvmType_wvmID_elementID_bomID (Onshape IDs)", fields: ["id"] });
+        }
         let dropped: string[] = [];
         if (Array.isArray(fields.parts)) {
-            const before = await Bom.findOne({ id }, { parts: 1 }).lean<Record<string, any>>();
             const listed = new Set((fields.parts as Record<string, any>[]).map((p) => p?.partID));
             dropped = [...new Set(((before?.parts ?? []) as Record<string, any>[]).map((p) => p?.partID))]
                 .filter((partID): partID is string => typeof partID === "string" && partID !== "" && !listed.has(partID));
         }
         const { updatedBy } = updatedByOf(req);
         const { doc: bom, created } = await upsertByID(Bom, id, { $set: { ...fields, ...updatedByOf(req), id: id } });
+        recordAudit(req, res, {
+            action: created ? "create" : "update", collection: "bom", recordId: id,
+            recordName: (bom as Record<string, any> | null)?.name, before, after: plainRecord(bom),
+        });
         // A minute after the publish's last save, in the background (never
         // fails this save): deletes the dropped parts no BOM uses by then,
         // and sorts its assembly's Drive files into folders.
