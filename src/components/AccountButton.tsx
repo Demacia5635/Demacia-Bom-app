@@ -1,0 +1,173 @@
+import { useEffect, useRef, useState } from "react";
+import { LogOut, ShieldCheck } from "lucide-react";
+import { useThemeSync } from "../util/misc/useThemeSync";
+import { isAdmin, signInWithGoogleCredential, signOut, useSession } from "../util/auth";
+import { GOOGLE_SIGNIN_CLIENT_ID, renderGoogleButton } from "../util/googleSignIn";
+
+/** Under Tailwind's `sm`: Google's button shrinks to its icon. */
+const NARROW = "(max-width: 639px)";
+
+/**
+ * The top bar's account control: Google's "Sign in with Google" button when
+ * signed out (with a note when the account isn't on the team list), the
+ * signed-in person's picture and first name otherwise, opening a menu with
+ * their email and "Sign out".
+ */
+export default function AccountButton() {
+  const session = useSession();
+  if (!GOOGLE_SIGNIN_CLIENT_ID) return null; // a build without sign-in set up
+  return session ? <AccountMenu /> : <SignInButton />;
+}
+
+/** "Sign in with Google" (Google's own button), for the top bar and the sign-in cards. */
+export function SignInButton({ wide = false }: { wide?: boolean }) {
+  const { isLight } = useThemeSync();
+  const holder = useRef<HTMLDivElement>(null);
+  const [note, setNote] = useState<{ kind: "not-allowed"; email: string } | { kind: "error"; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [compact, setCompact] = useState(() => !wide && !!window.matchMedia?.(NARROW).matches);
+  const [redraws, setRedraws] = useState(0);
+
+  useEffect(() => {
+    if (wide) return;
+    const q = window.matchMedia?.(NARROW);
+    if (!q) return;
+    const onChange = () => setCompact(q.matches);
+    q.addEventListener("change", onChange);
+    return () => q.removeEventListener("change", onChange);
+  }, [wide]);
+
+  useEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    renderGoogleButton(
+      el,
+      async (credential) => {
+        setBusy(true);
+        setNote(null);
+        const result = await signInWithGoogleCredential(credential);
+        setBusy(false);
+        if (result.ok === true) return;
+        if (result.reason === "not-allowed") setNote({ kind: "not-allowed", email: result.email });
+        else setNote({ kind: "error", message: result.message });
+      },
+      { compact, dark: !isLight },
+    ).catch((err) => setNote({ kind: "error", message: err?.message || String(err) }));
+  }, [compact, isLight, redraws]);
+
+  return (
+    <div className="relative">
+      <div ref={holder} className={busy ? "opacity-50 pointer-events-none" : ""} aria-busy={busy} />
+      {note && (
+        <div
+          role="alert"
+          className={`absolute ${wide ? "left-0" : "right-0"} top-full mt-2 w-64 rounded-lg border p-3 text-xs shadow-xl z-50 ${
+            isLight ? "bg-white border-zinc-200 text-zinc-800" : "bg-gray-900 border-gray-700 text-gray-100"
+          }`}
+        >
+          {note.kind === "not-allowed" ? (
+            <>
+              <p className="text-red-500 font-semibold break-words">{note.email} isn&apos;t on the team list. Ask Eyal to add it.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setNote(null);
+                  signOut(); // forget Google's pick, so its chooser asks again
+                  setRedraws((n) => n + 1);
+                }}
+                className="mt-2 font-semibold text-blue-500 hover:underline"
+              >
+                Use another account
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-red-500 break-words">Couldn&apos;t sign in: {note.message}</p>
+              <button type="button" onClick={() => setNote(null)} className="mt-2 font-semibold text-blue-500 hover:underline">
+                Close
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AccountMenu() {
+  const session = useSession();
+  const { isLight } = useThemeSync();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!session) return null;
+  const { user } = session;
+  const firstName = user.name.split(/\s+/)[0] || user.email;
+  const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
+  const hover = isLight ? "hover:bg-zinc-100" : "hover:bg-gray-800";
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={`${user.name} (${user.email})`}
+        className={`flex items-center gap-2 rounded-full pl-0.5 pr-0.5 sm:pr-2.5 py-0.5 transition-colors ${hover}`}
+      >
+        {user.picture ? (
+          <img src={user.picture} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full object-cover" />
+        ) : (
+          <span className="w-7 h-7 rounded-full bg-blue-600 text-white text-sm font-bold flex items-center justify-center">{initial}</span>
+        )}
+        <span className="hidden sm:inline text-sm font-medium max-w-[8rem] truncate">{firstName}</span>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className={`absolute right-0 top-full mt-2 w-60 rounded-lg border p-1 shadow-xl z-50 ${
+            isLight ? "bg-white border-zinc-200 text-zinc-900" : "bg-gray-900 border-gray-700 text-gray-100"
+          }`}
+        >
+          <div className="px-3 py-2">
+            <div className="text-sm font-semibold truncate">{user.name}</div>
+            <div className={`text-xs truncate ${isLight ? "text-zinc-500" : "text-gray-400"}`}>{user.email}</div>
+            {isAdmin(session) && (
+              <div className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-500">
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> Admin
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              signOut();
+            }}
+            className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-left ${hover}`}
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" /> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
