@@ -6,6 +6,7 @@ import { checkAuth } from "./auth";
 import morgan from "morgan";
 import { allowedOrigins, isAllowedOrigin } from "./config";
 import { recordRequestTimes } from "./services/requestStats";
+import { attachSession } from "./services/session";
 
 const app: Express = express();
 
@@ -101,6 +102,9 @@ app.use('/api/db', (req: Request, res: Response, next: NextFunction) => {
 
 // Selective Auth Middleware: only *reading* a Drive file is public (images in
 // <img> tags can't send the client secret). Deleting one still needs the secret.
+// The website's Google sign-in: who is signed in (res.locals.user), if anyone.
+app.use('/api', attachSession);
+
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     if (req.method === "GET" && req.path.startsWith('/drive/file/id/')) {
         return next();

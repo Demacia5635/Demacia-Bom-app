@@ -11,6 +11,20 @@ Every route of the Express server in `server/`, its body and its replies. The ro
 - **X-Updated-By** (optional, on writes): who is saving, URL-encoded with `encodeURIComponent` (header values can't carry Hebrew). The extension sends the Onshape user name; the website sends `website`. It's stored as `updatedBy` on the record. Nothing checks it, so it's a convenience, not an audit trail.
 - **Caching:** `GET /api/db/...` replies have an `ETag` and `Cache-Control: private, no-cache`, so the browser revalidates and an unchanged reply comes back as an empty `304`.
 
+### Google sign-in (website)
+
+The website signs in with Google (Google Identity Services) and sends the resulting ID token to the server once. The server answers with its own session token, which the website sends on every request as `Authorization: Bearer <token>`, next to `x-client-secret`.
+
+| Route | Body | Reply |
+|---|---|---|
+| `POST /api/auth/google` | `{ credential }`: the Google ID token | `200 { token, expiresAt, user: { email, name, picture?, role: "member" \| "admin" } }`. `401 BAD_CREDENTIAL`: an invalid or expired token, the wrong audience, or an unverified email. `403 NOT_ALLOWED` (with `email`): a valid Google account that isn't on the team list. `503`: sign-in isn't set up (`GOOGLE_SIGNIN_CLIENT_ID` or `SESSION_SECRET` missing). |
+| `GET /api/auth/me` | | `200 { user, expiresAt }`, or `401 SIGN_IN_REQUIRED` when the token is missing, expired, tampered with, or the email has been removed from the list. |
+
+- **Checking Google's token:** googleapis' built-in google-auth-library checks it against Google's published keys, plus the audience `GOOGLE_SIGNIN_CLIENT_ID`, the issuer and the expiry. The email must also be verified.
+- **Who may sign in:** the team CSV (`email,name`), read from `ALLOWED_EMAILS_FILE`, else Render's Secret File `/etc/secrets/teamemails.csv`, else `teamemails.csv` at the repo root. It's re-read every 5 minutes. `ADMIN_EMAIL` is the one admin (`role: "admin"`) and may sign in without being in the CSV.
+- **Privacy:** emails are never logged, only how many are on the list.
+- **The session token:** signed by the server (HMAC-SHA256, `SESSION_SECRET`), valid for 30 days. It's stateless: changing `SESSION_SECRET` signs everyone out. Every request re-checks the email against the list, so removing someone takes effect within 5 minutes. Sign-out happens on the website, which just drops the token.
+
 ### Errors
 
 Every error reply has this shape:
