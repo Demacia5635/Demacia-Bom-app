@@ -55,10 +55,11 @@ const SAVED_PART_FIELDS = [
  */
 type BomView = "single" | "structured" | "flattened";
 
+// Named by what they show (the keys stay, so a remembered view still works).
 const BOM_VIEWS: { key: BomView; label: string; title: string }[] = [
-  { key: "single", label: "Single-level", title: "Sub-assemblies are rows, like parts" },
-  { key: "structured", label: "Structured", title: "Open a sub-assembly to see what's inside it" },
-  { key: "flattened", label: "Flattened", title: "Every sub-assembly opened" },
+  { key: "single", label: "This level", title: "This assembly's own parts and sub-assemblies; each sub-assembly is one row, like a part" },
+  { key: "structured", label: "Tree", title: "Sub-assemblies open with ▸ to show what's inside them, one at a time" },
+  { key: "flattened", label: "Tree, all open", title: "The whole tree, every sub-assembly already open down to the last part" },
 ];
 
 const VIEW_STORAGE_KEY = "bomDetailsView";
