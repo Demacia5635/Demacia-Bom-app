@@ -43,3 +43,6 @@ secretRoutes.txt
 
 # Local plans for upcoming work (Claude coordinator)
 claudeplans.md
+
+# Team members allowed to sign in (email,name): personal data, never committed
+teamemails.csv
