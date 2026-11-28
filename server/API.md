@@ -119,7 +119,11 @@ A part that no BOM lists is reported once, as `NOT_IN_ANY_ASSEMBLY`, and isn't c
 
 ### Admin secret
 
-The admin routes take the `x-admin-secret` header (the `ADMIN_SECRET` setting) as well as `x-client-secret`. The routes are:
+The admin routes let in either of two things, as well as `x-client-secret`:
+- **The admin's session:** signed in on the website as `ADMIN_EMAIL`. The admin role comes from `ADMIN_EMAIL` on every request, never from the token itself.
+- **The `x-admin-secret` header** (the `ADMIN_SECRET` setting): for curl, scripts, and the website's backup unlock.
+
+A signed-in member without the secret gets `403 { code: "ADMIN_ONLY" }` at once; that doesn't count as a wrong try. The routes are:
 - `GET /api/admin/check`
 - `POST/GET /api/drive/organize`
 - `POST /api/db/part/orphans/delete`

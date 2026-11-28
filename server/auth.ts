@@ -50,13 +50,21 @@ function recordWrongTry(key: string, now: number) {
 }
 
 /**
- * The admin routes (on top of checkAuth): the x-admin-secret header must be
- * ADMIN_SECRET. Without ADMIN_SECRET set, or with a wrong one, they answer
- * 404 as if they didn't exist. A wrong try answers after a second; after 10
- * wrong tries from one IP (or 100 overall) within 15 minutes, every try gets
- * 429, even with the right secret, until 15 minutes pass without one.
+ * The admin routes (on top of checkAuth). Allowed:
+ * - signed in on the website as ADMIN_EMAIL (an admin session), or
+ * - the x-admin-secret header (curl, scripts, the website's backup unlock).
+ * A signed-in member without the secret gets 403 ADMIN_ONLY. Otherwise, a
+ * missing or wrong secret answers 404 (after a second), as if the route
+ * didn't exist; after 10 wrong tries from one IP (or 100 overall) within 15
+ * minutes, every try gets 429, even with the right secret, until 15 minutes
+ * pass without one.
  */
 export function checkAdmin(req: Request, res: Response, next: NextFunction) {
+  const user = res.locals.user;
+  if (user?.role === "admin") return next();
+  if (user && req.headers["x-admin-secret"] === undefined) {
+    return res.status(403).json({ code: "ADMIN_ONLY", message: "Only the team admin can open this." });
+  }
   const now = Date.now();
   const ip = clientIP(req);
   const locked = triesOf(ip, now) >= MAX_WRONG_PER_IP || triesOf(OVERALL, now) >= MAX_WRONG_OVERALL;
