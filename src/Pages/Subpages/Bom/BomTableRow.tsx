@@ -10,6 +10,7 @@ export default interface BomTableRow extends RowData {
   description: string;
   engineer: string;
   material: string;
+  /** In grams (the part stores kg: util/mass.ts); 0 = not set. */
   mass: number;
   /** Bounding box from Onshape, e.g. "25 × 8 × 8 mm" (util/partSize); "" when unknown. */
   size?: string;

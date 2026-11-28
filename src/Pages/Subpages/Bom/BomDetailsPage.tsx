@@ -36,6 +36,7 @@ import RecordCardList, { CardViewToggle } from "../../../components/RecordCardLi
 import { usePhoneCards } from "../../../components/usePhoneCards";
 import { revisionLabel } from "../../../util/partRevision";
 import { readOnlyColumns, useSession } from "../../../util/auth";
+import { gramsToKg, kgToGrams } from "../../../util/mass";
 
 /** The table columns without Size, for when "Show size" is off. */
 const COLUMNS_WITHOUT_SIZE = BomColumns.filter((c) => c.key !== "size");
@@ -54,10 +55,11 @@ const SAVED_PART_FIELDS = [
  */
 type BomView = "single" | "structured" | "flattened";
 
+// Named by what they show (the keys stay, so a remembered view still works).
 const BOM_VIEWS: { key: BomView; label: string; title: string }[] = [
-  { key: "single", label: "Single-level", title: "Sub-assemblies are rows, like parts" },
-  { key: "structured", label: "Structured", title: "Open a sub-assembly to see what's inside it" },
-  { key: "flattened", label: "Flattened", title: "Every sub-assembly opened" },
+  { key: "single", label: "This level", title: "This assembly's own parts and sub-assemblies; each sub-assembly is one row, like a part" },
+  { key: "structured", label: "Tree", title: "Sub-assemblies open with ▸ to show what's inside them, one at a time" },
+  { key: "flattened", label: "Tree, all open", title: "The whole tree, every sub-assembly already open down to the last part" },
 ];
 
 const VIEW_STORAGE_KEY = "bomDetailsView";
@@ -131,7 +133,7 @@ function buildBomRows(tree: BomTree, view: BomView): BomTableRow[] {
         description: part.description || "",
         engineer: part.engineer || "",
         material: part.material || "",
-        mass: part.mass || 0,
+        mass: kgToGrams(part.mass), // shown in grams; stored in kg
         size: part.size || "",
         price: part.price || 0,
         quantity: p.quantity || 1,
@@ -264,7 +266,7 @@ export default function BomDetailsPage() {
       description: saved.description || "",
       engineer: saved.engineer || "",
       material: saved.material || "",
-      mass: saved.mass || 0,
+      mass: kgToGrams(saved.mass),
       price: saved.price || 0,
       comments: saved.comments || "",
     };
@@ -294,6 +296,8 @@ export default function BomDetailsPage() {
         const partId = newRow.entityID;
         // Kept in the loaded tree too, so switching views shows the edit.
         const edits = Object.fromEntries(changed.map((k) => [k, newRow[k]])) as Partial<PartModel>;
+        // The table shows mass in grams; the part keeps kilograms.
+        if ("mass" in edits) edits.mass = gramsToKg(Number(edits.mass));
         partEditsRef.current.set(partId, { ...partEditsRef.current.get(partId), ...edits });
         queuePartSave(partId, edits, newRow.name);
       }

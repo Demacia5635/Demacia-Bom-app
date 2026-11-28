@@ -213,7 +213,7 @@ export function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                                     {/* Part Metadata */}
                                     <div className="flex-1 min-w-0 space-y-1">
                                         <div className="flex items-center justify-between gap-2">
-                                            <h3 className={`text-sm font-semibold ${theme.textHeading} truncate group-hover:text-blue-500 transition-colors`}>
+                                            <h3 title={part.name || part.id} className={`text-sm font-semibold ${theme.textHeading} truncate group-hover:text-blue-500 transition-colors`}>
                                                 <Highlight text={part.name || part.id} pattern={pattern} />
                                             </h3>
                                             {isSub && (
@@ -229,7 +229,7 @@ export function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                                         </p>
 
                                         {part.description && (
-                                            <p className={`text-xs ${theme.textMuted} line-clamp-2 italic`}>
+                                            <p title={part.description} className={`text-xs ${theme.textMuted} line-clamp-2 italic`}>
                                                 {part.description}
                                             </p>
                                         )}

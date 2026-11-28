@@ -4,6 +4,7 @@ import type WorkOrderTableRow from "./WorkOrderTableRow";
 import { isPurchasedPart } from "../../../util/Models";
 import { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, PRIORITIES, valueColour } from "./workOrderOptions";
 import { isPurchasedRow } from "./useWorkOrderFilters";
+import { onshapeLinkFor } from "../../../util/onshapeLink";
 
 /**
  * Onshape Standard Content and parts marked standard in the extension: the
@@ -61,7 +62,8 @@ const WorkOrderColumns: ColumnConfig<WorkOrderTableRow>[] = [
     { key: "links", label: "Links", type: "string", mergeKey: (row: WorkOrderTableRow) => row.cncGroupID },
     
     // Actions / Links at the end
-    cadLinkColumn<WorkOrderTableRow>({ label: "CAD Link", buttonText: "Open CAD", url: (row) => row.onshapeURL || undefined }),
+    // The same Onshape link rule as the BOM table and Part Portal (onshapeLinkFor).
+    cadLinkColumn<WorkOrderTableRow>({ label: "CAD Link", buttonText: "Open CAD", url: (row) => onshapeLinkFor(row) ?? undefined }),
     ...fileDownloadColumns<WorkOrderTableRow>(),
 ];
 

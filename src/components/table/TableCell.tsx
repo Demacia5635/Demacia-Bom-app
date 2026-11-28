@@ -49,6 +49,8 @@ export default function TableCell<T extends RowData>({
     return (
         <td
             data-col-key={col.key}
+            // The full text on hover, for a long value the cell cuts short (a problem note shows its own).
+            title={!cellProblem && (col.type === "string" || col.type === "select") && displayValue !== "" && displayValue != null ? String(displayValue) : undefined}
             rowSpan={span > 1 ? span : undefined}
             style={style}
             onMouseDown={onSelectMouseDown ? (e) => onSelectMouseDown(e, rowIndex, colIndex) : undefined}
@@ -131,7 +133,9 @@ export default function TableCell<T extends RowData>({
                         data-col={colIndex}
                         type="text"
                         inputMode={col.key === 'quantity' || col.key === 'revision' ? 'numeric' : 'decimal'}
-                        value={displayValue}
+                        // 0 = not set (blankZero): shown empty, with the placeholder.
+                        value={col.blankZero && (displayValue === 0 || displayValue === '0' || displayValue == null) ? '' : displayValue}
+                        placeholder={col.placeholder?.(row)}
                         onCommit={(text) => onNumberCommit(row.id, col, text)}
                         onFocus={(e) => e.target.select()}
                         onKeyDown={(e) => {
