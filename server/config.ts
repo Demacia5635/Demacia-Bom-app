@@ -43,6 +43,10 @@ export const ADMIN_SECRET: string = process.env.ADMIN_SECRET ?? "";
 export const GOOGLE_SIGNIN_CLIENT_ID: string = (process.env.GOOGLE_SIGNIN_CLIENT_ID ?? "").trim();
 /** Signs the website's session tokens (HMAC). Not set: sign-in is off. */
 export const SESSION_SECRET: string = process.env.SESSION_SECRET ?? "";
+// A short secret could be guessed and sessions forged (security review L5).
+if (SESSION_SECRET && SESSION_SECRET.length < 32) {
+    throw new Error("SESSION_SECRET is too short: use at least 32 characters (a long random string). Leave it empty to turn sign-in off.");
+}
 /** The one admin account (lower case); not in the CSV, so editing the CSV can't make anyone admin. */
 export const ADMIN_EMAIL: string = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
 /**
