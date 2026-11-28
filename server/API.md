@@ -137,7 +137,7 @@ Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they
 Against guessing:
 - **Delay:** every wrong try is answered after 1 s.
 - **Lock:** after 10 wrong tries from one IP within 15 minutes, or 100 overall, every admin call answers `429 TOO_MANY_REQUESTS`, even one with the right secret, until 15 minutes pass with no tries.
-- **IP:** it's the first `X-Forwarded-For` entry, which Render's proxy adds. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
+- **IP:** Express's `req.ip` with `trust proxy` 1, i.e. the address Render's proxy saw. A client can't change it by adding `X-Forwarded-For` entries. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
 - **Memory:** the counts are kept in memory, and a restart clears them.
 
 ### Events: `GET /api/admin/events`

@@ -26,11 +26,14 @@ const MAX_WRONG_OVERALL = 100;
 const wrongTries = new Map<string, { count: number; last: number }>();
 const OVERALL = "*";
 
-/** The client's IP: the first X-Forwarded-For entry (Render's proxy adds it), else the socket's. */
+/**
+ * The client's IP, for the admin-secret guard and the write limiter: Express's
+ * req.ip with "trust proxy" 1 (app.ts), i.e. the address Render's proxy saw.
+ * Not the first X-Forwarded-For entry, which the client can set itself
+ * (security review L1).
+ */
 export function clientIP(req: Request): string {
-  const forwarded = req.headers["x-forwarded-for"];
-  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim();
-  return first || req.socket.remoteAddress || "unknown";
+  return req.ip || req.socket?.remoteAddress || "unknown";
 }
 
 /** The wrong tries of `key` in the current window (an older window is forgotten). */

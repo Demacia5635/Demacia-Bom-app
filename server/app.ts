@@ -11,6 +11,10 @@ import { requireAccess } from "./access";
 import { limitWrites } from "./services/writeLimiter";
 
 const app: Express = express();
+// Render puts one proxy in front of the server: trust exactly that hop, so
+// req.ip is the address the proxy saw, not whatever X-Forwarded-For a client
+// sends (security review L1).
+app.set("trust proxy", 1);
 
 // A request ID on every request (X-Request-Id, also in the log line and in
 // error replies), so a user's error can be found in Render's logs. A caller's
