@@ -49,6 +49,9 @@ jobs:
         env:
           VITE_CLIENT_URL: ${{ secrets.VITE_CLIENT_URL }}
           VITE_CLIENT_SECRET: ${{ secrets.VITE_CLIENT_SECRET }}
+          # Google sign-in: the "BOM website sign-in" Web OAuth client (Google
+          # Cloud project DemaciaBom). Not secret: Google shows it to every visitor.
+          VITE_GOOGLE_SIGNIN_CLIENT_ID: 428898795458-h3baidfqicch2k8ufqcfrrrgarckfr92.apps.googleusercontent.com
         run: npm run build
 
       - name: Publish to the gh-pages branch
