@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextFunction, Request, Response } from "express";
 import WorkOrder from "../models/WorkOrder";
+import Part from "../models/Part";
 import { cleanUpdateBody, updatedByOf, upsertByID } from "./upsert";
 import { makeListAll } from "./listAll";
 import { recordEvent, whoOf } from "../services/events";
@@ -125,6 +126,19 @@ export async function upsertWorkOrderByID(
   }
 }
 
+/** How a work-order line's fields read in the activity feed. */
+const FIELD_LABELS: Record<string, string> = {
+  statusCode: "status",
+  Priority: "priority",
+  manufacturingMethod: "method",
+  productionGCOwner: "G-code owner",
+  productionMakingOwner: "maker",
+  comments: "comments",
+  links: "links",
+  approxArrivalDate: "arrival date",
+  quantityMade: "quantity made",
+};
+
 /** Per-part fields the work-order table may change (the rest come from the BOM). */
 const EDITABLE_PART_FIELDS = [
   "statusCode",
@@ -197,10 +211,17 @@ export async function updateWorkOrderPart(
         .filter((c) => c.field !== "partID")
         .map((c) => ({ ...c, field: `parts[${partID}].${c.field}` })),
     });
+    // #/activity: a readable line (field labels, the part's name and catalog
+    // number, from -> to); the page can also format it from the details.
+    const partRecord = await Part.findOne({ id: partID }, { name: 1, catalogNumber: 1 }).lean<Record<string, any>>();
+    const before = beforeOrder?.parts?.[0] ?? {};
+    const fieldChanges = Object.keys(changes).map((field) => ({ field, label: FIELD_LABELS[field] ?? field, from: before[field] ?? null, to: changes[field] ?? null }));
+    const partLabel = [partRecord?.catalogNumber, partRecord?.name].filter(Boolean).join(" ") || partID;
     recordEvent({
       kind: "workOrder.part", who: by.updatedBy, record: { kind: "workOrder", id, name: woName },
-      message: `${whoOf(by.updatedBy)} changed ${Object.keys(changes).join(", ")} of ${partID} in work order ${woName}`,
-      details: { partID, fields: Object.keys(changes) },
+      message: `${whoOf(by.updatedBy)} changed ${partLabel} in work order ${woName}: `
+        + fieldChanges.map((c) => `${c.label} ${c.from ?? "–"} → ${c.to ?? "–"}`).join(", "),
+      details: { partID, fields: Object.keys(changes), partName: partRecord?.name, catalogNumber: partRecord?.catalogNumber, changes: fieldChanges },
     });
     return res.status(200).json(part ?? null);
   } catch (err) {
