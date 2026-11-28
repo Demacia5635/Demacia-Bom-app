@@ -4,6 +4,9 @@
 import type { Request } from "express";
 import type { Model } from "mongoose";
 
+/** Keys that could reach an object's prototype (security review L2). */
+const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 /** Fields the server owns: never taken from a request body. */
 const SERVER_OWNED = new Set(["_id", "__v", "id", "createdAt", "updatedAt", "updatedBy", "revision"]);
 
@@ -19,7 +22,7 @@ export function cleanUpdateBody(body: unknown): Record<string, unknown> {
     if (!body || typeof body !== "object" || Array.isArray(body)) return {};
     const clean: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(body)) {
-        if (key.startsWith("$") || key.includes(".") || SERVER_OWNED.has(key)) continue;
+        if (key.startsWith("$") || key.includes(".") || SERVER_OWNED.has(key) || PROTOTYPE_KEYS.has(key)) continue;
         clean[key] = value;
     }
     return clean;
