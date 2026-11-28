@@ -51,11 +51,11 @@ export default function App() {
           <Route path="/partSearch" element={<PartsSearchPage key="made" />} />
           <Route path="/standardParts" element={<PartsSearchPage key="standard" standard />} />
           {/* Onshape footprint - unlisted on purpose (not in the sidebar). */}
-          <Route path="/tele" element={<AdminGate><TelemetryPage /></AdminGate>} />
+          <Route path="/tele" element={<AdminGate needsSecret><TelemetryPage /></AdminGate>} />
           {/* Parts no assembly uses, with Delete (admin) - unlisted too. */}
-          <Route path="/orphans" element={<AdminGate><OrphansPage /></AdminGate>} />
+          <Route path="/orphans" element={<AdminGate needsSecret><OrphansPage /></AdminGate>} />
           {/* Data health: problems in the saved parts and BOMs - unlisted too. */}
-          <Route path="/health" element={<SignInGate what="the data health page"><AdminGate><HealthPage /></AdminGate></SignInGate>} />
+          <Route path="/health" element={<SignInGate what="the data health page"><HealthPage /></SignInGate>} />
           {/* Unlocks the admin pages in this browser's sidebar - unlisted until then. */}
           <Route path="/admin" element={<AdminPage />} />
           {/* Admin pages (sidebar's ADMIN section); their data needs the admin secret. */}

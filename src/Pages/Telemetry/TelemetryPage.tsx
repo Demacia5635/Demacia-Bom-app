@@ -6,7 +6,7 @@
  * Route /tele - deliberately not linked from the sidebar or anywhere else.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchFromApi } from "../../util/ApiService";
+import { adminFetch } from "../../util/adminUnlock";
 import { useThemeSync } from "../../util/misc/useThemeSync";
 import ErrorBanner from "../../components/ErrorBanner";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
@@ -88,7 +88,7 @@ export default function TelemetryPage() {
     const seq = ++loadSeqRef.current;
     const days = RANGES.find((r) => r.key === range)?.days ?? null;
     const since = days ? `&since=${encodeURIComponent(new Date(Date.now() - days * 86_400_000).toISOString())}` : "";
-    return fetchFromApi<TelemetryEvent[]>(`/telemetry/events?limit=2000${since}`)
+    return adminFetch<TelemetryEvent[]>(`/telemetry/events?limit=2000${since}`)
       .then((response) => {
         if (seq !== loadSeqRef.current) return;
         const result = response || [];

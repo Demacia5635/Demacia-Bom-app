@@ -10,6 +10,7 @@ import { ApiRequestError } from "../../util/ApiService";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { useDocumentTitle } from "../../components/useDocumentTitle";
 import { lockAdmin, unlockAdmin, useAdminUnlocked } from "../../util/adminUnlock";
+import { isAdmin, useSession } from "../../util/auth";
 
 function unlockError(err: unknown): string {
   if (err instanceof ApiRequestError && err.statusCode === 404) return "Wrong admin secret.";
@@ -21,6 +22,7 @@ export default function AdminPage() {
   const theme = useThemeClasses();
   useDocumentTitle("Admin");
   const unlocked = useAdminUnlocked();
+  const admin = isAdmin(useSession());
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +47,12 @@ export default function AdminPage() {
           <ShieldCheck className="w-5 h-5 text-blue-500" aria-hidden="true" />
           Admin pages
         </h1>
+        {admin && (
+          <p className="text-sm text-green-500">
+            Signed in as the admin account: the admin pages are in the sidebar and need no secret. The unlock below is only a
+            backup, for a browser that isn't signed in as the admin.
+          </p>
+        )}
         <p className={`text-sm ${unlocked ? "text-green-500" : theme.textLabel}`}>
           {unlocked
             ? "Unlocked: this browser shows the admin pages at the bottom of the sidebar."

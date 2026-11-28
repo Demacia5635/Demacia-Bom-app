@@ -5,7 +5,7 @@
  * Route /orphans - deliberately not linked from the sidebar or anywhere else.
  */
 import { useEffect, useMemo, useState } from "react";
-import { downloadDriveFile, fetchFromApi, type ApiError } from "../../util/ApiService";
+import { downloadDriveFile, type ApiError } from "../../util/ApiService";
 import type { PartModel } from "../../util/Models";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { recordImageSrc } from "../../util/recordImage";
@@ -20,6 +20,7 @@ import DeleteOrphanDialog from "./DeleteOrphanDialog";
 import { BulkDeleteBar, BulkDeleteButton } from "../../components/bulkDelete/BulkDeleteBar";
 import { useBulkSelection } from "../../components/bulkDelete/useBulkSelection";
 import { revisionLabel } from "../../util/partRevision";
+import { adminFetch } from "../../util/adminUnlock";
 
 export interface OrphanPart extends PartModel {
   /** How many of its Drive files no other record points at (they go to the Drive trash on delete). */
@@ -65,7 +66,7 @@ export default function OrphansPage() {
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    fetchFromApi<OrphanPart[]>("/db/part/orphans")
+    adminFetch<OrphanPart[]>("/db/part/orphans")
       .then((list) => { if (!cancelled) setParts(list ?? []); })
       .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });

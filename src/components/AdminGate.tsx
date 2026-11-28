@@ -2,22 +2,38 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 import { useThemeClasses } from "../util/misc/useThemeClasses";
-import { adminSecretError, enterTabSecret, useAdminUnlocked, useHasTabSecret } from "../util/adminUnlock";
+import { adminSecretError, enterTabSecret, useAdminAccess, useHasTabSecret } from "../util/adminUnlock";
+import { useSession } from "../util/auth";
+import { GOOGLE_SIGNIN_CLIENT_ID } from "../util/googleSignIn";
+import { SignInButton } from "./AccountButton";
 
 /**
- * An admin page (the sidebar's ADMIN section): a browser that hasn't unlocked
- * them (#/admin) sees where to do so instead. `needsSecret`: the page's data
- * is admin-only (adminFetch), so a tab without the secret asks for it first.
+ * An admin page (the sidebar's ADMIN section): for the admin account (signed
+ * in, no secret needed). Anyone else sees why not: signed out, a sign-in card;
+ * a member, "Only the admin account can open this page." The backup: a
+ * browser unlocked with the admin secret at #/admin opens it too, and when
+ * the page's data is admin-only (`needsSecret`, adminFetch), a tab without
+ * the secret asks for it first.
  */
 export default function AdminGate({ children, needsSecret = false }: { children: ReactNode; needsSecret?: boolean }) {
-  const unlocked = useAdminUnlocked();
+  const theme = useThemeClasses();
+  const session = useSession();
+  const { admin, unlocked } = useAdminAccess();
   const hasSecret = useHasTabSecret();
+  if (admin) return <>{children}</>;
   if (!unlocked) {
     return (
       <GateCard>
-        <p className="text-sm">This is an admin page.</p>
-        <Link to="/admin" className="inline-block text-sm font-semibold text-blue-500 hover:underline">
-          Unlock it at #/admin ›
+        {session ? (
+          <p className="text-sm">Only the admin account can open this page.</p>
+        ) : (
+          <>
+            <p className="text-sm">Sign in with the admin account to open this page.</p>
+            {GOOGLE_SIGNIN_CLIENT_ID && <SignInButton wide />}
+          </>
+        )}
+        <Link to="/admin" className={`inline-block text-xs hover:underline ${theme.textMuted}`}>
+          Have the admin secret? Unlock this browser at #/admin ›
         </Link>
       </GateCard>
     );
