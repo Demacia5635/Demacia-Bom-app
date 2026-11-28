@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { GoogleDriveService, folderForUpload } from "../services/driveService";
 import { recordAudit } from "../services/audit";
+import { cachedFile, forgetFile } from "../services/imageCache";
 import { recordEvent, whoOf } from "../services/events";
 import { updatedByOf } from "./upsert";
 import Part from "../models/Part";
@@ -73,15 +74,19 @@ export async function getFileFromId(
       return res.status(400).json({ message: "A valid file ID is required" });
     }
 
-    let file: { data: Buffer; mimeType: string };
+    let file: { data: Buffer; mimeType: string; hit: boolean };
     try {
       // This route is public (for <img> tags), so it may only serve files in
       // the team folders - not anything else the Google account can reach.
-      if (!(await client.isInTeamFolders(fileID))) {
-        return res.status(404).json({ message: `File ${fileID} not found` });
-      }
-      file = await client.getFileContent(fileID);
+      // Images come from memory after the first view (services/imageCache.ts);
+      // only files that passed this check are ever cached.
+      file = await cachedFile(fileID, async () => {
+        if (!(await client.isInTeamFolders(fileID))) throw Object.assign(new Error("not in the team folders"), { code: 404 });
+        return client.getFileContent(fileID);
+      });
     } catch (err: any) {
+      // Not a team-folder file: the same 404 as an unknown ID, without the error log.
+      if (err?.message === "not in the team folders") return res.status(404).json({ message: `File ${fileID} not found` });
       const errorDetails = err?.response?.data || err?.message || err;
       console.error(`>>> [DRIVE GET CONTENT ERROR] fileID: ${fileID}:`, errorDetails);
 
@@ -105,8 +110,11 @@ export async function getFileFromId(
     const isRasterImage = /^image\/(png|jpeg|gif|webp|bmp)$/i.test(file.mimeType);
     res.setHeader("Content-Type", isRasterImage ? file.mimeType : "application/octet-stream");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    // The browser may keep it for a day; shared caches (proxies, CDNs) may not.
-    res.setHeader("Cache-Control", "private, max-age=86400");
+    // A file's content never changes (a re-export uploads a new file with a new
+    // ID): the browser keeps an image for a year without asking again. Other
+    // files: a day. Shared caches (proxies, CDNs) may not keep either.
+    res.setHeader("Cache-Control", isRasterImage ? "private, max-age=31536000, immutable" : "private, max-age=86400");
+    res.setHeader("X-Cache", file.hit ? "hit" : "miss");
     return res.status(200).send(file.data);
   } catch (err: any) {
     console.error(">>> [DRIVE CONTROLLER UNCAUGHT ERROR]:", err?.message || err);
@@ -184,6 +192,7 @@ export async function deleteFile(
       });
     }
     await client.deleteFile(id);
+    forgetFile(id);
     recordAudit(req, res, { action: "delete", collection: "driveFile", recordId: id, changes: [{ field: "file", before: id, after: "Drive's trash" }] });
     const who = updatedByOf(req).updatedBy;
     recordEvent({ kind: "drive.fileDelete", who, message: `${whoOf(who)} moved a replaced Drive file to the trash`, details: { fileId: id } });

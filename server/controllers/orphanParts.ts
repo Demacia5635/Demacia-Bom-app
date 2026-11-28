@@ -11,6 +11,7 @@ import { drive } from "../services/driveClient";
 import { updatedByOf } from "./upsert";
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, writeAudit } from "../services/audit";
+import { forgetFile } from "../services/imageCache";
 
 type Rec = Record<string, any>;
 
@@ -143,6 +144,7 @@ export async function deleteUnusedParts(ids: string[], who: string, logTag: stri
             try {
                 if (await drive.isInTeamFolders(fileId)) {
                     await drive.deleteFile(fileId); // to Drive's trash
+                    forgetFile(fileId);
                     filesTrashed.push(fileId);
                 }
             } catch (err: any) {
