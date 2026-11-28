@@ -230,14 +230,25 @@ export function countLines(lines: OrderLine[]) {
 
 /**
  * A work order's progress over all its lines, made and bought (the user's
- * rule), as the work-order page counts it: every line that isn't "Untracked"
- * (not followed: the bar could never reach 100%), finished when its status
- * is "Finished Manufacturing" or "Finished" or its priority "Finished".
+ * rule), as the work-order page counts it:
+ * - a bought line by its bought status (boughtStatus, as the page shows it):
+ *   "untracked" isn't counted, "finished" is counted and finished (also one
+ *   stored "Untracked" with priority "Finished"), "toBuy" is counted;
+ * - a made line: not counted when "Untracked" (not followed); finished when
+ *   its status is "Finished Manufacturing" or "Finished" or its priority
+ *   "Finished".
  */
 export function progressOf(lines: OrderLine[]) {
     let total = 0;
     let finished = 0;
     for (const line of lines) {
+        if (line.purchased) {
+            const status = boughtStatus(line);
+            if (status === "untracked") continue;
+            total++;
+            if (status === "finished") finished++;
+            continue;
+        }
         if (line.status === "Untracked") continue;
         total++;
         if (line.status === "Finished Manufacturing" || line.status === "Finished" || line.priority === "Finished") finished++;

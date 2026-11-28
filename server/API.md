@@ -364,7 +364,9 @@ Every work order, oldest first, with its progress counted from its assembly's **
 - **`finishedParts`:** made lines whose status is "Finished Manufacturing" or whose priority is "Finished".
 - **`*Qty`:** the same counts, as total quantities.
 - **`byStatus`:** counts made lines only (the same lines as `madeParts`), by status.
-- **`progress`** `{ finished, total, percent }`: over ALL lines, made and bought, as the work-order page counts them. `total` is every line that isn't `"Untracked"`. A line is finished when its status is `"Finished Manufacturing"` or `"Finished"`, or its priority is `"Finished"`. `percent` is 100 when `total` is 0.
+- **`progress`** `{ finished, total, percent }`: over ALL lines, made and bought, as the work-order page counts them. `percent` is 100 when `total` is 0.
+  - **A bought line** goes by its bought status, as in `purchased`. Untracked isn't counted. Finished is counted and finished; that includes a line stored as `"Untracked"` with priority `"Finished"`. To buy is counted.
+  - **A made line** isn't counted when it's `"Untracked"`. It's finished when its status is `"Finished Manufacturing"` or `"Finished"`, or its priority is `"Finished"`.
 - **`purchased`:** the bought lines (purchased, as above), by their bought status:
   - `finished`: status "Finished Manufacturing" or "Finished", or priority "Finished".
   - `untracked`: status "Untracked". A bought sub-assembly with no stored entry is also untracked.
