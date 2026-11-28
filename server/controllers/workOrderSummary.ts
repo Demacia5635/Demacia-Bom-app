@@ -96,6 +96,18 @@ export interface WorkOrderSummary {
     error?: string;
 }
 
+/**
+ * A work order's stored lines by partID. Old work orders can list a part
+ * more than once: the FIRST entry counts, as on the work-order page
+ * (parts.find) and as every line edit writes it (the positional parts.$
+ * update changes the first match).
+ */
+export function storedLines(wo: Record_): Map<string, Record_> {
+    const lines = new Map<string, Record_>();
+    for (const line of wo.parts ?? []) if (line?.partID && !lines.has(line.partID)) lines.set(line.partID, line);
+    return lines;
+}
+
 /** One line of a work order, classified as the work-order page does. */
 export interface OrderLine {
     partID: string;
@@ -166,7 +178,7 @@ export async function loadOrderLines(): Promise<OrderLines[]> {
 
     return computed.map((c) => {
         if (!("totals" in c) || !c.totals) return { wo: c.wo, error: c.error };
-        const stored = new Map<string, Record_>((c.wo.parts ?? []).map((p: Record_) => [p.partID, p]));
+        const stored = storedLines(c.wo);
         const lines: OrderLine[] = [];
         for (const [partID, quantity] of c.totals) {
             const entry = stored.get(partID);
@@ -390,7 +402,7 @@ export async function getStale(req: Request, res: Response, next: NextFunction) 
         const result = [];
         for (const { wo, lines, error } of orders) {
             if (!lines) continue;
-            const stored = new Map<string, Record_>((wo.parts ?? []).map((p: Record_) => [p.partID, p]));
+            const stored = storedLines(wo);
             const hasSnapshot = (entry?: Record_) => entry?.revisionAtCreation !== undefined || entry?.quantityAtCreation !== undefined;
             const snapshot = [...stored.values()].some((entry) => hasSnapshot(entry));
             const changes: StaleChange[] = [];
