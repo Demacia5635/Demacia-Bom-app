@@ -69,6 +69,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 | `GET /api/admin/events?limit=&before=&kind=` | **Admin.** What happened, newest first (`#/activity`), described below. |
 | `GET /api/admin/revisions?limit=&before=` | **Admin.** Revision bumps for `#/revisions`, each with the open work orders that contain the part, described below. |
 | `POST /api/admin/workorders/repair-finished` | **Admin**, one-off. Body `{ "dryRun": true }` or `{}`. Work-order lines saved with Priority `"Finished"` but a status that isn't finished (not `"Finished Manufacturing"`, `"Finished"` or the old code `4`) counted as finished forever; this sets their Priority to `"Medium"`, leaving their `updatedAt` alone. It's one update that re-checks each line, so running it again changes nothing. Returns `{ dryRun, count, lines: [{ workOrder: { id, name }, partID, partName, status }], updated? }` (at most 1000 lines listed). The real run writes one log line and a `workOrders.repairFinished` event. |
+| `GET /api/admin/audit?limit=&before=&who=&recordId=&collection=&grouped=1` | **Admin.** The audit log: every write, by anyone, described below. |
 | `GET /api/admin/stale` | **Admin.** Work orders whose parts changed since they were created (`#/stale`), described below. |
 | `GET /api/admin/files[?refresh=1]` | **Admin.** The team's Drive files for `#/files`, described below. |
 | `POST /api/admin/files/delete` | **Admin.** `{ ids }` (1-200 Drive file IDs): moves unused files to Drive's trash. Each file is re-checked first and refused if a part or BOM uses it, if it isn't in the team folders, or if it's not found. Returns `200 { deleted: [{ fileId, name }], refused: [{ fileId, reason }] }`, with one log line per file. |
@@ -169,6 +170,21 @@ Part saves that don't change the revision aren't recorded: a publish saves every
 `{ items: [{ event, part: { id, name, catalogNumber, revisionNow }, openWorkOrders: [{ id, name, status, method }] }], next }`
 - **`event`:** a `part.revision` event, newest first, paged like `/events`.
 - **`openWorkOrders`:** the work orders open now (not 100% finished, as in `#/production`) that contain the part, with its status and method in each, whatever that status is.
+
+### The audit log: `GET /api/admin/audit`
+
+Every write to the data, by anyone, is recorded in an `audit` collection (approved by the user). It's capped at the last 50,000 entries, at most 50 MB. Recording happens in the background and never delays or fails the write.
+
+An entry is `{ id, at, who, via, requestId, action, collection, recordId, recordName, changes: [{ field, before, after }] }`:
+- **`via`:** `"website"` (signed in), `"extension"`, `"admin-secret"`, `"script"`, or `"server (cleanup after a publish)"`.
+- **`action`:** `"create"`, `"update"` or `"delete"` (a delete's `before` is the whole record), or an admin run: `"repair"`, `"init"`.
+- **`collection`:** `"part"`, `"bom"`, `"workOrder"`, `"driveFile"` or `"system"`.
+- **`changes`:** only the fields that changed. Values longer than 300 characters are cut. `updatedAt`, `createdAt`, `updatedBy` and `filesModelVersion` aren't compared.
+- **Drive file IDs:** a change in `avatarID`, `driveFileId`, `stlLink` or `parasolidLink` becomes one line, `{ field: "files", after: "re-exported (stl, image)" }`, without the IDs.
+- **Lists:** a BOM's `parts` and `subAssemblies` show as `{ removed }` → `{ added, quantity: ["id: 2 → 3"] }`. A work order's lines show as `parts[<partID>].<field>`.
+- **What's skipped:** a save that changes nothing (a publish re-saves every item, but only real changes are recorded), and reads.
+
+The route returns `{ entries, next }`, newest first. `limit` is 1-500 (default 100), and `before=<next>` gets the next page. The filters are exact matches: `who`, `recordId` and `collection`. With `grouped=1` it returns `{ groups, next }`, where each group is either `{ kind: "entry", entry }` or `{ kind: "publish", who, from, to, count, entries }`. A publish group is consecutive extension entries by the same person, less than 2 minutes apart; a group may continue on the next page.
 
 ### `GET /api/admin/stale`
 

@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { GoogleDriveService, folderForUpload } from "../services/driveService";
+import { recordAudit } from "../services/audit";
 
 /** What a Drive file ID looks like; anything else isn't sent to Drive. */
 const DRIVE_FILE_ID = /^[A-Za-z0-9_-]{10,100}$/;
@@ -135,6 +136,10 @@ export async function uploadFile(
       // STL / Parasolid / image folder, by file type.
       folderId: folderForUpload(req.params.fileName, req.params.mimeType),
     });
+    recordAudit(req, res, {
+      action: "create", collection: "driveFile", recordId: file.id, recordName: file.name,
+      changes: [{ field: "file", before: null, after: `${file.name} (${file.mimeType})` }],
+    });
     return res.status(201).json(file);
   } catch (err) {
     return next(err);
@@ -154,6 +159,7 @@ export async function deleteFile(
     if (!(await client.isInTeamFolders(id)))
       return res.status(404).json({ message: `File ${id} not found` });
     await client.deleteFile(id);
+    recordAudit(req, res, { action: "delete", collection: "driveFile", recordId: id, changes: [{ field: "file", before: id, after: "Drive's trash" }] });
     return res.status(204).send();
   } catch (err) {
     return next(err);
