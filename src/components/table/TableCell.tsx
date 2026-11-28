@@ -49,6 +49,8 @@ export default function TableCell<T extends RowData>({
     return (
         <td
             data-col-key={col.key}
+            // The full text on hover, for a long value the cell cuts short (a problem note shows its own).
+            title={!cellProblem && (col.type === "string" || col.type === "select") && displayValue !== "" && displayValue != null ? String(displayValue) : undefined}
             rowSpan={span > 1 ? span : undefined}
             style={style}
             onMouseDown={onSelectMouseDown ? (e) => onSelectMouseDown(e, rowIndex, colIndex) : undefined}
