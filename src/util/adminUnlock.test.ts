@@ -9,7 +9,7 @@ function memoryStorage() {
   };
 }
 
-const session = (role: "member" | "admin") => JSON.stringify({ token: "t", expiresAt: "2099-01-01T00:00:00Z", user: { email: "a@x.com", name: "A", role } });
+const session = (role: "member" | "admin") => JSON.stringify({ token: "t", expiresAt: "2099-01-01T00:00:00Z", user: { email: "admin@example.com", name: "A", role } });
 
 describe("adminSecretHeader", () => {
   beforeEach(() => {

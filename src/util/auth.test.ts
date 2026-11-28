@@ -23,7 +23,7 @@ function replies(...answers: [number, unknown][]) {
   }));
 }
 
-const SESSION = { token: "tok-1", expiresAt: "2099-01-01T00:00:00Z", user: { email: "noa@x.com", name: "Noa Levi", role: "member" } };
+const SESSION = { token: "tok-1", expiresAt: "2099-01-01T00:00:00Z", user: { email: "noa@example.com", name: "Noa Levi", role: "member" } };
 
 describe("website sign-in (auth.ts)", () => {
   beforeEach(() => {
@@ -56,9 +56,9 @@ describe("website sign-in (auth.ts)", () => {
 
   it("stays signed out when the account isn't on the team list", async () => {
     const auth = await import("./auth");
-    replies([403, { code: "NOT_ALLOWED", message: "dana@gmail.com isn't on the team list", email: "dana@gmail.com" }]);
+    replies([403, { code: "NOT_ALLOWED", message: "someone@example.com isn't on the team list", email: "someone@example.com" }]);
     const result = await auth.signInWithGoogleCredential("google-id-token");
-    expect(result).toEqual({ ok: false, reason: "not-allowed", email: "dana@gmail.com" });
+    expect(result).toEqual({ ok: false, reason: "not-allowed", email: "someone@example.com" });
     expect(auth.getSession()).toBeNull();
   });
 
