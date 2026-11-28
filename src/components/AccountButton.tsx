@@ -118,7 +118,8 @@ function AccountMenu() {
 
   if (!session) return null;
   const { user } = session;
-  const firstName = user.name.split(/\s+/)[0] || user.email;
+  // The team list's name ("Noa Levi" → "Noa"); the email's name part if there's none.
+  const firstName = user.name.trim().split(/\s+/)[0] || user.email.split("@")[0];
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
   const hover = isLight ? "hover:bg-zinc-100" : "hover:bg-gray-800";
 
@@ -137,7 +138,8 @@ function AccountMenu() {
         ) : (
           <span className="w-7 h-7 rounded-full bg-blue-600 text-white text-sm font-bold flex items-center justify-center">{initial}</span>
         )}
-        <span className="hidden sm:inline text-sm font-medium max-w-[8rem] truncate">{firstName}</span>
+        {/* "Hello, Noa"; phones keep just the picture. */}
+        <span className="hidden sm:inline text-sm font-medium max-w-[12rem] truncate">Hello, {firstName}</span>
       </button>
       {open && (
         <div
