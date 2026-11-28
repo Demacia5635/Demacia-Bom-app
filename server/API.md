@@ -35,9 +35,9 @@ Every `/api` route needs `x-client-secret` (and an allowed origin), as before. O
 | **Signed in** | everything else: every write, every `/db/workOrder` route including reads, `/db/health` | `401 { code: "SIGN_IN_REQUIRED" }` |
 | **Admin** | `/api/admin/*`, `/drive/organize*`, `/db/part/orphans` (list and delete), `/db/part/revisions/init`, GET `/telemetry/*` | an admin session or `x-admin-secret` (see Admin secret) |
 
-**The extension, until its own sign-in round:** a request without a session keeps today's rights on the routes the extension uses, but only when its `Origin` is the extension's: our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin (Firefox gives each install a random id). Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension.
+**The extension, until its own sign-in round:** a request without a session keeps today's rights on the routes the extension uses when its `Origin` is the extension's (our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin, since Firefox gives each install a random id), or when it has **no `Origin` at all**. The user decided on the no-`Origin` case so the Firefox build works whatever it sends; a browser page always sends its `Origin` on these calls. Any other `Origin`, the website's included, follows the website's rules. Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension.
 
-**Known limit:** this isn't protection against scripts. Outside a browser, a script can send any `Origin`, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. The user accepted this until the extension signs in too. Work orders and admin routes are closed to the client secret alone.
+**Known limit:** this isn't protection against scripts. Outside a browser, a script can send any `Origin`, or none, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. In the audit log, a request without an `Origin` shows as `via: "extension or script (no Origin)"`. The user accepted this until the extension signs in too. Work orders and admin routes are closed to the client secret alone.
 
 **`updatedBy`:** with a session, it's the signed-in person's name from the team list, and `X-Updated-By` is ignored.
 
@@ -176,7 +176,7 @@ Part saves that don't change the revision aren't recorded: a publish saves every
 Every write to the data, by anyone, is recorded in an `audit` collection (approved by the user). It's capped at the last 50,000 entries, at most 50 MB. Recording happens in the background and never delays or fails the write.
 
 An entry is `{ id, at, who, via, requestId, action, collection, recordId, recordName, changes: [{ field, before, after }] }`:
-- **`via`:** `"website"` (signed in), `"extension"`, `"admin-secret"`, `"script"`, or `"server (cleanup after a publish)"`.
+- **`via`:** `"website"` (signed in), `"extension"`, `"extension or script (no Origin)"`, `"admin-secret"`, `"script"`, or `"server (cleanup after a publish)"`.
 - **`action`:** `"create"`, `"update"` or `"delete"` (a delete's `before` is the whole record), or an admin run: `"repair"`, `"init"`.
 - **`collection`:** `"part"`, `"bom"`, `"workOrder"`, `"driveFile"` or `"system"`.
 - **`changes`:** only the fields that changed. Values longer than 300 characters are cut. `updatedAt`, `createdAt`, `updatedBy` and `filesModelVersion` aren't compared.

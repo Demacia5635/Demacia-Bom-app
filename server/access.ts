@@ -10,8 +10,10 @@
  *
  * Telling the extension from the website: the browser sets the Origin header
  * and a page can't fake it, so the website's requests always carry its own
- * origin. A request counts as the extension's only when its Origin is an
- * extension origin (our chrome-extension:// id, or any moz-extension://).
+ * origin. A request counts as the extension's when its Origin is an
+ * extension origin (our chrome-extension:// id, or any moz-extension://) or
+ * when it has NO Origin (the user's decision, so Firefox works whatever it
+ * sends); a browser page always sends its Origin on these calls.
  * KNOWN LIMIT (accepted by the user until the extension signs in): outside a
  * browser, a script can send any Origin, and the client secret is public in
  * the website's code, so a script can still use the extension's routes.
@@ -55,6 +57,7 @@ export function requireAccess(req: Request, res: Response, next: NextFunction) {
     const access = accessOf(req.method, req.path);
     if (access === "open" || access === "admin") return next();
     if (res.locals.user) return next();
-    if (access === "extension" && isExtensionOrigin(req.get("Origin"))) return next();
+    const origin = req.get("Origin");
+    if (access === "extension" && (!origin || isExtensionOrigin(origin))) return next();
     return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in with Google to do this." });
 }
