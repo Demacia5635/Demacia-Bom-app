@@ -138,9 +138,9 @@ export default function BomHeader({
           onClick={onShowShortcuts}
           aria-label="Keyboard shortcuts"
           title={`Keyboard shortcuts (${SHORTCUTS.help})`}
-          className="p-1.5 rounded-md text-sm text-zinc-400 hover:text-zinc-100"
+          className="p-1.5 rounded-md text-sm text-zinc-400 hover:text-zinc-100 whitespace-nowrap"
         >
-          ?
+          ? Keys
         </button>
         {theme && (
           // Same as the website's switch (components/Appbar.tsx).
@@ -149,11 +149,11 @@ export default function BomHeader({
             onClick={theme.toggle}
             aria-label="Toggle Theme"
             title={theme.isLight ? "Switch to dark mode" : "Switch to light mode"}
-            className={`p-1.5 rounded-md text-sm transition-colors ${
+            className={`p-1.5 rounded-md text-sm whitespace-nowrap transition-colors ${
               theme.isLight ? "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100" : "text-gray-300 hover:text-white hover:bg-gray-800"
             }`}
           >
-            {theme.isLight ? "🌙" : "☀️"}
+            {theme.isLight ? "🌙 Dark" : "☀️ Light"}
           </button>
         )}
         <button

@@ -83,7 +83,7 @@ export default function BomToolbar({
         title={`Undo the last edit (${SHORTCUTS.undo})`}
         aria-label="Undo"
       >
-        ↶
+        ↶ Undo
       </button>
       <button
         type="button"
@@ -93,14 +93,14 @@ export default function BomToolbar({
         title={`Redo (${SHORTCUTS.redo})`}
         aria-label="Redo"
       >
-        ↷
+        ↷ Redo
       </button>
       <button
         type="button"
         className="bom-toolbar-btn"
         onClick={onRevertAll}
         disabled={editedItemCount === 0}
-        title={`Put every edited cell back to its saved value (${SHORTCUTS.undo} undoes it). Each edited row also has a ↺ button.`}
+        title={`Put every edited cell back to its saved value (${SHORTCUTS.undo} undoes it). Each edited row also has a ↺ Revert button.`}
       >
         ↺ Revert all
       </button>
@@ -127,7 +127,7 @@ export default function BomToolbar({
             title="Previous problem: scroll to the red cell before this one"
             aria-label="Previous problem"
           >
-            ‹
+            ‹ Prev
           </button>
           <button
             type="button"
@@ -136,7 +136,7 @@ export default function BomToolbar({
             title="Next problem: scroll to the next red cell"
             aria-label="Next problem"
           >
-            ›
+            Next ›
           </button>
         </>
       ) : (

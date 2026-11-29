@@ -32,6 +32,8 @@ export interface PublishChange {
   field: string;
   from: string;
   to: string;
+  /** Something to do besides publishing (e.g. a material: change it in Onshape too). */
+  note?: string;
 }
 
 /** Changes listed before the rest are summed up as "+N more". */
@@ -222,6 +224,7 @@ export default function PublishBomModal({
                   <li key={i} className="break-words">
                     <span className="font-semibold">{c.item}</span> · {c.field}:{" "}
                     <span className="line-through opacity-70">{c.from}</span> → {c.to}
+                    {c.note && <div className="publish-change-note">⚠ {c.note}</div>}
                   </li>
                 ))}
                 {changes.length > CHANGES_SHOWN && <li className="opacity-70">+{changes.length - CHANGES_SHOWN} more</li>}

@@ -41,6 +41,19 @@ export function describeFieldValue(field: string, value: unknown): string {
   return text === "" ? "(empty)" : text;
 }
 
+/**
+ * A material set here is saved to the database only: the Onshape model keeps
+ * its own material (mass, appearance). Shown when it's edited and in the
+ * Publish dialog's Changes list.
+ */
+export const MATERIAL_IN_ONSHAPE_NOTE = "Also change the material in Onshape's Part Studio. The BOM doesn't change the model.";
+
+/** Parts whose material this edit changed (from `before` to `after`, by row ID). */
+export function materialEditedParts(before: AssemblyBomRow[], after: AssemblyBomRow[]): AssemblyBomRow[] {
+  const was = new Map(before.map((r) => [r.id, r.material]));
+  return after.filter((r) => !r.isAssembly && was.has(r.id) && !sameValue("material", was.get(r.id), r.material));
+}
+
 /** Edited cells that are also written back to Onshape (the rest live only in the database). */
 export const DATABASE_ONLY_FIELDS = new Set(["material", "wantStl", "wantParasolid", "markedStandard"]);
 

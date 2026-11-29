@@ -76,6 +76,8 @@ import {
   editableValues,
   describeFieldValue,
   hasNoRevision,
+  MATERIAL_IN_ONSHAPE_NOTE,
+  materialEditedParts,
   revisionChange,
   FIELD_LABELS,
   fileRuleForMaterial,
@@ -589,6 +591,8 @@ export default function AssemblyBomPage() {
 
       if (edited) recordEdit(rows);
       saveRows(nextRows);
+      // The material lives in the Onshape model too: changing it here doesn't change the model.
+      if (materialEditedParts(rows, nextRows).length > 0) showToast(`⚠ ${MATERIAL_IN_ONSHAPE_NOTE}`);
 
       // Unmarked: its insides weren't loaded while it was marked - load them now.
       for (const row of unmarkedNow) {
@@ -739,6 +743,7 @@ export default function AssemblyBomPage() {
           field: FIELD_LABELS[field] ?? field,
           from: describeFieldValue(field, was[field]),
           to: describeFieldValue(field, now[field]),
+          ...(field === "material" && !r.isAssembly ? { note: MATERIAL_IN_ONSHAPE_NOTE } : {}),
         });
       }
       // The part's revision: up only when its shape changed (read when the dialog opened).

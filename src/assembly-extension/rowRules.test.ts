@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { fileRuleForMaterial, hasNoRevision, initialFileChoice, revisionChange, revisionLabel } from "./rowRules";
+import { fileRuleForMaterial, hasNoRevision, initialFileChoice, materialEditedParts, revisionChange, revisionLabel } from "./rowRules";
 import { testRow } from "./testRows";
+
+describe("materialEditedParts", () => {
+  it("finds parts whose material changed, not assemblies or other edits", () => {
+    const a = testRow({ id: "a", material: "" });
+    const b = testRow({ id: "b", material: "Aluminum" });
+    const asm = testRow({ id: "s", isAssembly: true, material: "" });
+    const after = [{ ...a, material: "Polycarbonate" }, { ...b, name: "renamed" }, { ...asm, material: "Steel" }];
+    expect(materialEditedParts([a, b, asm], after).map((r) => r.id)).toEqual(["a"]);
+    // "aluminum " vs "aluminum": the same material.
+    expect(materialEditedParts([b], [{ ...b, material: "Aluminum " }])).toEqual([]);
+  });
+});
 
 describe("initialFileChoice", () => {
   const parasolid = { wantStl: false, wantParasolid: true };
