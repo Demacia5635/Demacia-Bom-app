@@ -90,6 +90,27 @@ export function setAuthHooks(hooks: AuthHooks | null): void {
   authHooks = hooks;
 }
 
+/**
+ * The website's "being updated" screen (util/serverStatus.ts) hears how
+ * requests go: an answer, the server's 503 while it deploys / starts /
+ * lost its database, no answer at all, or a request still running after 5 s.
+ * Unset (the extension), nothing happens.
+ */
+export type ServerTrouble = "DEPLOYING" | "STARTING" | "DB_UNAVAILABLE" | "NO_ANSWER";
+interface ServerHooks {
+  onAnswer: () => void;
+  onTrouble: (kind: ServerTrouble, retryAfterSeconds?: number) => void;
+  onSlow: () => void;
+}
+let serverHooks: ServerHooks | null = null;
+
+export function setServerHooks(hooks: ServerHooks | null): void {
+  serverHooks = hooks;
+}
+
+const SLOW_MS = 5000;
+const UPDATE_CODES = new Set(["DEPLOYING", "STARTING", "DB_UNAVAILABLE"]);
+
 export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const secret = import.meta.env.VITE_CLIENT_SECRET;
 
@@ -100,6 +121,8 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
   const targetUrl = apiUrl(endpoint);
   const authToken = authHooks?.getToken() ?? null;
 
+  // Still waiting after 5 s: the screen checks whether the server answers at all.
+  const slowTimer = serverHooks ? setTimeout(() => serverHooks?.onSlow(), SLOW_MS) : undefined;
   try {
     const response = await fetch(targetUrl, {
       ...options,
@@ -114,6 +137,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
       },
     });
 
+    clearTimeout(slowTimer);
     // Safely read response as text first to prevent HTML parsing crashes
     const text = await response.text();
     let parsedData: any = null;
@@ -133,6 +157,13 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
       }
     }
 
+    if (response.status === 503 && UPDATE_CODES.has(parsedData?.code)) {
+      const retryAfter = Number(response.headers.get("Retry-After")) || undefined;
+      serverHooks?.onTrouble(parsedData.code as ServerTrouble, retryAfter);
+    } else {
+      serverHooks?.onAnswer();
+    }
+
     if (!response.ok) {
       if (response.status === 401 && parsedData?.code === "SIGN_IN_REQUIRED" && authToken) authHooks?.onSignInRequired();
       throw new ApiRequestError(
@@ -144,8 +175,12 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
 
     return parsedData as T;
   } catch (err: any) {
+    clearTimeout(slowTimer);
     // Our own errors, and a cancelled request (AbortController), go out as they are.
     if (err instanceof ApiRequestError || err?.name === "AbortError") throw err;
+    // No answer at all: the server is asleep or switching versions (Render's own
+    // 502 / 503 has no CORS headers, so fetch just fails).
+    serverHooks?.onTrouble("NO_ANSWER");
     throw new ApiRequestError(err?.message || "Network error occurred.");
   }
 }
