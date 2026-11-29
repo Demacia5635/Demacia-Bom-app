@@ -58,8 +58,23 @@ export function geometryFingerprint(details: BodyDetails | null | undefined): st
   // 2. Distance from that centre, to 1 µm.
   const dist = ([x, y, z]: [number, number, number]) => round6(Math.hypot(x - c[0], y - c[1], z - c[2]));
 
+  // A face's box size too: a cut rotated in place (same size, same centre) changes it.
+  // (So rotating a whole part in its Part Studio counts as a change, once.)
+  const size = (a: Point, b: Point) => {
+    const [ax, ay, az] = xyz(a);
+    const [bx, by, bz] = xyz(b);
+    return [bx - ax, by - ay, bz - az].map(round6).join(",");
+  };
   const faceKeys = faces
-    .map((f) => [f.surface?.type, round6((f.area ?? 0) * 1e6), dist(mid(f.box?.minCorner, f.box?.maxCorner)), f.surface?.radius ?? ""].join(":"))
+    .map((f) =>
+      [
+        f.surface?.type,
+        round6((f.area ?? 0) * 1e6),
+        dist(mid(f.box?.minCorner, f.box?.maxCorner)),
+        size(f.box?.minCorner, f.box?.maxCorner),
+        f.surface?.radius ?? "",
+      ].join(":")
+    )
     .sort();
   const edgeKeys = edges
     .map((e) =>

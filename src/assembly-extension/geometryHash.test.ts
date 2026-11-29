@@ -67,6 +67,23 @@ describe("geometryHash", () => {
     expect(await geometryHashOf(plate(p(0, 0, 0), centre))).toBe(a);
   });
 
+  it("changes when an oval cut is turned in place (same size and centre)", async () => {
+    // The plate with an elliptical cut 12 × 6 mm at its centre, along x, or turned 90° (along y).
+    const withOval = (alongX: boolean) => {
+      const body = plate(p(0, 0, 0), centre);
+      const [hx, hy] = alongX ? [0.006, 0.003] : [0.003, 0.006];
+      body.bodies[0].faces[4] = {
+        area: Math.PI * (0.006 + 0.003) * 0.01, // the same wall area either way
+        box: { minCorner: p(0.02 - hx, 0.01 - hy, 0), maxCorner: p(0.02 + hx, 0.01 + hy, 0.01) },
+        surface: { type: "OTHER" } as { type: string; radius: number },
+      };
+      return body;
+    };
+    const along = await geometryHashOf(withOval(true));
+    expect(await geometryHashOf(withOval(false))).not.toBe(along);
+    expect(await geometryHashOf(withOval(true))).toBe(along);
+  });
+
   it("notices a change of a few micrometres, not float noise", () => {
     const a = geometryFingerprint(plate(p(0, 0, 0), centre));
     expect(geometryFingerprint(plate(p(0, 0, 0), { x: 0.02 + 1e-11, y: 0.01 }))).toBe(a);
