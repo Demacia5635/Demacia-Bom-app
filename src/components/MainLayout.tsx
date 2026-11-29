@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import { Appbar } from "./Appbar";
 import { Sidebar } from "./Sidebar";
 import Toasts from "./Toasts";
+import ServerUpdatingScreen from "./ServerUpdatingScreen";
 import DriveFileMenu from "./DriveFileMenu";
 import { useUnsavedEditsGuard } from "./useUnsavedEditsGuard";
 import { useThemeSync } from "../util/misc/useThemeSync";
@@ -34,6 +35,8 @@ export default function MainLayout() {
                 </Suspense>
             </main>
             <Toasts />
+            {/* The server is updating / waking up / reconnecting: a notice over the page (util/serverStatus.ts). */}
+            <ServerUpdatingScreen />
             {/* Right-click on a saved image or file: "Open … in Google Drive". */}
             <DriveFileMenu />
         </div>

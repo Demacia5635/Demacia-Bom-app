@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import { ADMIN_EMAIL, ADMIN_SECRET, GOOGLE_SIGNIN_CLIENT_ID, PORT, SERVER_VERSION, SESSION_SECRET, allowedOrigins, google } from './config';
 import { allowedCount } from './services/allowedEmails';
 import app from './app';
+import { markStopping } from './services/lifecycle';
 import { connect } from './db/connection';
 import { TELEMETRY_TTL_SECONDS } from './models/TelemetryEvent';
 
@@ -37,6 +38,7 @@ let shuttingDown = false;
 function shutDown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
+  markStopping();
   console.log(`${signal} received: finishing running requests, then shutting down`);
 
   const force = setTimeout(() => {

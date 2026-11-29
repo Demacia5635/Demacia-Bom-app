@@ -32,6 +32,8 @@ export interface PublishChange {
   field: string;
   from: string;
   to: string;
+  /** Something to do besides publishing (e.g. a material: change it in Onshape too). */
+  note?: string;
 }
 
 /** Changes listed before the rest are summed up as "+N more". */
@@ -85,6 +87,8 @@ interface PublishBomModalProps {
   error?: string | null;
   /** Every edited cell, listed under a collapsible "Changes (N)". */
   changes?: PublishChange[];
+  /** Parts' shapes are still being read (for their Revision lines). */
+  checkingShapes?: boolean;
   /** Why Publish can't run right now (e.g. a saved copy); shown, and Publish is disabled. */
   blockedReason?: string | null;
 }
@@ -103,6 +107,7 @@ export default function PublishBomModal({
   error = null,
   blockedReason = null,
   changes = [],
+  checkingShapes = false,
 }: PublishBomModalProps) {
   const [name, setName] = useState(initialValues.name ?? "");
   const [description, setDescription] = useState(initialValues.description ?? "");
@@ -204,6 +209,11 @@ export default function PublishBomModal({
             />
           </label>
 
+          {!submitting && checkingShapes && (
+            <p className="publish-progress text-xs opacity-80" role="status">
+              Checking parts&apos; shapes for revision changes…
+            </p>
+          )}
           {!submitting && changes.length > 0 && (
             <details className="publish-progress publish-changes">
               <summary className="cursor-pointer">
@@ -214,6 +224,7 @@ export default function PublishBomModal({
                   <li key={i} className="break-words">
                     <span className="font-semibold">{c.item}</span> · {c.field}:{" "}
                     <span className="line-through opacity-70">{c.from}</span> → {c.to}
+                    {c.note && <div className="publish-change-note">⚠ {c.note}</div>}
                   </li>
                 ))}
                 {changes.length > CHANGES_SHOWN && <li className="opacity-70">+{changes.length - CHANGES_SHOWN} more</li>}

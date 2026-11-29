@@ -43,3 +43,9 @@ describe("withinDays", () => {
     expect(withinDays("2020-01-01T00:00:00Z", null, now)).toBe(true);
   });
 });
+
+describe("a shape-only revision (geometryHash)", () => {
+  it("names the field 'shape'", () => {
+    expect(changedFields(item([], { from: 2, to: 3, fields: ["geometryHash"] }))).toEqual(["shape"]);
+  });
+});

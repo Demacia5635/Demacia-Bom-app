@@ -11,6 +11,7 @@ import {
   getPublishedElsewhere,
   getAllRecords,
   getBomsByIds,
+  getOnshapeThumbnailSrc,
   getPartsByIds
 } from "./BomApi";
 import { onshapeJson } from "../extension/onshapeDirect";
@@ -74,6 +75,9 @@ import {
   EDITABLE_FIELDS,
   editableValues,
   describeFieldValue,
+  hasNoRevision,
+  MATERIAL_IN_ONSHAPE_NOTE,
+  materialEditedParts,
   revisionChange,
   FIELD_LABELS,
   fileRuleForMaterial,
@@ -94,6 +98,13 @@ import {
 import { computeImageVersions, computeModelVersions, partFilesVersion, type ModelVersions } from "./modelVersions";
 import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./partSize";
 import { usePersistentToggle } from "./usePersistentToggle";
+import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
+import { treeInputFromRows } from "./panelTree";
+import { mergeEdits, takeOnshape, type EditConflict } from "./mergeEdits";
+import EditConflictsModal from "./EditConflictsModal";
+import { showToast } from "../extension/panel/toastStore";
+import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
+import { usePanelServerDown } from "../extension/panelServerStatus";
 
 function resolveWvm(context: Pick<ReturnType<typeof useOnshapeContext>, "workspaceId" | "versionId">): { wvmType: string; wvmID: string } | null {
   if (context.workspaceId) return { wvmType: "w", wvmID: context.workspaceId };
@@ -166,6 +177,16 @@ export default function AssemblyBomPage() {
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   /** Our server's status dot (checked on open and before Publish). */
   const { status: serverStatus, check: checkServer } = useServerStatus();
+  // The server is being updated / waking up (the banner): Publish is off until it's back.
+  const { down: serverDown } = usePanelServerDown();
+  const serverDownRef = useRef(serverDown);
+  const wasDown = useRef(false);
+  useEffect(() => {
+    serverDownRef.current = serverDown;
+    // Back: the header's server dot checks again.
+    if (wasDown.current && !serverDown) checkServer();
+    wasDown.current = !!serverDown;
+  }, [serverDown, checkServer]);
   /** When the tree on screen was loaded from Onshape (kept when edits update the saved copy). Set by every load. */
   const treeSavedAtRef = useRef<number>(0);
   /** The tree on screen, for handlePublish when it isn't handed a freshly loaded one. */
@@ -404,11 +425,26 @@ export default function AssemblyBomPage() {
    * for each part (same rules as CreatingWO), by row ID then column.
    */
   /** The top assembly's name and catalog number (Onshape first; a name that is a number fills an empty one). */
+  /** Tree mode: the assembly tree diagram instead of the table (remembered in this browser). */
+  const [treeMode, setTreeMode] = usePersistentToggle("treeMode");
   const topAssembly = useMemo(() => {
     const name = assemblyNameOf(rootOnshapeBom) || rootBomDB?.name || "Assembly";
     const number = rootOnshapeBom?.partNumber || rootBomDB?.catalogNumber || catalogNumberInName(name) || "";
     return { name, number };
   }, [rootOnshapeBom, rootBomDB]);
+
+  // Tree mode's diagram: the rows as loaded from Onshape, with edits not published yet.
+  const treeInput = useMemo(
+    () =>
+      treeMode
+        ? treeInputFromRows(rows, {
+            name: topAssembly.name,
+            catalogNumber: topAssembly.number,
+            imageSrc: rootKey ? getOnshapeThumbnailSrc(rootKey) : "",
+          })
+        : null,
+    [treeMode, rows, topAssembly, rootKey]
+  );
   const workOrderProblems = useMemo(() => findWorkOrderProblems(rows, topAssembly, onshapeUserName), [rows, topAssembly, onshapeUserName]);
   const topProblem = workOrderProblems.get(TOP_ASSEMBLY_ID)?.get("catalogNumber");
   const problemCount = useMemo(
@@ -555,6 +591,8 @@ export default function AssemblyBomPage() {
 
       if (edited) recordEdit(rows);
       saveRows(nextRows);
+      // The material lives in the Onshape model too: changing it here doesn't change the model.
+      if (materialEditedParts(rows, nextRows).length > 0) showToast(`⚠ ${MATERIAL_IN_ONSHAPE_NOTE}`);
 
       // Unmarked: its insides weren't loaded while it was marked - load them now.
       for (const row of unmarkedNow) {
@@ -652,6 +690,46 @@ export default function AssemblyBomPage() {
     return preview;
   }, [publishOpen, rows, rootIsPublished]);
 
+  /**
+   * Parts' shapes read when the Publish dialog opens, for their Revision lines
+   * (the revision goes up only when the shape changes): only parts with a
+   * saved fingerprint whose Part Studio changed since their files were saved.
+   * null while reading. Publish reads them again itself.
+   */
+  const [publishShapes, setPublishShapes] = useState<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!publishOpen) return;
+    let cancelled = false;
+    void (async () => {
+      const rowsNow = distinctRows(currentTreeRef.current.rows).filter(
+        (r) => !r.isAssembly && r.source === "db" && !hasNoRevision(r) && !!r.saved?.geometryHash
+      );
+      const shapes = new Map<string, string>();
+      if (rowsNow.length > 0) {
+        const limit = createLimiter(REFRESH_CONCURRENCY, () => cancelled);
+        const versions = await computeModelVersions(rowsNow, limit).catch((): ModelVersions => ({ byRow: new Map(), tree: null }));
+        const changed = rowsNow.filter((r) => {
+          const version = partFilesVersion(r, versions);
+          return !version || r.saved?.filesModelVersion !== version;
+        });
+        const at = documentMicroversionReader();
+        await Promise.all(
+          changed.map((r) =>
+            limit(() => readGeometryHash(r, at))
+              .then((hash) => {
+                if (hash) shapes.set(r.id, hash);
+              })
+              .catch(() => {}) // unknown: no Revision line
+          )
+        );
+      }
+      if (!cancelled) setPublishShapes(shapes);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [publishOpen]);
+
   /** Every edited cell of the items Publish will save, for the dialog's "Changes" list. */
   const publishChanges = useMemo((): PublishChange[] => {
     if (!publishOpen) return [];
@@ -665,14 +743,15 @@ export default function AssemblyBomPage() {
           field: FIELD_LABELS[field] ?? field,
           from: describeFieldValue(field, was[field]),
           to: describeFieldValue(field, now[field]),
+          ...(field === "material" && !r.isAssembly ? { note: MATERIAL_IN_ONSHAPE_NOTE } : {}),
         });
       }
-      // The part's revision, which the server bumps when its saved data changes.
-      const revision = revisionChange(r);
+      // The part's revision: up only when its shape changed (read when the dialog opened).
+      const revision = revisionChange(r, publishShapes?.get(r.id));
       if (revision) list.push({ item: String(r.name ?? ""), field: "Revision", ...revision });
     }
     return list;
-  }, [publishOpen, rows]);
+  }, [publishOpen, rows, publishShapes]);
 
   /** "Hide standard parts" / "Hide standard assemblies" (remembered in this browser). */
   const [hideStandardParts, setHideStandardParts] = usePersistentToggle("hideStandardParts");
@@ -915,6 +994,7 @@ export default function AssemblyBomPage() {
           problems,
           unsavedEdits,
           rowUpdates,
+          geometryAt: documentMicroversionReader(),
         };
 
         // Children are saved before their parents, so a saved assembly never links
@@ -1152,6 +1232,10 @@ export default function AssemblyBomPage() {
   /** Publish from the dialog: the parts it said it would combine are combined first, then everything is published. */
   const handlePublishWithChecks = useCallback(
     (values: PublishBomFormValues) => {
+      if (serverDownRef.current) {
+        setPublishError("The server is being updated or waking up. Publish when it's back (the banner at the top goes away).");
+        return;
+      }
       const keys = sameNumberGroups.filter((g) => g.combinable).map((g) => g.key);
       if (keys.length > 0) {
         const combined = combineSameNumber(currentTreeRef.current.rows, new Set(keys), retrackRow);
@@ -1165,24 +1249,59 @@ export default function AssemblyBomPage() {
 
   /**
    * Refresh BOM: reload everything from Onshape (database only for fields
-   * Onshape lacks). Saves nothing, and discards edits not published yet -
-   * after asking, when there are any.
+   * Onshape lacks). Saves nothing. With unpublished edits it asks first:
+   * "Refresh, keep my edits" (the default) puts them back on the fresh rows
+   * (mergeEdits.ts) and lists the ones that clash with Onshape;
+   * "Discard and refresh" drops them, and Ctrl+Z brings them back.
    */
   const [discardEdits, setDiscardEdits] = useState<string[] | null>(null);
+  const [editConflicts, setEditConflicts] = useState<EditConflict[] | null>(null);
+  const refreshKeepingEdits = useCallback(async () => {
+    const before = currentTreeRef.current.rows;
+    const loaded = await loadTree();
+    if (!loaded) return; // failed or replaced: the previous tree (with its edits) stays
+    const merged = mergeEdits(before, loaded.rows);
+    if (merged.kept > 0) saveRows(merged.rows);
+    if (merged.conflicts.length > 0) setEditConflicts(merged.conflicts);
+    else if (merged.kept > 0) showToast(`Refreshed. Kept your ${merged.kept} unpublished edit${merged.kept === 1 ? "" : "s"}.`);
+  }, [loadTree, saveRows]);
+  const refreshDiscardingEdits = useCallback(async () => {
+    const before = currentTreeRef.current.rows;
+    const loaded = await loadTree();
+    if (!loaded) return;
+    // Undoable: the step before is the fresh rows with the edits put back.
+    const merged = mergeEdits(before, loaded.rows);
+    if (merged.kept > 0) {
+      recordEdit(merged.rows);
+      showToast(`Discarded ${merged.kept} edit${merged.kept === 1 ? "" : "s"}. Ctrl+Z brings them back.`);
+    }
+  }, [loadTree, recordEdit]);
+  const applyConflictChoices = useCallback(
+    (takeOnshapeFor: EditConflict[]) => {
+      setEditConflicts(null);
+      if (takeOnshapeFor.length === 0) return;
+      const before = currentTreeRef.current.rows;
+      recordEdit(before); // Ctrl+Z puts the user's values back
+      saveRows(takeOnshapeFor.reduce(takeOnshape, before));
+    },
+    [recordEdit, saveRows]
+  );
   const handleRefresh = useCallback(() => {
     const editedItems = currentTreeRef.current.rows.filter((r) => changedFields(r, r.loaded).length > 0);
     // Asked in a panel dialog: window.confirm may not show in Firefox's sidebar.
-    if (editedItems.length > 0) setDiscardEdits(editedItems.map((r) => r.name));
-    else loadTree();
+    if (editedItems.length > 0) setDiscardEdits([...new Set(editedItems.map((r) => r.name))]);
+    else void loadTree();
   }, [loadTree]);
   const cancelDiscard = useCallback(() => setDiscardEdits(null), []);
 
   const busy = loading || publishing || subtreeLoads > 0;
   /** Opens the Publish dialog (the header button and Ctrl+Enter). */
   const openPublish = useCallback(() => {
+    if (serverDownRef.current) return; // the button is off meanwhile (Ctrl+Enter too)
     checkServer(); // shown in the header while the dialog is open
     setPublishError(null);
     setSavedRecords(null); // checked again for this dialog
+    setPublishShapes(null); // read again for this dialog
     setPublishOpen(true);
   }, [checkServer]);
 
@@ -1191,7 +1310,7 @@ export default function AssemblyBomPage() {
   /** Keyboard shortcuts (shortcuts.ts). Dialogs handle their own keys while open. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (publishOpen || discardEdits || showShortcuts || confirmRevertAll) return;
+      if (publishOpen || discardEdits || editConflicts || showShortcuts || confirmRevertAll) return;
       const ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && !e.altKey && e.key.toLowerCase() === "f") {
         const search = document.getElementById(SEARCH_INPUT_ID) as HTMLInputElement | null;
@@ -1218,7 +1337,7 @@ export default function AssemblyBomPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [publishOpen, discardEdits, showShortcuts, confirmRevertAll, busy, rows.length, handleRefresh, openPublish, history]);
+  }, [publishOpen, discardEdits, editConflicts, showShortcuts, confirmRevertAll, busy, rows.length, handleRefresh, openPublish, history]);
 
   if (!rootKey) {
     return (
@@ -1248,6 +1367,7 @@ export default function AssemblyBomPage() {
           topNumber={topAssembly.number}
           theme={theme}
           busy={busy}
+          publishLocked={!!serverDown}
           loading={loading}
           publishing={publishing}
           hasRows={rows.length > 0}
@@ -1340,6 +1460,37 @@ export default function AssemblyBomPage() {
             </div>
           )}
           <SameNumberNotice groups={sameNumberGroups} onCombine={combineGroups} />
+          <div className="bom-view-switch" role="group" aria-label="View">
+            <button
+              type="button"
+              className={`bom-toolbar-btn ${treeMode ? "" : "bom-view-switch-active"}`}
+              aria-pressed={!treeMode}
+              onClick={() => setTreeMode(false)}
+            >
+              Table
+            </button>
+            <button
+              type="button"
+              className={`bom-toolbar-btn ${treeMode ? "bom-view-switch-active" : ""}`}
+              aria-pressed={treeMode}
+              onClick={() => setTreeMode(true)}
+              title="The assembly tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images, print / PDF)"
+            >
+              Tree
+            </button>
+          </div>
+          {treeMode && treeInput ? (
+            rows.length > 0 ? (
+              <AssemblyTreeView
+                input={treeInput}
+                printTitle={`${[topAssembly.number, topAssembly.name !== topAssembly.number ? topAssembly.name : ""].filter(Boolean).join(" ") || displayName} - assembly tree`}
+                viewportClassName="in-panel"
+              />
+            ) : (
+              <p className="p-4 text-center text-xs text-zinc-400">Nothing loaded yet: press Refresh BOM.</p>
+            )
+          ) : (
+          <>
           <BomToolbar
             search={search}
             setSearch={setSearch}
@@ -1410,6 +1561,8 @@ export default function AssemblyBomPage() {
             />
           )}
           </>
+          )}
+          </>
         )}
 
         {publishOpen && (
@@ -1433,6 +1586,7 @@ export default function AssemblyBomPage() {
             checking={savedRecords === null}
             error={publishError}
             changes={publishChanges}
+            checkingShapes={publishShapes === null}
             // A saved copy may be days old: Onshape can have changed since, so
             // it must be refreshed before it is published.
             blockedReason={
@@ -1465,12 +1619,11 @@ export default function AssemblyBomPage() {
 
         {discardEdits && (
           <ConfirmModal
-            title="Discard unpublished edits?"
+            title="Keep your unpublished edits?"
             message={
               <>
                 <p>
-                  Refresh BOM will discard your unpublished edits to {discardEdits.length} item
-                  {discardEdits.length === 1 ? "" : "s"}. They will be lost:
+                  You have unpublished edits to {discardEdits.length} item{discardEdits.length === 1 ? "" : "s"}:
                 </p>
                 <ul className="mt-2 list-disc pl-5 text-sm text-zinc-300">
                   {discardEdits.slice(0, 5).map((name, i) => (
@@ -1478,18 +1631,28 @@ export default function AssemblyBomPage() {
                   ))}
                   {discardEdits.length > 5 && <li>…and {discardEdits.length - 5} more</li>}
                 </ul>
-                {/* A saved copy can't be published (it must be refreshed first), so its edits can't be kept. */}
-                {cachedAt === null && <p>Publish BOM first to keep them.</p>}
+                <p>
+                  Refresh BOM reloads everything from Onshape and puts your edits back. If Onshape changed the same
+                  cell, you choose which to keep. Discarding them can be undone with Ctrl+Z.
+                </p>
               </>
             }
-            confirmLabel="Discard and refresh"
+            confirmLabel="Refresh, keep my edits"
             onCancel={cancelDiscard}
             onConfirm={() => {
               setDiscardEdits(null);
-              loadTree();
+              void refreshKeepingEdits();
+            }}
+            secondary={{
+              label: "Discard and refresh",
+              onClick: () => {
+                setDiscardEdits(null);
+                void refreshDiscardingEdits();
+              },
             }}
           />
         )}
+        {editConflicts && <EditConflictsModal conflicts={editConflicts} onDone={applyConflictChoices} />}
 
         {publishError && !publishOpen && (
           <div className="mt-4 p-3 bg-red-900/50 border border-red-500 rounded-lg text-red-200 text-sm">

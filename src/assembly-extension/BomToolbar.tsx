@@ -1,3 +1,4 @@
+import { Redo2, Undo2 } from "lucide-react";
 import { goToProblemCell } from "./problemNavigation";
 import { SEARCH_INPUT_ID, SHORTCUTS } from "./shortcuts";
 
@@ -80,10 +81,10 @@ export default function BomToolbar({
         className="bom-toolbar-btn"
         onClick={onUndo}
         disabled={!canUndo}
-        title={`Undo the last edit (${SHORTCUTS.undo})`}
-        aria-label="Undo"
+        title={`Undo (${SHORTCUTS.undo})`}
+        aria-label={`Undo (${SHORTCUTS.undo})`}
       >
-        ↶
+        <Undo2 size={14} aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -91,24 +92,25 @@ export default function BomToolbar({
         onClick={onRedo}
         disabled={!canRedo}
         title={`Redo (${SHORTCUTS.redo})`}
-        aria-label="Redo"
+        aria-label={`Redo (${SHORTCUTS.redo})`}
       >
-        ↷
+        <Redo2 size={14} aria-hidden="true" />
       </button>
       <button
         type="button"
         className="bom-toolbar-btn"
         onClick={onRevertAll}
         disabled={editedItemCount === 0}
-        title={`Put every edited cell back to its saved value (${SHORTCUTS.undo} undoes it). Each edited row also has a ↺ button.`}
+        title={`Put every edited cell back to its saved value (${SHORTCUTS.undo} undoes it). Each edited row also has a ↺ Revert button.`}
       >
         ↺ Revert all
       </button>
       {problemCount > 0 ? (
-        <>
+        // One compact control: "⚠ N" on top (shows only those parts), « | » below (go to the previous / next one).
+        <div className={`bom-problems-group ${problemsOnly ? "bom-problems-btn-active" : ""}`} role="group" aria-label="Work-order problems">
           <button
             type="button"
-            className={`bom-toolbar-btn bom-problems-btn ${problemsOnly ? "bom-problems-btn-active" : ""}`}
+            className="bom-problems-count"
             onClick={() => onToggleProblemsOnly()}
             aria-pressed={problemsOnly}
             title={
@@ -118,27 +120,29 @@ export default function BomToolbar({
                   "Marked in red; hover a cell for details. Click to show only those parts."
             }
           >
-            ⚠ {problemCount} problem{problemCount === 1 ? "" : "s"}
+            <span aria-hidden="true">⚠</span> {problemCount}
+            <span className="sr-only"> problem{problemCount === 1 ? "" : "s"}</span>
           </button>
-          <button
-            type="button"
-            className="bom-toolbar-btn"
-            onClick={() => goToProblemCell(-1, document.querySelector(".assembly-bom-page") ?? document)}
-            title="Previous problem: scroll to the red cell before this one"
-            aria-label="Previous problem"
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            className="bom-toolbar-btn"
-            onClick={() => goToProblemCell(1, document.querySelector(".assembly-bom-page") ?? document)}
-            title="Next problem: scroll to the next red cell"
-            aria-label="Next problem"
-          >
-            ›
-          </button>
-        </>
+          <span className="bom-problems-nav">
+            <button
+              type="button"
+              onClick={() => goToProblemCell(-1, document.querySelector(".assembly-bom-page") ?? document)}
+              title="Previous problem: scroll to the problem cell before this one"
+              aria-label="Previous problem"
+            >
+              «
+            </button>
+            <span className="bom-problems-divider" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => goToProblemCell(1, document.querySelector(".assembly-bom-page") ?? document)}
+              title="Next problem: scroll to the next problem cell"
+              aria-label="Next problem"
+            >
+              »
+            </button>
+          </span>
+        </div>
       ) : (
         hasRows && (
           <span className="bom-toolbar-note" title="Every made item has a valid, unique catalog number that fits its assembly, and every made part a material and an engineer">

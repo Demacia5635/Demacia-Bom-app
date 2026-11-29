@@ -43,10 +43,11 @@ export default function buildAssemblyBomColumns(
       ? [
           {
             key: "revert",
-            label: "↺",
+            label: "Revert",
             type: "button",
-            buttonText: "↺",
-            width: 44,
+            buttonText: "↺ Revert",
+            buttonTitle: "Put this row back to its saved values (Ctrl+Z undoes it)",
+            width: 92,
             isDisabled: (row: AssemblyBomRow) => !row.modified?.length,
             onButtonClick: onRevertRow,
           } satisfies ColumnConfig,

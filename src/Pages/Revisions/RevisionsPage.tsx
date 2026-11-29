@@ -150,7 +150,10 @@ function RevisionRow({ item }: { item: RevisionItem }) {
     <li className={`border rounded-xl p-3 sm:p-4 ${theme.cardWithText} ${frame}`}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         {level !== "none" && (
-          <AlertTriangle className={`w-4 h-4 self-center ${level === "high" ? "text-red-500" : "text-amber-500"}`} aria-label={level === "high" ? "Already started" : "In an open work order"} />
+          <span className={`inline-flex items-center gap-1 self-center text-xs font-semibold ${level === "high" ? "text-red-500" : "text-amber-500"}`}>
+            <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+            {level === "high" ? "Already started" : "In an open order"}
+          </span>
         )}
         <Link to={`/partSearch?part=${encodeURIComponent(item.part.id)}`} className="font-semibold text-blue-500 hover:underline break-words">
           {item.part.name || item.part.catalogNumber || item.part.id}
@@ -163,7 +166,8 @@ function RevisionRow({ item }: { item: RevisionItem }) {
           {timeAgo(item.event.at)}
         </span>
       </div>
-      {fields.length > 0 && <div className={`mt-1 text-xs ${theme.textLabel}`}>Changed: {fields.join(", ")}</div>}
+      {/* Revisions go up when the part's shape changes ("shape", from geometryHash). */}
+      {fields.length > 0 && <div className={`mt-1 text-xs ${theme.textLabel}`}>{fields.length === 1 && fields[0] === "shape" ? "Shape changed" : `Changed: ${fields.join(", ")}`}</div>}
       {item.openWorkOrders.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {item.openWorkOrders.map((w) => {

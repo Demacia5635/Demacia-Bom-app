@@ -57,6 +57,10 @@ const partSchema = new mongoose.Schema(
     // Model version (Part Studio change marker + configuration) the saved
     // thumbnail/STL/Parasolid were made from; unchanged -> not re-exported.
     filesModelVersion: { type: String },
+    // Hash of the part's mass properties (volume, centroid, inertia) from the
+    // extension: changes only when this part's geometry does, not on renames.
+    // Bumps the revision (controllers/partRevision.ts). Absent on older saves.
+    geometryHash: { type: String },
 
     driveFileId: { type: String },
     imageUrl: { type: String },
