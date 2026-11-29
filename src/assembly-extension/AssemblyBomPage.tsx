@@ -11,6 +11,7 @@ import {
   getPublishedElsewhere,
   getAllRecords,
   getBomsByIds,
+  getOnshapeThumbnailSrc,
   getPartsByIds
 } from "./BomApi";
 import { onshapeJson } from "../extension/onshapeDirect";
@@ -94,6 +95,8 @@ import {
 import { computeImageVersions, computeModelVersions, partFilesVersion, type ModelVersions } from "./modelVersions";
 import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./partSize";
 import { usePersistentToggle } from "./usePersistentToggle";
+import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
+import { treeInputFromRows } from "./panelTree";
 
 function resolveWvm(context: Pick<ReturnType<typeof useOnshapeContext>, "workspaceId" | "versionId">): { wvmType: string; wvmID: string } | null {
   if (context.workspaceId) return { wvmType: "w", wvmID: context.workspaceId };
@@ -404,11 +407,26 @@ export default function AssemblyBomPage() {
    * for each part (same rules as CreatingWO), by row ID then column.
    */
   /** The top assembly's name and catalog number (Onshape first; a name that is a number fills an empty one). */
+  /** Tree mode: the assembly tree diagram instead of the table (remembered in this browser). */
+  const [treeMode, setTreeMode] = usePersistentToggle("treeMode");
   const topAssembly = useMemo(() => {
     const name = assemblyNameOf(rootOnshapeBom) || rootBomDB?.name || "Assembly";
     const number = rootOnshapeBom?.partNumber || rootBomDB?.catalogNumber || catalogNumberInName(name) || "";
     return { name, number };
   }, [rootOnshapeBom, rootBomDB]);
+
+  // Tree mode's diagram: the rows as loaded from Onshape, with edits not published yet.
+  const treeInput = useMemo(
+    () =>
+      treeMode
+        ? treeInputFromRows(rows, {
+            name: topAssembly.name,
+            catalogNumber: topAssembly.number,
+            imageSrc: rootKey ? getOnshapeThumbnailSrc(rootKey) : "",
+          })
+        : null,
+    [treeMode, rows, topAssembly, rootKey]
+  );
   const workOrderProblems = useMemo(() => findWorkOrderProblems(rows, topAssembly, onshapeUserName), [rows, topAssembly, onshapeUserName]);
   const topProblem = workOrderProblems.get(TOP_ASSEMBLY_ID)?.get("catalogNumber");
   const problemCount = useMemo(
@@ -1340,6 +1358,37 @@ export default function AssemblyBomPage() {
             </div>
           )}
           <SameNumberNotice groups={sameNumberGroups} onCombine={combineGroups} />
+          <div className="bom-view-switch" role="group" aria-label="View">
+            <button
+              type="button"
+              className={`bom-toolbar-btn ${treeMode ? "" : "bom-view-switch-active"}`}
+              aria-pressed={!treeMode}
+              onClick={() => setTreeMode(false)}
+            >
+              Table
+            </button>
+            <button
+              type="button"
+              className={`bom-toolbar-btn ${treeMode ? "bom-view-switch-active" : ""}`}
+              aria-pressed={treeMode}
+              onClick={() => setTreeMode(true)}
+              title="The assembly tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images, print / PDF)"
+            >
+              Tree
+            </button>
+          </div>
+          {treeMode && treeInput ? (
+            rows.length > 0 ? (
+              <AssemblyTreeView
+                input={treeInput}
+                printTitle={`${[topAssembly.number, topAssembly.name !== topAssembly.number ? topAssembly.name : ""].filter(Boolean).join(" ") || displayName} - assembly tree`}
+                viewportClassName="in-panel"
+              />
+            ) : (
+              <p className="p-4 text-center text-xs text-zinc-400">Nothing loaded yet: press Refresh BOM.</p>
+            )
+          ) : (
+          <>
           <BomToolbar
             search={search}
             setSearch={setSearch}
@@ -1408,6 +1457,8 @@ export default function AssemblyBomPage() {
               }
               onClose={closeRowMenu}
             />
+          )}
+          </>
           )}
           </>
         )}
