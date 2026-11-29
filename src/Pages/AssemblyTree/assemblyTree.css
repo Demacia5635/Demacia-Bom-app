@@ -129,11 +129,13 @@
   color: var(--text-muted);
 }
 
+/* Bought parts: greyed, and italic too (not by colour alone). */
 .assembly-tree-part.is-purchased,
 .assembly-tree-part.is-purchased .assembly-tree-number,
 .assembly-tree-part.is-purchased .assembly-tree-name {
   color: var(--text-subdued);
   font-weight: 400;
+  font-style: italic;
 }
 
 .assembly-tree-qty {

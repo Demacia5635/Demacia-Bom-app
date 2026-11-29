@@ -4,7 +4,7 @@ import { DOWNLOADS_URL, useUpdateAvailable } from "./latestVersion";
 import { describeAge } from "./treeCache";
 import { useNow } from "./useNow";
 import { SHORTCUTS } from "./shortcuts";
-import ServerStatusDot from "./ServerStatusDot";
+import ServerStatusBadge from "./ServerStatusBadge";
 import type { ServerStatus } from "./useServerStatus";
 
 /**
@@ -68,7 +68,7 @@ export default function BomHeader({
       <div>
         <h1 className="assembly-bom-title text-2xl font-bold">
           {displayName}
-          <ServerStatusDot status={serverStatus} onCheck={onCheckServer} />
+          <ServerStatusBadge status={serverStatus} onCheck={onCheckServer} />
           {update && (
             <a
               href={DOWNLOADS_URL}

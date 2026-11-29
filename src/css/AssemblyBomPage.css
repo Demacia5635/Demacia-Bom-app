@@ -45,6 +45,74 @@ body.light-theme-active .assembly-bom-top-problem {
   color: #b91c1c;
 }
 
+/* ---- Server status next to the title (ServerStatusBadge) ---------------
+ * An icon and a word per state, so it reads without colour (colour-blind
+ * users); the colour is only an extra cue. */
+
+.assembly-bom-server-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.assembly-bom-server-status.is-checking { color: #a1a1aa; }
+.assembly-bom-server-status.is-slow { color: #f59e0b; }
+.assembly-bom-server-status.is-ok { color: #22c55e; }
+.assembly-bom-server-status.is-down { color: #f87171; }
+
+body.light-theme-active .assembly-bom-server-status.is-checking { color: #52525b; }
+body.light-theme-active .assembly-bom-server-status.is-slow { color: #b45309; }
+body.light-theme-active .assembly-bom-server-status.is-ok { color: #15803d; }
+body.light-theme-active .assembly-bom-server-status.is-down { color: #b91c1c; }
+
+/* ---- Table cells: a mark as well as the colour (colour-blind users) ------
+ * Edited, not published yet: a pencil in the top-right corner. A value
+ * that would stop a work order: a warning sign in the bottom-right corner
+ * (hover for why). Both: both signs. (::before: the Table's ::after draws
+ * the cell borders.) */
+
+.assembly-bom-page .table-td.cell-modified::before,
+.assembly-bom-page .table-td.cell-problem::before {
+  position: absolute;
+  right: 2px;
+  z-index: 11;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.assembly-bom-page .table-td.cell-modified::before {
+  content: "\270E"; /* ✎ */
+  top: 2px;
+  color: #f59e0b;
+}
+
+.assembly-bom-page .table-td.cell-problem::before {
+  content: "\26A0"; /* ⚠ */
+  bottom: 4px;
+  color: #f87171;
+}
+
+.assembly-bom-page .table-td.cell-modified.cell-problem::before {
+  content: "\270E\26A0"; /* ✎⚠ */
+  top: 2px;
+  bottom: auto;
+}
+
+body.light-theme-active .assembly-bom-page .table-td.cell-modified::before { color: #b45309; }
+body.light-theme-active .assembly-bom-page .table-td.cell-problem::before { color: #b91c1c; }
+
 /* ---- Toolbar above the table (expand/collapse, search, problems) -------- */
 
 .bom-toolbar-btn {
@@ -424,6 +492,11 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 .publish-check-note {
   color: #a1a1aa;
 }
+
+/* A symbol per kind as well as the colour (colour-blind users). */
+.publish-check-combine::marker { content: "\21C4  "; } /* ⇄ will be combined */
+.publish-check-warning::marker { content: "\26A0  "; } /* ⚠ fix it */
+.publish-check-note::marker { content: "\24D8  "; } /* ⓘ for information */
 
 .publish-checks-ack {
   display: flex;
