@@ -163,7 +163,8 @@ function RevisionRow({ item }: { item: RevisionItem }) {
           {timeAgo(item.event.at)}
         </span>
       </div>
-      {fields.length > 0 && <div className={`mt-1 text-xs ${theme.textLabel}`}>Changed: {fields.join(", ")}</div>}
+      {/* Revisions go up when the part's shape changes ("shape", from geometryHash). */}
+      {fields.length > 0 && <div className={`mt-1 text-xs ${theme.textLabel}`}>{fields.length === 1 && fields[0] === "shape" ? "Shape changed" : `Changed: ${fields.join(", ")}`}</div>}
       {item.openWorkOrders.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {item.openWorkOrders.map((w) => {

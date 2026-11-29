@@ -70,3 +70,10 @@ describe("appendGroups", () => {
     expect(appendGroups([pub("Noa", "1", ["a"])], [pub("Amit", "0", ["b"])])).toHaveLength(2);
   });
 });
+
+describe("the shape fingerprint (geometryHash)", () => {
+  it("reads as 'shape: changed', without its values", () => {
+    expect(describeChange({ field: "geometryHash", before: "a1b2", after: "c3d4" })).toEqual({ label: "shape", text: "changed" });
+    expect(describeChange({ field: "geometryHash", before: null, after: "c3d4" })).toEqual({ label: "shape", text: "recorded" });
+  });
+});
