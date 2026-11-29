@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
 const onshapeJson = vi.fn();
-vi.mock("../extension/onshapeDirect", () => ({ onshapeJson: (path: string) => onshapeJson(path) }));
+const getCurrentMicroversion = vi.fn();
+vi.mock("../extension/onshapeDirect", () => ({
+  onshapeJson: (path: string) => onshapeJson(path),
+  getCurrentMicroversion: (d: string, w: string) => getCurrentMicroversion(d, w),
+}));
 
-const { geometryFingerprint, geometryHashOf, readGeometryHash } = await import("./geometryHash");
+const { documentMicroversionReader, geometryFingerprint, geometryHashOf, readGeometryHash } = await import("./geometryHash");
 const { testRow } = await import("./testRows");
 
 type P = { x: number; y: number; z: number };
@@ -95,10 +99,29 @@ describe("geometryHash", () => {
     expect(await geometryHashOf(null)).toBe("");
   });
 
-  it("reads bodydetails for the part in its configuration", async () => {
-    onshapeJson.mockResolvedValueOnce(plate(p(0, 0, 0), centre));
+  it("reads bodydetails at the document's microversion (not the live workspace), in the part's configuration", async () => {
+    onshapeJson.mockResolvedValue(plate(p(0, 0, 0), centre));
+    getCurrentMicroversion.mockResolvedValue("mv1");
+    const at = documentMicroversionReader();
     const row = testRow({ entityID: "JHD", configuration: "Size=Big", documentID: "d1", wvmType: "w", wvmID: "w1", elementID: "e1" });
-    expect(await readGeometryHash(row)).toMatch(/^[0-9a-f]{32}$/);
-    expect(onshapeJson).toHaveBeenCalledWith("/v9/parts/d/d1/w/w1/e/e1/partid/JHD/bodydetails?configuration=Size%3DBig");
+    expect(await readGeometryHash(row, at)).toMatch(/^[0-9a-f]{32}$/);
+    expect(onshapeJson).toHaveBeenCalledWith("/v9/parts/d/d1/m/mv1/e/e1/partid/JHD/bodydetails?configuration=Size%3DBig");
+    // One microversion per workspace for the whole publish.
+    await readGeometryHash(testRow({ entityID: "K", documentID: "d1", wvmType: "w", wvmID: "w1", elementID: "e2" }), at);
+    expect(getCurrentMicroversion).toHaveBeenCalledTimes(1);
+    expect(onshapeJson).toHaveBeenLastCalledWith("/v9/parts/d/d1/m/mv1/e/e2/partid/K/bodydetails");
+    // A version is already fixed: read there, no microversion asked.
+    await readGeometryHash(testRow({ entityID: "V", documentID: "d2", wvmType: "v", wvmID: "v1", elementID: "e3" }), at);
+    expect(onshapeJson).toHaveBeenLastCalledWith("/v9/parts/d/d2/v/v1/e/e3/partid/V/bodydetails");
+    expect(getCurrentMicroversion).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't read the live workspace when its microversion can't be read (the hash is left out)", async () => {
+    onshapeJson.mockReset();
+    getCurrentMicroversion.mockReset();
+    getCurrentMicroversion.mockRejectedValue({ message: "Onshape request failed (500)" });
+    const row = testRow({ entityID: "JHD", documentID: "d1", wvmType: "w", wvmID: "w1", elementID: "e1" });
+    await expect(readGeometryHash(row, documentMicroversionReader())).rejects.toBeTruthy();
+    expect(onshapeJson).not.toHaveBeenCalled();
   });
 });

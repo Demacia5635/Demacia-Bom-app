@@ -20,7 +20,7 @@ import {
 import { membersOf } from "./copyRows";
 import { partFilesVersion, type ModelVersions } from "./modelVersions";
 import { keyOf, keyString } from "./onshapeKeys";
-import { readGeometryHash } from "./geometryHash";
+import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
 import { isSavedSizeStale, needsSize, readPartSize } from "./partSize";
 import { describePublishError } from "./publishErrors";
 import type { linkArrays } from "./publishPlan";
@@ -86,6 +86,8 @@ export interface PublishRowContext {
   unsavedEdits: Set<string>;
   /** What changed per row, applied to the table at the end. */
   rowUpdates: Map<string, Partial<AssemblyBomRow>>;
+  /** Where parts' shapes are read (geometryHash): one document microversion per workspace for this publish. */
+  geometryAt: ReturnType<typeof documentMicroversionReader>;
 }
 
 /** 1. Cells changed from what was loaded from Onshape go to Onshape first. */
@@ -314,7 +316,7 @@ async function publishPart(
   let geometryHash = standard ? "" : unchanged ? row.saved?.geometryHash || "" : "";
   if (!standard && !geometryHash) {
     progress.step("Reading its shape");
-    geometryHash = await readGeometryHash(row).catch(() => "");
+    geometryHash = await readGeometryHash(row, ctx.geometryAt).catch(() => "");
   }
   saved.geometryHash = geometryHash || row.saved?.geometryHash;
   progress.step("Saving to the database");

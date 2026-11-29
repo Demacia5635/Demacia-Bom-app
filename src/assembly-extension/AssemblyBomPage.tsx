@@ -97,6 +97,7 @@ import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./p
 import { usePersistentToggle } from "./usePersistentToggle";
 import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./panelTree";
+import { documentMicroversionReader } from "./geometryHash";
 import { usePanelServerDown } from "../extension/panelServerStatus";
 
 function resolveWvm(context: Pick<ReturnType<typeof useOnshapeContext>, "workspaceId" | "versionId">): { wvmType: string; wvmID: string } | null {
@@ -944,6 +945,7 @@ export default function AssemblyBomPage() {
           problems,
           unsavedEdits,
           rowUpdates,
+          geometryAt: documentMicroversionReader(),
         };
 
         // Children are saved before their parents, so a saved assembly never links

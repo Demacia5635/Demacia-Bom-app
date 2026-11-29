@@ -8,7 +8,7 @@
  * same fingerprint. Tested in a real Part Studio by the coordinator (R4);
  * mass properties and microversion IDs were rejected (see the commit).
  */
-import { onshapeJson } from "../extension/onshapeDirect";
+import { getCurrentMicroversion, onshapeJson } from "../extension/onshapeDirect";
 import type AssemblyBomRow from "./AssemblyBomRow";
 import { keyOf } from "./onshapeKeys";
 
@@ -99,15 +99,44 @@ export async function geometryHashOf(details: BodyDetails | null | undefined): P
 }
 
 /**
- * A part's geometryHash from Onshape (one request, in the configuration used
- * in the assembly), waiting and retrying when rate-limited. "" when Onshape
- * gave no body; throws when it can't be read (the caller leaves it out).
+ * The document microversion to read a row's part at, one request per
+ * workspace per Publish BOM (create one reader per publish). Reading a
+ * workspace while Onshape is still regenerating (right after an edit) can give
+ * an in-between shape, so an untouched part would look changed; reading at a
+ * fixed microversion gives the same answer every time. Versions and
+ * microversions already are fixed: their own ID.
  */
-export async function readGeometryHash(row: AssemblyBomRow): Promise<string> {
+export function documentMicroversionReader(): (row: AssemblyBomRow) => Promise<{ wvmType: string; wvmID: string }> {
+  const workspaces = new Map<string, Promise<string>>();
+  return async (row) => {
+    if (row.wvmType !== "w") return { wvmType: row.wvmType, wvmID: row.wvmID };
+    const key = `${row.documentID}/${row.wvmID}`;
+    let request = workspaces.get(key);
+    if (!request) {
+      request = getCurrentMicroversion(row.documentID, row.wvmID);
+      // A failed read is asked again by the next part (not remembered).
+      request.catch(() => workspaces.delete(key));
+      workspaces.set(key, request);
+    }
+    return { wvmType: "m", wvmID: await request };
+  };
+}
+
+/**
+ * A part's geometryHash from Onshape (one request, in the configuration used
+ * in the assembly, at the document microversion `at` gives), waiting and
+ * retrying when rate-limited. "" when Onshape gave no body; throws when it
+ * can't be read, the microversion included (the caller leaves it out).
+ */
+export async function readGeometryHash(
+  row: AssemblyBomRow,
+  at: (row: AssemblyBomRow) => Promise<{ wvmType: string; wvmID: string }> = documentMicroversionReader()
+): Promise<string> {
   const k = keyOf(row);
+  const { wvmType, wvmID } = await at(row);
   const config = row.configuration ? `?configuration=${encodeURIComponent(row.configuration)}` : "";
   const path =
-    `/v9/parts/d/${k.documentID}/${k.wvmType}/${k.wvmID}/e/${k.elementID}` +
+    `/v9/parts/d/${k.documentID}/${wvmType}/${wvmID}/e/${k.elementID}` +
     `/partid/${encodeURIComponent(row.entityID)}/bodydetails${config}`;
   for (let attempt = 0; ; attempt++) {
     try {
