@@ -7,7 +7,7 @@
  *   no revision. A part that stops being standard starts again at 1.
  * - It's set only here: a `revision` in a request body is ignored.
  * What counts as "its data" is COUNTED_FIELDS, the one place to change it
- * (e.g. to add a per-part geometry marker from Onshape later).
+ * (geometryHash is the per-part geometry marker from Onshape).
  */
 import type { NextFunction, Request, Response } from "express";
 import Part from "../models/Part";
@@ -19,15 +19,23 @@ type Rec = Record<string, any>;
 
 /**
  * The fields whose change bumps the revision. Geometry is followed through
- * size (the bounding box) and mass, which Publish re-reads after a geometry
- * edit. Not counted: ids, timestamps, updatedBy, Onshape links, the Drive file
+ * geometryHash (the part's mass properties, which change only with its own
+ * geometry), size (the bounding box) and mass. Not counted: ids, timestamps, updatedBy, Onshape links, the Drive file
  * IDs and filesModelVersion (re-exports change them for a whole Part Studio),
  * and the standard flags (they decide whether there is a revision at all).
  */
 export const COUNTED_FIELDS = [
     "name", "catalogNumber", "description", "material", "engineer", "comments", "vendor",
-    "price", "mass", "size", "wantStl", "wantParasolid",
+    "price", "mass", "size", "wantStl", "wantParasolid", "geometryHash",
 ] as const;
+
+/**
+ * Counted only when both the stored and the incoming value exist: the first
+ * save with it, or a save from an older extension without it, isn't a change.
+ */
+const ONLY_WHEN_BOTH = new Set<string>(["geometryHash"]);
+
+const blank = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim() === "");
 
 /** Bought, not made: no revision. */
 export const isStandardPart = (part: Rec | null | undefined) =>
@@ -46,7 +54,9 @@ function normal(value: unknown): unknown {
 
 /** The counted fields the incoming save changes (only fields it sends are compared). */
 export function changedFields(stored: Rec, incoming: Rec): string[] {
-    return COUNTED_FIELDS.filter((field) => field in incoming && normal(incoming[field]) !== normal(stored[field]));
+    return COUNTED_FIELDS.filter((field) => field in incoming
+        && !(ONLY_WHEN_BOTH.has(field) && (blank(incoming[field]) || blank(stored[field])))
+        && normal(incoming[field]) !== normal(stored[field]));
 }
 
 /**
