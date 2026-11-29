@@ -1,6 +1,6 @@
 # Extension: next version (Firefox 5.1.0 / Chrome 5.0.0)
 
-**Unreleased.** On branch `fix/ext`, not on `MASTER` yet. The user's version decision: **Firefox 5.1.0, Chrome 5.0.0**; they're matched again at 6.0.0.
+**Not built yet.** Merged into `MASTER` with website 3.1.0 / server 6.1.0 (2026-11-29); being tested in a real panel. The user's version decision: **Firefox 5.1.0, Chrome 5.0.0**; they're matched again at 6.0.0.
 
 ## Before handing it out
 

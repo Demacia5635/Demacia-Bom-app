@@ -18,7 +18,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 
 | Version | Pushed | Highlights |
 |---|---|---|
-| [next](vNEXT.md) | Unreleased | Assembly tree, "being updated" screen, colour-blind labels |
+| [3.1.0](v3.1.0.md) | 2026-11-29 | Assembly tree, "being updated" screen, colour-blind labels |
 | [3.0.1](v3.0.1.md) | 2026-11-29 | Taller BOM table; phone work order shows parts first |
 | [3.0.0](v3.0.0.md) | 2026-11-29 | Google sign-in, Change Log, grams and $ |
 | [2.4.2](v2.4.2.md) | 2026-11-24 | Progress counts bought parts |
