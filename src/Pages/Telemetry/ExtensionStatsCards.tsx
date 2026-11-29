@@ -43,6 +43,7 @@ export default function ExtensionStatsCards({ allEvents, events }: { allEvents: 
                   }`}
                 >
                   {v.version === "?" ? "unknown" : v.version}
+                  {v.version !== "?" && <span className="ml-1 font-sans font-normal">{v.latest ? "latest" : "old"}</span>}
                 </span>
                 {v.browser && <span className={`shrink-0 text-xs ${theme.textMuted}`}>{v.browser}</span>}
                 <span className="min-w-0 break-words">{v.users.join(", ")}</span>
@@ -63,7 +64,7 @@ export default function ExtensionStatsCards({ allEvents, events }: { allEvents: 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <div className={`text-xs ${theme.textMuted}`}>Succeeded</div>
-              <div className={`text-2xl font-bold ${rate !== null && rate < 0.9 ? "text-amber-500" : ""}`}>{rate === null ? "—" : `${Math.round(rate * 100)}%`}</div>
+              <div className={`text-2xl font-bold ${rate !== null && rate < 0.9 ? "text-amber-500" : ""}`}>{rate === null ? "—" : `${Math.round(rate * 100)}%`}{rate !== null && rate < 0.9 && <span className="ml-2 text-xs font-semibold uppercase">low</span>}</div>
               <div className={`text-xs ${theme.textMuted}`}>{publish.ok} of {publish.total}</div>
             </div>
             <div>

@@ -66,6 +66,8 @@ const FIELD_LABELS: Record<string, string> = {
   isStandardContent: "Standard Content",
   cncGroups: "CNC merges",
   subAssemblies: "sub-assemblies",
+  // A fingerprint of the part's shape (revisions go up only when it changes).
+  geometryHash: "shape",
 };
 
 /** A stored field name in words ("statusCode" → "status"). */
@@ -109,6 +111,8 @@ export function describeChange(c: AuditChange, names: Map<string, string> = new 
   const name = (id: string) => names.get(id) || id;
   // Drive files re-exported: one line, no ids.
   if (c.field === "files") return { label: "files", text: formatValue(c.after) };
+  // The shape's fingerprint: its values mean nothing to read.
+  if (c.field === "geometryHash") return { label: "shape", text: c.before ? "changed" : "recorded" };
   // A work order's line: parts[<partID>].<field>.
   const line = /^parts\[(.+?)\]\.(.+)$/.exec(c.field);
   if (line) return { label: `${name(line[1])} · ${fieldLabel(line[2])}`, before: formatValue(c.before), after: formatValue(c.after) };

@@ -13,6 +13,7 @@ import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
 import { useDocumentTitle } from "../../components/useDocumentTitle";
 import { openOnshape, safeOnshapeUrl } from "../../util/openExternal";
 import { healthSections, type HealthProblem, type HealthRecord, type HealthRecordRef, type HealthReply, type HealthSection } from "./healthGroups";
+import { AlertTriangle, XCircle } from "lucide-react";
 
 /** Extra text under a section's title, by code. */
 const SECTION_NOTES: Record<string, string> = {
@@ -122,6 +123,7 @@ export default function HealthPage() {
                   disabled={shown === 0}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-40 ${severityClasses(s.severity)}`}
                 >
+                  {s.severity === "error" ? <XCircle className="w-3.5 h-3.5" aria-label="Error" /> : <AlertTriangle className="w-3.5 h-3.5" aria-label="Warning" />}
                   {s.title}
                   <span className="tabular-nums">{filtering ? `${shown}/${s.problems.length}` : s.problems.length}</span>
                 </button>

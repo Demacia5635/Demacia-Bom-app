@@ -55,6 +55,17 @@ Every error reply has this shape:
 - `fields` (only when known) lists the input fields that were wrong.
 - `message` is safe to show. For a 500 it is just "Internal server error"; the details are in the log under the `requestId`.
 
+### While the server is updating or starting
+
+For the website's "being updated" screen. All of these mean: show the screen and try again after `Retry-After` seconds.
+
+- **No answer at all** (a network error, or nothing within ~5 s): the server can't report this. Render is waking it from sleep (30–60 s) or switching to a new version, and Render's own 502/503 has no CORS headers, so `fetch` just fails. Poll `GET /api` every 5 s until it answers with `state: "ready"`.
+- **`503 DEPLOYING`** (`Retry-After: 15`, `Connection: close`): the server got SIGTERM (a redeploy). Every new request except `GET /api` gets this; requests already running finish. CORS headers are there, so the website can read it.
+- **`503 STARTING`** (`Retry-After: 5`): the server is up but MongoDB isn't connected yet. Only routes that need the database: `/api/db/*` (except `GET /api/db`), `/api/enum/*`, `/api/telemetry/*`. Answered right away instead of hanging.
+- **`503 DB_UNAVAILABLE`** (`Retry-After: 10`): same routes, after the database connection was lost.
+
+These come before the client-secret and sign-in checks: they say only what `GET /api` already says publicly.
+
 ### Records
 
 Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `updatedAt` and, once anyone sent `X-Updated-By`, `updatedBy`. The fields are in `server/models/`. The server sets `id`, `createdAt`, `updatedAt` and `updatedBy` itself: a body can't set them.
@@ -63,7 +74,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 
 | Route | Reply |
 |---|---|
-| `GET /api` | `200 { status: "online", version, startedAt, database: "connected" \| "disconnected" }`. Public. |
+| `GET /api` | `200 { status: "online", state: "starting" \| "ready" \| "stopping", version, startedAt, database: "connected" \| "disconnected" }`. Public. `state`: starting = MongoDB not connected yet since the process started; stopping = shutting down for a redeploy (see "While the server is updating or starting"). A changed `version` means a new deploy is live. |
 | `GET /api/db` | `200 { connected: true }`, or `503 { connected: false }`. |
 | `GET /api/admin/check` | **Admin:** `204` when `x-admin-secret` is right; `404` when it's missing or wrong, as for every admin route. For the website's admin unlock (below). |
 | `GET /api/admin/status` | **Admin.** How the server is doing (the website's `#/server`), described below. |
@@ -152,7 +163,7 @@ An `events` collection, capped so that MongoDB keeps the last 5000, records what
 | `kind` | When | `details` |
 |---|---|---|
 | `part.create` | A new part is saved. | |
-| `part.revision` | A part's revision went up. | `{ from, to, fields }` |
+| `part.revision` | A part's geometry changed, so its revision went up. | `{ from, to, fields: ["geometryHash"] }` |
 | `part.delete` | A part was deleted (`/orphans`, the cleanup after a publish, or `DELETE /part/id`). | `{ filesTrashed, source }` when unused |
 | `bom.publish` | A publish settled: one per top-level assembly, with the Drive sort run. | `{ bomSaves }` |
 | `workOrder.create`, `workOrder.save` | A work order was created or saved whole. | |
@@ -267,8 +278,10 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 
 `revision` is a whole number that only the server sets; a `revision` in a request body is ignored. On every part save (from Publish or from the website):
 - **A new made part** starts at `1`.
-- **A save that changes the part's data** adds 1. Only the fields it sends are compared; blank and missing count as the same, and so do `1.5` and `"1.5"`. The counted fields are `name`, `catalogNumber`, `description`, `material`, `engineer`, `comments`, `vendor`, `price`, `mass`, `size`, `wantStl` and `wantParasolid`. Geometry is followed through `size` and `mass`. Drive file IDs and `filesModelVersion` don't count, because a re-export changes them for a whole Part Studio.
-- **A save that changes nothing** keeps the number.
+- **Only geometry counts.** A revision changes only when a change would make the G-code made for the part invalid. Name, catalog number, description, material, engineer, comments, vendor, price, mass, size and the STL/Parasolid ticks never bump it.
+- **`geometryHash`** is how geometry is followed. The extension sends it on a made part's save: a hash of the part's mass properties (volume, centroid, inertia), which changes only when that part's own geometry changes. It's text of at most 200 characters (else `400`); a blank value is ignored and the stored hash kept.
+- **A save whose `geometryHash` differs from the stored one** adds 1. It's compared only when both exist (as exact text), so the first save with a hash, or a save from an older extension without one, keeps the number.
+- **Any other save** keeps the number.
 - **Standard parts** (Standard Content, marked standard, or with a vendor) have **no** `revision`; the field is absent. A part that stops being standard starts again at `1`.
 - **A part saved before revisions existed** counts as `1` (`2` if that save changed it). A one-time run sets every other made part to `1`.
 

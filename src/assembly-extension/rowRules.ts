@@ -41,6 +41,19 @@ export function describeFieldValue(field: string, value: unknown): string {
   return text === "" ? "(empty)" : text;
 }
 
+/**
+ * A material set here is saved to the database only: the Onshape model keeps
+ * its own material (mass, appearance). Shown when it's edited and in the
+ * Publish dialog's Changes list.
+ */
+export const MATERIAL_IN_ONSHAPE_NOTE = "Also change the material in Onshape's Part Studio. The BOM doesn't change the model.";
+
+/** Parts whose material this edit changed (from `before` to `after`, by row ID). */
+export function materialEditedParts(before: AssemblyBomRow[], after: AssemblyBomRow[]): AssemblyBomRow[] {
+  const was = new Map(before.map((r) => [r.id, r.material]));
+  return after.filter((r) => !r.isAssembly && was.has(r.id) && !sameValue("material", was.get(r.id), r.material));
+}
+
 /** Edited cells that are also written back to Onshape (the rest live only in the database). */
 export const DATABASE_ONLY_FIELDS = new Set(["material", "wantStl", "wantParasolid", "markedStandard"]);
 
@@ -64,6 +77,27 @@ export function fileRuleForMaterial(material: string): { wantStl: boolean; wantP
   return null;
 }
 
+/**
+ * A part's STL / Parasolid ticks when the panel loads it: the choice saved in
+ * the database; without one, its material's rule (polycarbonate -> Parasolid,
+ * ...), also for a part saved before choices existed; for a material with no
+ * rule, the files such a part already has (none for a new part). Bought
+ * parts: neither.
+ */
+export function initialFileChoice(
+  saved: { wantStl?: boolean; wantParasolid?: boolean; stlLink?: string; parasolidLink?: string } | null | undefined,
+  material: string,
+  standard: boolean
+): { wantStl: boolean; wantParasolid: boolean } {
+  if (standard) return { wantStl: false, wantParasolid: false };
+  if (saved && (typeof saved.wantStl === "boolean" || typeof saved.wantParasolid === "boolean")) {
+    return { wantStl: !!saved.wantStl, wantParasolid: !!saved.wantParasolid };
+  }
+  const rule = fileRuleForMaterial(material);
+  if (rule) return rule;
+  return saved ? { wantStl: !!saved.stlLink, wantParasolid: !!saved.parasolidLink } : { wantStl: false, wantParasolid: false };
+}
+
 /** Which files a part not chosen yet should get, from its material (no rule -> neither). */
 export function fileDefaultsForMaterial(material: string): { wantStl: boolean; wantParasolid: boolean } {
   return fileRuleForMaterial(material) ?? { wantStl: false, wantParasolid: false };
@@ -78,7 +112,7 @@ export function editableValues(row: AssemblyBomRow): FieldValues {
 }
 
 /** Equal for display purposes: trimmed text; for price, 0 and empty are the same. */
-function sameValue(field: string, a: unknown, b: unknown): boolean {
+export function sameValue(field: string, a: unknown, b: unknown): boolean {
   if (field === "price") return (Number(a) || 0) === (Number(b) || 0);
   if (BOOLEAN_FIELDS.has(field)) return Boolean(a) === Boolean(b);
   return String(a ?? "").trim() === String(b ?? "").trim();
@@ -106,20 +140,24 @@ export function revisionLabel(saved: { revision?: unknown } | null | undefined, 
 }
 
 /**
- * The Changes list's line for a part's revision, when Publish may change it
- * (the server decides: +1 only if the part's saved data really changes).
- * null when there's nothing to say: assemblies, standard parts, parts not
- * saved yet (they start at 1), parts without edits.
+ * The Changes list's line for a part's revision. The revision goes up ONLY
+ * when the part's shape changes (the user's rule: only what makes its G-code
+ * invalid): its fingerprint read now (`currentShape`, geometryHash.ts)
+ * differs from the saved one. Material, name, catalog number, files... never.
+ * A part unmarked as standard starts at 1. null when there's nothing to say:
+ * assemblies, bought parts, parts not saved yet (they start at 1), no saved
+ * fingerprint (the server doesn't bump then) or the same shape.
  */
-export function revisionChange(row: AssemblyBomRow): { from: string; to: string } | null {
-  const edited = row.modified ?? [];
-  if (row.isAssembly || row.source !== "db" || edited.length === 0) return null;
+export function revisionChange(row: AssemblyBomRow, currentShape?: string): { from: string; to: string } | null {
+  if (row.isAssembly || row.source !== "db") return null;
   if (hasNoRevision(row)) return null; // becoming (or staying) standard, or a vendor part
   const wasStandard = !!(row.baseline as Record<string, unknown> | undefined)?.markedStandard;
   if (wasStandard) return { from: "—", to: "1" }; // unmarked: starts again at 1
+  const saved = row.saved?.geometryHash;
+  if (!currentShape || !saved || currentShape === saved) return null;
   const current = String(row.revision ?? "");
   const n = /^\d+$/.test(current) ? Number(current) : null;
-  return { from: current || "1", to: `${n !== null ? n + 1 : "next"} (if its saved data changes)` };
+  return { from: current || "1", to: `${n !== null ? n + 1 : "next"} (shape changed)` };
 }
 
 /** Engineer written for Onshape Standard Content (screws, nuts, washers...) and parts marked standard. */

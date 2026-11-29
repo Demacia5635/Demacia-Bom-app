@@ -239,6 +239,17 @@ export async function getElementMicroversions(documentID: string, workspaceID: s
   return new Map((elements ?? []).filter((e) => e.microversionId).map((e) => [e.id, e.microversionId as string]));
 }
 
+/**
+ * The document's current microversion in a workspace: what `/m/{id}` paths
+ * take (a tab's own microversionId above isn't one). Reading at it gives the
+ * same answer every time, even while Onshape is still regenerating.
+ */
+export async function getCurrentMicroversion(documentID: string, workspaceID: string): Promise<string> {
+  const reply = await onshapeJson<{ microversion?: string }>(`/v9/documents/d/${documentID}/w/${workspaceID}/currentmicroversion`);
+  if (!reply?.microversion) throw new Error("Onshape didn't return the document's microversion.");
+  return reply.microversion;
+}
+
 /* ---------------------------------------------------------------------- */
 /* Binary files                                                            */
 /* ---------------------------------------------------------------------- */
