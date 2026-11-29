@@ -1,13 +1,29 @@
-# Extension: next version
+# Extension: next version (Firefox 5.1.0 / Chrome 5.0.0)
 
-**Unreleased.** On branch `fix/ext`, not on `MASTER` yet.
+**Not built yet.** Merged into `MASTER` with website 3.1.0 / server 6.1.0 (2026-11-29); being tested in a real panel. The user's version decision: **Firefox 5.1.0, Chrome 5.0.0**; they're matched again at 6.0.0.
+
+## Before handing it out
+
+- Deploy the server's next version first, so shape fingerprints are stored right away (an older server ignores them, and every publish re-reads every part's shape until it's updated).
+
+## New
+
+- **Only for the team's Onshape team.** The panel checks with Onshape that you're in "Demacia 5635 main"; anyone else sees "This extension is for Demacia 5635's Onshape team. You're signed in to Onshape as <name>, who isn't in the team. Ask Eyal for access." with Check again, and nothing is sent to the server for them. A "yes" is remembered for a day; a "no" is re-checked on every open. Chrome and Firefox. (`1c5b53f`)
+- **Tree mode.** A Table | Tree switch shows the same assembly tree diagram as the website, built from what the panel loaded from Onshape (so it works before publishing and includes unpublished edits), with the same checkboxes, zoom, image viewer and Print / PDF. (`14b65ff`)
+- **Revisions follow the part's shape.** Publish reads each made part's shape (only when its Part Studio changed) and sends a fingerprint; the revision goes up only when the shape changed. The Publish dialog shows "Revision: 3 → 4 (shape changed)" only then. The fingerprint was tested in real Onshape across extrude, holes, fillets, chamfer, draft, shell, revolve, loft, helix sweeps, 3D-spline sweeps, patterns, mirror, boolean, scale, thicken and split: each change is caught, renames and moving a whole part are not, and changing something back gives the same fingerprint. (`e9ea5b3`, `64f4861`, `b5a9caf`, `c4a07a8`)
+- **"Server is being updated" banner.** When the server is updating or waking up, a banner says "Please don't make changes or publish until it's back; they may not be saved", and Publish BOM is off until the server is ready. Unpublished edits stay. (`8e3f739`)
 
 ## Changes
 
-- **Usage statistics say why something failed.** Publish and Refresh BOM now report how they went, including the failures the panel shows without crashing (a newer copy published, items not saved, the server's refusals). Each event carries a short error code (e.g. `CATALOG_NUMBER_TAKEN`, `HTTP_500`, `SERVER_UNREACHABLE`, `ONSHAPE_429`, `NEWER_PUBLISHED`), how many items a publish handled, non-fatal problems, and the browser. These feed `#/tele`'s new "most common errors" list. In Firefox they're still sent only when usage statistics are allowed. (`761c3ed`)
-
-- Revision shows "—" for vendor parts too, like the server and website. (`59925a5`)
+- **Refresh BOM keeps your unpublished edits.** It reloads from Onshape and puts your edits back; where you and Onshape changed the same cell, a dialog lets you keep yours (default) or take Onshape's. "Discard and refresh" is a separate choice, and **Ctrl+Z brings the discarded edits back**. The same happens from the "Onshape changed" line and Ctrl+R. (`64eb24c`)
+- **Material warning:** changing a part's material says "Also change the material in Onshape's Part Studio. The BOM doesn't change the model." (and the Publish dialog notes it too). (`ba25930`)
+- **Polycarbonate and aluminium parts start with Parasolid only**, including older parts that never had a file choice saved. (`e26f00c`)
+- **No colour-only signals:** the server status is a badge with an icon and a word (✓ Online / ◷ Waking up / ✕ Offline / ↻ Checking…); edited cells show ✎ and problem cells ⚠; the Publish dialog's catalog-number notes start with ⇄ / ⚠ / ⓘ; bought parts in the tree are italic. (`e8959e7`)
+- The ↺ column is labelled "Revert" (tooltip "Put this row back to its saved values"); the problems count and its « | » arrows are one compact control; Undo / Redo are icons with tooltips. (`ba25930`, `e03edf5`)
+- Usage statistics say why something failed (error codes, items, problems, browser), for `#/tele`'s "most common errors". (`761c3ed`)
+- Revision shows "—" for vendor parts. (`59925a5`)
 
 ## Not tested yet
 
-- End to end with the real server: after deploying, one failed publish (e.g. a catalog-number clash) should show its code on `#/tele`.
+- In the real panel: the team check, Tree mode, Print / PDF from the side panel, the banner during a real redeploy, the Refresh-keeps-edits dialogs, and a shape change bumping a revision on a real publish (a test in Edge is in progress).
+- Firefox.
