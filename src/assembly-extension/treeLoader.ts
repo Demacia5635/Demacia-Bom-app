@@ -241,6 +241,7 @@ export async function resolvePartRow(
       stlLink: dbPart?.stlLink || undefined,
       parasolidLink: dbPart?.parasolidLink || undefined,
       filesModelVersion: dbPart?.filesModelVersion || undefined,
+      geometryHash: dbPart?.geometryHash || undefined,
     },
     dbUpdatedAt: stampOf(dbPart?.updatedAt),
     wantStl: files.wantStl,

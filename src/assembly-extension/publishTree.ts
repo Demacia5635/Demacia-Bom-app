@@ -20,6 +20,7 @@ import {
 import { membersOf } from "./copyRows";
 import { partFilesVersion, type ModelVersions } from "./modelVersions";
 import { keyOf, keyString } from "./onshapeKeys";
+import { readGeometryHash } from "./geometryHash";
 import { isSavedSizeStale, needsSize, readPartSize } from "./partSize";
 import { describePublishError } from "./publishErrors";
 import type { linkArrays } from "./publishPlan";
@@ -292,7 +293,7 @@ async function publishPart(
   // Unticked (or Standard Content): the saved file is deleted.
   if (!wantStl && row.saved?.stlLink) toDelete.push(row.saved.stlLink);
   if (!wantParasolid && row.saved?.parasolidLink) toDelete.push(row.saved.parasolidLink);
-  const saved = {
+  const saved: NonNullable<AssemblyBomRow["saved"]> = {
     avatarID: replaceFile(row.saved?.avatarID, files.avatarID, toDelete),
     stlLink: wantStl ? replaceFile(row.saved?.stlLink, files.stlLink, toDelete) : "",
     parasolidLink: wantParasolid ? replaceFile(row.saved?.parasolidLink, files.parasolidLink, toDelete) : "",
@@ -307,9 +308,19 @@ async function publishPart(
     progress.step("Reading its size");
     size = await readPartSize(row).catch(() => "");
   }
+  // The shape fingerprint (the server bumps the revision when it changes): the
+  // saved one while the Part Studio's model is unchanged, else read again.
+  // Bought parts have none; a failed read leaves it out (never blanks it).
+  let geometryHash = standard ? "" : unchanged ? row.saved?.geometryHash || "" : "";
+  if (!standard && !geometryHash) {
+    progress.step("Reading its shape");
+    geometryHash = await readGeometryHash(row).catch(() => "");
+  }
+  saved.geometryHash = geometryHash || row.saved?.geometryHash;
   progress.step("Saving to the database");
   const savedPart = await upsertPartById(row.id, {
     ...(size ? { size } : {}),
+    ...(geometryHash ? { geometryHash } : {}),
     id: row.id,
     name: row.name,
     description: row.description,

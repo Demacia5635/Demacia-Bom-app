@@ -33,7 +33,14 @@ export default interface AssemblyBomRow extends BomTableRow {
   /** Editable values as loaded by the last Refresh BOM; cells changed from these are written to Onshape. */
   loaded?: Record<string, string | number>;
   /** Drive file IDs currently saved for this item, replaced (then deleted) by Publish BOM. */
-  saved?: { avatarID?: string; stlLink?: string; parasolidLink?: string; filesModelVersion?: string };
+  saved?: {
+    avatarID?: string;
+    stlLink?: string;
+    parasolidLink?: string;
+    filesModelVersion?: string;
+    /** The part's shape fingerprint as saved (geometryHash.ts); read again when its model changed. */
+    geometryHash?: string;
+  };
   /**
    * The database record's updatedAt (ISO) when this row was loaded or last
    * published here; "" when it wasn't saved. Publish BOM stops if the record
