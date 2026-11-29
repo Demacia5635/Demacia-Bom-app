@@ -163,7 +163,7 @@ An `events` collection, capped so that MongoDB keeps the last 5000, records what
 | `kind` | When | `details` |
 |---|---|---|
 | `part.create` | A new part is saved. | |
-| `part.revision` | A part's revision went up. | `{ from, to, fields }` |
+| `part.revision` | A part's geometry changed, so its revision went up. | `{ from, to, fields: ["geometryHash"] }` |
 | `part.delete` | A part was deleted (`/orphans`, the cleanup after a publish, or `DELETE /part/id`). | `{ filesTrashed, source }` when unused |
 | `bom.publish` | A publish settled: one per top-level assembly, with the Drive sort run. | `{ bomSaves }` |
 | `workOrder.create`, `workOrder.save` | A work order was created or saved whole. | |
@@ -278,9 +278,10 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 
 `revision` is a whole number that only the server sets; a `revision` in a request body is ignored. On every part save (from Publish or from the website):
 - **A new made part** starts at `1`.
-- **A save that changes the part's data** adds 1. Only the fields it sends are compared; blank and missing count as the same, and so do `1.5` and `"1.5"`. The counted fields are `name`, `catalogNumber`, `description`, `material`, `engineer`, `comments`, `vendor`, `price`, `mass`, `size`, `wantStl`, `wantParasolid` and `geometryHash`. Geometry is followed through `geometryHash`, `size` and `mass`. Drive file IDs and `filesModelVersion` don't count, because a re-export changes them for a whole Part Studio.
-- **`geometryHash`** is sent by the extension on a part save: a hash of the part's mass properties (volume, centroid, inertia). It changes only when that part's geometry changes, not on a rename. It's text of at most 200 characters (else `400`); a blank value is ignored and the stored hash kept. It counts only when both the stored and the incoming value exist, so the first save with it, or a save from an older extension without it, doesn't bump.
-- **A save that changes nothing** keeps the number.
+- **Only geometry counts.** A revision changes only when a change would make the G-code made for the part invalid. Name, catalog number, description, material, engineer, comments, vendor, price, mass, size and the STL/Parasolid ticks never bump it.
+- **`geometryHash`** is how geometry is followed. The extension sends it on a made part's save: a hash of the part's mass properties (volume, centroid, inertia), which changes only when that part's own geometry changes. It's text of at most 200 characters (else `400`); a blank value is ignored and the stored hash kept.
+- **A save whose `geometryHash` differs from the stored one** adds 1. It's compared only when both exist (as exact text), so the first save with a hash, or a save from an older extension without one, keeps the number.
+- **Any other save** keeps the number.
 - **Standard parts** (Standard Content, marked standard, or with a vendor) have **no** `revision`; the field is absent. A part that stops being standard starts again at `1`.
 - **A part saved before revisions existed** counts as `1` (`2` if that save changed it). A one-time run sets every other made part to `1`.
 

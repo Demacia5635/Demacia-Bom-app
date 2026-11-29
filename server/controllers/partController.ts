@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import Part from "../models/Part";
 import { cleanUpdateBody, updatedByOf, upsertByID } from "./upsert";
 import { partInUse } from "./orphanParts";
-import { changedFields, isStandardPart, revisionUpdate } from "./partRevision";
+import { FIELD_LABELS, changedFields, isStandardPart, revisionUpdate } from "./partRevision";
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, recordAudit } from "../services/audit";
 import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
@@ -103,7 +103,7 @@ export async function upsertPartByID(
       delete updateData.name;
     }
 
-    // The revision is the server's: bumped when the counted data changes (partRevision.ts).
+    // The revision is the server's: bumped only when the geometry changes (partRevision.ts).
     const revision = revisionUpdate(existing, updateData);
     const { doc: part, created } = await upsertByID(Part, id, {
       ...revision,
@@ -126,7 +126,7 @@ export async function upsertPartByID(
         const fields = changedFields(existing, updateData);
         recordEvent({
           kind: "part.revision", who, record: { kind: "part", id, name },
-          message: `${whoOf(who)} changed ${name}: rev ${from} \u2192 ${saved!.revision} (${fields.join(", ")})`,
+          message: `${whoOf(who)} changed ${name}: rev ${from} \u2192 ${saved!.revision} (${fields.map((f) => FIELD_LABELS[f]).join(", ")} changed)`,
           details: { from, to: saved!.revision, fields },
         });
       }

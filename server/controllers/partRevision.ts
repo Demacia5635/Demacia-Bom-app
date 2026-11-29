@@ -1,13 +1,15 @@
 /**
  * A part's revision: a whole number the server keeps (the user's rules).
- * - A made part starts at 1, and every save that changes its data in any way
- *   (from Publish or from the website) adds 1. A save that changes nothing
- *   keeps it.
+ * - It follows ONLY the part's geometry: it changes when a change would make
+ *   the G-code made for the part invalid. Name, material, mass, size, price,
+ *   comments, the file ticks... never bump it.
+ * - A made part starts at 1, and every save whose geometryHash differs from
+ *   the stored one adds 1. Only when both exist: the first save with a hash,
+ *   or a save from an older extension without one, keeps the number.
  * - Standard parts (Standard Content, marked standard, or with a vendor) have
  *   no revision. A part that stops being standard starts again at 1.
  * - It's set only here: a `revision` in a request body is ignored.
- * What counts as "its data" is COUNTED_FIELDS, the one place to change it
- * (geometryHash is the per-part geometry marker from Onshape).
+ * COUNTED_FIELDS is the one place to change what counts.
  */
 import type { NextFunction, Request, Response } from "express";
 import Part from "../models/Part";
@@ -18,45 +20,26 @@ import { recordAudit } from "../services/audit";
 type Rec = Record<string, any>;
 
 /**
- * The fields whose change bumps the revision. Geometry is followed through
- * geometryHash (the part's mass properties, which change only with its own
- * geometry), size (the bounding box) and mass. Not counted: ids, timestamps, updatedBy, Onshape links, the Drive file
- * IDs and filesModelVersion (re-exports change them for a whole Part Studio),
- * and the standard flags (they decide whether there is a revision at all).
+ * The fields whose change bumps the revision: only geometryHash, the
+ * extension's hash of the part's mass properties (volume, centroid, inertia),
+ * which changes only with the part's own geometry. Each is compared only when
+ * both the stored and the incoming value exist, as exact text (trimmed).
  */
-export const COUNTED_FIELDS = [
-    "name", "catalogNumber", "description", "material", "engineer", "comments", "vendor",
-    "price", "mass", "size", "wantStl", "wantParasolid", "geometryHash",
-] as const;
+export const COUNTED_FIELDS = ["geometryHash"] as const;
 
-/**
- * Counted only when both the stored and the incoming value exist: the first
- * save with it, or a save from an older extension without it, isn't a change.
- */
-const ONLY_WHEN_BOTH = new Set<string>(["geometryHash"]);
+/** How the revision event names each counted field. */
+export const FIELD_LABELS: Record<(typeof COUNTED_FIELDS)[number], string> = { geometryHash: "geometry" };
 
-const blank = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim() === "");
+const present = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
 
 /** Bought, not made: no revision. */
 export const isStandardPart = (part: Rec | null | undefined) =>
     !!part?.isStandardContent || !!part?.markedStandard || (typeof part?.vendor === "string" && part.vendor.trim() !== "");
 
-/** A value as compared: blank / missing are the same, numbers and numeric text are the same. */
-function normal(value: unknown): unknown {
-    if (value === undefined || value === null) return "";
-    if (typeof value === "string") {
-        const text = value.trim();
-        return text !== "" && !Number.isNaN(Number(text)) ? Number(text) : text;
-    }
-    if (typeof value === "object") return JSON.stringify(value);
-    return value;
-}
-
-/** The counted fields the incoming save changes (only fields it sends are compared). */
-export function changedFields(stored: Rec, incoming: Rec): string[] {
-    return COUNTED_FIELDS.filter((field) => field in incoming
-        && !(ONLY_WHEN_BOTH.has(field) && (blank(incoming[field]) || blank(stored[field])))
-        && normal(incoming[field]) !== normal(stored[field]));
+/** The counted fields the incoming save changes (both values present and different). */
+export function changedFields(stored: Rec, incoming: Rec): (typeof COUNTED_FIELDS)[number][] {
+    return COUNTED_FIELDS.filter((field) => present(incoming[field]) && present(stored[field])
+        && incoming[field].trim() !== stored[field].trim());
 }
 
 /**
