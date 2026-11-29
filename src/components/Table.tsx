@@ -44,6 +44,8 @@ export interface ColumnConfig<T extends RowData = any> {
     /** Starting width in px (until the user resizes it); default: the table's defaultColWidth. */
     width?: number;
     buttonText?: string;
+    /** The button's tooltip (and accessible name), e.g. what an icon button does. */
+    buttonTitle?: string;
     onButtonClick?: (row: T) => void;
     options?: string[];
     /** A select's choices for one row, instead of `options` (e.g. bought items' own status list). */

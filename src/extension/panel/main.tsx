@@ -10,12 +10,16 @@ import PanelApp from "./PanelApp";
 import { installRequestTracking } from "../../util/slowRequests";
 import SlowRequestNotice from "../../util/SlowRequestNotice";
 import { reportPanelOpen } from "../onshapeTab";
+import { installPanelServerStatus } from "../panelServerStatus";
 
 // Before the first render, so a light panel doesn't flash dark.
 applyTheme(readThemePreference());
 
 // Show what the user is waiting for when a request takes more than 3 s.
 installRequestTracking();
+
+// The "server is being updated / waking up" banner hears the server calls.
+installPanelServerStatus();
 
 // Lets a second click on the icon / "BOM" button close this panel (Chrome).
 reportPanelOpen();

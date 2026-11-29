@@ -1,6 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { hasNoRevision, revisionChange, revisionLabel } from "./rowRules";
+import { fileRuleForMaterial, hasNoRevision, initialFileChoice, materialEditedParts, revisionChange, revisionLabel } from "./rowRules";
 import { testRow } from "./testRows";
+
+describe("materialEditedParts", () => {
+  it("finds parts whose material changed, not assemblies or other edits", () => {
+    const a = testRow({ id: "a", material: "" });
+    const b = testRow({ id: "b", material: "Aluminum" });
+    const asm = testRow({ id: "s", isAssembly: true, material: "" });
+    const after = [{ ...a, material: "Polycarbonate" }, { ...b, name: "renamed" }, { ...asm, material: "Steel" }];
+    expect(materialEditedParts([a, b, asm], after).map((r) => r.id)).toEqual(["a"]);
+    // "aluminum " vs "aluminum": the same material.
+    expect(materialEditedParts([b], [{ ...b, material: "Aluminum " }])).toEqual([]);
+  });
+});
+
+describe("initialFileChoice", () => {
+  const parasolid = { wantStl: false, wantParasolid: true };
+
+  it("ticks Parasolid only for polycarbonate", () => {
+    for (const m of ["Polycarbonate", "polycarbonate (clear)", "Lexan", "PC"]) expect(fileRuleForMaterial(m)).toEqual(parasolid);
+    expect(initialFileChoice(null, "Polycarbonate", false)).toEqual(parasolid);
+  });
+
+  it("uses the material's rule for a saved part with no choice, even if it has an old STL", () => {
+    expect(initialFileChoice({ stlLink: "old-stl" }, "Polycarbonate", false)).toEqual(parasolid);
+  });
+
+  it("keeps a choice saved in the database", () => {
+    expect(initialFileChoice({ wantStl: true, wantParasolid: false }, "Polycarbonate", false)).toEqual({ wantStl: true, wantParasolid: false });
+  });
+
+  it("falls back to the files a part has for a material with no rule, and none for bought parts", () => {
+    expect(initialFileChoice({ stlLink: "s" }, "Wood", false)).toEqual({ wantStl: true, wantParasolid: false });
+    expect(initialFileChoice(null, "Wood", false)).toEqual({ wantStl: false, wantParasolid: false });
+    expect(initialFileChoice(null, "Polycarbonate", true)).toEqual({ wantStl: false, wantParasolid: false });
+  });
+});
 
 describe("hasNoRevision", () => {
   it("is true for Standard Content, marked standard and vendor parts, like the server", () => {
@@ -29,20 +64,28 @@ describe("revisionLabel", () => {
 
 describe("revisionChange", () => {
   const saved = (fields: Parameters<typeof testRow>[0]) =>
-    testRow({ source: "db", revision: "3", modified: ["material"], baseline: {}, ...fields });
+    testRow({ source: "db", revision: "3", modified: ["material"], baseline: {}, saved: { geometryHash: "old" }, ...fields });
 
-  it("says the next number for an edited saved part", () => {
-    expect(revisionChange(saved({}))).toEqual({ from: "3", to: "4 (if its saved data changes)" });
-    expect(revisionChange(saved({ revision: "B" }))).toEqual({ from: "B", to: "next (if its saved data changes)" });
+  it("says the next number only when the part's shape changed", () => {
+    expect(revisionChange(saved({}), "new")).toEqual({ from: "3", to: "4 (shape changed)" });
+    expect(revisionChange(saved({ revision: "B" }), "new")).toEqual({ from: "B", to: "next (shape changed)" });
+    // Even without edits in the table.
+    expect(revisionChange(saved({ modified: [] }), "new")).toEqual({ from: "3", to: "4 (shape changed)" });
   });
 
-  it("says nothing for unedited, unsaved, standard parts and assemblies", () => {
-    expect(revisionChange(saved({ modified: [] }))).toBeNull();
-    expect(revisionChange(saved({ source: "onshape-only" }))).toBeNull();
-    expect(revisionChange(saved({ markedStandard: true }))).toBeNull();
-    expect(revisionChange(saved({ vendor: "McMaster" }))).toBeNull();
-    expect(revisionChange(saved({ isStandardContent: true }))).toBeNull();
-    expect(revisionChange(saved({ isAssembly: true }))).toBeNull();
+  it("says nothing for edits without a shape change (material, name...)", () => {
+    expect(revisionChange(saved({}))).toBeNull();
+    expect(revisionChange(saved({}), "old")).toBeNull();
+    // No saved fingerprint yet: the server doesn't bump.
+    expect(revisionChange(saved({ saved: {} }), "new")).toBeNull();
+  });
+
+  it("says nothing for unsaved, standard parts and assemblies", () => {
+    expect(revisionChange(saved({ source: "onshape-only" }), "new")).toBeNull();
+    expect(revisionChange(saved({ markedStandard: true }), "new")).toBeNull();
+    expect(revisionChange(saved({ vendor: "McMaster" }), "new")).toBeNull();
+    expect(revisionChange(saved({ isAssembly: true }), "new")).toBeNull();
+    expect(revisionChange(saved({ isStandardContent: true }), "new")).toBeNull();
   });
 
   it("says a part unmarked as standard starts again at 1", () => {

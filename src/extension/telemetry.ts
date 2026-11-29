@@ -101,6 +101,20 @@ function version(): string {
   }
 }
 
+/**
+ * Whether usage may be sent to our server, from the Onshape-team check
+ * (teamCheck.ts): held until it's known, sent for a member, dropped for
+ * someone outside the team (no server calls at all then).
+ */
+let access: "unknown" | "member" | "blocked" = "unknown";
+export function setTelemetryAccess(next: "member" | "blocked"): void {
+  access = next;
+  if (next === "blocked") {
+    queue.length = 0;
+    ambient = null;
+  }
+}
+
 /** The Onshape account using the extension (from the sign-in check). */
 export function setTelemetryUser(name: string): void {
   user = name;
@@ -246,6 +260,14 @@ function scheduleFlush(): void {
 
 /** Sends queued events to the server. `keepalive` lets it finish while the panel closes. */
 export async function flush(keepalive = false): Promise<void> {
+  // Not known yet to be in Demacia's Onshape team: kept (and dropped if not).
+  if (access !== "member") {
+    if (access === "blocked") {
+      queue.length = 0;
+      ambient = null;
+    }
+    return;
+  }
   drainAmbient();
   if (queue.length === 0) return;
   // Firefox: only once the user allowed usage statistics (telemetryConsent.ts).

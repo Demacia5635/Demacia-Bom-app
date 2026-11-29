@@ -4,7 +4,7 @@ import { DOWNLOADS_URL, useUpdateAvailable } from "./latestVersion";
 import { describeAge } from "./treeCache";
 import { useNow } from "./useNow";
 import { SHORTCUTS } from "./shortcuts";
-import ServerStatusDot from "./ServerStatusDot";
+import ServerStatusBadge from "./ServerStatusBadge";
 import type { ServerStatus } from "./useServerStatus";
 
 /**
@@ -24,6 +24,7 @@ export default function BomHeader({
   topNumber,
   theme,
   busy,
+  publishLocked = false,
   loading,
   publishing,
   hasRows,
@@ -49,6 +50,8 @@ export default function BomHeader({
   theme: ReturnType<typeof usePanelThemeSetting>;
   /** Loading, publishing or loading a sub-tree: both buttons are off. */
   busy: boolean;
+  /** The server is being updated / waking up (the panel's banner): Publish is off until it's back. */
+  publishLocked?: boolean;
   loading: boolean;
   publishing: boolean;
   hasRows: boolean;
@@ -65,7 +68,7 @@ export default function BomHeader({
       <div>
         <h1 className="assembly-bom-title text-2xl font-bold">
           {displayName}
-          <ServerStatusDot status={serverStatus} onCheck={onCheckServer} />
+          <ServerStatusBadge status={serverStatus} onCheck={onCheckServer} />
           {update && (
             <a
               href={DOWNLOADS_URL}
@@ -135,9 +138,9 @@ export default function BomHeader({
           onClick={onShowShortcuts}
           aria-label="Keyboard shortcuts"
           title={`Keyboard shortcuts (${SHORTCUTS.help})`}
-          className="p-1.5 rounded-md text-sm text-zinc-400 hover:text-zinc-100"
+          className="p-1.5 rounded-md text-sm text-zinc-400 hover:text-zinc-100 whitespace-nowrap"
         >
-          ?
+          ? Keys
         </button>
         {theme && (
           // Same as the website's switch (components/Appbar.tsx).
@@ -146,11 +149,11 @@ export default function BomHeader({
             onClick={theme.toggle}
             aria-label="Toggle Theme"
             title={theme.isLight ? "Switch to dark mode" : "Switch to light mode"}
-            className={`p-1.5 rounded-md text-sm transition-colors ${
+            className={`p-1.5 rounded-md text-sm whitespace-nowrap transition-colors ${
               theme.isLight ? "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100" : "text-gray-300 hover:text-white hover:bg-gray-800"
             }`}
           >
-            {theme.isLight ? "🌙" : "☀️"}
+            {theme.isLight ? "🌙 Dark" : "☀️ Light"}
           </button>
         )}
         <button
@@ -167,8 +170,12 @@ export default function BomHeader({
           type="button"
           className="publish-btn-primary shadow-md"
           onClick={onPublish}
-          disabled={busy || !hasRows}
-          title={`Save everything shown to the database, replacing the saved data and files, and write edited cells to Onshape (${SHORTCUTS.publish})`}
+          disabled={busy || !hasRows || publishLocked}
+          title={
+            publishLocked
+              ? "The server is being updated or waking up: Publish BOM is off until it's back (see the banner above)."
+              : `Save everything shown to the database, replacing the saved data and files, and write edited cells to Onshape (${SHORTCUTS.publish})`
+          }
         >
           {publishing ? "Publishing..." : pendingEditCount > 0 ? `Publish BOM (${pendingEditCount} changes)` : "Publish BOM"}
         </button>

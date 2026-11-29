@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { setServerHooks, type ServerTrouble } from "./ApiService";
-import { BACKEND_HOST } from "./backendHost";
+import { setServerHooks } from "./ApiService";
+import { downKind, probeServer as probe, type ServerDown } from "./serverDown";
 
 /**
  * The website's "being updated" screen: while the server is redeploying,
@@ -10,12 +10,12 @@ import { BACKEND_HOST } from "./backendHost";
  * Also the GitHub Pages swap after a website deploy (a missing page file):
  * reload once, or show "The website was just updated" if that just happened.
  */
-export type ServerDown = "updating" | "waking" | "database" | "siteUpdated";
+// The rules (shared with the extension panel's banner): util/serverDown.ts.
+export { downFromState, downKind, type ServerDown } from "./serverDown";
 
 /** Shown only after 1.5 s, so a blip of under a second never flashes it. */
 const SHOW_DELAY_MS = 1500;
 const POLL_MS = 5000;
-const PROBE_TIMEOUT_MS = 5000;
 const RELOAD_KEY = "bom-site-reloaded-at";
 const CHANGE_EVENT = "bom-server-status-change";
 
@@ -33,38 +33,6 @@ function setShown(next: ServerDown | null): void {
   shown = next;
   shownSince = next ? Date.now() : 0;
   window.dispatchEvent(new Event(CHANGE_EVENT));
-}
-
-/** The screen for a kind of trouble. */
-export function downKind(trouble: ServerTrouble, answeredBefore: boolean): ServerDown {
-  if (trouble === "DEPLOYING") return "updating";
-  if (trouble === "STARTING") return "waking";
-  if (trouble === "DB_UNAVAILABLE") return "database";
-  return answeredBefore ? "updating" : "waking";
-}
-
-/** GET /api's state as a screen, null when it's ready. */
-export function downFromState(state: unknown, database: unknown): ServerDown | null {
-  if (state === "stopping") return "updating";
-  if (state === "starting") return "waking";
-  if (database === "disconnected") return "database";
-  return null;
-}
-
-/** GET /api (public, no secret): the server's state, or "no answer" within 5 s. */
-async function probe(): Promise<{ down: ServerDown | null } | "no-answer"> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
-  try {
-    const res = await fetch(`${BACKEND_HOST}/api`, { signal: controller.signal, cache: "no-store" });
-    const body = (await res.json().catch(() => null)) as { state?: string; database?: string } | null;
-    if (!res.ok || !body) return "no-answer";
-    return { down: downFromState(body.state, body.database) };
-  } catch {
-    return "no-answer";
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function schedulePoll(ms: number): void {

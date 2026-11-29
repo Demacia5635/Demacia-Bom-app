@@ -148,7 +148,76 @@ function shift(block: Block, dx: number, dy: number): Block {
   };
 }
 
+/** A part as the diagram needs it, from any source (database or the panel's Onshape BOM). */
+export interface TreeInputPart {
+  id: string;
+  catalogNumber: string;
+  name: string;
+  quantity: number;
+  /** Bought (Standard Content, marked standard, vendor): "Hide standard parts" leaves it out. */
+  purchased: boolean;
+  /** "" for none. */
+  imageSrc: string;
+}
+
+/** An assembly as the diagram needs it, with everything under it. */
+export interface TreeInput {
+  id: string;
+  catalogNumber: string;
+  name: string;
+  quantity: number;
+  /** Bought whole: drawn dashed, its insides aren't shown. */
+  bought: boolean;
+  /** Listed but not saved: drawn dashed, not a link. */
+  missing: boolean;
+  /** "" for none. */
+  imageSrc: string;
+  parts: TreeInputPart[];
+  subs: TreeInput[];
+}
+
+/** The database tree (the website) as the diagram's input. */
+export function treeInputFromBomTree(tree: BomTree): TreeInput {
+  const node = (bomId: string, quantity: number, path: string[]): TreeInput => {
+    const bom = bomOf(tree, bomId);
+    const root = path.length === 0;
+    const bought = !root && isBoughtAssembly(bom);
+    // Not opened: missing, bought whole, or containing itself.
+    const open = bom && !bought && !path.includes(bomId);
+    return {
+      id: bomId,
+      catalogNumber: bom?.catalogNumber?.trim() || "",
+      name: bom?.name || (bom ? "" : bomId),
+      quantity,
+      bought,
+      missing: !bom,
+      imageSrc: recordImageSrc(bom),
+      parts: open
+        ? (bom.parts || []).map((p) => {
+            const part = tree.parts.get(p.partID);
+            return {
+              id: p.partID,
+              catalogNumber: part?.catalogNumber?.trim() || "",
+              name: part?.name || p.partID,
+              quantity: p.quantity ?? 1,
+              purchased: isPurchasedPart(part),
+              imageSrc: recordImageSrc(part),
+            };
+          })
+        : [],
+      subs: open ? (bom.subAssemblies || []).map((s) => node(s.bomID, s.quantity ?? 1, [...path, bomId])) : [],
+    };
+  };
+  return node(tree.rootId, 1, []);
+}
+
+/** The website's diagram of a database tree. */
 export function layoutTree(tree: BomTree, options: LayoutOptions = {}): TreeLayout {
+  return layoutTreeInput(treeInputFromBomTree(tree), options);
+}
+
+/** The diagram of a tree from any source (treeInputFromBomTree, or the panel's rows). */
+export function layoutTreeInput(rootInput: TreeInput, options: LayoutOptions = {}): TreeLayout {
   const measure = options.measure ?? roughMeasure;
   const boxH = options.assemblyImages ? BOX_H_IMAGE : BOX_H;
   const rowH = options.partImages ? PART_ROW_IMAGE : PART_ROW;
@@ -185,15 +254,14 @@ export function layoutTree(tree: BomTree, options: LayoutOptions = {}): TreeLayo
   const columnWidth = (partList: TreePart[]) =>
     TICK + LABEL_GAP + Math.max(...partList.map((p) => p.w + (p.imageSrc ? PART_IMAGE_GAP + PART_IMAGE : 0)));
 
-  const layoutBom = (bomId: string, quantity: number, path: string[]): Block => {
-    const bom = bomOf(tree, bomId);
-    const root = path.length === 0;
-    const catalogNumber = bom?.catalogNumber?.trim() || "";
-    const name = extraName(bom?.name || (bom ? "" : bomId), catalogNumber);
-    const imageSrc = options.assemblyImages ? recordImageSrc(bom) : "";
+  const layoutNode = (input: TreeInput, root: boolean): Block => {
+    const catalogNumber = input.catalogNumber.trim();
+    const name = extraName(input.name, catalogNumber);
+    const quantity = input.quantity;
+    const imageSrc = options.assemblyImages ? input.imageSrc : "";
     const box: TreeBox = {
       key: `b${seq++}`,
-      bomId,
+      bomId: input.id,
       x: 0,
       y: 0,
       w: boxWidth(catalogNumber, name, quantity, !!imageSrc),
@@ -202,47 +270,35 @@ export function layoutTree(tree: BomTree, options: LayoutOptions = {}): TreeLayo
       name,
       quantity,
       root,
-      bought: !root && isBoughtAssembly(bom),
-      missing: !bom,
+      bought: !root && input.bought,
+      missing: input.missing,
       imageSrc,
     };
-    // Not opened: missing, bought whole, or containing itself.
-    const open = bom && !box.bought && !path.includes(bomId);
-    const subPath = [...path, bomId];
 
-    const partList: TreePart[] = open
-      ? (bom.parts || [])
-          .map((p) => {
-            const part = tree.parts.get(p.partID);
-            const number = part?.catalogNumber?.trim() || "";
-            const item = {
-              key: `p${seq++}`,
-              partId: p.partID,
-              x: 0,
-              y: 0,
-              w: 0,
-              h: rowH,
-              catalogNumber: number,
-              name: extraName(part?.name || p.partID, number),
-              quantity: p.quantity ?? 1,
-              purchased: isPurchasedPart(part),
-              imageSrc: options.partImages ? recordImageSrc(part) : "",
-            };
-            return { ...item, w: partTextWidth(item) };
-          })
-          .filter((p) => !(options.hidePurchased && p.purchased))
-          .sort((a, b) => Number(a.purchased) - Number(b.purchased) || byCatalogNumber(a, b))
-      : [];
+    const partList: TreePart[] = input.parts
+      .map((p) => {
+        const number = p.catalogNumber.trim();
+        const item = {
+          key: `p${seq++}`,
+          partId: p.id,
+          x: 0,
+          y: 0,
+          w: 0,
+          h: rowH,
+          catalogNumber: number,
+          name: extraName(p.name, number),
+          quantity: p.quantity,
+          purchased: p.purchased,
+          imageSrc: options.partImages ? p.imageSrc : "",
+        };
+        return { ...item, w: partTextWidth(item) };
+      })
+      .filter((p) => !(options.hidePurchased && p.purchased))
+      .sort((a, b) => Number(a.purchased) - Number(b.purchased) || byCatalogNumber(a, b));
 
-    const subs = open
-      ? (bom.subAssemblies || [])
-          .map((s) => {
-            const sub = bomOf(tree, s.bomID);
-            return { s, sort: { catalogNumber: sub?.catalogNumber?.trim() || "", name: sub?.name || s.bomID } };
-          })
-          .sort((a, b) => byCatalogNumber(a.sort, b.sort))
-          .map(({ s }) => layoutBom(s.bomID, s.quantity ?? 1, subPath))
-      : [];
+    const subs = [...input.subs]
+      .sort((a, b) => byCatalogNumber({ catalogNumber: a.catalogNumber.trim(), name: a.name }, { catalogNumber: b.catalogNumber.trim(), name: b.name }))
+      .map((sub) => layoutNode(sub, false));
 
     const lines: TreeLine[] = [];
     const boxes: TreeBox[] = [box];
@@ -308,6 +364,6 @@ export function layoutTree(tree: BomTree, options: LayoutOptions = {}): TreeLayo
     return { width, height: bottom, boxCx, boxes, parts, lines };
   };
 
-  const block = layoutBom(tree.rootId, 1, []);
+  const block = layoutNode(rootInput, true);
   return { width: block.width, height: block.height, boxes: block.boxes, parts: block.parts, lines: block.lines };
 }

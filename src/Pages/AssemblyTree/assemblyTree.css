@@ -129,11 +129,13 @@
   color: var(--text-muted);
 }
 
+/* Bought parts: greyed, and italic too (not by colour alone). */
 .assembly-tree-part.is-purchased,
 .assembly-tree-part.is-purchased .assembly-tree-number,
 .assembly-tree-part.is-purchased .assembly-tree-name {
   color: var(--text-subdued);
   font-weight: 400;
+  font-style: italic;
 }
 
 .assembly-tree-qty {
@@ -154,8 +156,28 @@
   cursor: zoom-in;
 }
 
-.assembly-tree-box.is-missing {
+/* Not a link (a missing assembly; any box in the panel). */
+.assembly-tree-box.is-static {
   cursor: default;
+}
+
+.assembly-tree-box.is-static:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-color);
+}
+
+.assembly-tree-box.is-root.is-static:hover {
+  border-color: var(--btn-primary-bg);
+}
+
+.assembly-tree-counts {
+  opacity: 0.75;
+}
+
+/* In the extension panel: below its header, at sidebar width. */
+.assembly-tree-viewport.in-panel {
+  max-height: calc(100vh - 210px);
+  min-height: 240px;
 }
 
 .assembly-tree-image img {

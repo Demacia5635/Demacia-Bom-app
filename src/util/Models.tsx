@@ -71,6 +71,8 @@ export interface PartModel {
   wantParasolid?: boolean;
   /** Model version the saved thumbnail/STL/Parasolid were made from. */
   filesModelVersion?: string;
+  /** Shape fingerprint from the extension (bumps the revision when the shape changes); absent on older records. */
+  geometryHash?: string;
   links?: string;
   /** Production type id (server/db/enum.ts). */
   productionType?: number;

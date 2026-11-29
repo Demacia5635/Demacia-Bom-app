@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // telemetry.ts listens for the page closing when it loads: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-const { errorCodeOf, flush, recordOnshapeCall, reportOperation, withOperation } = await import("./telemetry");
+const { errorCodeOf, flush, recordOnshapeCall, reportOperation, setTelemetryAccess, withOperation } = await import("./telemetry");
+// A member of Demacia's Onshape team (teamCheck.ts): usage is sent.
+setTelemetryAccess("member");
 const { ApiRequestError } = await import("../util/ApiService");
 
 describe("errorCodeOf", () => {
@@ -61,5 +63,16 @@ describe("withOperation events", () => {
     ).rejects.toThrow("boom");
     await flush();
     expect(sent[0]).toMatchObject({ action: "Refresh BOM", ok: false, error: "boom", errorCode: "HTTP_502" });
+  });
+
+  it("sends nothing for someone outside Demacia's Onshape team", async () => {
+    setTelemetryAccess("blocked");
+    await withOperation("Refresh BOM", async () => {
+      recordOnshapeCall("GET", "/api/assemblies/d/x/w/y/e/z/bom");
+      return true;
+    });
+    await flush();
+    expect(sent).toHaveLength(0);
+    setTelemetryAccess("member");
   });
 });
