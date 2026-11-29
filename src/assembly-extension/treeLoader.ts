@@ -10,7 +10,7 @@ import { parseOnshapeBomTable, type OnshapeBomTable, type OptionalBomField, type
 import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, itemKey, keyOf, keyString, recordId } from "./onshapeKeys";
 import { createCachedSources, createLimiter, directSources, recordOrNull, type TreeSources } from "./requestPool";
 import {
-  fileDefaultsForMaterial,
+  initialFileChoice,
   fillCatalogNumberFromName,
   stampOf,
   STANDARD_PART_ENGINEER,
@@ -188,17 +188,9 @@ export async function resolvePartRow(
   const markedStandard = !parsedItem.itemSource.isStandardContent && (!!dbPart?.markedStandard || vendor !== "");
   const standard = !!parsedItem.itemSource.isStandardContent || markedStandard;
 
-  // Which files Publish BOM keeps: the saved choice; for parts saved before
-  // choices existed, the files they already have; otherwise from the material.
+  // Which files Publish BOM keeps (initialFileChoice).
   const material = pickText("material", dbPart?.material);
-  const hasSavedChoice = !!dbPart && (typeof dbPart.wantStl === "boolean" || typeof dbPart.wantParasolid === "boolean");
-  const files = standard
-    ? { wantStl: false, wantParasolid: false }
-    : hasSavedChoice
-      ? { wantStl: !!dbPart!.wantStl, wantParasolid: !!dbPart!.wantParasolid }
-      : dbPart
-        ? { wantStl: !!dbPart.stlLink, wantParasolid: !!dbPart.parasolidLink }
-        : fileDefaultsForMaterial(material);
+  const files = initialFileChoice(dbPart, material, standard);
 
   const savedValues: FieldValues | null = dbPart
     ? ({

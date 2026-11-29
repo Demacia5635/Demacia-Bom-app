@@ -64,6 +64,27 @@ export function fileRuleForMaterial(material: string): { wantStl: boolean; wantP
   return null;
 }
 
+/**
+ * A part's STL / Parasolid ticks when the panel loads it: the choice saved in
+ * the database; without one, its material's rule (polycarbonate -> Parasolid,
+ * ...), also for a part saved before choices existed; for a material with no
+ * rule, the files such a part already has (none for a new part). Bought
+ * parts: neither.
+ */
+export function initialFileChoice(
+  saved: { wantStl?: boolean; wantParasolid?: boolean; stlLink?: string; parasolidLink?: string } | null | undefined,
+  material: string,
+  standard: boolean
+): { wantStl: boolean; wantParasolid: boolean } {
+  if (standard) return { wantStl: false, wantParasolid: false };
+  if (saved && (typeof saved.wantStl === "boolean" || typeof saved.wantParasolid === "boolean")) {
+    return { wantStl: !!saved.wantStl, wantParasolid: !!saved.wantParasolid };
+  }
+  const rule = fileRuleForMaterial(material);
+  if (rule) return rule;
+  return saved ? { wantStl: !!saved.stlLink, wantParasolid: !!saved.parasolidLink } : { wantStl: false, wantParasolid: false };
+}
+
 /** Which files a part not chosen yet should get, from its material (no rule -> neither). */
 export function fileDefaultsForMaterial(material: string): { wantStl: boolean; wantParasolid: boolean } {
   return fileRuleForMaterial(material) ?? { wantStl: false, wantParasolid: false };

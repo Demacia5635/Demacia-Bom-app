@@ -1,6 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { hasNoRevision, revisionChange, revisionLabel } from "./rowRules";
+import { fileRuleForMaterial, hasNoRevision, initialFileChoice, revisionChange, revisionLabel } from "./rowRules";
 import { testRow } from "./testRows";
+
+describe("initialFileChoice", () => {
+  const parasolid = { wantStl: false, wantParasolid: true };
+
+  it("ticks Parasolid only for polycarbonate", () => {
+    for (const m of ["Polycarbonate", "polycarbonate (clear)", "Lexan", "PC"]) expect(fileRuleForMaterial(m)).toEqual(parasolid);
+    expect(initialFileChoice(null, "Polycarbonate", false)).toEqual(parasolid);
+  });
+
+  it("uses the material's rule for a saved part with no choice, even if it has an old STL", () => {
+    expect(initialFileChoice({ stlLink: "old-stl" }, "Polycarbonate", false)).toEqual(parasolid);
+  });
+
+  it("keeps a choice saved in the database", () => {
+    expect(initialFileChoice({ wantStl: true, wantParasolid: false }, "Polycarbonate", false)).toEqual({ wantStl: true, wantParasolid: false });
+  });
+
+  it("falls back to the files a part has for a material with no rule, and none for bought parts", () => {
+    expect(initialFileChoice({ stlLink: "s" }, "Wood", false)).toEqual({ wantStl: true, wantParasolid: false });
+    expect(initialFileChoice(null, "Wood", false)).toEqual({ wantStl: false, wantParasolid: false });
+    expect(initialFileChoice(null, "Polycarbonate", true)).toEqual({ wantStl: false, wantParasolid: false });
+  });
+});
 
 describe("hasNoRevision", () => {
   it("is true for Standard Content, marked standard and vendor parts, like the server", () => {
