@@ -80,8 +80,9 @@ app.use(cors({
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     // x-admin-secret: the website's admin pages (e.g. /orphans' Delete) send it.
     allowedHeaders: ["Content-Type", "x-client-secret", "x-admin-secret", "Authorization", "X-Updated-By"],
-    // Lets the website and extension read it, e.g. to show it with an error.
-    exposedHeaders: ["X-Request-Id"],
+    // Lets the website and extension read them: the request ID to show with an
+    // error, Retry-After for the "being updated" screen (503s).
+    exposedHeaders: ["X-Request-Id", "Retry-After"],
     // Browsers may reuse a preflight answer for 2 hours (Chrome's maximum)
     // instead of sending OPTIONS before every save.
     maxAge: 7200,
