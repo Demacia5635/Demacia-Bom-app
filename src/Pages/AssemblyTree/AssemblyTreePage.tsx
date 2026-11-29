@@ -27,6 +27,7 @@ import {
   type TextKind,
 } from "./assemblyTreeLayout";
 import "./assemblyTree.css";
+import { printAssemblyTree } from "./printTree";
 
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
@@ -92,6 +93,9 @@ export default function AssemblyTreePage() {
   const [enlarged, setEnlarged] = useState<string | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const [printing, setPrinting] = useState(false);
+  const [printError, setPrintError] = useState<string | null>(null);
 
   useDocumentTitle(tree ? `Tree: ${tree.root.catalogNumber || tree.root.name || bomId}` : null);
 
@@ -178,6 +182,28 @@ export default function AssemblyTreePage() {
   const partCount = layout?.parts.length ?? 0;
   const assemblyCount = layout?.boxes.length ?? 0;
 
+  // The diagram as shown (same checkboxes) on one page, printed or saved as a PDF.
+  const print = async () => {
+    if (!tree || !canvasRef.current) return;
+    setPrinting(true);
+    setPrintError(null);
+    try {
+      const number = tree.root.catalogNumber || "";
+      const name = tree.root.name && tree.root.name !== number ? tree.root.name : "";
+      await printAssemblyTree({
+        canvas: canvasRef.current,
+        width,
+        height,
+        title: `${[number, name].filter(Boolean).join(" ") || bomId} - assembly tree`,
+        subtitle: `${assemblyCount} assemblies, ${partCount} parts${settings.hidePurchased ? " (standard parts hidden)" : ""} · ${new Date().toLocaleDateString("en-GB")}`,
+      });
+    } catch (err: any) {
+      setPrintError(err?.message || String(err));
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   return (
     <div className={`min-h-screen p-4 sm:p-6 ${theme.page}`}>
       <div className="space-y-3">
@@ -207,11 +233,21 @@ export default function AssemblyTreePage() {
               <button type="button" className="tree-btn" onClick={() => setZoom(clampZoom(scale * 1.25))} aria-label="Zoom in">+</button>
               <button type="button" className="tree-btn" onClick={() => setZoom(fitZoom())}>Fit</button>
               <button type="button" className="tree-btn" onClick={() => setZoom(1)}>100%</button>
+              <button
+                type="button"
+                onClick={print}
+                disabled={printing}
+                title="Print the tree as shown on one page, or choose Save as PDF in the print window"
+                className="ml-1 px-3 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-md font-semibold"
+              >
+                {printing ? "Preparing…" : "Print / PDF"}
+              </button>
             </div>
           )}
         </div>
 
         <ImageLightbox src={enlarged} images={shownImages} onClose={() => setEnlarged(null)} />
+        {printError && <ErrorBanner onDismiss={() => setPrintError(null)}>Couldn't print the assembly tree: {printError}</ErrorBanner>}
         {error && <ErrorBanner title="Couldn't load the assembly tree">{error}</ErrorBanner>}
         {!tree && !error && <p className={theme.textMuted}>Loading…</p>}
 
@@ -225,7 +261,7 @@ export default function AssemblyTreePage() {
             onPointerCancel={endDrag}
           >
             <div style={{ width: width * scale, height: height * scale }}>
-              <div className="assembly-tree-canvas" style={{ width, height, transform: `scale(${scale})` }}>
+              <div ref={canvasRef} className="assembly-tree-canvas" style={{ width, height, transform: `scale(${scale})` }}>
                 <svg className="assembly-tree-lines" width={width} height={height} aria-hidden="true">
                   {layout.lines.map(([x1, y1, x2, y2], i) => (
                     <line key={i} x1={x1 + PAD} y1={y1 + PAD} x2={x2 + PAD} y2={y2 + PAD} />
