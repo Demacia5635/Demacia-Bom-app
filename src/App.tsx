@@ -50,7 +50,7 @@ export default function App() {
           <Route path="/" element={<BomsPage />} />
           <Route path="/home" element={<BomsPage />} />
           <Route path="/bom/:bomId" element={<BomRoute />} />
-          {/* The BOM as an assembly tree diagram (draft) - unlisted, nothing links here yet. */}
+          {/* The BOM as an assembly tree diagram (read-only, signed out too); the BOM page links here. */}
           <Route path="/bom/:bomId/tree" element={<AssemblyTreeRoute />} />
           {/* Work orders: signed-in team members only (a sign-in card otherwise). */}
           <Route path="/workorders" element={<SignInGate what="work orders"><WorkOrdersPage /></SignInGate>} />
