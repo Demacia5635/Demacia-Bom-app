@@ -2,7 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import Part from "../models/Part";
 import { cleanUpdateBody, updatedByOf, upsertByID } from "./upsert";
 import { partInUse } from "./orphanParts";
-import { changedFields, isStandardPart, revisionUpdate } from "./partRevision";
+import { FIELD_LABELS, changedFields, isStandardPart, revisionUpdate } from "./partRevision";
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, recordAudit } from "../services/audit";
 import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
@@ -83,7 +83,16 @@ export async function upsertPartByID(
       return res.status(400).json({ message: "A new part's ID must be documentID_wvmType_wvmID_elementID_partID (Onshape IDs)", fields: ["id"] });
     }
 
+    // geometryHash: a string up to 200 characters. A blank one is left out, so
+    // the stored hash stays and the next real one is compared with it.
+    const geometryHash = req.body?.geometryHash;
+    if (geometryHash !== undefined && geometryHash !== null && (typeof geometryHash !== "string" || geometryHash.length > 200)) {
+      return res.status(400).json({ message: "geometryHash must be text of at most 200 characters", fields: ["geometryHash"] });
+    }
+
     const updateData: any = { ...cleanUpdateBody(req.body), id: id };
+    if (typeof updateData.geometryHash === "string" && updateData.geometryHash.trim() !== "") updateData.geometryHash = updateData.geometryHash.trim();
+    else delete updateData.geometryHash;
 
     // Fill in a name only when creating a part without a usable one. A partial
     // update (e.g. just file links) leaves the saved name alone.
@@ -94,7 +103,7 @@ export async function upsertPartByID(
       delete updateData.name;
     }
 
-    // The revision is the server's: bumped when the counted data changes (partRevision.ts).
+    // The revision is the server's: bumped only when the geometry changes (partRevision.ts).
     const revision = revisionUpdate(existing, updateData);
     const { doc: part, created } = await upsertByID(Part, id, {
       ...revision,
@@ -117,7 +126,7 @@ export async function upsertPartByID(
         const fields = changedFields(existing, updateData);
         recordEvent({
           kind: "part.revision", who, record: { kind: "part", id, name },
-          message: `${whoOf(who)} changed ${name}: rev ${from} \u2192 ${saved!.revision} (${fields.join(", ")})`,
+          message: `${whoOf(who)} changed ${name}: rev ${from} \u2192 ${saved!.revision} (${fields.map((f) => FIELD_LABELS[f]).join(", ")} changed)`,
           details: { from, to: saved!.revision, fields },
         });
       }

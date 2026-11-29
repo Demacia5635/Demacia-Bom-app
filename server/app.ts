@@ -9,6 +9,7 @@ import { recordRequestTimes } from "./services/requestStats";
 import { attachSession } from "./services/session";
 import { requireAccess } from "./access";
 import { limitWrites } from "./services/writeLimiter";
+import { refuseWhileStopping, requireDatabase } from "./services/lifecycle";
 
 const app: Express = express();
 // Render puts one proxy in front of the server: trust exactly that hop, so
@@ -79,12 +80,19 @@ app.use(cors({
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     // x-admin-secret: the website's admin pages (e.g. /orphans' Delete) send it.
     allowedHeaders: ["Content-Type", "x-client-secret", "x-admin-secret", "Authorization", "X-Updated-By"],
-    // Lets the website and extension read it, e.g. to show it with an error.
-    exposedHeaders: ["X-Request-Id"],
+    // Lets the website and extension read them: the request ID to show with an
+    // error, Retry-After for the "being updated" screen (503s).
+    exposedHeaders: ["X-Request-Id", "Retry-After"],
     // Browsers may reuse a preflight answer for 2 hours (Chrome's maximum)
     // instead of sending OPTIONS before every save.
     maxAge: 7200,
 }));
+
+// During a redeploy: new requests get 503 DEPLOYING (after CORS, so the
+// website can read it); without MongoDB, its routes get 503 STARTING or
+// DB_UNAVAILABLE right away. Both before the body is read.
+app.use(refuseWhileStopping);
+app.use(['/api/db', '/api/enum', '/api/telemetry'], requireDatabase);
 
 // Writes per IP, counted before the body is read (security review H2).
 app.use('/api', limitWrites);
