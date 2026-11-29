@@ -23,12 +23,17 @@ const ActivityPage = lazy(() => import('./Pages/Activity/ActivityPage'));
 const RevisionsPage = lazy(() => import('./Pages/Revisions/RevisionsPage'));
 const StalePage = lazy(() => import('./Pages/Stale/StalePage'));
 const ChangeLogPage = lazy(() => import('./Pages/ChangeLog/ChangeLogPage'));
+const AssemblyTreePage = lazy(() => import('./Pages/AssemblyTree/AssemblyTreePage'));
 
 // A new id in the address is a new page (key): nothing of the previous BOM or
 // work order stays in its state, so the pages don't reset it by hand.
 function BomRoute() {
   const { bomId } = useParams();
   return <BomDetailsPage key={bomId} />;
+}
+function AssemblyTreeRoute() {
+  const { bomId } = useParams();
+  return <AssemblyTreePage key={bomId} />;
 }
 function WorkOrderRoute() {
   const { workOrderID } = useParams();
@@ -45,6 +50,8 @@ export default function App() {
           <Route path="/" element={<BomsPage />} />
           <Route path="/home" element={<BomsPage />} />
           <Route path="/bom/:bomId" element={<BomRoute />} />
+          {/* The BOM as an assembly tree diagram (draft) - unlisted, nothing links here yet. */}
+          <Route path="/bom/:bomId/tree" element={<AssemblyTreeRoute />} />
           {/* Work orders: signed-in team members only (a sign-in card otherwise). */}
           <Route path="/workorders" element={<SignInGate what="work orders"><WorkOrdersPage /></SignInGate>} />
           <Route path="/workOrder/:workOrderID" element={<SignInGate what="work orders"><WorkOrderRoute /></SignInGate>} />
