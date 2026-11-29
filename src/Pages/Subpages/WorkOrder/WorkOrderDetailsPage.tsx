@@ -38,6 +38,7 @@ import { SkeletonTable } from "../../../components/Skeleton";
 import { downloadTableCsv, safeFileName } from "../../../util/exportCsv";
 import { revisionLabel } from "../../../util/partRevision";
 import { progressOfLines } from "../../../util/workOrderProgress";
+import { SlidersHorizontal } from "lucide-react";
 
 /** The table columns without Size, for when "Show size" is off. */
 const COLUMNS_WITHOUT_SIZE = WorkOrderColumns.filter((c) => c.key !== "size");
@@ -229,6 +230,9 @@ export default function WorkOrderDetailsPage() {
     const phone = usePhoneCards();
     const cardRows = useMemo(() => (rowFilter ? displayRows.filter(rowFilter) : displayRows), [displayRows, rowFilter]);
     const shownCount = useMemo(() => (rowFilter ? rows.filter(rowFilter).length : rows.length), [rows, rowFilter]);
+    /** Phones: the filter card stays closed behind a "Filters" button until opened. */
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const filtersActive = filters.describe().length;
 
     // ---- Export the shown parts (image, name, quantity) to PDF ----
     const { tableAreaRef, pdfProgress, exportPdf: handleExportPdf } = useWorkOrderPdfExport({
@@ -320,13 +324,15 @@ export default function WorkOrderDetailsPage() {
             )}
             {/* Under the title card: the note on the left, "Show size" on the right. */}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 -mt-3 mb-3">
-                {/* Rows and quantities are built from the live BOM, not a snapshot (B9). */}
-                <p className={`text-xs ${theme.textMuted}`}>
-                    Parts and quantities follow the assembly&apos;s current BOM: publishing it again updates this work order.
-                </p>
+                {/* Rows and quantities are built from the live BOM, not a snapshot (B9). Not on phones: the parts come first there. */}
+                {!phone.narrow && (
+                    <p className={`text-xs ${theme.textMuted}`}>
+                        Parts and quantities follow the assembly&apos;s current BOM: publishing it again updates this work order.
+                    </p>
+                )}
                 <span className="ml-auto"><SaveStatus /></span>
-                {phone.narrow && <CardViewToggle tableView={phone.tableView} onChange={phone.setTableView} />}
-                <label className={`flex items-center gap-2 cursor-pointer text-sm ${theme.textLabel}`} title="Each made part&apos;s size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought parts and parts published before sizes were saved.">
+                {/* Cards don't show sizes. */}
+                <label className={`${phone.showCards ? "hidden" : "flex"} items-center gap-2 cursor-pointer text-sm ${theme.textLabel}`} title="Each made part&apos;s size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought parts and parts published before sizes were saved.">
                     <input type="checkbox" checked={showSize} onChange={(e) => setShowSize(e.target.checked)} />
                     Show size
                 </label>
@@ -349,7 +355,33 @@ export default function WorkOrderDetailsPage() {
                 <div className={`p-8 text-center ${theme.textMuted}`}>This work order isn&apos;t linked to an assembly, so it has no parts to show.</div>
             ) : (
                 <>
-                {rows.length > 0 && (
+                {/* Phones: one row right after the header (Filters, Copy list, Table view); the filter card opens from it. */}
+                {rows.length > 0 && phone.narrow && (
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setFiltersOpen((o) => !o)}
+                            aria-expanded={filtersOpen}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${filtersActive > 0 ? "border-blue-500 text-blue-500" : `${theme.border} ${theme.textValue}`}`}
+                        >
+                            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                            {filtersActive > 0 ? `Filters (${filtersActive})` : "Filters"}
+                        </button>
+                        <button
+                            type="button"
+                            disabled={shownCount === 0}
+                            onClick={() => void handleCopyList()}
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${theme.border} ${theme.textValue} disabled:opacity-50`}
+                        >
+                            Copy list
+                        </button>
+                        <span className="ml-auto">
+                            <CardViewToggle tableView={phone.tableView} onChange={phone.setTableView} />
+                        </span>
+                        {filtersActive > 0 && <span className={`basis-full text-xs ${theme.textMuted}`}>Showing {shownCount} of {rows.length} parts</span>}
+                    </div>
+                )}
+                {rows.length > 0 && (!phone.narrow || filtersOpen) && (
                     <WorkOrderFilters rows={rows} filters={filters} shownCount={shownCount}>
                         <button
                             type="button"
@@ -378,7 +410,8 @@ export default function WorkOrderDetailsPage() {
                         </button>
                     </WorkOrderFilters>
                 )}
-                {rows.length > 0 && (suggestions.length > 0 || mergeSelection.length > 0 || cncGroups.length > 0 || unsizedCount > 0) && (
+                {/* Not on phones: merging is a right-click on a computer. */}
+                {!phone.narrow && rows.length > 0 && (suggestions.length > 0 || mergeSelection.length > 0 || cncGroups.length > 0 || unsizedCount > 0) && (
                     <div className={`mb-3 rounded-xl border p-3 space-y-1.5 text-xs ${theme.card}`}>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <span
@@ -428,7 +461,8 @@ export default function WorkOrderDetailsPage() {
                         )}
                     </div>
                 )}
-                {rows.length > 0 && (
+                {/* Phones have Copy list in the row under the header. */}
+                {rows.length > 0 && !phone.narrow && (
                     <div className="mb-3 flex">
                         <button
                             type="button"
