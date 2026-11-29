@@ -75,6 +75,7 @@ import {
   EDITABLE_FIELDS,
   editableValues,
   describeFieldValue,
+  hasNoRevision,
   revisionChange,
   FIELD_LABELS,
   fileRuleForMaterial,
@@ -97,7 +98,7 @@ import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./p
 import { usePersistentToggle } from "./usePersistentToggle";
 import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./panelTree";
-import { documentMicroversionReader } from "./geometryHash";
+import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
 import { usePanelServerDown } from "../extension/panelServerStatus";
 
 function resolveWvm(context: Pick<ReturnType<typeof useOnshapeContext>, "workspaceId" | "versionId">): { wvmType: string; wvmID: string } | null {
@@ -682,6 +683,46 @@ export default function AssemblyBomPage() {
     return preview;
   }, [publishOpen, rows, rootIsPublished]);
 
+  /**
+   * Parts' shapes read when the Publish dialog opens, for their Revision lines
+   * (the revision goes up only when the shape changes): only parts with a
+   * saved fingerprint whose Part Studio changed since their files were saved.
+   * null while reading. Publish reads them again itself.
+   */
+  const [publishShapes, setPublishShapes] = useState<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!publishOpen) return;
+    let cancelled = false;
+    void (async () => {
+      const rowsNow = distinctRows(currentTreeRef.current.rows).filter(
+        (r) => !r.isAssembly && r.source === "db" && !hasNoRevision(r) && !!r.saved?.geometryHash
+      );
+      const shapes = new Map<string, string>();
+      if (rowsNow.length > 0) {
+        const limit = createLimiter(REFRESH_CONCURRENCY, () => cancelled);
+        const versions = await computeModelVersions(rowsNow, limit).catch((): ModelVersions => ({ byRow: new Map(), tree: null }));
+        const changed = rowsNow.filter((r) => {
+          const version = partFilesVersion(r, versions);
+          return !version || r.saved?.filesModelVersion !== version;
+        });
+        const at = documentMicroversionReader();
+        await Promise.all(
+          changed.map((r) =>
+            limit(() => readGeometryHash(r, at))
+              .then((hash) => {
+                if (hash) shapes.set(r.id, hash);
+              })
+              .catch(() => {}) // unknown: no Revision line
+          )
+        );
+      }
+      if (!cancelled) setPublishShapes(shapes);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [publishOpen]);
+
   /** Every edited cell of the items Publish will save, for the dialog's "Changes" list. */
   const publishChanges = useMemo((): PublishChange[] => {
     if (!publishOpen) return [];
@@ -697,12 +738,12 @@ export default function AssemblyBomPage() {
           to: describeFieldValue(field, now[field]),
         });
       }
-      // The part's revision, which the server bumps when its saved data changes.
-      const revision = revisionChange(r);
+      // The part's revision: up only when its shape changed (read when the dialog opened).
+      const revision = revisionChange(r, publishShapes?.get(r.id));
       if (revision) list.push({ item: String(r.name ?? ""), field: "Revision", ...revision });
     }
     return list;
-  }, [publishOpen, rows]);
+  }, [publishOpen, rows, publishShapes]);
 
   /** "Hide standard parts" / "Hide standard assemblies" (remembered in this browser). */
   const [hideStandardParts, setHideStandardParts] = usePersistentToggle("hideStandardParts");
@@ -1219,6 +1260,7 @@ export default function AssemblyBomPage() {
     checkServer(); // shown in the header while the dialog is open
     setPublishError(null);
     setSavedRecords(null); // checked again for this dialog
+    setPublishShapes(null); // read again for this dialog
     setPublishOpen(true);
   }, [checkServer]);
 
@@ -1503,6 +1545,7 @@ export default function AssemblyBomPage() {
             checking={savedRecords === null}
             error={publishError}
             changes={publishChanges}
+            checkingShapes={publishShapes === null}
             // A saved copy may be days old: Onshape can have changed since, so
             // it must be refreshed before it is published.
             blockedReason={

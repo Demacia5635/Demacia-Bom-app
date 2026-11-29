@@ -127,20 +127,24 @@ export function revisionLabel(saved: { revision?: unknown } | null | undefined, 
 }
 
 /**
- * The Changes list's line for a part's revision, when Publish may change it
- * (the server decides: +1 only if the part's saved data really changes).
- * null when there's nothing to say: assemblies, standard parts, parts not
- * saved yet (they start at 1), parts without edits.
+ * The Changes list's line for a part's revision. The revision goes up ONLY
+ * when the part's shape changes (the user's rule: only what makes its G-code
+ * invalid): its fingerprint read now (`currentShape`, geometryHash.ts)
+ * differs from the saved one. Material, name, catalog number, files... never.
+ * A part unmarked as standard starts at 1. null when there's nothing to say:
+ * assemblies, bought parts, parts not saved yet (they start at 1), no saved
+ * fingerprint (the server doesn't bump then) or the same shape.
  */
-export function revisionChange(row: AssemblyBomRow): { from: string; to: string } | null {
-  const edited = row.modified ?? [];
-  if (row.isAssembly || row.source !== "db" || edited.length === 0) return null;
+export function revisionChange(row: AssemblyBomRow, currentShape?: string): { from: string; to: string } | null {
+  if (row.isAssembly || row.source !== "db") return null;
   if (hasNoRevision(row)) return null; // becoming (or staying) standard, or a vendor part
   const wasStandard = !!(row.baseline as Record<string, unknown> | undefined)?.markedStandard;
   if (wasStandard) return { from: "—", to: "1" }; // unmarked: starts again at 1
+  const saved = row.saved?.geometryHash;
+  if (!currentShape || !saved || currentShape === saved) return null;
   const current = String(row.revision ?? "");
   const n = /^\d+$/.test(current) ? Number(current) : null;
-  return { from: current || "1", to: `${n !== null ? n + 1 : "next"} (if its saved data changes)` };
+  return { from: current || "1", to: `${n !== null ? n + 1 : "next"} (shape changed)` };
 }
 
 /** Engineer written for Onshape Standard Content (screws, nuts, washers...) and parts marked standard. */
