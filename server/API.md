@@ -55,6 +55,17 @@ Every error reply has this shape:
 - `fields` (only when known) lists the input fields that were wrong.
 - `message` is safe to show. For a 500 it is just "Internal server error"; the details are in the log under the `requestId`.
 
+### While the server is updating or starting
+
+For the website's "being updated" screen. All of these mean: show the screen and try again after `Retry-After` seconds.
+
+- **No answer at all** (a network error, or nothing within ~5 s): the server can't report this. Render is waking it from sleep (30–60 s) or switching to a new version, and Render's own 502/503 has no CORS headers, so `fetch` just fails. Poll `GET /api` every 5 s until it answers with `state: "ready"`.
+- **`503 DEPLOYING`** (`Retry-After: 15`, `Connection: close`): the server got SIGTERM (a redeploy). Every new request except `GET /api` gets this; requests already running finish. CORS headers are there, so the website can read it.
+- **`503 STARTING`** (`Retry-After: 5`): the server is up but MongoDB isn't connected yet. Only routes that need the database: `/api/db/*` (except `GET /api/db`), `/api/enum/*`, `/api/telemetry/*`. Answered right away instead of hanging.
+- **`503 DB_UNAVAILABLE`** (`Retry-After: 10`): same routes, after the database connection was lost.
+
+These come before the client-secret and sign-in checks: they say only what `GET /api` already says publicly.
+
 ### Records
 
 Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `updatedAt` and, once anyone sent `X-Updated-By`, `updatedBy`. The fields are in `server/models/`. The server sets `id`, `createdAt`, `updatedAt` and `updatedBy` itself: a body can't set them.
@@ -63,7 +74,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 
 | Route | Reply |
 |---|---|
-| `GET /api` | `200 { status: "online", version, startedAt, database: "connected" \| "disconnected" }`. Public. |
+| `GET /api` | `200 { status: "online", state: "starting" \| "ready" \| "stopping", version, startedAt, database: "connected" \| "disconnected" }`. Public. `state`: starting = MongoDB not connected yet since the process started; stopping = shutting down for a redeploy (see "While the server is updating or starting"). A changed `version` means a new deploy is live. |
 | `GET /api/db` | `200 { connected: true }`, or `503 { connected: false }`. |
 | `GET /api/admin/check` | **Admin:** `204` when `x-admin-secret` is right; `404` when it's missing or wrong, as for every admin route. For the website's admin unlock (below). |
 | `GET /api/admin/status` | **Admin.** How the server is doing (the website's `#/server`), described below. |

@@ -9,6 +9,7 @@ import { recordRequestTimes } from "./services/requestStats";
 import { attachSession } from "./services/session";
 import { requireAccess } from "./access";
 import { limitWrites } from "./services/writeLimiter";
+import { refuseWhileStopping, requireDatabase } from "./services/lifecycle";
 
 const app: Express = express();
 // Render puts one proxy in front of the server: trust exactly that hop, so
@@ -85,6 +86,12 @@ app.use(cors({
     // instead of sending OPTIONS before every save.
     maxAge: 7200,
 }));
+
+// During a redeploy: new requests get 503 DEPLOYING (after CORS, so the
+// website can read it); without MongoDB, its routes get 503 STARTING or
+// DB_UNAVAILABLE right away. Both before the body is read.
+app.use(refuseWhileStopping);
+app.use(['/api/db', '/api/enum', '/api/telemetry'], requireDatabase);
 
 // Writes per IP, counted before the body is read (security review H2).
 app.use('/api', limitWrites);
