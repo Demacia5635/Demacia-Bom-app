@@ -98,6 +98,9 @@ import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./p
 import { usePersistentToggle } from "./usePersistentToggle";
 import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./panelTree";
+import { mergeEdits, takeOnshape, type EditConflict } from "./mergeEdits";
+import EditConflictsModal from "./EditConflictsModal";
+import { showToast } from "../extension/panel/toastStore";
 import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
 import { usePanelServerDown } from "../extension/panelServerStatus";
 
@@ -1241,15 +1244,48 @@ export default function AssemblyBomPage() {
 
   /**
    * Refresh BOM: reload everything from Onshape (database only for fields
-   * Onshape lacks). Saves nothing, and discards edits not published yet -
-   * after asking, when there are any.
+   * Onshape lacks). Saves nothing. With unpublished edits it asks first:
+   * "Refresh, keep my edits" (the default) puts them back on the fresh rows
+   * (mergeEdits.ts) and lists the ones that clash with Onshape;
+   * "Discard and refresh" drops them, and Ctrl+Z brings them back.
    */
   const [discardEdits, setDiscardEdits] = useState<string[] | null>(null);
+  const [editConflicts, setEditConflicts] = useState<EditConflict[] | null>(null);
+  const refreshKeepingEdits = useCallback(async () => {
+    const before = currentTreeRef.current.rows;
+    const loaded = await loadTree();
+    if (!loaded) return; // failed or replaced: the previous tree (with its edits) stays
+    const merged = mergeEdits(before, loaded.rows);
+    if (merged.kept > 0) saveRows(merged.rows);
+    if (merged.conflicts.length > 0) setEditConflicts(merged.conflicts);
+    else if (merged.kept > 0) showToast(`Refreshed. Kept your ${merged.kept} unpublished edit${merged.kept === 1 ? "" : "s"}.`);
+  }, [loadTree, saveRows]);
+  const refreshDiscardingEdits = useCallback(async () => {
+    const before = currentTreeRef.current.rows;
+    const loaded = await loadTree();
+    if (!loaded) return;
+    // Undoable: the step before is the fresh rows with the edits put back.
+    const merged = mergeEdits(before, loaded.rows);
+    if (merged.kept > 0) {
+      recordEdit(merged.rows);
+      showToast(`Discarded ${merged.kept} edit${merged.kept === 1 ? "" : "s"}. Ctrl+Z brings them back.`);
+    }
+  }, [loadTree, recordEdit]);
+  const applyConflictChoices = useCallback(
+    (takeOnshapeFor: EditConflict[]) => {
+      setEditConflicts(null);
+      if (takeOnshapeFor.length === 0) return;
+      const before = currentTreeRef.current.rows;
+      recordEdit(before); // Ctrl+Z puts the user's values back
+      saveRows(takeOnshapeFor.reduce(takeOnshape, before));
+    },
+    [recordEdit, saveRows]
+  );
   const handleRefresh = useCallback(() => {
     const editedItems = currentTreeRef.current.rows.filter((r) => changedFields(r, r.loaded).length > 0);
     // Asked in a panel dialog: window.confirm may not show in Firefox's sidebar.
-    if (editedItems.length > 0) setDiscardEdits(editedItems.map((r) => r.name));
-    else loadTree();
+    if (editedItems.length > 0) setDiscardEdits([...new Set(editedItems.map((r) => r.name))]);
+    else void loadTree();
   }, [loadTree]);
   const cancelDiscard = useCallback(() => setDiscardEdits(null), []);
 
@@ -1269,7 +1305,7 @@ export default function AssemblyBomPage() {
   /** Keyboard shortcuts (shortcuts.ts). Dialogs handle their own keys while open. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (publishOpen || discardEdits || showShortcuts || confirmRevertAll) return;
+      if (publishOpen || discardEdits || editConflicts || showShortcuts || confirmRevertAll) return;
       const ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && !e.altKey && e.key.toLowerCase() === "f") {
         const search = document.getElementById(SEARCH_INPUT_ID) as HTMLInputElement | null;
@@ -1296,7 +1332,7 @@ export default function AssemblyBomPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [publishOpen, discardEdits, showShortcuts, confirmRevertAll, busy, rows.length, handleRefresh, openPublish, history]);
+  }, [publishOpen, discardEdits, editConflicts, showShortcuts, confirmRevertAll, busy, rows.length, handleRefresh, openPublish, history]);
 
   if (!rootKey) {
     return (
@@ -1578,12 +1614,11 @@ export default function AssemblyBomPage() {
 
         {discardEdits && (
           <ConfirmModal
-            title="Discard unpublished edits?"
+            title="Keep your unpublished edits?"
             message={
               <>
                 <p>
-                  Refresh BOM will discard your unpublished edits to {discardEdits.length} item
-                  {discardEdits.length === 1 ? "" : "s"}. They will be lost:
+                  You have unpublished edits to {discardEdits.length} item{discardEdits.length === 1 ? "" : "s"}:
                 </p>
                 <ul className="mt-2 list-disc pl-5 text-sm text-zinc-300">
                   {discardEdits.slice(0, 5).map((name, i) => (
@@ -1591,18 +1626,28 @@ export default function AssemblyBomPage() {
                   ))}
                   {discardEdits.length > 5 && <li>…and {discardEdits.length - 5} more</li>}
                 </ul>
-                {/* A saved copy can't be published (it must be refreshed first), so its edits can't be kept. */}
-                {cachedAt === null && <p>Publish BOM first to keep them.</p>}
+                <p>
+                  Refresh BOM reloads everything from Onshape and puts your edits back. If Onshape changed the same
+                  cell, you choose which to keep. Discarding them can be undone with Ctrl+Z.
+                </p>
               </>
             }
-            confirmLabel="Discard and refresh"
+            confirmLabel="Refresh, keep my edits"
             onCancel={cancelDiscard}
             onConfirm={() => {
               setDiscardEdits(null);
-              loadTree();
+              void refreshKeepingEdits();
+            }}
+            secondary={{
+              label: "Discard and refresh",
+              onClick: () => {
+                setDiscardEdits(null);
+                void refreshDiscardingEdits();
+              },
             }}
           />
         )}
+        {editConflicts && <EditConflictsModal conflicts={editConflicts} onDone={applyConflictChoices} />}
 
         {publishError && !publishOpen && (
           <div className="mt-4 p-3 bg-red-900/50 border border-red-500 rounded-lg text-red-200 text-sm">

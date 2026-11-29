@@ -99,7 +99,7 @@ export function editableValues(row: AssemblyBomRow): FieldValues {
 }
 
 /** Equal for display purposes: trimmed text; for price, 0 and empty are the same. */
-function sameValue(field: string, a: unknown, b: unknown): boolean {
+export function sameValue(field: string, a: unknown, b: unknown): boolean {
   if (field === "price") return (Number(a) || 0) === (Number(b) || 0);
   if (BOOLEAN_FIELDS.has(field)) return Boolean(a) === Boolean(b);
   return String(a ?? "").trim() === String(b ?? "").trim();
