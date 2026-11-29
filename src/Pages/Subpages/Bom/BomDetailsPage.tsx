@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useRef, type MouseEvent } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import Table from "../../../components/Table";
 import { fetchFromApi, type ApiError } from "../../../util/ApiService";
 import type { BomModel, PartModel } from "../../../util/Models";
@@ -37,6 +37,7 @@ import { usePhoneCards } from "../../../components/usePhoneCards";
 import { revisionLabel } from "../../../util/partRevision";
 import { readOnlyColumns, useSession } from "../../../util/auth";
 import { gramsToKg, kgToGrams } from "../../../util/mass";
+import { Network } from "lucide-react";
 
 /** The table columns without Size, for when "Show size" is off. */
 const COLUMNS_WITHOUT_SIZE = BomColumns.filter((c) => c.key !== "size");
@@ -55,11 +56,11 @@ const SAVED_PART_FIELDS = [
  */
 type BomView = "single" | "structured" | "flattened";
 
-// Named by what they show (the keys stay, so a remembered view still works).
+// Onshape's names for these views; the tooltips say what each shows.
 const BOM_VIEWS: { key: BomView; label: string; title: string }[] = [
-  { key: "single", label: "This level", title: "This assembly's own parts and sub-assemblies; each sub-assembly is one row, like a part" },
-  { key: "structured", label: "Tree", title: "Sub-assemblies open with ▸ to show what's inside them, one at a time" },
-  { key: "flattened", label: "Tree, all open", title: "The whole tree, every sub-assembly already open down to the last part" },
+  { key: "single", label: "Single-level", title: "This assembly's own parts and sub-assemblies; each sub-assembly is one row, like a part" },
+  { key: "structured", label: "Structured", title: "Sub-assemblies open with ▸ to show what's inside them, one at a time" },
+  { key: "flattened", label: "Flattened", title: "The whole tree, every sub-assembly already open down to the last part" },
 ];
 
 const VIEW_STORAGE_KEY = "bomDetailsView";
@@ -428,6 +429,17 @@ export default function BomDetailsPage() {
             </button>
           ))}
         </div>
+        {/* The same BOM as an assembly tree diagram (#/bom/:id/tree, read-only; its page links back here). */}
+        {bomId && (
+          <Link
+            to={`/bom/${encodeURIComponent(bomId)}/tree`}
+            title="See this BOM as an assembly tree diagram (zoom, print / PDF)"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap ${isLight ? "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100" : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"}`}
+          >
+            <Network className="w-4 h-4" aria-hidden="true" />
+            Tree diagram
+          </Link>
+        )}
         {/* Right of the view buttons, under the title card: save status, then "Show size". */}
         <span className="ml-auto"><SaveStatus /></span>
         {phone.narrow && <CardViewToggle tableView={phone.tableView} onChange={phone.setTableView} />}

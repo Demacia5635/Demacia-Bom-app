@@ -1,4 +1,5 @@
 import type { ActivityEvent } from "../Activity/activityData";
+import { fieldLabel } from "../ChangeLog/changeLogData";
 
 /** Recent revision bumps (server: GET /api/admin/revisions, newest first). */
 export interface RevisionItem {
@@ -44,7 +45,7 @@ export function revisionChange(item: RevisionItem): string {
 /** The fields the save changed, from the event's details. */
 export function changedFields(item: RevisionItem): string[] {
   const f = item.event.details?.fields;
-  return Array.isArray(f) ? f.map(String) : [];
+  return Array.isArray(f) ? f.map((field) => fieldLabel(String(field))) : [];
 }
 
 /** Within the last `days` days (null: any time). */

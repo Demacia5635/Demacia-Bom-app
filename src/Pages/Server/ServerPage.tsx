@@ -12,6 +12,7 @@ import { useDocumentTitle } from "../../components/useDocumentTitle";
 import ErrorBanner from "../../components/ErrorBanner";
 import { adminFetch } from "../../util/adminUnlock";
 import { formatUptime, jobCounts, maskIp } from "./serverFormat";
+import { CheckCircle2, XCircle } from "lucide-react";
 
 interface OrganizeJob {
   id: string;
@@ -133,11 +134,11 @@ export default function ServerPage() {
               </div>
               <div className={tile}>
                 <div className={head}>Database</div>
-                <Light ok={!!status.database?.connected}>{status.database?.connected ? "Connected" : "Not connected"}</Light>
+                <Light ok={!!status.database?.connected}>{status.database?.connected ? "Connected" : "Down"}</Light>
               </div>
               <div className={tile}>
                 <div className={head}>Google Drive</div>
-                <Light ok={!!status.drive?.connected}>{status.drive?.connected ? "Connected" : "Not connected"}</Light>
+                <Light ok={!!status.drive?.connected}>{status.drive?.connected ? "Connected" : "Down"}</Light>
                 <div className={`text-xs break-words ${theme.textMuted}`}>
                   {status.drive?.error || status.drive?.user || ""}
                   {status.drive?.checkedAt ? ` · checked ${when(status.drive.checkedAt)}` : ""}
@@ -215,7 +216,7 @@ export default function ServerPage() {
                           <td className={`${cell} text-right tabular-nums`}>{r.count}</td>
                           <td className={`${cell} text-right tabular-nums ${r.errors > 0 ? "text-red-500 font-semibold" : theme.textMuted}`}>{r.errors}</td>
                           <td className={`${cell} text-right tabular-nums`}>{ms(r.p50)}</td>
-                          <td className={`${cell} text-right tabular-nums ${r.p95 > 2000 ? "text-amber-500 font-semibold" : ""}`}>{ms(r.p95)}</td>
+                          <td className={`${cell} text-right tabular-nums ${r.p95 > 2000 ? "text-amber-500 font-semibold" : ""}`}>{r.p95 > 2000 && <span className="mr-1 text-[10px] uppercase">slow</span>}{ms(r.p95)}</td>
                           <td className={`${cell} text-right tabular-nums ${theme.textMuted}`}>{ms(r.maxMs)}</td>
                         </tr>
                       ))}
@@ -237,10 +238,12 @@ function jobTone(status?: string): string {
   return "bg-blue-500/15 text-blue-500";
 }
 
+/** A status as an icon (✓ / ✕) and words, never by colour alone (for colour-blind readers). */
 function Light({ ok, children }: { ok: boolean; children: ReactNode }) {
+  const Icon = ok ? CheckCircle2 : XCircle;
   return (
     <div className="flex items-center gap-2 text-lg font-bold">
-      <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${ok ? "bg-green-500" : "bg-red-500"}`} />
+      <Icon className={`w-5 h-5 shrink-0 ${ok ? "text-green-500" : "text-red-500"}`} aria-hidden="true" />
       {children}
     </div>
   );
