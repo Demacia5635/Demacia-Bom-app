@@ -1,7 +1,8 @@
 /*
  * The assembly tree diagram (AssemblyTreePage.tsx). Colours come from the
  * shared Table's theme variables (css/table.css, .table-theme-vars), as in
- * the extension panel, so it follows the site's light / dark theme.
+ * the extension panel, so it follows the site's light / dark theme. Font
+ * sizes match the measuring in AssemblyTreePage.tsx (FONTS).
  */
 
 .assembly-tree-viewport {
@@ -37,13 +38,12 @@
   shape-rendering: crispEdges;
 }
 
+/* A box: its text, then its image on the right (padding and gap: assemblyTreeLayout.ts). */
 .assembly-tree-box {
   position: absolute;
   box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 4px 10px;
+  align-items: center;
   border: 1px solid var(--border-color);
   border-radius: 6px;
   background: var(--bg-surface);
@@ -69,9 +69,17 @@
   color: var(--text-muted);
 }
 
+.assembly-tree-box-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
 .assembly-tree-box .assembly-tree-number {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 13.6px;
   color: var(--text-heading);
 }
 
@@ -81,31 +89,39 @@
 }
 
 .assembly-tree-box .assembly-tree-name {
-  font-size: 0.72rem;
+  font-size: 11.52px;
   color: var(--text-muted);
 }
 
-.assembly-tree-box > span,
-.assembly-tree-part > span {
+.assembly-tree-box-text > span,
+.assembly-tree-part-text > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* A part: its text (number, name, quantity; gap: PART_TEXT_GAP), then its image. */
 .assembly-tree-part {
   position: absolute;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
+  font-size: 12px;
   color: var(--text-main);
+  white-space: nowrap;
+}
+
+.assembly-tree-part-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .assembly-tree-part .assembly-tree-number {
   flex-shrink: 0;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .assembly-tree-part .assembly-tree-name {
@@ -124,6 +140,29 @@
   flex-shrink: 0;
   font-weight: 400;
   color: var(--text-subdued);
+}
+
+.assembly-tree-image {
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--bg-main);
+}
+
+/* A click enlarges it (ImageLightbox). */
+.assembly-tree-image {
+  cursor: zoom-in;
+}
+
+.assembly-tree-box.is-missing {
+  cursor: default;
+}
+
+.assembly-tree-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 .tree-btn {
