@@ -24,6 +24,7 @@ export default function BomHeader({
   topNumber,
   theme,
   busy,
+  publishLocked = false,
   loading,
   publishing,
   hasRows,
@@ -49,6 +50,8 @@ export default function BomHeader({
   theme: ReturnType<typeof usePanelThemeSetting>;
   /** Loading, publishing or loading a sub-tree: both buttons are off. */
   busy: boolean;
+  /** The server is being updated / waking up (the panel's banner): Publish is off until it's back. */
+  publishLocked?: boolean;
   loading: boolean;
   publishing: boolean;
   hasRows: boolean;
@@ -167,8 +170,12 @@ export default function BomHeader({
           type="button"
           className="publish-btn-primary shadow-md"
           onClick={onPublish}
-          disabled={busy || !hasRows}
-          title={`Save everything shown to the database, replacing the saved data and files, and write edited cells to Onshape (${SHORTCUTS.publish})`}
+          disabled={busy || !hasRows || publishLocked}
+          title={
+            publishLocked
+              ? "The server is being updated or waking up: Publish BOM is off until it's back (see the banner above)."
+              : `Save everything shown to the database, replacing the saved data and files, and write edited cells to Onshape (${SHORTCUTS.publish})`
+          }
         >
           {publishing ? "Publishing..." : pendingEditCount > 0 ? `Publish BOM (${pendingEditCount} changes)` : "Publish BOM"}
         </button>

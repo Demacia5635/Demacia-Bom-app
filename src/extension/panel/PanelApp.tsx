@@ -11,6 +11,7 @@ import { setOnshapeServer } from "../onshapeDirect";
 import { useOwnOnshapeTab, type OnshapeLocation } from "../onshapeTab";
 import OnshapeSignInCheck from "./OnshapeSignInCheck";
 import TelemetryConsentPrompt from "./TelemetryConsentPrompt";
+import PanelServerBanner from "./PanelServerBanner";
 import { Toasts } from "./toast";
 import { setOnshapeImageCache, setOnshapeImageListener } from "../../util/ApiService";
 import { recordOnshapeCall } from "../telemetry";
@@ -52,6 +53,7 @@ export default function PanelApp() {
     <PanelThemeContext.Provider value={theme}>
     <OnshapeLocationProvider location={location}>
       <main className="min-h-screen bg-zinc-950 text-zinc-100">
+        <PanelServerBanner />
         <TelemetryConsentPrompt />
         <OnshapeSignInCheck>
           <BomForActiveTab loading={loading} location={location} />

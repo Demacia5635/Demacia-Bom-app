@@ -83,3 +83,9 @@ body.light-theme-active .assembly-bom-selection-bar {
   background-color: #ffffff;
   border-color: #93c5fd;
 }
+
+/* The server banner (panel.css). */
+body.light-theme-active .panel-server-banner { background: #fffbeb; border-color: #f59e0b; }
+body.light-theme-active .panel-server-banner-title { color: #18181b; }
+body.light-theme-active .panel-server-banner-warning { color: #b45309; }
+body.light-theme-active .panel-server-banner-muted { color: #52525b; }

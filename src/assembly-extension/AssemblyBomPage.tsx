@@ -97,6 +97,7 @@ import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./p
 import { usePersistentToggle } from "./usePersistentToggle";
 import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./panelTree";
+import { usePanelServerDown } from "../extension/panelServerStatus";
 
 function resolveWvm(context: Pick<ReturnType<typeof useOnshapeContext>, "workspaceId" | "versionId">): { wvmType: string; wvmID: string } | null {
   if (context.workspaceId) return { wvmType: "w", wvmID: context.workspaceId };
@@ -169,6 +170,16 @@ export default function AssemblyBomPage() {
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   /** Our server's status dot (checked on open and before Publish). */
   const { status: serverStatus, check: checkServer } = useServerStatus();
+  // The server is being updated / waking up (the banner): Publish is off until it's back.
+  const { down: serverDown } = usePanelServerDown();
+  const serverDownRef = useRef(serverDown);
+  const wasDown = useRef(false);
+  useEffect(() => {
+    serverDownRef.current = serverDown;
+    // Back: the header's server dot checks again.
+    if (wasDown.current && !serverDown) checkServer();
+    wasDown.current = !!serverDown;
+  }, [serverDown, checkServer]);
   /** When the tree on screen was loaded from Onshape (kept when edits update the saved copy). Set by every load. */
   const treeSavedAtRef = useRef<number>(0);
   /** The tree on screen, for handlePublish when it isn't handed a freshly loaded one. */
@@ -1170,6 +1181,10 @@ export default function AssemblyBomPage() {
   /** Publish from the dialog: the parts it said it would combine are combined first, then everything is published. */
   const handlePublishWithChecks = useCallback(
     (values: PublishBomFormValues) => {
+      if (serverDownRef.current) {
+        setPublishError("The server is being updated or waking up. Publish when it's back (the banner at the top goes away).");
+        return;
+      }
       const keys = sameNumberGroups.filter((g) => g.combinable).map((g) => g.key);
       if (keys.length > 0) {
         const combined = combineSameNumber(currentTreeRef.current.rows, new Set(keys), retrackRow);
@@ -1198,6 +1213,7 @@ export default function AssemblyBomPage() {
   const busy = loading || publishing || subtreeLoads > 0;
   /** Opens the Publish dialog (the header button and Ctrl+Enter). */
   const openPublish = useCallback(() => {
+    if (serverDownRef.current) return; // the button is off meanwhile (Ctrl+Enter too)
     checkServer(); // shown in the header while the dialog is open
     setPublishError(null);
     setSavedRecords(null); // checked again for this dialog
@@ -1266,6 +1282,7 @@ export default function AssemblyBomPage() {
           topNumber={topAssembly.number}
           theme={theme}
           busy={busy}
+          publishLocked={!!serverDown}
           loading={loading}
           publishing={publishing}
           hasRows={rows.length > 0}
