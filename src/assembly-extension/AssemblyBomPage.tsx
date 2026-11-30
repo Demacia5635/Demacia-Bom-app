@@ -197,6 +197,18 @@ export default function AssemblyBomPage() {
   });
 
   const [publishOpen, setPublishOpen] = useState(false);
+  /**
+   * Publish on a saved copy (or after Onshape changed): the dialog first
+   * reloads from Onshape, keeping the edits ("Checking Onshape for
+   * changes…"); its checks below start once that's done.
+   */
+  const [publishPreparing, setPublishPreparing] = useState(false);
+  const publishReady = publishOpen && !publishPreparing;
+  /** The dialog is still open (a refresh that finishes after it was closed doesn't reopen it). */
+  const publishOpenRef = useRef(false);
+  useEffect(() => {
+    publishOpenRef.current = publishOpen;
+  }, [publishOpen]);
   /** Progress of a running Publish / Update BOM; null when idle. */
   const [publishProgress, setPublishProgress] = useState<PublishProgress | null>(null);
   const [publishing, setPublishing] = useState(false);
@@ -698,7 +710,7 @@ export default function AssemblyBomPage() {
    */
   const [publishShapes, setPublishShapes] = useState<Map<string, string> | null>(null);
   useEffect(() => {
-    if (!publishOpen) return;
+    if (!publishReady) return;
     let cancelled = false;
     void (async () => {
       const rowsNow = distinctRows(currentTreeRef.current.rows).filter(
@@ -728,7 +740,7 @@ export default function AssemblyBomPage() {
     return () => {
       cancelled = true;
     };
-  }, [publishOpen]);
+  }, [publishReady]);
 
   /** Every edited cell of the items Publish will save, for the dialog's "Changes" list. */
   const publishChanges = useMemo((): PublishChange[] => {
@@ -1177,7 +1189,7 @@ export default function AssemblyBomPage() {
    */
   const [savedRecords, setSavedRecords] = useState<{ parts: PartModel[]; boms: BomModel[] } | "failed" | null>(null);
   useEffect(() => {
-    if (!publishOpen) return;
+    if (!publishReady) return;
     let cancelled = false;
     getAllRecords().then(
       (records) => !cancelled && setSavedRecords(records),
@@ -1186,7 +1198,7 @@ export default function AssemblyBomPage() {
     return () => {
       cancelled = true;
     };
-  }, [publishOpen]);
+  }, [publishReady]);
 
   /** What the Publish dialog asks about: catalog numbers shared in this tree, and ones already used in the database. */
   const publishChecks = useMemo((): PublishCheck[] => {
@@ -1256,14 +1268,17 @@ export default function AssemblyBomPage() {
    */
   const [discardEdits, setDiscardEdits] = useState<string[] | null>(null);
   const [editConflicts, setEditConflicts] = useState<EditConflict[] | null>(null);
-  const refreshKeepingEdits = useCallback(async () => {
+  /** Whether Publish should open once the edit conflicts are answered (it refreshed first). */
+  const publishAfterConflictsRef = useRef(false);
+  const refreshKeepingEdits = useCallback(async (): Promise<{ ok: boolean; conflicts: boolean }> => {
     const before = currentTreeRef.current.rows;
     const loaded = await loadTree();
-    if (!loaded) return; // failed or replaced: the previous tree (with its edits) stays
+    if (!loaded) return { ok: false, conflicts: false }; // failed or replaced: the previous tree (with its edits) stays
     const merged = mergeEdits(before, loaded.rows);
     if (merged.kept > 0) saveRows(merged.rows);
     if (merged.conflicts.length > 0) setEditConflicts(merged.conflicts);
     else if (merged.kept > 0) showToast(`Refreshed. Kept your ${merged.kept} unpublished edit${merged.kept === 1 ? "" : "s"}.`);
+    return { ok: true, conflicts: merged.conflicts.length > 0 };
   }, [loadTree, saveRows]);
   const refreshDiscardingEdits = useCallback(async () => {
     const before = currentTreeRef.current.rows;
@@ -1279,10 +1294,19 @@ export default function AssemblyBomPage() {
   const applyConflictChoices = useCallback(
     (takeOnshapeFor: EditConflict[]) => {
       setEditConflicts(null);
-      if (takeOnshapeFor.length === 0) return;
-      const before = currentTreeRef.current.rows;
-      recordEdit(before); // Ctrl+Z puts the user's values back
-      saveRows(takeOnshapeFor.reduce(takeOnshape, before));
+      if (takeOnshapeFor.length > 0) {
+        const before = currentTreeRef.current.rows;
+        recordEdit(before); // Ctrl+Z puts the user's values back
+        saveRows(takeOnshapeFor.reduce(takeOnshape, before));
+      }
+      // Publish refreshed first: it goes on now.
+      if (publishAfterConflictsRef.current) {
+        publishAfterConflictsRef.current = false;
+        setPublishError(null);
+        setSavedRecords(null);
+        setPublishShapes(null);
+        setPublishOpen(true);
+      }
     },
     [recordEdit, saveRows]
   );
@@ -1303,7 +1327,24 @@ export default function AssemblyBomPage() {
     setSavedRecords(null); // checked again for this dialog
     setPublishShapes(null); // read again for this dialog
     setPublishOpen(true);
-  }, [checkServer]);
+    // A saved copy, or Onshape changed since the load: reload first, keeping
+    // the edits, then the dialog goes on (only edit conflicts interrupt it).
+    if (cachedAt === null && !onshapeChanged) return;
+    setPublishPreparing(true);
+    void refreshKeepingEdits().then(({ ok, conflicts }) => {
+      setPublishPreparing(false);
+      if (!publishOpenRef.current) return; // closed meanwhile: the refresh just stays
+      if (!ok) {
+        setPublishError("Couldn't check Onshape for changes. Close this dialog and try Publish BOM again.");
+        return;
+      }
+      if (conflicts) {
+        // The conflicts dialog first; Publish opens again after it.
+        setPublishOpen(false);
+        publishAfterConflictsRef.current = true;
+      }
+    });
+  }, [checkServer, cachedAt, onshapeChanged, refreshKeepingEdits]);
 
   const [showShortcuts, setShowShortcuts] = useState(false);
   const closeShortcuts = useCallback(() => setShowShortcuts(false), []);
@@ -1455,8 +1496,8 @@ export default function AssemblyBomPage() {
               className="assembly-bom-saved-copy mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-400"
               role="status"
             >
-              <strong>Saved copy from {describeAge(cachedAt)}.</strong> Onshape may have changed since. Press Refresh BOM to
-              reload it (needed before publishing).
+              <strong>Saved copy from {describeAge(cachedAt)}.</strong> Onshape may have changed since. Publish BOM reloads it
+              first, keeping your edits (or press Refresh BOM).
             </div>
           )}
           <SameNumberNotice groups={sameNumberGroups} onCombine={combineGroups} />
@@ -1587,14 +1628,12 @@ export default function AssemblyBomPage() {
             error={publishError}
             changes={publishChanges}
             checkingShapes={publishShapes === null}
-            // A saved copy may be days old: Onshape can have changed since, so
-            // it must be refreshed before it is published.
+            // A saved copy (or Onshape changed): the dialog reloads first (openPublish).
+            preparing={publishPreparing ? "Checking Onshape for changes… Your unpublished edits are kept." : null}
             blockedReason={
-              cachedAt === null
-                ? null
-                : `This is a saved copy from ${describeAge(cachedAt)}. Onshape may have changed since then, so it can't be published. ` +
-                  `Close this dialog and press Refresh BOM first.` +
-                  (pendingEditCount > 0 ? ` Your unpublished edits in this copy will be lost on Refresh.` : "")
+              !publishPreparing && cachedAt !== null
+                ? "This is still a saved copy: Onshape couldn't be checked. Try Publish BOM again."
+                : null
             }
           />
         )}

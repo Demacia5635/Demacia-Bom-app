@@ -91,6 +91,8 @@ interface PublishBomModalProps {
   checkingShapes?: boolean;
   /** Why Publish can't run right now (e.g. a saved copy); shown, and Publish is disabled. */
   blockedReason?: string | null;
+  /** Something running before Publish can go on (e.g. checking Onshape for changes); shown, Publish waits. */
+  preparing?: string | null;
 }
 
 export default function PublishBomModal({
@@ -106,6 +108,7 @@ export default function PublishBomModal({
   checking = false,
   error = null,
   blockedReason = null,
+  preparing = null,
   changes = [],
   checkingShapes = false,
 }: PublishBomModalProps) {
@@ -124,7 +127,7 @@ export default function PublishBomModal({
   const needsAck = checks.some((c) => c.kind !== "note");
   const combines = checks.some((c) => c.kind === "combine");
   const canSubmit =
-    !blockedReason && name.trim().length > 0 && catalogNumber.trim().length > 0 && (!needsAck || acknowledged);
+    !blockedReason && !preparing && name.trim().length > 0 && catalogNumber.trim().length > 0 && (!needsAck || acknowledged);
 
   /** Esc closes the dialog (not while publishing); Ctrl+Enter publishes. */
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -297,6 +300,13 @@ export default function PublishBomModal({
                   {item.name}: {item.step}
                 </div>
               ))}
+            </div>
+          )}
+
+          {!submitting && preparing && (
+            <div className="publish-progress" role="status">
+              <span className="inline-block animate-spin mr-1" aria-hidden="true">↻</span>
+              {preparing}
             </div>
           )}
 
