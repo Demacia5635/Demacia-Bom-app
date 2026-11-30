@@ -8,10 +8,17 @@ import type { NextFunction, Request, RequestHandler, Response } from "express";
 /** Onshape document, workspace / version / microversion and element IDs. */
 export const ONSHAPE_ID = /^[0-9a-f]{24}$/;
 export const WVM_TYPE = /^[wvm]$/;
-/** A part ID or BOM table ID: short, no operators, slashes or spaces. */
-export const ENTITY_ID = /^[A-Za-z0-9_.:+=-]{1,100}$/;
+/**
+ * A part ID or BOM table ID: short, letters, digits and _ . : + = - /, no
+ * spaces, "$" or control characters. Onshape part IDs use "+" and "/" (e.g.
+ * "J/D"); the extension URL-encodes them in paths and Express decodes them
+ * into req.params. A "/" is harmless here: these IDs are only ever compared
+ * as plain strings, and escaped when they go into a regular expression.
+ */
+const ENTITY_CHARS = "[A-Za-z0-9_.:+=/-]{1,100}";
+export const ENTITY_ID = new RegExp(`^${ENTITY_CHARS}$`);
 /** A part or BOM record ID: documentID_wvmType_wvmID_elementID_entityID. */
-export const RECORD_ID = /^[0-9a-f]{24}_[wvm]_[0-9a-f]{24}_[0-9a-f]{24}_[A-Za-z0-9_.:+=-]{1,100}$/;
+export const RECORD_ID = new RegExp(`^[0-9a-f]{24}_[wvm]_[0-9a-f]{24}_[0-9a-f]{24}_${ENTITY_CHARS}$`);
 
 const text = (value: unknown): value is string => typeof value === "string";
 
