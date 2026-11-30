@@ -37,7 +37,7 @@ Every `/api` route needs `x-client-secret` (and an allowed origin), as before. O
 | **Signed in** | everything else: every write, every `/db/workOrder` route including reads, `/db/health` | `401 { code: "SIGN_IN_REQUIRED" }` |
 | **Admin** | `/api/admin/*`, `/drive/organize*`, `/db/part/orphans` (list and delete), `/db/part/revisions/init`, GET `/telemetry/*` | an admin session or `x-admin-secret` (see Admin secret) |
 
-**The extension, until its own sign-in round:** a request without a session keeps today's rights on the routes the extension uses when its `Origin` is the extension's (our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin, since Firefox gives each install a random id), or when it has **no `Origin` at all**. The user decided on the no-`Origin` case so the Firefox build works whatever it sends; a browser page always sends its `Origin` on these calls. Any other `Origin`, the website's included, follows the website's rules. Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension.
+**The extension, until its own sign-in round:** a request without a session keeps today's rights on the routes the extension uses when its `Origin` is the extension's (our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin, since Firefox gives each install a random id), or when it has **no `Origin` at all**. The user decided on the no-`Origin` case so the Firefox build works whatever it sends; a browser page always sends its `Origin` on these calls. Any other `Origin`, the website's included, follows the website's rules. Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id`, DELETE `/drive/staging/:publishId`, POST `/drive/staging/:publishId/finish` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension.
 
 **Known limit:** this isn't protection against scripts. Outside a browser, a script can send any `Origin`, or none, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. In the audit log, a request without an `Origin` shows as `via: "extension or script (no Origin)"`. The user accepted this until the extension signs in too. Work orders and admin routes are closed to the client secret alone.
 
@@ -172,6 +172,8 @@ An `events` collection, capped so that MongoDB keeps the last 5000, records what
 | `drive.organize` | A manual Drive sort or dry run ended. | `{ jobId, summary, ... }` |
 | `parts.cleanup` | A publish's run moved files or deleted dropped parts. | `{ jobId, summary, cleanup }` |
 | `drive.fileDelete` | An unused Drive file went to the trash. | `{ fileId, name }` |
+| `publish.abort` | A publish was stopped and its staged files trashed. | `{ publishId, trashed, kept, failed, folders, moved }` |
+| `publish.sweep` | The server cleared abandoned publishes' staged files. | `{ publishes, trashed, kept, failed, folders, moved }` |
 | `revisions.init` | The one-time revision start ran. | `{ setTo1, standardCleared, overwrittenCount }` |
 | `admin.locked` | An IP was locked out of the admin routes. | `{ ip }` |
 | `workOrders.repairFinished` | The one-off "stuck as finished" repair changed lines. | `{ workOrders, lines }` |
@@ -407,10 +409,26 @@ The whole list costs one query for the work orders, one per BOM level for all of
 | Route | Body | Reply |
 |---|---|---|
 | `GET /file/id/:fileID` | | The file's content. **Public.** Only files in the three team folders are served; anything else is `404`. A malformed ID is `400`. Images keep their type; anything else is sent as `application/octet-stream`. **Caching:** a Drive file's content never changes, because a re-export uploads a new file with a new ID. So images are sent with `Cache-Control: private, max-age=31536000, immutable` and the browser keeps them; other files get one day. The server also keeps recent images in memory (64 MB in all, at most 3 MB each, least recently used first out), so after the first view they don't wait for Drive. Simultaneous requests for one image share one download, and `X-Cache: hit\|miss` says which happened. A deleted file is dropped from the cache. `GET /api/admin/status` shows the cache's fill (`imageCache`). |
-| `POST /file/name/:fileName/mime/:mimeType` | The raw file, up to 20 MB | Uploads it to the image, STL or Parasolid folder, chosen by type, and returns `201` with the Drive file. Only `png`, `jpg`/`jpeg` and `webp` images, `stl`, and `x_t`/`x_b` files are accepted, with a MIME type that fits the extension (CAD files may also be `application/octet-stream`). Anything else is `415`; too large is `413`. |
+| `POST /file/name/:fileName/mime/:mimeType` | The raw file, up to 20 MB | Uploads it to the image, STL or Parasolid folder, chosen by type, and returns `201` with the Drive file. Only `png`, `jpg`/`jpeg` and `webp` images, `stl`, and `x_t`/`x_b` files are accepted, with a MIME type that fits the extension (CAD files may also be `application/octet-stream`). Anything else is `415`; too large is `413`. With `?staging=<publishId>` the file goes into that publish's staging folder instead (see Stoppable publish below; a malformed ID is `400`). |
 | `DELETE /file/id/:fileID` | | Moves a team-folder file to Drive's trash (Drive empties it after 30 days): `204`, or `404`. Refused with `409 { code: "FILE_IN_USE", usedBy: { kind, id, name } }` while a part or BOM still points at the file. The extension deletes a replaced file only after saving the record that points at the new one, so replacing still works. Writes an event and an audit entry. |
 
+| `DELETE /staging/:publishId` | | Stops a publish: `200 { trashed, kept }`. See below. |
+| `POST /staging/:publishId/finish` | | Ends a publish's staging: `200 { moved }`. See below. |
+
 Drive requests time out after 30 s, and uploads after 120 s.
+
+### Stoppable publish: staging
+
+A publish can be stopped until it starts saving records. The extension makes a `publishId` (a lowercase UUID) and works in two phases:
+
+1. **Prepare** (stoppable): every new file is uploaded with `?staging=<publishId>`. It lands in `<type folder>/_staging/<publishId>` (Images, STL or Parasolid, by type; made on first use). No record is saved yet. The file's ID is final: moving a file keeps its ID.
+2. **Save** (short): the records are saved pointing at the staged file IDs. The replaced old files are deleted with `DELETE /file/id/:id`; they're no longer used by any record by then, so `FILE_IN_USE` doesn't block them. Then `POST /staging/:publishId/finish`.
+
+- **`POST /staging/:publishId/finish`** moves every staged file of that publish to the top of its type folder, then trashes the empty staging folders: `200 { moved }`. The usual after-publish sort later puts the files in their assembly folders. Call it only after every record is saved, because it moves all staged files, used or not.
+- **`DELETE /staging/:publishId`** (stop) trashes the staged files no part or BOM uses (re-checked now, as on `/orphans`). Any that one does use (there shouldn't be any) are moved to their type folder instead (`kept`), since trashing a folder trashes what's inside. Then the staging folders are trashed: `200 { trashed, kept }`. Writes a log line, an audit entry and a `publish.abort` event.
+- Both are idempotent: an unknown or finished `publishId` gives `200` with zeros. A malformed one is `400`. If a file couldn't be handled, the reply adds `failed` and that staging folder stays for the sweep.
+- **The sweep:** staging folders older than 6 hours (a closed or crashed panel) are cleared like a stop. It runs at startup and every hour, writes a log line, an audit entry and a `publish.sweep` event.
+- Access: like uploads (the extension's rights, or signed in). `#/files` leaves staged files out of its "unused" list, so a publish in progress can't be trashed from there. The after-publish sort is fine with a file still in staging: it finds the type folder through the file's parents and moves it as usual.
 
 ### Sorted folders
 
