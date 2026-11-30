@@ -15,9 +15,9 @@ Website changes are logged in `src/upd. logs/`, server changes in `server/upd. l
 
 | Version | Built | Highlights |
 |---|---|---|
-| [next](next/vNEXT.md) | Not built yet | Team check, Tree mode, shape-only revisions, Refresh keeps edits |
-| [5.1.0](5.1.0/v5.1.0.md) | 2026-11-24 12:13 | Firefox automatic updates, "Update available" tag, revision numbers |
-| [5.0.0](5.0.0/v5.0.0.md) | 2026-11-23 23:07 (Firefox; signed by Mozilla 2026-11-24) | Excel-style editing, undo, right-click 💡 fixes, changes list, notifications, shortcuts, branch-publish cover |
+| [next](next/vNEXT.md) | Not built yet | — |
+| [5.1.0](5.1.0/v5.1.0.md) | 2026-11-30 23:43 (Firefox 5.1.0, Chrome 5.0.0; first build 2026-11-24, never signed) | Team check, Tree mode, shape-only revisions, Refresh keeps edits, stoppable publish, Firefox automatic updates |
+| [5.0.0](<5.0.0 firefox/v5.0.0.md>) | 2026-11-23 23:07 (Firefox; signed by Mozilla 2026-11-24) | Excel-style editing, undo, right-click 💡 fixes, changes list, notifications, shortcuts, branch-publish cover |
 | [4.0.0](4.0.0/v4.0.0.md) | 2026-11-21 18:33 | Same name + catalog number = same part (asks before combining); light mode |
 | [3.0.0](3.0.0/v3.0.0.md) | 2026-11-17 23:17 | Show part sizes; panel toggle; polycarbonate → Parasolid; redder problem cells |
 | [2.0.0](2.0.0/v2.0.0.md) | 2026-11-15 20:13 | Safe Publish BOM, correct sub-assembly quantities, vendor parts always standard, no ghost rows |

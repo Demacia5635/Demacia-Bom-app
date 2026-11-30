@@ -1,7 +1,13 @@
 {
   "addons": {
     "demacia-bom@demacia5635": {
-      "updates": []
+      "updates": [
+        {
+          "version": "5.1.0",
+          "update_link": "https://demacia5635.github.io/Demacia-Bom-app/firefox/demacia-bom-5.1.0.xpi",
+          "update_hash": "sha256:74430e2961cdadd58789aa034ed65e4d276997ff27288f55823821ffcfbe9a2e"
+        }
+      ]
     }
   }
 }

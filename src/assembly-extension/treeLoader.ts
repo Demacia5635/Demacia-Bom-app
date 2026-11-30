@@ -8,7 +8,7 @@ import type AssemblyBomRow from "./AssemblyBomRow";
 import { getOnshapeThumbnailSrc, type OnshapeKey } from "./BomApi";
 import { parseOnshapeBomTable, type OnshapeBomTable, type OptionalBomField, type ParsedOnshapeBomRow } from "./OnshapeBom";
 import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, itemKey, keyOf, keyString, recordId } from "./onshapeKeys";
-import { createCachedSources, createLimiter, directSources, recordOrNull, type TreeSources } from "./requestPool";
+import { createCachedSources, createLimiter, directSources, recordLookup, type TreeSources } from "./requestPool";
 import {
   initialFileChoice,
   fillCatalogNumberFromName,
@@ -94,7 +94,7 @@ export async function resolveBomNode(
   const onshapeBom = await src.onshapeBom(key, rootBom === 'root');
   const bomID = bomIdOf(onshapeBom, key);
 
-  const dbBom = await recordOrNull(src.dbBom(key, bomID));
+  const { record: dbBom, problem: lookupProblem } = await recordLookup(src.dbBom(key, bomID));
   const rowId = recordId(key, bomID);
 
   const isPublished = Boolean(dbBom);
@@ -112,6 +112,7 @@ export async function resolveBomNode(
     id: rowId,
     parentId: parentRowId,
     isExpanded: true,
+    ...(lookupProblem ? { lookupProblem } : {}),
     source: isPublished ? "db" : "onshape-only",
     isAssembly: true,
     // Always Onshape's current thumbnail; the saved one is replaced on Publish BOM.
@@ -171,7 +172,7 @@ export async function resolvePartRow(
   const key = itemKey(parsedItem);
   const partID = parsedItem.itemSource.partId || "";
 
-  const dbPart: PartModel | null = await recordOrNull(src.dbPart(key, partID));
+  const { record: dbPart, problem: lookupProblem } = await recordLookup<PartModel>(src.dbPart(key, partID));
   const rowId = recordId(key, partID);
 
   const isPublished = Boolean(dbPart);
@@ -212,6 +213,7 @@ export async function resolvePartRow(
     id: rowId,
     parentId: parentRowId,
     isExpanded: false,
+    ...(lookupProblem ? { lookupProblem } : {}),
     source: isPublished ? "db" : "onshape-only",
     isAssembly: false,
     // Always Onshape's current image; the saved one is replaced on Publish BOM.

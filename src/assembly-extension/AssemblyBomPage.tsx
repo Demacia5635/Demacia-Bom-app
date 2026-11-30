@@ -374,6 +374,11 @@ export default function AssemblyBomPage() {
     try {
       const { node: rootNode, dbBom } = await resolveBomNode(context.server, rootKey, null, 'root', undefined, src);
       if (stale()) throw LOAD_CANCELLED;
+      // The server wouldn't look the top assembly up: it's shown from Onshape, but say so
+      // (the header would otherwise just say it isn't in the database).
+      if (rootNode.row.lookupProblem) {
+        showToast(`⚠ Couldn't read this assembly's saved data (the server said: ${rootNode.row.lookupProblem}). It's shown from Onshape only.`);
+      }
       if (rootNode.onshapeBom) void prefetchTree(rootNode.onshapeBom, src);
       setTelemetryAssembly(assemblyNameOf(rootNode.onshapeBom) || dbBom?.name || "", rootKey.documentID, rootKey.elementID);
       visitedBomIds.add(assemblyKeyId(rootKey));
