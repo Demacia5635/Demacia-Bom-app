@@ -5,6 +5,7 @@ import { ADMIN_EMAIL, ADMIN_SECRET, GOOGLE_SIGNIN_CLIENT_ID, PORT, SERVER_VERSIO
 import { allowedCount } from './services/allowedEmails';
 import app from './app';
 import { markStopping } from './services/lifecycle';
+import { startStagingSweep } from './services/publishStaging';
 import { connect } from './db/connection';
 import { TELEMETRY_TTL_SECONDS } from './models/TelemetryEvent';
 
@@ -69,6 +70,8 @@ async function startServer(): Promise<void> {
       console.log(settingsSummary());
     });
     await connect();
+    // Abandoned publishes' staged files (services/publishStaging.ts).
+    startStagingSweep();
   } catch (error) {
     // Shut down while still connecting: that's not a failed start.
     if (shuttingDown) return;

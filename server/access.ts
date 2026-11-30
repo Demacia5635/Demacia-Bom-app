@@ -47,8 +47,8 @@ export function accessOf(method: string, path: string): Access {
     if (method === "POST" && (p === "/db/bom/ids" || p === "/db/part/ids")) return "open";
     // The writes the extension makes today.
     if (method === "POST" && (p.startsWith("/db/bom/id/") || p.startsWith("/db/bom/d/") || p.startsWith("/db/part/id/")
-        || p.startsWith("/drive/file/name/") || p === "/telemetry/events")) return "extension";
-    if (method === "DELETE" && (p.startsWith("/db/part/id/") || p.startsWith("/drive/file/id/"))) return "extension";
+        || p.startsWith("/drive/file/name/") || p.startsWith("/drive/staging/") || p === "/telemetry/events")) return "extension";
+    if (method === "DELETE" && (p.startsWith("/db/part/id/") || p.startsWith("/drive/file/id/") || p.startsWith("/drive/staging/"))) return "extension";
     return "member";
 }
 
