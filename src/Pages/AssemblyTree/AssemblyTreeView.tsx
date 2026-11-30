@@ -17,6 +17,8 @@ import {
   BOX_IMAGE,
   BOX_IMAGE_GAP,
   BOX_PAD_X,
+  clampZoom,
+  fitZoomFor,
   layoutTreeInput,
   PART_IMAGE,
   PART_IMAGE_GAP,
@@ -26,11 +28,9 @@ import {
 } from "./assemblyTreeLayout";
 import "./assemblyTree.css";
 
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 2;
 const PAD = 24;
 
-const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100));
+
 
 /** The checkboxes, remembered per browser (the same ones on the website and in the panel). */
 interface TreeSettings {
@@ -113,11 +113,26 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
   const width = layout.width + 2 * PAD;
   const height = layout.height + 2 * PAD;
 
+  /** The scrolling area's width, kept up to date (window or panel resized). */
+  const [viewportWidth, setViewportWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const measure = () => setViewportWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const fitZoom = () => {
-    const available = viewport.current?.clientWidth ?? width;
-    // Rounded down, so the fitted tree never needs a sideways scroll.
-    return clampZoom(Math.floor(Math.min(1, available / width) * 100) / 100);
+    return fitZoomFor(viewport.current?.clientWidth ?? width, width);
   };
+  /**
+   * "Fit" would give 100% (the whole tree fits at full size): the 100% button
+   * is left out. Follows resizes, the checkboxes (long names / images change
+   * the size) and the data.
+   */
+  const fitsAtFullSize = viewportWidth !== null && fitZoomFor(viewportWidth, width) === 1;
   // The first view fits the width (not past 100%).
   useEffect(() => {
     if (zoom === null) setZoom(fitZoom());
@@ -185,7 +200,9 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
           <span className="w-10 text-center tabular-nums">{Math.round(scale * 100)}%</span>
           <button type="button" className="tree-btn" onClick={() => setZoom(clampZoom(scale * 1.25))} aria-label="Zoom in">+</button>
           <button type="button" className="tree-btn" onClick={() => setZoom(fitZoom())}>Fit</button>
-          <button type="button" className="tree-btn" onClick={() => setZoom(1)}>100%</button>
+          {!fitsAtFullSize && (
+            <button type="button" className="tree-btn" onClick={() => setZoom(1)}>100%</button>
+          )}
         </span>
       </div>
 
