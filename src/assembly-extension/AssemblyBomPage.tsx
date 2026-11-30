@@ -11,7 +11,10 @@ import {
   getPublishedElsewhere,
   getAllRecords,
   getBomsByIds,
+  abortStaging,
+  finishStaging,
   getOnshapeThumbnailSrc,
+  newPublishId,
   getPartsByIds
 } from "./BomApi";
 import { onshapeJson } from "../extension/onshapeDirect";
@@ -40,11 +43,13 @@ import ProgressBar from "./ProgressBar";
 import {
   deleteReplaced,
   estimateSecondsLeft,
-  publishRow,
   PUBLISH_CONCURRENCY,
   replaceFile,
   timeLeftSuffix,
   type PublishRowContext,
+  isPublishStopped,
+  prepareRow,
+  type PreparedRow,
 } from "./publishTree";
 import {
   assemblyNameOf,
@@ -100,7 +105,7 @@ import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./p
 import { usePersistentToggle } from "./usePersistentToggle";
 import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./panelTree";
-import { mergeEdits, takeOnshape, type EditConflict } from "./mergeEdits";
+import { mergeEdits, publishConflicts, takeOnshape, type EditConflict } from "./mergeEdits";
 import EditConflictsModal from "./EditConflictsModal";
 import { showToast } from "../extension/panel/toastStore";
 import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
@@ -197,8 +202,28 @@ export default function AssemblyBomPage() {
   });
 
   const [publishOpen, setPublishOpen] = useState(false);
+  /**
+   * Publish on a saved copy (or after Onshape changed): the dialog first
+   * reloads from Onshape, keeping the edits ("Checking Onshape for
+   * changes…"); its checks below start once that's done.
+   */
+  const [publishPreparing, setPublishPreparing] = useState(false);
+  const publishReady = publishOpen && !publishPreparing;
+  /** The dialog is still open (a refresh that finishes after it was closed doesn't reopen it). */
+  const publishOpenRef = useRef(false);
+  useEffect(() => {
+    publishOpenRef.current = publishOpen;
+  }, [publishOpen]);
   /** Progress of a running Publish / Update BOM; null when idle. */
   const [publishProgress, setPublishProgress] = useState<PublishProgress | null>(null);
+  /**
+   * Publish's phase: "upload" (files staged, nothing saved: can be stopped)
+   * or "save" (records being saved: can't be stopped). null when not publishing.
+   */
+  const [publishPhase, setPublishPhase] = useState<"upload" | "save" | null>(null);
+  /** "Stop publishing" was confirmed: no new step starts; the staged files go. */
+  const publishStopRef = useRef(false);
+  const [confirmStop, setConfirmStop] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
 
@@ -698,7 +723,7 @@ export default function AssemblyBomPage() {
    */
   const [publishShapes, setPublishShapes] = useState<Map<string, string> | null>(null);
   useEffect(() => {
-    if (!publishOpen) return;
+    if (!publishReady) return;
     let cancelled = false;
     void (async () => {
       const rowsNow = distinctRows(currentTreeRef.current.rows).filter(
@@ -728,7 +753,7 @@ export default function AssemblyBomPage() {
     return () => {
       cancelled = true;
     };
-  }, [publishOpen]);
+  }, [publishReady]);
 
   /** Every edited cell of the items Publish will save, for the dialog's "Changes" list. */
   const publishChanges = useMemo((): PublishChange[] => {
@@ -888,6 +913,10 @@ export default function AssemblyBomPage() {
       const rootID = rootBomDB?.id || recordId(rootKey, bomIdOf(rootOnshapeBom, rootKey));
 
       const rootRowId = ROOT_PARENT;
+      // This publish's staging folder on Drive (its new files wait there until everything is saved).
+      const staging = newPublishId();
+      publishStopRef.current = false;
+      setPublishPhase("upload");
 
       // Every use of every item, by parent: links come from all uses, each with its own quantity.
       const childrenByParentRowId = childrenByParent(rows);
@@ -936,7 +965,6 @@ export default function AssemblyBomPage() {
       const onshapeUrlOf = (k: OnshapeKey) => buildOnshapeElementURL(context.server, k);
 
       try {
-        const isUpdate = Boolean(rootBomDB);
         const rootTrack = track(values.name, "Checking which models changed");
         // Current model versions: files made from an unchanged model are kept,
         // not exported again (one request per document). Unknown -> export.
@@ -947,22 +975,24 @@ export default function AssemblyBomPage() {
         // Someone else may have published these items since this copy was loaded
         // (e.g. it's a saved copy from days ago). Publishing it would overwrite
         // their data and delete Drive files their records now use, so stop and
-        // say which items changed. Nothing has been written yet.
-        rootTrack.step("Checking for newer publishes");
+        // say which items changed. Checked before uploading and again right
+        // before saving (uploading can take minutes).
         const assemblyIds = [rootID, ...rowsToPublish.filter((r) => r.isAssembly).map((r) => r.id)];
         const partIds = rowsToPublish.filter((r) => !r.isAssembly).map((r) => r.id);
-        const [freshBoms, freshParts] = await Promise.all([getBomsByIds(assemblyIds), getPartsByIds(partIds)]);
-        const freshBomStamp = new Map(freshBoms.map((b) => [b.id, stampOf(b.updatedAt)]));
-        const freshPartStamp = new Map(freshParts.map((p) => [p.id, stampOf(p.updatedAt)]));
-        /** Changed since loaded: saved by someone else, or newly saved when it wasn't. (Deleted doesn't count.) */
-        const changedSince = (fresh: string | undefined, loaded: string | undefined) => !!fresh && fresh !== (loaded || "");
-        const newer = [
-          ...(changedSince(freshBomStamp.get(rootID), stampOf(rootBomDB?.updatedAt)) ? [values.name] : []),
-          ...rowsToPublish
-            .filter((r) => changedSince((r.isAssembly ? freshBomStamp : freshPartStamp).get(r.id), r.dbUpdatedAt))
-            .map((r) => r.name),
-        ];
-        if (newer.length > 0) {
+        const newerPublishes = async (): Promise<string[]> => {
+          const [freshBoms, freshParts] = await Promise.all([getBomsByIds(assemblyIds), getPartsByIds(partIds)]);
+          const freshBomStamp = new Map(freshBoms.map((b) => [b.id, stampOf(b.updatedAt)]));
+          const freshPartStamp = new Map(freshParts.map((p) => [p.id, stampOf(p.updatedAt)]));
+          /** Changed since loaded: saved by someone else, or newly saved when it wasn't. (Deleted doesn't count.) */
+          const changedSince = (fresh: string | undefined, loaded: string | undefined) => !!fresh && fresh !== (loaded || "");
+          return [
+            ...(changedSince(freshBomStamp.get(rootID), stampOf(rootBomDB?.updatedAt)) ? [values.name] : []),
+            ...rowsToPublish
+              .filter((r) => changedSince((r.isAssembly ? freshBomStamp : freshPartStamp).get(r.id), r.dbUpdatedAt))
+              .map((r) => r.name),
+          ];
+        };
+        const stopForNewer = (newer: string[]) => {
           const names = newer.slice(0, 3).map((n) => `"${n}"`).join(", ");
           const more = newer.length > 3 ? ` and ${newer.length - 3} more` : "";
           const message =
@@ -975,10 +1005,10 @@ export default function AssemblyBomPage() {
           notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" stopped`, message);
           reportOperation({ failed: true, errorCode: "NEWER_PUBLISHED", error: message, items: total });
           return null; // marks the operation failed on /tele
-        }
-
-        // The top assembly is saved last, once everything it links to is (see below).
-        rootTrack.step("Waiting for the items inside it");
+        };
+        rootTrack.step("Checking for newer publishes");
+        const newerAtStart = await newerPublishes();
+        if (newerAtStart.length > 0) return stopForNewer(newerAtStart);
 
         // What changed per row, applied to the table at the end.
         const rowUpdates = new Map<string, Partial<AssemblyBomRow>>();
@@ -995,7 +1025,74 @@ export default function AssemblyBomPage() {
           unsavedEdits,
           rowUpdates,
           geometryAt: documentMicroversionReader(),
+          staging,
+          stopped: () => publishStopRef.current,
         };
+
+        // ---- Phase 1: prepare every item (files staged, sizes and shapes read). Nothing saved. ----
+        const prepared = new Map<string, PreparedRow>();
+        /** Items that couldn't be prepared: not saved (nor the assemblies above them); the rest is. */
+        const prepareFailures: { row: AssemblyBomRow; reason: string }[] = [];
+        let stopped = false;
+        {
+          const queue = [...rowsToPublish];
+          await Promise.all(
+            Array.from({ length: Math.min(PUBLISH_CONCURRENCY, queue.length) }, async () => {
+              for (let row = queue.shift(); row; row = queue.shift()) {
+                if (publishStopRef.current) {
+                  stopped = true;
+                  return;
+                }
+                const progress = track(row.name, "Starting");
+                try {
+                  prepared.set(row.id, await prepareRow(row, progress, publishCtx));
+                } catch (err: any) {
+                  if (isPublishStopped(err)) stopped = true;
+                  else prepareFailures.push({ row, reason: `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err)}` });
+                } finally {
+                  progress.finish();
+                }
+              }
+            })
+          );
+        }
+        // The top assembly's picture, staged too.
+        const isUpdate = Boolean(rootBomDB);
+        const rootUnchanged = !!versions.tree && rootBomDB?.filesModelVersion === versions.tree && !!rootBomDB?.avatarID;
+        let rootAvatar: string | null = null;
+        if (!stopped && !publishStopRef.current && !rootUnchanged) {
+          rootTrack.step("Making its thumbnail");
+          rootAvatar = await syncBomThumbnailToDrive(rootKey, values.name, staging);
+          if (!rootAvatar) problems.push(`Thumbnail of "${values.name}"`);
+        }
+        if (publishStopRef.current) stopped = true;
+
+        // Stopped: nothing was saved; the staged files go.
+        if (stopped) {
+          rootTrack.finish();
+          const aborted = await abortStaging(staging).catch(() => null);
+          const deleted = aborted ? `${aborted.trashed} uploaded file${aborted.trashed === 1 ? " was" : "s were"} deleted` : "the uploaded files will be deleted later";
+          const message = `Publish stopped: nothing was saved; ${deleted}.`;
+          client.showMessageBubble(message);
+          notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" stopped`, message);
+          reportOperation({ failed: true, errorCode: "STOPPED", error: message, items: total });
+          setPublishOpen(false);
+          return null; // marks the operation failed on /tele
+        }
+
+        // ---- Phase 2: save. Short, and can't be stopped any more. ----
+        setPublishPhase("save");
+        done = 0;
+        report();
+        rootTrack.step("Checking for newer publishes");
+        const newerBeforeSave = await newerPublishes();
+        if (newerBeforeSave.length > 0) {
+          await abortStaging(staging).catch(() => null);
+          return stopForNewer(newerBeforeSave);
+        }
+
+        // The top assembly is saved last, once everything it links to is (see below).
+        rootTrack.step("Waiting for the items inside it");
 
         // Children are saved before their parents, so a saved assembly never links
         // to a record that doesn't exist. An assembly with a child that wasn't
@@ -1004,7 +1101,7 @@ export default function AssemblyBomPage() {
         const published = new Set<string>();
         /** Items not saved this time: failed, or skipped because something inside failed. */
         const notSaved = new Set<string>();
-        /** Why each of those wasn't saved (`problems` also has non-fatal ones, like a failed thumbnail). */
+        /** Why each of those wasn't saved (`problems` also has non-fatal ones). */
         const saveFailures: string[] = [];
         const failSave = (row: AssemblyBomRow, reason: string) => {
           notSaved.add(row.id);
@@ -1013,21 +1110,23 @@ export default function AssemblyBomPage() {
         };
         const blockedBy = (parentRowId: string) =>
           (childrenByParentRowId.get(parentRowId) ?? []).filter((c) => notSaved.has(c.id));
+        for (const { row, reason } of prepareFailures) failSave(row, reason);
 
-        /** Publishes `items` up to PUBLISH_CONCURRENCY at once. One failing doesn't stop the others. */
-        const publishAll = async (items: AssemblyBomRow[]) => {
+        /** Saves `items` up to PUBLISH_CONCURRENCY at once. One failing doesn't stop the others. */
+        const commitAll = async (items: AssemblyBomRow[]) => {
           const queue = [...items];
           await Promise.all(
             Array.from({ length: Math.min(PUBLISH_CONCURRENCY, queue.length) }, async () => {
               for (let row = queue.shift(); row; row = queue.shift()) {
-                const progress = track(row.name, "Starting");
+                if (notSaved.has(row.id)) continue; // couldn't be prepared (already reported)
+                const progress = track(row.name, "Saving");
                 try {
                   const blocked = row.isAssembly && !row.markedStandard ? blockedBy(row.id) : [];
                   if (blocked.length > 0) {
                     failSave(row, `"${row.name}" not saved: "${blocked[0].name}" inside it wasn't saved`);
                     continue;
                   }
-                  await publishRow(row, progress, publishCtx);
+                  await prepared.get(row.id)!.commit(progress);
                   published.add(row.id);
                 } catch (err: any) {
                   failSave(row, `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err)}`);
@@ -1038,10 +1137,21 @@ export default function AssemblyBomPage() {
             })
           );
         };
-
         // 1. Parts and sub-assemblies marked standard, then 2. the other
         // sub-assemblies, each after everything inside it (publishPlan.ts).
-        for (const phase of publishPhases(rows)) await publishAll(phase);
+        for (const phase of publishPhases(rows)) await commitAll(phase);
+
+        /**
+         * The staged files of items that weren't saved are deleted (no record
+         * uses them), then the rest move to their folders (finishStaging moves
+         * every staged file), then the files the saved records replaced go.
+         */
+        const settleStaging = async (extraToDelete: string[]) => {
+          const unusedUploads = [...prepared.values()].filter((p) => !published.has(p.row.id)).flatMap((p) => p.uploaded);
+          await deleteReplaced(unusedUploads);
+          await finishStaging(staging).catch((err) => problems.push(`Moving the new files to their folders: ${describePublishError(err)}`));
+          await deleteReplaced([...[...prepared.values()].filter((p) => published.has(p.row.id)).flatMap((p) => p.toDelete), ...extraToDelete]);
+        };
 
         // What was published is now saved: update those rows in place (no reload).
         // Rows expanded or collapsed during the publish keep their new state
@@ -1076,6 +1186,8 @@ export default function AssemblyBomPage() {
         // 3. The top assembly, last.
         const rootBlocked = blockedBy(rootRowId);
         if (rootBlocked.length > 0) {
+          if (rootAvatar) await deleteReplaced([rootAvatar]); // its picture isn't used
+          await settleStaging([]);
           rootTrack.finish();
           // saveFailures is in completion order, so its first entry is a real
           // failure (a skip is always recorded after the failure that caused it).
@@ -1096,9 +1208,6 @@ export default function AssemblyBomPage() {
         rootTrack.step(isUpdate ? "Replacing the saved assembly" : "Saving the assembly");
         const rootLinks = buildLinkArrays(rootRowId);
         const rootToDelete: string[] = [];
-        const rootUnchanged = !!versions.tree && rootBomDB?.filesModelVersion === versions.tree && !!rootBomDB?.avatarID;
-        const rootAvatar = rootUnchanged ? null : await syncBomThumbnailToDrive(rootKey, values.name);
-        if (!rootUnchanged && !rootAvatar) problems.push(`Thumbnail of "${values.name}"`);
         const savedRoot = await upsertBomById(rootID, {
           id: rootID,
           name: values.name,
@@ -1118,7 +1227,9 @@ export default function AssemblyBomPage() {
           },
           onshapeURL: onshapeUrlOf(rootKey),
         });
-        await deleteReplaced(rootToDelete);
+        // The new files move to their folders; the files they replaced go.
+        rootTrack.step("Tidying the files on Drive");
+        await settleStaging(rootToDelete);
         rootTrack.finish();
 
         setRootBomDB(savedRoot);
@@ -1157,6 +1268,9 @@ export default function AssemblyBomPage() {
         const message =
           `Publish failed${at ? ` while ${lowerFirst(at.step)}` : ""}: ${describePublishError(err)}`;
         console.warn("[publish] failed:", err);
+        // Nothing half-staged is left: files a saved record uses move to their
+        // folders, the rest go to the trash (the server's abort does both).
+        void abortStaging(staging).catch(() => {});
         setPublishError(message);
         client.showMessageBubble(message);
         notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" failed`, message);
@@ -1165,6 +1279,8 @@ export default function AssemblyBomPage() {
       } finally {
         setPublishing(false);
         setPublishProgress(null);
+        setPublishPhase(null);
+        setConfirmStop(false);
       }
     }),
     [rootKey, client, context.server, restartChangeWatch, clearHistory]
@@ -1177,7 +1293,7 @@ export default function AssemblyBomPage() {
    */
   const [savedRecords, setSavedRecords] = useState<{ parts: PartModel[]; boms: BomModel[] } | "failed" | null>(null);
   useEffect(() => {
-    if (!publishOpen) return;
+    if (!publishReady) return;
     let cancelled = false;
     getAllRecords().then(
       (records) => !cancelled && setSavedRecords(records),
@@ -1186,7 +1302,7 @@ export default function AssemblyBomPage() {
     return () => {
       cancelled = true;
     };
-  }, [publishOpen]);
+  }, [publishReady]);
 
   /** What the Publish dialog asks about: catalog numbers shared in this tree, and ones already used in the database. */
   const publishChecks = useMemo((): PublishCheck[] => {
@@ -1256,14 +1372,30 @@ export default function AssemblyBomPage() {
    */
   const [discardEdits, setDiscardEdits] = useState<string[] | null>(null);
   const [editConflicts, setEditConflicts] = useState<EditConflict[] | null>(null);
-  const refreshKeepingEdits = useCallback(async () => {
+  /** Whether Publish should open once the edit conflicts are answered (it refreshed first). */
+  const publishAfterConflictsRef = useRef(false);
+  /** The conflicts dialog shows before Publish (its wording and button say so). */
+  const [conflictsBeforePublish, setConflictsBeforePublish] = useState(false);
+  /** Publish couldn't read Onshape first: it stays off (try again). */
+  const [publishCheckFailed, setPublishCheckFailed] = useState(false);
+  /**
+   * `forPublish`: Publish's own question instead of Refresh's. Refresh asks
+   * about cells Onshape changed that were also edited here; Publish asks
+   * about every name / material that differs from Onshape's (publishConflicts),
+   * plus the edits of items gone from the assembly.
+   */
+  const refreshKeepingEdits = useCallback(async (options: { forPublish?: boolean } = {}): Promise<{ ok: boolean; conflicts: boolean }> => {
     const before = currentTreeRef.current.rows;
     const loaded = await loadTree();
-    if (!loaded) return; // failed or replaced: the previous tree (with its edits) stays
+    if (!loaded) return { ok: false, conflicts: false }; // failed or replaced: the previous tree (with its edits) stays
     const merged = mergeEdits(before, loaded.rows);
     if (merged.kept > 0) saveRows(merged.rows);
-    if (merged.conflicts.length > 0) setEditConflicts(merged.conflicts);
-    else if (merged.kept > 0) showToast(`Refreshed. Kept your ${merged.kept} unpublished edit${merged.kept === 1 ? "" : "s"}.`);
+    const conflicts = options.forPublish
+      ? [...merged.conflicts.filter((c) => c.kind === "gone"), ...publishConflicts(merged.rows)]
+      : merged.conflicts;
+    if (conflicts.length > 0) setEditConflicts(conflicts);
+    else if (merged.kept > 0 && !options.forPublish) showToast(`Refreshed. Kept your ${merged.kept} unpublished edit${merged.kept === 1 ? "" : "s"}.`);
+    return { ok: true, conflicts: conflicts.length > 0 };
   }, [loadTree, saveRows]);
   const refreshDiscardingEdits = useCallback(async () => {
     const before = currentTreeRef.current.rows;
@@ -1279,10 +1411,20 @@ export default function AssemblyBomPage() {
   const applyConflictChoices = useCallback(
     (takeOnshapeFor: EditConflict[]) => {
       setEditConflicts(null);
-      if (takeOnshapeFor.length === 0) return;
-      const before = currentTreeRef.current.rows;
-      recordEdit(before); // Ctrl+Z puts the user's values back
-      saveRows(takeOnshapeFor.reduce(takeOnshape, before));
+      if (takeOnshapeFor.length > 0) {
+        const before = currentTreeRef.current.rows;
+        recordEdit(before); // Ctrl+Z puts the user's values back
+        saveRows(takeOnshapeFor.reduce(takeOnshape, before));
+      }
+      setConflictsBeforePublish(false);
+      // Publish refreshed first: it goes on now.
+      if (publishAfterConflictsRef.current) {
+        publishAfterConflictsRef.current = false;
+        setPublishError(null);
+        setSavedRecords(null);
+        setPublishShapes(null);
+        setPublishOpen(true);
+      }
     },
     [recordEdit, saveRows]
   );
@@ -1303,7 +1445,26 @@ export default function AssemblyBomPage() {
     setSavedRecords(null); // checked again for this dialog
     setPublishShapes(null); // read again for this dialog
     setPublishOpen(true);
-  }, [checkServer]);
+    // Every publish reads Onshape again first, keeping the edits (the user's
+    // rule): only cells Onshape changed that were also edited here ask
+    // (the conflicts dialog, "Use mine" by default); then the dialog goes on.
+    setPublishPreparing(true);
+    setPublishCheckFailed(false);
+    void refreshKeepingEdits({ forPublish: true }).then(({ ok, conflicts }) => {
+      setPublishPreparing(false);
+      if (!publishOpenRef.current) return; // closed meanwhile: the refresh just stays
+      if (!ok) {
+        setPublishCheckFailed(true);
+        return;
+      }
+      if (conflicts) {
+        // The conflicts dialog first; Publish opens again after it.
+        setPublishOpen(false);
+        publishAfterConflictsRef.current = true;
+        setConflictsBeforePublish(true);
+      }
+    });
+  }, [checkServer, refreshKeepingEdits]);
 
   const [showShortcuts, setShowShortcuts] = useState(false);
   const closeShortcuts = useCallback(() => setShowShortcuts(false), []);
@@ -1431,7 +1592,7 @@ export default function AssemblyBomPage() {
             <div className="assembly-bom-refreshing mb-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-400">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate">
-                  Publishing to the database
+                  {publishPhase === "save" ? "Saving to the database" : "Uploading the files (nothing saved yet)"}
                   {publishProgress.active.length > 1 ? ` - ${publishProgress.active.length} items at once` : ""}
                   {timeLeftSuffix(publishProgress.secondsLeft)}
                 </span>
@@ -1443,6 +1604,15 @@ export default function AssemblyBomPage() {
                 </span>
               </div>
               <ProgressBar done={publishProgress.done} total={publishProgress.total} />
+              <div className="mt-1">
+                {publishPhase === "upload" ? (
+                  <button type="button" className="bom-toolbar-btn" onClick={() => setConfirmStop(true)}>
+                    ■ Stop publishing
+                  </button>
+                ) : (
+                  <span className="font-semibold">Saving… can&apos;t stop now</span>
+                )}
+              </div>
               {publishProgress.active.map((item, i) => (
                 <div key={i} className="mt-1 truncate text-zinc-500">
                   {item.name}: {item.step}
@@ -1455,8 +1625,8 @@ export default function AssemblyBomPage() {
               className="assembly-bom-saved-copy mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-400"
               role="status"
             >
-              <strong>Saved copy from {describeAge(cachedAt)}.</strong> Onshape may have changed since. Press Refresh BOM to
-              reload it (needed before publishing).
+              <strong>Saved copy from {describeAge(cachedAt)}.</strong> Onshape may have changed since. Publish BOM reloads it
+              first, keeping your edits (or press Refresh BOM).
             </div>
           )}
           <SameNumberNotice groups={sameNumberGroups} onCombine={combineGroups} />
@@ -1474,7 +1644,7 @@ export default function AssemblyBomPage() {
               className={`bom-toolbar-btn ${treeMode ? "bom-view-switch-active" : ""}`}
               aria-pressed={treeMode}
               onClick={() => setTreeMode(true)}
-              title="The assembly tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images, print / PDF)"
+              title="The assembly tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images)"
             >
               Tree
             </button>
@@ -1483,7 +1653,6 @@ export default function AssemblyBomPage() {
             rows.length > 0 ? (
               <AssemblyTreeView
                 input={treeInput}
-                printTitle={`${[topAssembly.number, topAssembly.name !== topAssembly.number ? topAssembly.name : ""].filter(Boolean).join(" ") || displayName} - assembly tree`}
                 viewportClassName="in-panel"
               />
             ) : (
@@ -1587,14 +1756,14 @@ export default function AssemblyBomPage() {
             error={publishError}
             changes={publishChanges}
             checkingShapes={publishShapes === null}
-            // A saved copy may be days old: Onshape can have changed since, so
-            // it must be refreshed before it is published.
+            phase={publishPhase}
+            onStop={() => setConfirmStop(true)}
+            // A saved copy (or Onshape changed): the dialog reloads first (openPublish).
+            preparing={publishPreparing ? "Checking Onshape for changes… Your unpublished edits are kept." : null}
             blockedReason={
-              cachedAt === null
-                ? null
-                : `This is a saved copy from ${describeAge(cachedAt)}. Onshape may have changed since then, so it can't be published. ` +
-                  `Close this dialog and press Refresh BOM first.` +
-                  (pendingEditCount > 0 ? ` Your unpublished edits in this copy will be lost on Refresh.` : "")
+              !publishPreparing && (publishCheckFailed || cachedAt !== null)
+                ? "Couldn't check Onshape for changes, so this can't be published yet. Close this dialog and try Publish BOM again."
+                : null
             }
           />
         )}
@@ -1652,7 +1821,22 @@ export default function AssemblyBomPage() {
             }}
           />
         )}
-        {editConflicts && <EditConflictsModal conflicts={editConflicts} onDone={applyConflictChoices} />}
+        {confirmStop && publishPhase === "upload" && (
+          <ConfirmModal
+            title="Stop publishing?"
+            message={<p>Nothing is saved yet; the files uploaded so far are deleted.</p>}
+            confirmLabel="Stop"
+            cancelLabel="Keep publishing"
+            onCancel={() => setConfirmStop(false)}
+            onConfirm={() => {
+              setConfirmStop(false);
+              publishStopRef.current = true;
+            }}
+          />
+        )}
+        {editConflicts && (
+          <EditConflictsModal conflicts={editConflicts} beforePublish={conflictsBeforePublish} onDone={applyConflictChoices} />
+        )}
 
         {publishError && !publishOpen && (
           <div className="mt-4 p-3 bg-red-900/50 border border-red-500 rounded-lg text-red-200 text-sm">

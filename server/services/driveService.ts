@@ -346,6 +346,73 @@ export class GoogleDriveService {
     );
   }
 
+  // ---- Publish staging (services/publishStaging.ts) ----
+  // A publish waits on these, so they don't join the organizer's slow queue;
+  // they're only retried when Drive says to slow down.
+
+  private async stagingCall<T>(run: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await run();
+      } catch (err) {
+        if (attempt >= ORGANIZE_RETRIES || !isRetryableDriveError(err)) throw err;
+        await sleep(500 * 2 ** attempt + Math.random() * 300);
+      }
+    }
+  }
+
+  /**
+   * What's directly inside a folder (not trashed): with `foldersNamed`, only
+   * the folders with that name; without, only the files (no folders).
+   * Oldest first.
+   */
+  async listChildren(folderId: string, foldersNamed?: string): Promise<{ id: string; name: string; createdTime?: string }[]> {
+    const escaped = foldersNamed?.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    const q = `'${folderId}' in parents and trashed = false and `
+      + (escaped !== undefined ? `mimeType = '${FOLDER_MIME}' and name = '${escaped}'` : `mimeType != '${FOLDER_MIME}'`);
+    return this.listQuery(q);
+  }
+
+  /** All the folders directly inside a folder (not trashed), oldest first. */
+  async listSubfolders(folderId: string): Promise<{ id: string; name: string; createdTime?: string }[]> {
+    return this.listQuery(`'${folderId}' in parents and trashed = false and mimeType = '${FOLDER_MIME}'`);
+  }
+
+  private async listQuery(q: string): Promise<{ id: string; name: string; createdTime?: string }[]> {
+    const found: { id: string; name: string; createdTime?: string }[] = [];
+    let pageToken: string | undefined;
+    do {
+      const res = await this.stagingCall(() =>
+        this.drive.files.list({ q, fields: "nextPageToken, files(id, name, createdTime)", orderBy: "createdTime", pageSize: 1000, pageToken }),
+      );
+      for (const f of res.data.files ?? []) found.push({ id: f.id!, name: f.name ?? "", createdTime: f.createdTime ?? undefined });
+      pageToken = res.data.nextPageToken ?? undefined;
+    } while (pageToken);
+    return found;
+  }
+
+  /** Makes a folder inside `parentId` (a team folder or inside one). */
+  async createFolder(name: string, parentId: string): Promise<string> {
+    const created = await this.stagingCall(() =>
+      this.drive.files.create({ requestBody: { name, mimeType: FOLDER_MIME, parents: [parentId] }, fields: "id" }),
+    );
+    this.teamFolderCache.set(created.data.id!, true);
+    return created.data.id!;
+  }
+
+  /** moveFile without the organizer's queue. Its ID and links don't change. */
+  async moveFileNow(fileId: string, toFolderId: string, fromFolderId: string): Promise<void> {
+    await this.stagingCall(() =>
+      this.drive.files.update({ fileId, addParents: toFolderId, removeParents: fromFolderId, fields: "id" }),
+    );
+  }
+
+  /** Moves a file or folder to Drive's trash (a folder takes what's inside with it). */
+  async trashNow(fileId: string): Promise<void> {
+    await this.stagingCall(() => this.drive.files.update({ fileId, requestBody: { trashed: true } }));
+    this.teamFileCache.delete(fileId);
+  }
+
   private assertImageFolderConfigured() {
     if (!IMAGE_FOLDER_ID) {
       throw new Error(

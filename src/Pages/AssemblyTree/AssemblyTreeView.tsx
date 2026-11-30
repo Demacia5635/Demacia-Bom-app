@@ -7,17 +7,18 @@
  * (css/table.css), so it looks like the panel, light or dark.
  * Checkboxes: hide standard parts, long names, assembly and part images
  * (remembered per browser); zoom (−/+/Fit/100%, Ctrl+wheel), drag to pan,
- * a click on an image enlarges it, Print / PDF puts it on one page.
+ * a click on an image enlarges it.
  * No router needed: box links are plain hrefs.
  */
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { AuthenticatedImage } from "../../components/AuthenticatedImage";
-import ErrorBanner from "../../components/ErrorBanner";
 import ImageLightbox from "../../components/ImageLightbox";
 import {
   BOX_IMAGE,
   BOX_IMAGE_GAP,
   BOX_PAD_X,
+  clampZoom,
+  fitZoomFor,
   layoutTreeInput,
   PART_IMAGE,
   PART_IMAGE_GAP,
@@ -26,13 +27,10 @@ import {
   type TreeInput,
 } from "./assemblyTreeLayout";
 import "./assemblyTree.css";
-import { printAssemblyTree } from "./printTree";
 
-const MIN_ZOOM = 0.1;
-const MAX_ZOOM = 2;
 const PAD = 24;
 
-const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100));
+
 
 /** The checkboxes, remembered per browser (the same ones on the website and in the panel). */
 interface TreeSettings {
@@ -84,8 +82,6 @@ function measureText(text: string, kind: TextKind): number {
 
 export interface AssemblyTreeViewProps {
   input: TreeInput;
-  /** The printed page's heading (and the suggested PDF file name). */
-  printTitle: string;
   /** Where an assembly's box links to; null (or no function): not a link. */
   boxHref?: (bomId: string) => string | null;
   /** What hovering a linked box says it does. */
@@ -94,14 +90,11 @@ export interface AssemblyTreeViewProps {
   viewportClassName?: string;
 }
 
-export default function AssemblyTreeView({ input, printTitle, boxHref, boxLinkHint, viewportClassName = "" }: AssemblyTreeViewProps) {
+export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewportClassName = "" }: AssemblyTreeViewProps) {
   const [settings, setSettings] = useState<TreeSettings>(readSettings);
   const [zoom, setZoom] = useState<number | null>(null); // null: fit the width on load
   const [enlarged, setEnlarged] = useState<string | null>(null);
-  const [printing, setPrinting] = useState(false);
-  const [printError, setPrintError] = useState<string | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
   const setSetting = (key: keyof TreeSettings, value: boolean) => {
@@ -120,11 +113,26 @@ export default function AssemblyTreeView({ input, printTitle, boxHref, boxLinkHi
   const width = layout.width + 2 * PAD;
   const height = layout.height + 2 * PAD;
 
+  /** The scrolling area's width, kept up to date (window or panel resized). */
+  const [viewportWidth, setViewportWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const measure = () => setViewportWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const fitZoom = () => {
-    const available = viewport.current?.clientWidth ?? width;
-    // Rounded down, so the fitted tree never needs a sideways scroll.
-    return clampZoom(Math.floor(Math.min(1, available / width) * 100) / 100);
+    return fitZoomFor(viewport.current?.clientWidth ?? width, width);
   };
+  /**
+   * "Fit" would give 100% (the whole tree fits at full size): the 100% button
+   * is left out. Follows resizes, the checkboxes (long names / images change
+   * the size) and the data.
+   */
+  const fitsAtFullSize = viewportWidth !== null && fitZoomFor(viewportWidth, width) === 1;
   // The first view fits the width (not past 100%).
   useEffect(() => {
     if (zoom === null) setZoom(fitZoom());
@@ -177,26 +185,6 @@ export default function AssemblyTreeView({ input, printTitle, boxHref, boxLinkHi
 
   const counts = `${layout.boxes.length} assemblies, ${layout.parts.length} parts${settings.hidePurchased ? " (standard parts hidden)" : ""}`;
 
-  // The diagram as shown (same checkboxes) on one page, printed or saved as a PDF.
-  const print = async () => {
-    if (!canvasRef.current) return;
-    setPrinting(true);
-    setPrintError(null);
-    try {
-      await printAssemblyTree({
-        canvas: canvasRef.current,
-        width,
-        height,
-        title: printTitle,
-        subtitle: `${counts} · ${new Date().toLocaleDateString("en-GB")}`,
-      });
-    } catch (err: any) {
-      setPrintError(err?.message || String(err));
-    } finally {
-      setPrinting(false);
-    }
-  };
-
   return (
     <div className="assembly-tree-view space-y-2">
       <div className="assembly-tree-controls flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
@@ -212,21 +200,13 @@ export default function AssemblyTreeView({ input, printTitle, boxHref, boxLinkHi
           <span className="w-10 text-center tabular-nums">{Math.round(scale * 100)}%</span>
           <button type="button" className="tree-btn" onClick={() => setZoom(clampZoom(scale * 1.25))} aria-label="Zoom in">+</button>
           <button type="button" className="tree-btn" onClick={() => setZoom(fitZoom())}>Fit</button>
-          <button type="button" className="tree-btn" onClick={() => setZoom(1)}>100%</button>
+          {!fitsAtFullSize && (
+            <button type="button" className="tree-btn" onClick={() => setZoom(1)}>100%</button>
+          )}
         </span>
-        <button
-          type="button"
-          onClick={print}
-          disabled={printing}
-          title="Print the tree as shown on one page, or choose Save as PDF in the print window"
-          className="px-3 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-md font-semibold"
-        >
-          {printing ? "Preparing…" : "Print / PDF"}
-        </button>
       </div>
 
       <ImageLightbox src={enlarged} images={shownImages} onClose={() => setEnlarged(null)} />
-      {printError && <ErrorBanner onDismiss={() => setPrintError(null)}>Couldn't print the assembly tree: {printError}</ErrorBanner>}
 
       <div
         ref={viewport}
@@ -237,7 +217,7 @@ export default function AssemblyTreeView({ input, printTitle, boxHref, boxLinkHi
         onPointerCancel={endDrag}
       >
         <div style={{ width: width * scale, height: height * scale }}>
-          <div ref={canvasRef} className="assembly-tree-canvas" style={{ width, height, transform: `scale(${scale})` }}>
+          <div className="assembly-tree-canvas" style={{ width, height, transform: `scale(${scale})` }}>
             <svg className="assembly-tree-lines" width={width} height={height} aria-hidden="true">
               {layout.lines.map(([x1, y1, x2, y2], i) => (
                 <line key={i} x1={x1 + PAD} y1={y1 + PAD} x2={x2 + PAD} y2={y2 + PAD} />

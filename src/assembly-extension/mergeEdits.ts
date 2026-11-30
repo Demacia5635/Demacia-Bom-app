@@ -8,7 +8,7 @@
  *   kept by default; "Take Onshape's" (takeOnshape) puts Onshape's back.
  */
 import type AssemblyBomRow from "./AssemblyBomRow";
-import { changedFields, retrackRow, sameValue } from "./rowRules";
+import { changedFields, isLockedRow, retrackRow, sameValue } from "./rowRules";
 
 export interface EditConflict {
   rowId: string;
@@ -81,6 +81,35 @@ export function mergeEdits(oldRows: AssemblyBomRow[], freshRows: AssemblyBomRow[
     return patch ? retrackRow({ ...r, ...patch } as AssemblyBomRow) : r;
   });
   return { rows, kept, conflicts };
+}
+
+/** Name and material, compared ignoring case and repeated spaces. */
+const comparable = (value: unknown) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * Publish's question (the user's rule): for every item, its NAME and a
+ * part's MATERIAL in the panel vs in Onshape now (after Publish re-read it).
+ * Each difference is asked, whether or not Onshape changed since the load;
+ * nothing else is. Onshape's empty material vs one set here is asked too
+ * (then the model should get it). Locked items (Standard Content, vendor,
+ * marked standard) are skipped; so are values Onshape didn't give.
+ */
+export function publishConflicts(rows: AssemblyBomRow[]): EditConflict[] {
+  const conflicts: EditConflict[] = [];
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (seen.has(row.id)) continue; // a shared sub-assembly's rows are one item
+    seen.add(row.id);
+    if (isLockedRow(row) || !row.onshape) continue;
+    const values = row as unknown as Values;
+    for (const field of row.isAssembly ? ["name"] : ["name", "material"]) {
+      const onshape = (row.onshape as Values)[field];
+      if (onshape === undefined) continue;
+      if (comparable(values[field]) === comparable(onshape)) continue;
+      conflicts.push({ rowId: row.id, item: String(row.name ?? ""), field, kind: "changed", mine: values[field], onshape });
+    }
+  }
+  return conflicts;
 }
 
 /** Puts Onshape's value back for one "changed" conflict (the dialog's "Take Onshape's"). */

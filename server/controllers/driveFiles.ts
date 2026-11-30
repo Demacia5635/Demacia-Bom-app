@@ -13,6 +13,7 @@ import { updatedByOf } from "./upsert";
 import { recordEvent, whoOf } from "../services/events";
 import { recordAudit } from "../services/audit";
 import { forgetFile } from "../services/imageCache";
+import { STAGING_FOLDER } from "../services/publishStaging";
 
 type Rec = Record<string, any>;
 
@@ -111,7 +112,8 @@ async function buildOverview() {
         })),
         largest: [...inTeam].sort((a, b) => b.bytes - a.bytes).slice(0, LARGEST)
             .map((f) => ({ ...f, ...(usedBy.has(f.fileId) ? { usedBy: usedBy.get(f.fileId) } : {}) })),
-        unused: inTeam.filter((f) => !usedBy.has(f.fileId)).sort((a, b) => b.bytes - a.bytes),
+        // Not a publish in progress (its staged files aren't saved in records yet).
+        unused: inTeam.filter((f) => !usedBy.has(f.fileId) && f.path.split("/")[0] !== STAGING_FOLDER).sort((a, b) => b.bytes - a.bytes),
         missing,
     };
 }

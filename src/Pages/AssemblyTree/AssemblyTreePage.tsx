@@ -58,7 +58,6 @@ export default function AssemblyTreePage() {
         {input && (
           <AssemblyTreeView
             input={input}
-            printTitle={`${[number, name].filter(Boolean).join(" ") || bomId} - assembly tree`}
             boxHref={bomHref}
             boxLinkHint="Open its BOM"
           />
