@@ -1515,7 +1515,7 @@ export default function AssemblyBomPage() {
               className={`bom-toolbar-btn ${treeMode ? "bom-view-switch-active" : ""}`}
               aria-pressed={treeMode}
               onClick={() => setTreeMode(true)}
-              title="The assembly tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images, print / PDF)"
+              title="The assembly tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images)"
             >
               Tree
             </button>
@@ -1524,7 +1524,6 @@ export default function AssemblyBomPage() {
             rows.length > 0 ? (
               <AssemblyTreeView
                 input={treeInput}
-                printTitle={`${[topAssembly.number, topAssembly.name !== topAssembly.number ? topAssembly.name : ""].filter(Boolean).join(" ") || displayName} - assembly tree`}
                 viewportClassName="in-panel"
               />
             ) : (
