@@ -16,6 +16,7 @@
 ## Changes
 
 - **Refresh BOM keeps your unpublished edits.** It reloads from Onshape and puts your edits back; where you and Onshape changed the same cell, a dialog lets you keep yours (default) or take Onshape's. "Discard and refresh" is a separate choice, and **Ctrl+Z brings the discarded edits back**. The same happens from the "Onshape changed" line and Ctrl+R. (`64eb24c`)
+- **Assembly tree: no "100%" button when it would do the same as "Fit"** (the whole tree already fits at full size); bigger trees show both. (`81c5e9e`)
 - **Publish on a saved copy refreshes first.** Pressing Publish BOM (or Ctrl+Enter) on a saved copy, or after "Onshape changed", shows "Checking Onshape for changes… Your unpublished edits are kept.", reloads keeping the edits, then continues into the Publish dialog. Only clashing edits interrupt it. The old "can't be published, press Refresh BOM first" message is gone. (`8cd9edd`)
 - **Material warning:** changing a part's material says "Also change the material in Onshape's Part Studio. The BOM doesn't change the model." (and the Publish dialog notes it too). (`ba25930`)
 - **Polycarbonate and aluminium parts start with Parasolid only**, including older parts that never had a file choice saved. (`e26f00c`)
