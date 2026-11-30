@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BomTree } from "../../util/bomTree";
 import type { BomModel, PartModel } from "../../util/Models";
-import { BOX_H, layoutTree, PART_IMAGE, PART_IMAGE_GAP, type LayoutOptions, type TreeLayout } from "./assemblyTreeLayout";
+import { BOX_H, fitZoomFor, layoutTree, PART_IMAGE, PART_IMAGE_GAP, type LayoutOptions, type TreeLayout } from "./assemblyTreeLayout";
 
 const bom = (id: string, subs: string[], parts: string[], extra: Partial<BomModel> = {}): BomModel => ({
   id,
@@ -125,5 +125,18 @@ describe("layoutTree", () => {
         }
       }
     }
+  });
+});
+
+describe("fitZoomFor", () => {
+  it("is 1 (100% is the same, not shown) when the whole tree fits", () => {
+    expect(fitZoomFor(800, 600)).toBe(1);
+    expect(fitZoomFor(600, 600)).toBe(1);
+  });
+
+  it("is less than 1 for a tree wider than the space, rounded down, at least 10%", () => {
+    expect(fitZoomFor(300, 1000)).toBe(0.3);
+    expect(fitZoomFor(333, 1000)).toBe(0.33);
+    expect(fitZoomFor(10, 1000)).toBe(0.1);
   });
 });

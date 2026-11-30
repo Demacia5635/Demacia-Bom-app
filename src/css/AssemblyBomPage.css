@@ -594,3 +594,17 @@ body.light-theme-active .bom-problems-group button:hover,
 body.light-theme-active .bom-problems-group.bom-problems-btn-active .bom-problems-count {
   background: #fee2e2;
 }
+
+/* Publishing: the phase, and "■ Stop publishing" while nothing is saved yet. */
+.publish-stop-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.publish-stop-btn {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}

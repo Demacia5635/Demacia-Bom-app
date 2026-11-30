@@ -117,6 +117,7 @@ export async function resolveBomNode(
     // Always Onshape's current thumbnail; the saved one is replaced on Publish BOM.
     avatar: getOnshapeThumbnailSrc(key),
     name: parentItem?.name || assemblyNameOf(onshapeBom) || dbBom?.name || key.elementID,
+    onshape: parentItem?.name || assemblyNameOf(onshapeBom) ? { name: parentItem?.name || assemblyNameOf(onshapeBom) } : {},
     catalogNumber: pick("partNumber", dbBom?.catalogNumber, onshapeBom.partNumber || ""),
     revision: "-",
     description: onshapeBom.description || pick("description", dbBom?.description),
@@ -216,6 +217,11 @@ export async function resolvePartRow(
     // Always Onshape's current image; the saved one is replaced on Publish BOM.
     avatar: getOnshapeThumbnailSrc(key, partID, parsedItem.itemSource),
     name: parsedItem.name || dbPart?.name || partID,
+    // Onshape's own name and material (the material only when its BOM has the column).
+    onshape: {
+      ...(parsedItem.name ? { name: parsedItem.name } : {}),
+      ...("material" in parsedItem.onshapeFields ? { material: String(parsedItem.onshapeFields.material ?? "") } : {}),
+    },
     catalogNumber: pickText("partNumber", dbPart?.catalogNumber),
     // Set by the server on each save that changes the part (not Onshape's Revision property).
     revision: revisionLabel(dbPart, hasNoRevision({ isStandardContent: standard, vendor })),

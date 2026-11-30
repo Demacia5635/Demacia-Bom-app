@@ -10,6 +10,8 @@ interface ConfirmModalProps {
   onCancel: () => void;
   /** A third choice, between Cancel and the main one (e.g. "Discard and refresh"). */
   secondary?: { label: string; onClick: () => void };
+  /** The Cancel button's text (e.g. "Keep publishing"). */
+  cancelLabel?: string;
 }
 
 /**
@@ -17,7 +19,7 @@ interface ConfirmModalProps {
  * Used instead of window.confirm, which Firefox's sidebar may not show.
  * Escape or a click outside cancels.
  */
-export default function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel, secondary }: ConfirmModalProps) {
+export default function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel, secondary, cancelLabel = "Cancel" }: ConfirmModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCancel();
@@ -35,7 +37,7 @@ export default function ConfirmModal({ title, message, confirmLabel, onConfirm, 
         </div>
         <div className="publish-modal-actions">
           <button type="button" className="publish-btn-secondary" onClick={onCancel} autoFocus>
-            Cancel
+            {cancelLabel}
           </button>
           {secondary && (
             <button type="button" className="publish-btn-secondary" onClick={secondary.onClick}>
