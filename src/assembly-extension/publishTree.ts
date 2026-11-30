@@ -1,9 +1,14 @@
 /**
- * Publish BOM, item by item: what is written for each kind of row (a part, a
- * sub-assembly, a sub-assembly marked standard), its edits written back to
- * Onshape, its files exported to Drive, and the files it replaced deleted.
- * AssemblyBomPage runs these in order (publishPlan.ts) and saves the top
- * assembly last.
+ * Publish BOM, item by item, in two phases, so a publish can be stopped and
+ * nothing is ever half-saved by stopping:
+ * 1. prepareRow: everything read from Onshape (files exported, size, shape),
+ *    and the new files uploaded into this publish's staging folder on Drive.
+ *    Nothing is written to the database or to Onshape; the old files stay.
+ *    Stopping here = the staging folder is trashed, nothing else changed.
+ * 2. the prepared row's commit (only once every item is prepared): its edits
+ *    written back to Onshape and its record saved. AssemblyBomPage commits
+ *    children before parents (publishPlan.ts), the top assembly last, then
+ *    moves the staged files to their folders and trashes the replaced ones.
  */
 import { fetchFromApi } from "../util/ApiService";
 import type AssemblyBomRow from "./AssemblyBomRow";
@@ -27,19 +32,22 @@ import type { linkArrays } from "./publishPlan";
 import { changedFields, DATABASE_ONLY_FIELDS, hasNoRevision, isStandardRow, revisionLabel, stampOf, STANDARD_PART_ENGINEER } from "./rowRules";
 
 /**
- * Items (parts / sub-assemblies) published at once. Each part exports its
+ * Items (parts / sub-assemblies) worked on at once. Each part exports its
  * thumbnail, STL and Parasolid together, so this is up to 3x as many Onshape
- * exports in flight. If Onshape rate-limits, those items are reported as
- * problems and retried by the next Publish BOM.
+ * exports in flight.
  */
 export const PUBLISH_CONCURRENCY = 5;
+
+/** Thrown by a step once the user stopped the publish (no new step starts). */
+export const PUBLISH_STOPPED = { stopped: true, message: "Publishing was stopped" } as const;
+export const isPublishStopped = (err: unknown) => (err as { stopped?: unknown })?.stopped === true;
 
 /** New Drive file if one was made, else the saved one; remembers the replaced file. */
 export function replaceFile(oldId: string | undefined, newId: string | null, toDelete: string[]): string {
   if (newId && oldId && oldId !== newId) toDelete.push(oldId);
   return newId || oldId || "";
 }
-/** Deletes replaced files once the record pointing at the new ones is saved. */
+/** Deletes replaced files once every record pointing at the new ones is saved. */
 export async function deleteReplaced(ids: string[]): Promise<void> {
   for (const id of ids) {
     if (!(await deleteDriveFile(id))) console.warn(`[publish] could not delete replaced Drive file ${id}`);
@@ -82,15 +90,36 @@ export interface PublishRowContext {
   linksOf: (parentRowId: string) => ReturnType<typeof linkArrays>;
   /** Problems that don't stop the publish, reported at the end. */
   problems: string[];
+  /** Files that couldn't be made: the publish stops before saving anything. */
+  fileFailures: string[];
   /** Rows whose edits couldn't be written to Onshape (they stay marked). */
   unsavedEdits: Set<string>;
   /** What changed per row, applied to the table at the end. */
   rowUpdates: Map<string, Partial<AssemblyBomRow>>;
   /** Where parts' shapes are read (geometryHash): one document microversion per workspace for this publish. */
   geometryAt: ReturnType<typeof documentMicroversionReader>;
+  /** This publish's staging folder on Drive (its new files wait there until the save). */
+  staging: string;
+  /** The user pressed "Stop publishing": no new step starts. */
+  stopped: () => boolean;
 }
 
-/** 1. Cells changed from what was loaded from Onshape go to Onshape first. */
+/** A row ready to save: its new files are staged, `commit` writes it (phase 2). */
+export interface PreparedRow {
+  row: AssemblyBomRow;
+  /** Writes its edits to Onshape and saves its record. */
+  commit: (progress: PublishStep) => Promise<void>;
+  /** Old Drive files its record no longer uses once saved (trashed after every save). */
+  toDelete: string[];
+  /** The new files it staged (deleted if it isn't saved after all). */
+  uploaded: string[];
+}
+
+const checkStop = (ctx: PublishRowContext) => {
+  if (ctx.stopped()) throw PUBLISH_STOPPED;
+};
+
+/** Cells changed from what was loaded from Onshape go to Onshape (in the save phase). */
 async function writeEditsToOnshape(row: AssemblyBomRow, key: OnshapeKey, progress: PublishStep, ctx: PublishRowContext): Promise<void> {
   const edited = changedFields(row, row.loaded);
   if (edited.length > 0 && row.vendor === "") {
@@ -139,131 +168,143 @@ function engineerToSave(row: AssemblyBomRow, ctx: PublishRowContext): string {
       : ownEngineer || (row.source === "db" ? "" : ctx.defaultEngineer);
 }
 
-/** A sub-assembly marked standard: its assembly record and a part record with the same id. */
-async function publishStandardAssembly(
-  row: AssemblyBomRow,
-  key: OnshapeKey,
-  engineer: string,
-  toDelete: string[],
-  progress: PublishStep,
-  ctx: PublishRowContext
-): Promise<void> {
-  // A sub-assembly marked standard (a motor...): one bought item. Its
-  // assembly record keeps the mark (so Refresh BOM doesn't load its
-  // insides); a part record with the same id lists it in its parents'
-  // parts, so the website and work orders show it as one purchased part.
-  const unchanged = !!ctx.versions.tree && row.saved?.filesModelVersion === ctx.versions.tree && !!row.saved?.avatarID;
-  let avatar: string | null = null;
-  if (!unchanged) {
-    progress.step("Saving thumbnail");
-    avatar = await syncBomThumbnailToDrive(key, row.name);
-    if (!avatar) ctx.problems.push(`Thumbnail of "${row.name}"`);
-  }
-  const avatarID = replaceFile(row.saved?.avatarID, avatar, toDelete);
-  const filesModelVersion = !unchanged && !avatar ? "" : ctx.versions.tree ?? "";
-  const savedBom = await upsertBomById(row.id, {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    catalogNumber: row.catalogNumber,
-    comments: row.comments,
-    engineer,
-    onshapeURL: ctx.onshapeUrlOf(key),
-    avatarID,
-    filesModelVersion,
-    onshapeID: { ...key, bomID: row.entityID },
-    vendor: row.vendor,
-    markedStandard: true,
-  });
-  progress.step("Saving as a standard part");
-  await upsertPartById(row.id, {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    catalogNumber: row.catalogNumber,
-    comments: row.comments,
-    engineer,
-    avatarID,
-    stlLink: "",
-    parasolidLink: "",
-    onshapeURL: "",
-    onshapeID: { ...key, partID: row.entityID },
-    vendor: row.vendor,
-    isStandardContent: true,
-    markedStandard: true,
-    wantStl: false,
-    wantParasolid: false,
-    filesModelVersion,
-  });
-  ctx.rowUpdates.set(row.id, {
-    engineer,
-    saved: { avatarID, filesModelVersion: filesModelVersion || undefined },
-    dbUpdatedAt: stampOf(savedBom?.updatedAt),
-  });
-}
-
-/** A sub-assembly: its record, with links to the items in it and a fresh picture when its tree changed. */
-async function publishAssembly(
-  row: AssemblyBomRow,
-  key: OnshapeKey,
-  engineer: string,
-  toDelete: string[],
-  progress: PublishStep,
-  ctx: PublishRowContext
-): Promise<void> {
-  const links = ctx.linksOf(row.id);
+/** An assembly's picture, staged when its tree changed (else the saved one is kept). */
+async function prepareAssemblyThumbnail(row: AssemblyBomRow, key: OnshapeKey, progress: PublishStep, ctx: PublishRowContext) {
   // The picture shows parts from across the tree: re-rendered when anything in it changed.
   const unchanged = !!ctx.versions.tree && row.saved?.filesModelVersion === ctx.versions.tree && !!row.saved?.avatarID;
   let avatar: string | null = null;
   if (!unchanged) {
-    progress.step("Saving thumbnail");
-    avatar = await syncBomThumbnailToDrive(key, row.name);
-    if (!avatar) ctx.problems.push(`Thumbnail of "${row.name}"`);
+    checkStop(ctx);
+    progress.step("Making its thumbnail");
+    avatar = await syncBomThumbnailToDrive(key, row.name, ctx.staging);
+    if (!avatar) ctx.fileFailures.push(`Thumbnail of "${row.name}"`);
   }
-  const avatarID = replaceFile(row.saved?.avatarID, avatar, toDelete);
-  const savedBom = await upsertBomById(row.id, {
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    catalogNumber: row.catalogNumber,
-    comments: row.comments,
-    engineer,
-    parts: links.parts,
-    subAssemblies: links.subAssemblies,
-    onshapeURL: ctx.onshapeUrlOf(key),
-    avatarID,
-    // A failed render leaves no version, so the next publish tries again.
-    filesModelVersion: !unchanged && !avatar ? "" : ctx.versions.tree ?? "",
-    onshapeID: {
-      ...key,
-      bomID: row.entityID,
-    },
-    vendor: row.vendor,
-    markedStandard: false,
-  });
-  // Its standard mark was just removed: the part record it was listed
-  // as isn't used any more (it shares its thumbnail, which stays).
-  if (row.baseline?.markedStandard) {
-    progress.step("Removing its standard-part record");
-    await fetchFromApi(`/db/part/id/${encodeURIComponent(row.id)}`, { method: "DELETE" }).catch((err: any) => {
-      if (err?.statusCode !== 404) ctx.problems.push(`Removing the standard-part record of "${row.name}": ${err?.message || err}`);
-    });
-  }
-  ctx.rowUpdates.set(row.id, {
-    saved: { avatarID, filesModelVersion: !unchanged && !avatar ? undefined : ctx.versions.tree ?? undefined },
-    dbUpdatedAt: stampOf(savedBom?.updatedAt),
-  });
+  return { unchanged, avatar };
 }
 
-/** A part: its files (exported when its model changed or newly ticked) and its record. */
-async function publishPart(
+/** A sub-assembly marked standard: its assembly record and a part record with the same id. */
+async function prepareStandardAssembly(
   row: AssemblyBomRow,
   key: OnshapeKey,
   engineer: string,
   toDelete: string[],
+  uploaded: string[],
   progress: PublishStep,
   ctx: PublishRowContext
-): Promise<void> {
+): Promise<PreparedRow["commit"]> {
+  // A sub-assembly marked standard (a motor...): one bought item. Its
+  // assembly record keeps the mark (so Refresh BOM doesn't load its
+  // insides); a part record with the same id lists it in its parents'
+  // parts, so the website and work orders show it as one purchased part.
+  const { unchanged, avatar } = await prepareAssemblyThumbnail(row, key, progress, ctx);
+  if (avatar) uploaded.push(avatar);
+  const avatarID = replaceFile(row.saved?.avatarID, avatar, toDelete);
+  const filesModelVersion = !unchanged && !avatar ? "" : ctx.versions.tree ?? "";
+  return async (commitProgress) => {
+    commitProgress.step("Saving to the database");
+    const savedBom = await upsertBomById(row.id, {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      catalogNumber: row.catalogNumber,
+      comments: row.comments,
+      engineer,
+      onshapeURL: ctx.onshapeUrlOf(key),
+      avatarID,
+      filesModelVersion,
+      onshapeID: { ...key, bomID: row.entityID },
+      vendor: row.vendor,
+      markedStandard: true,
+    });
+    commitProgress.step("Saving as a standard part");
+    await upsertPartById(row.id, {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      catalogNumber: row.catalogNumber,
+      comments: row.comments,
+      engineer,
+      avatarID,
+      stlLink: "",
+      parasolidLink: "",
+      onshapeURL: "",
+      onshapeID: { ...key, partID: row.entityID },
+      vendor: row.vendor,
+      isStandardContent: true,
+      markedStandard: true,
+      wantStl: false,
+      wantParasolid: false,
+      filesModelVersion,
+    });
+    ctx.rowUpdates.set(row.id, {
+      engineer,
+      saved: { avatarID, filesModelVersion: filesModelVersion || undefined },
+      dbUpdatedAt: stampOf(savedBom?.updatedAt),
+    });
+  };
+}
+
+/** A sub-assembly: its record, with links to the items in it and a fresh picture when its tree changed. */
+async function prepareAssembly(
+  row: AssemblyBomRow,
+  key: OnshapeKey,
+  engineer: string,
+  toDelete: string[],
+  uploaded: string[],
+  progress: PublishStep,
+  ctx: PublishRowContext
+): Promise<PreparedRow["commit"]> {
+  const { unchanged, avatar } = await prepareAssemblyThumbnail(row, key, progress, ctx);
+  if (avatar) uploaded.push(avatar);
+  const avatarID = replaceFile(row.saved?.avatarID, avatar, toDelete);
+  return async (commitProgress) => {
+    const links = ctx.linksOf(row.id);
+    commitProgress.step("Saving to the database");
+    const savedBom = await upsertBomById(row.id, {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      catalogNumber: row.catalogNumber,
+      comments: row.comments,
+      engineer,
+      parts: links.parts,
+      subAssemblies: links.subAssemblies,
+      onshapeURL: ctx.onshapeUrlOf(key),
+      avatarID,
+      // A failed render leaves no version, so the next publish tries again.
+      filesModelVersion: !unchanged && !avatar ? "" : ctx.versions.tree ?? "",
+      onshapeID: {
+        ...key,
+        bomID: row.entityID,
+      },
+      vendor: row.vendor,
+      markedStandard: false,
+    });
+    // Its standard mark was just removed: the part record it was listed
+    // as isn't used any more (it shares its thumbnail, which stays).
+    if (row.baseline?.markedStandard) {
+      commitProgress.step("Removing its standard-part record");
+      await fetchFromApi(`/db/part/id/${encodeURIComponent(row.id)}`, { method: "DELETE" }).catch((err: any) => {
+        if (err?.statusCode !== 404) ctx.problems.push(`Removing the standard-part record of "${row.name}": ${err?.message || err}`);
+      });
+    }
+    ctx.rowUpdates.set(row.id, {
+      saved: { avatarID, filesModelVersion: !unchanged && !avatar ? undefined : ctx.versions.tree ?? undefined },
+      dbUpdatedAt: stampOf(savedBom?.updatedAt),
+    });
+  };
+}
+
+/** A part: its files (exported when its model changed or newly ticked), size, shape; its record on commit. */
+async function preparePart(
+  row: AssemblyBomRow,
+  key: OnshapeKey,
+  engineer: string,
+  toDelete: string[],
+  uploaded: string[],
+  progress: PublishStep,
+  ctx: PublishRowContext
+): Promise<PreparedRow["commit"]> {
   // Standard Content (screws, nuts...) and parts marked standard are bought,
   // not made: no STL / Parasolid / Onshape link. Other parts keep the files
   // ticked in the STL / Parasolid columns.
@@ -281,16 +322,17 @@ async function publishPart(
     ...(wantParasolid && !(unchanged && row.saved?.parasolidLink) ? (["parasolid"] as const) : []),
   ];
   let files = { avatarID: null as string | null, stlLink: null as string | null, parasolidLink: null as string | null };
-  let exportFailed = false;
   if (toExport.length > 0) {
+    checkStop(ctx);
     progress.step(`Exporting ${toExport.map((k) => (k === "stl" ? "STL" : k === "parasolid" ? "Parasolid" : "thumbnail")).join(", ")}`);
     const result = await syncPartFilesToDrive(key, row.entityID, row.name, {
       configuration: row.configuration,
       only: [...toExport],
+      staging: ctx.staging,
     });
-    ctx.problems.push(...result.failures);
-    exportFailed = result.failures.length > 0;
+    ctx.fileFailures.push(...result.failures);
     files = result;
+    for (const id of [files.avatarID, files.stlLink, files.parasolidLink]) if (id) uploaded.push(id);
   }
   // Unticked (or Standard Content): the saved file is deleted.
   if (!wantStl && row.saved?.stlLink) toDelete.push(row.saved.stlLink);
@@ -299,14 +341,13 @@ async function publishPart(
     avatarID: replaceFile(row.saved?.avatarID, files.avatarID, toDelete),
     stlLink: wantStl ? replaceFile(row.saved?.stlLink, files.stlLink, toDelete) : "",
     parasolidLink: wantParasolid ? replaceFile(row.saved?.parasolidLink, files.parasolidLink, toDelete) : "",
-    // After a failed export the saved files may be stale: no version, so
-    // the next publish exports again.
-    filesModelVersion: exportFailed ? undefined : version ?? undefined,
+    filesModelVersion: version ?? undefined,
   };
   // Size for the website. Sent only when known: a failed read never blanks a saved one.
   // Read from Onshape only when there's no size, or the saved one is from an older model.
   let size = standard || isSavedSizeStale(row, version) ? "" : row.size || "";
   if (!standard && !size && needsSize(row)) {
+    checkStop(ctx);
     progress.step("Reading its size");
     size = await readPartSize(row).catch(() => "");
   }
@@ -315,64 +356,79 @@ async function publishPart(
   // Bought parts have none; a failed read leaves it out (never blanks it).
   let geometryHash = standard ? "" : unchanged ? row.saved?.geometryHash || "" : "";
   if (!standard && !geometryHash) {
+    checkStop(ctx);
     progress.step("Reading its shape");
     geometryHash = await readGeometryHash(row, ctx.geometryAt).catch(() => "");
   }
   saved.geometryHash = geometryHash || row.saved?.geometryHash;
-  progress.step("Saving to the database");
-  const savedPart = await upsertPartById(row.id, {
-    ...(size ? { size } : {}),
-    ...(geometryHash ? { geometryHash } : {}),
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    catalogNumber: row.catalogNumber,
-    material: row.material,
-    mass: row.mass,
-    price: row.price,
-    comments: row.comments,
-    engineer,
-    avatarID: saved.avatarID,
-    stlLink: saved.stlLink,
-    parasolidLink: saved.parasolidLink,
-    onshapeURL: standard ? "" : ctx.onshapeUrlOf(key),
-    onshapeID: {
-      ...key,
-      partID: row.entityID,
-    },
-    vendor: row.vendor,
-    // Work orders treat these as purchased (no catalog number needed).
-    isStandardContent: standard,
-    markedStandard: !!row.markedStandard,
-    wantStl,
-    wantParasolid,
-    filesModelVersion: saved.filesModelVersion ?? "",
-  });
-  ctx.rowUpdates.set(row.id, {
-    saved,
-    dbUpdatedAt: stampOf(savedPart?.updatedAt),
-    exportSTL: saved.stlLink,
-    exportParasolid: saved.parasolidLink,
-    ...(size ? { size, sizeVersion: undefined } : {}),
-    ...(standard ? { onshapeURL: "", engineer } : {}),
-    // The server's revision after this save (bumped if the part's data changed).
-    revision: revisionLabel(savedPart, hasNoRevision(row)),
-  });
+
+  return async (commitProgress) => {
+    commitProgress.step("Saving to the database");
+    const savedPart = await upsertPartById(row.id, {
+      ...(size ? { size } : {}),
+      ...(geometryHash ? { geometryHash } : {}),
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      catalogNumber: row.catalogNumber,
+      material: row.material,
+      mass: row.mass,
+      price: row.price,
+      comments: row.comments,
+      engineer,
+      avatarID: saved.avatarID,
+      stlLink: saved.stlLink,
+      parasolidLink: saved.parasolidLink,
+      onshapeURL: standard ? "" : ctx.onshapeUrlOf(key),
+      onshapeID: {
+        ...key,
+        partID: row.entityID,
+      },
+      vendor: row.vendor,
+      // Work orders treat these as purchased (no catalog number needed).
+      isStandardContent: standard,
+      markedStandard: !!row.markedStandard,
+      wantStl,
+      wantParasolid,
+      filesModelVersion: saved.filesModelVersion ?? "",
+    });
+    ctx.rowUpdates.set(row.id, {
+      saved,
+      dbUpdatedAt: stampOf(savedPart?.updatedAt),
+      exportSTL: saved.stlLink,
+      exportParasolid: saved.parasolidLink,
+      ...(size ? { size, sizeVersion: undefined } : {}),
+      ...(standard ? { onshapeURL: "", engineer } : {}),
+      // The server's revision after this save (bumped if the part's shape changed).
+      revision: revisionLabel(savedPart, hasNoRevision(row)),
+    });
+  };
 }
 
-/** Publishes one sub-assembly or part (edits to Onshape, files, record). */
-export async function publishRow(row: AssemblyBomRow, progress: PublishStep, ctx: PublishRowContext): Promise<void> {
+/**
+ * Phase 1 for one sub-assembly or part: its files staged, its size and shape
+ * read. Nothing is saved; the returned commit does that (phase 2), writing
+ * its edits to Onshape first.
+ */
+export async function prepareRow(row: AssemblyBomRow, progress: PublishStep, ctx: PublishRowContext): Promise<PreparedRow> {
+  checkStop(ctx);
   const key = keyOf(row);
-  await writeEditsToOnshape(row, key, progress, ctx);
-
-  // 2. The full record, with fresh files.
   const engineer = engineerToSave(row, ctx);
   const toDelete: string[] = [];
-  if (row.isAssembly && row.markedStandard) await publishStandardAssembly(row, key, engineer, toDelete, progress, ctx);
-  else if (row.isAssembly) await publishAssembly(row, key, engineer, toDelete, progress, ctx);
-  else await publishPart(row, key, engineer, toDelete, progress, ctx);
-
-  // 3. The record now points at the new files; remove the ones it replaced.
-  if (toDelete.length > 0) progress.step("Removing replaced files");
-  await deleteReplaced(toDelete);
+  const uploaded: string[] = [];
+  const save =
+    row.isAssembly && row.markedStandard
+      ? await prepareStandardAssembly(row, key, engineer, toDelete, uploaded, progress, ctx)
+      : row.isAssembly
+        ? await prepareAssembly(row, key, engineer, toDelete, uploaded, progress, ctx)
+        : await preparePart(row, key, engineer, toDelete, uploaded, progress, ctx);
+  return {
+    row,
+    toDelete,
+    uploaded,
+    commit: async (commitProgress) => {
+      await writeEditsToOnshape(row, key, commitProgress, ctx);
+      await save(commitProgress);
+    },
+  };
 }

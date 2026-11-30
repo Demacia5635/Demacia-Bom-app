@@ -193,10 +193,16 @@ export interface DriveUploadResult {
   [key: string]: unknown;
 }
 
-export async function uploadFileToDrive(blob: Blob, fileName: string): Promise<DriveUploadResult> {
+/**
+ * Uploads a file to the team's Drive. With `staging` (a publish's ID), it
+ * goes into that publish's staging folder until the publish saves its
+ * records (finishStaging) or is stopped (abortStaging).
+ */
+export async function uploadFileToDrive(blob: Blob, fileName: string, staging?: string): Promise<DriveUploadResult> {
   const encodedName = encodeURIComponent(fileName);
   const encodedMime = encodeURIComponent(blob.type || "application/octet-stream");
-  const url = apiUrl(`/drive/file/name/${encodedName}/mime/${encodedMime}`);
+  const stagingQuery = staging ? `?staging=${encodeURIComponent(staging)}` : "";
+  const url = apiUrl(`/drive/file/name/${encodedName}/mime/${encodedMime}${stagingQuery}`);
 
   const response = await fetch(url, {
     method: "POST",
@@ -260,7 +266,7 @@ export async function syncPartFilesToDrive(
   key: OnshapeKey,
   partID: string,
   partName: string,
-  options: { configuration?: string; only?: PartFileKind[] } = {}
+  options: { configuration?: string; only?: PartFileKind[]; staging?: string } = {}
 ): Promise<PartFilesResult> {
   const safeName = partName.replace(/[\\/:*?"<>|]/g, "_") || partID.replace(/[\\/]/g, "_");
   const wanted = new Set<PartFileKind>(options.only ?? ["thumbnail", "stl", "parasolid"]);
@@ -269,7 +275,7 @@ export async function syncPartFilesToDrive(
   const make = async (kind: PartFileKind, label: string, get: () => Promise<Blob>, fileName: string) => {
     if (!wanted.has(kind)) return null;
     try {
-      return (await uploadFileToDrive(await get(), fileName)).id;
+      return (await uploadFileToDrive(await get(), fileName, options.staging)).id;
     } catch (err: any) {
       failures.push(`${label} of "${partName}": ${err?.message || err}`);
       return null;
@@ -285,13 +291,36 @@ export async function syncPartFilesToDrive(
   return { avatarID, stlLink, parasolidLink, failures };
 }
 
-export async function syncBomThumbnailToDrive(key: OnshapeKey, bomName: string): Promise<string | null> {
+export async function syncBomThumbnailToDrive(key: OnshapeKey, bomName: string, staging?: string): Promise<string | null> {
   const safeName = bomName.replace(/[\\/:*?"<>|]/g, "_") || key.elementID;
   try {
     const blob = await getOnshapeBomThumbnail(key);
-    const result = await uploadFileToDrive(blob, `${safeName}-thumbnail.png`);
+    const result = await uploadFileToDrive(blob, `${safeName}-thumbnail.png`, staging);
     return result.id;
   } catch {
     return null;
   }
+}
+
+/** A new publish's ID for its staging folder (the server wants a lowercase UUID). */
+export function newPublishId(): string {
+  return crypto.randomUUID().toLowerCase();
+}
+
+/**
+ * A stopped (or failed) publish: its staging folder goes to the trash with
+ * the files uploaded so far. Files a record uses are moved out instead
+ * (none should be). Idempotent: an unknown ID trashes nothing.
+ */
+export function abortStaging(publishId: string): Promise<{ trashed: number; kept: number }> {
+  return fetchFromApi(`/drive/staging/${encodeURIComponent(publishId)}`, { method: "DELETE" });
+}
+
+/**
+ * After every record of the publish is saved: its staged files move to their
+ * folders (same Drive IDs, so the records stay valid) and the staging folder
+ * goes. Moves every staged file, so only call it once everything is saved.
+ */
+export function finishStaging(publishId: string): Promise<{ moved: number }> {
+  return fetchFromApi(`/drive/staging/${encodeURIComponent(publishId)}/finish`, { method: "POST" });
 }

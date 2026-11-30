@@ -94,6 +94,10 @@ interface PublishBomModalProps {
   blockedReason?: string | null;
   /** Something running before Publish can go on (e.g. checking Onshape for changes); shown, Publish waits. */
   preparing?: string | null;
+  /** While publishing: "upload" (nothing saved yet, can be stopped) or "save" (can't be stopped). */
+  phase?: "upload" | "save" | null;
+  /** "■ Stop publishing" (only while uploading). */
+  onStop?: () => void;
 }
 
 export default function PublishBomModal({
@@ -110,6 +114,8 @@ export default function PublishBomModal({
   error = null,
   blockedReason = null,
   preparing = null,
+  phase = null,
+  onStop,
   changes = [],
   checkingShapes = false,
 }: PublishBomModalProps) {
@@ -271,6 +277,21 @@ export default function PublishBomModal({
                   <input type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />
                   {combines ? "Combine these and publish" : "I understand, publish anyway"}
                 </label>
+              )}
+            </div>
+          )}
+
+          {submitting && phase && (
+            <div className="publish-stop-row">
+              <span className="text-xs opacity-80">
+                {phase === "upload" ? "Uploading the files. Nothing is saved yet." : "Saving to the database…"}
+              </span>
+              {phase === "upload" ? (
+                <button type="button" className="publish-btn-secondary publish-stop-btn" onClick={onStop}>
+                  ■ Stop publishing
+                </button>
+              ) : (
+                <span className="text-xs font-semibold">Saving… can&apos;t stop now</span>
               )}
             </div>
           )}
