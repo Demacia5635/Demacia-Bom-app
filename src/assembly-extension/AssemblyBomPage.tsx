@@ -100,7 +100,7 @@ import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./p
 import { usePersistentToggle } from "./usePersistentToggle";
 import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./panelTree";
-import { mergeEdits, takeOnshape, type EditConflict } from "./mergeEdits";
+import { mergeEdits, publishConflicts, takeOnshape, type EditConflict } from "./mergeEdits";
 import EditConflictsModal from "./EditConflictsModal";
 import { showToast } from "../extension/panel/toastStore";
 import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
@@ -1274,15 +1274,24 @@ export default function AssemblyBomPage() {
   const [conflictsBeforePublish, setConflictsBeforePublish] = useState(false);
   /** Publish couldn't read Onshape first: it stays off (try again). */
   const [publishCheckFailed, setPublishCheckFailed] = useState(false);
-  const refreshKeepingEdits = useCallback(async (options: { quiet?: boolean } = {}): Promise<{ ok: boolean; conflicts: boolean }> => {
+  /**
+   * `forPublish`: Publish's own question instead of Refresh's. Refresh asks
+   * about cells Onshape changed that were also edited here; Publish asks
+   * about every name / material that differs from Onshape's (publishConflicts),
+   * plus the edits of items gone from the assembly.
+   */
+  const refreshKeepingEdits = useCallback(async (options: { forPublish?: boolean } = {}): Promise<{ ok: boolean; conflicts: boolean }> => {
     const before = currentTreeRef.current.rows;
     const loaded = await loadTree();
     if (!loaded) return { ok: false, conflicts: false }; // failed or replaced: the previous tree (with its edits) stays
     const merged = mergeEdits(before, loaded.rows);
     if (merged.kept > 0) saveRows(merged.rows);
-    if (merged.conflicts.length > 0) setEditConflicts(merged.conflicts);
-    else if (merged.kept > 0 && !options.quiet) showToast(`Refreshed. Kept your ${merged.kept} unpublished edit${merged.kept === 1 ? "" : "s"}.`);
-    return { ok: true, conflicts: merged.conflicts.length > 0 };
+    const conflicts = options.forPublish
+      ? [...merged.conflicts.filter((c) => c.kind === "gone"), ...publishConflicts(merged.rows)]
+      : merged.conflicts;
+    if (conflicts.length > 0) setEditConflicts(conflicts);
+    else if (merged.kept > 0 && !options.forPublish) showToast(`Refreshed. Kept your ${merged.kept} unpublished edit${merged.kept === 1 ? "" : "s"}.`);
+    return { ok: true, conflicts: conflicts.length > 0 };
   }, [loadTree, saveRows]);
   const refreshDiscardingEdits = useCallback(async () => {
     const before = currentTreeRef.current.rows;
@@ -1337,7 +1346,7 @@ export default function AssemblyBomPage() {
     // (the conflicts dialog, "Use mine" by default); then the dialog goes on.
     setPublishPreparing(true);
     setPublishCheckFailed(false);
-    void refreshKeepingEdits({ quiet: true }).then(({ ok, conflicts }) => {
+    void refreshKeepingEdits({ forPublish: true }).then(({ ok, conflicts }) => {
       setPublishPreparing(false);
       if (!publishOpenRef.current) return; // closed meanwhile: the refresh just stays
       if (!ok) {

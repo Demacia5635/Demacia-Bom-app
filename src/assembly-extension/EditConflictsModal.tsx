@@ -49,16 +49,16 @@ export default function EditConflictsModal({
     <div className="publish-modal-overlay">
       <div className="publish-modal" role="alertdialog" aria-modal="true" aria-label="Edits that clash with Onshape">
         <div className="publish-modal-header">
-          <h2>Kept your edits. Some clash with Onshape</h2>
+          <h2>{beforePublish ? "Names and materials that differ from Onshape" : "Kept your edits. Some clash with Onshape"}</h2>
           <p>
             {beforePublish
-              ? "Before publishing, the BOM was read from Onshape again and your unpublished edits were put back. Check these:"
+              ? "Before publishing, the BOM was read from Onshape again. These names and materials differ from Onshape's; choose which to publish:"
               : "Refresh BOM put your unpublished edits back on the fresh data. Check these:"}
           </p>
         </div>
         {changed.length > 0 && (
           <div className="publish-progress">
-            <strong>Onshape changed the same cell ({changed.length})</strong>
+            <strong>{beforePublish ? `Differs from Onshape (${changed.length})` : `Onshape changed the same cell (${changed.length})`}</strong>
             {changed.length > 1 && (
               <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label="Apply to all">
                 <button type="button" className="bom-toolbar-btn" onClick={() => chooseAll(false)}>
