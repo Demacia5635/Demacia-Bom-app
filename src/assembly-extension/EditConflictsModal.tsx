@@ -12,9 +12,12 @@ import { describeFieldValue, FIELD_LABELS } from "./rowRules";
  */
 export default function EditConflictsModal({
   conflicts,
+  beforePublish = false,
   onDone,
 }: {
   conflicts: EditConflict[];
+  /** Publish BOM read Onshape again first: Done goes on to the Publish dialog. */
+  beforePublish?: boolean;
   /** The conflicts the user chose to take Onshape's value for. */
   onDone: (takeOnshape: EditConflict[]) => void;
 }) {
@@ -38,6 +41,8 @@ export default function EditConflictsModal({
     });
 
   const changed = conflicts.map((c, i) => ({ c, i })).filter(({ c }) => c.kind === "changed");
+  /** "Apply to all": every clash the same way. */
+  const chooseAll = (onshape: boolean) => setOnshapeChosen(onshape ? new Set(changed.map(({ i }) => i)) : new Set());
   const gone = conflicts.filter((c) => c.kind === "gone");
 
   return createPortal(
@@ -45,11 +50,25 @@ export default function EditConflictsModal({
       <div className="publish-modal" role="alertdialog" aria-modal="true" aria-label="Edits that clash with Onshape">
         <div className="publish-modal-header">
           <h2>Kept your edits. Some clash with Onshape</h2>
-          <p>Refresh BOM put your unpublished edits back on the fresh data. Check these:</p>
+          <p>
+            {beforePublish
+              ? "Before publishing, the BOM was read from Onshape again and your unpublished edits were put back. Check these:"
+              : "Refresh BOM put your unpublished edits back on the fresh data. Check these:"}
+          </p>
         </div>
         {changed.length > 0 && (
           <div className="publish-progress">
             <strong>Onshape changed the same cell ({changed.length})</strong>
+            {changed.length > 1 && (
+              <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label="Apply to all">
+                <button type="button" className="bom-toolbar-btn" onClick={() => chooseAll(false)}>
+                  Keep mine for all
+                </button>
+                <button type="button" className="bom-toolbar-btn" onClick={() => chooseAll(true)}>
+                  Take Onshape&apos;s for all
+                </button>
+              </div>
+            )}
             <ul className="mt-1 space-y-2 max-h-64 overflow-y-auto">
               {changed.map(({ c, i }) => (
                 <li key={i} className="break-words">
@@ -83,7 +102,7 @@ export default function EditConflictsModal({
         )}
         <div className="publish-modal-actions">
           <button type="button" className="publish-btn-primary" onClick={done} autoFocus>
-            Done
+            {beforePublish ? "Continue to Publish" : "Done"}
           </button>
         </div>
       </div>
