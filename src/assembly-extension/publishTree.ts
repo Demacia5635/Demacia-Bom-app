@@ -88,10 +88,8 @@ export interface PublishRowContext {
   onshapeUrlOf: (k: OnshapeKey) => string;
   /** An assembly's links to the items in it, by its row ID. */
   linksOf: (parentRowId: string) => ReturnType<typeof linkArrays>;
-  /** Problems that don't stop the publish, reported at the end. */
+  /** Problems that don't stop the publish (e.g. a file that couldn't be made), reported at the end. */
   problems: string[];
-  /** Files that couldn't be made: the publish stops before saving anything. */
-  fileFailures: string[];
   /** Rows whose edits couldn't be written to Onshape (they stay marked). */
   unsavedEdits: Set<string>;
   /** What changed per row, applied to the table at the end. */
@@ -177,7 +175,7 @@ async function prepareAssemblyThumbnail(row: AssemblyBomRow, key: OnshapeKey, pr
     checkStop(ctx);
     progress.step("Making its thumbnail");
     avatar = await syncBomThumbnailToDrive(key, row.name, ctx.staging);
-    if (!avatar) ctx.fileFailures.push(`Thumbnail of "${row.name}"`);
+    if (!avatar) ctx.problems.push(`Thumbnail of "${row.name}"`);
   }
   return { unchanged, avatar };
 }
@@ -322,6 +320,7 @@ async function preparePart(
     ...(wantParasolid && !(unchanged && row.saved?.parasolidLink) ? (["parasolid"] as const) : []),
   ];
   let files = { avatarID: null as string | null, stlLink: null as string | null, parasolidLink: null as string | null };
+  let exportFailed = false;
   if (toExport.length > 0) {
     checkStop(ctx);
     progress.step(`Exporting ${toExport.map((k) => (k === "stl" ? "STL" : k === "parasolid" ? "Parasolid" : "thumbnail")).join(", ")}`);
@@ -330,7 +329,10 @@ async function preparePart(
       only: [...toExport],
       staging: ctx.staging,
     });
-    ctx.fileFailures.push(...result.failures);
+    // A file that couldn't be made doesn't stop the publish: the part is saved
+    // without it, and the next publish tries again (see filesModelVersion).
+    ctx.problems.push(...result.failures);
+    exportFailed = result.failures.length > 0;
     files = result;
     for (const id of [files.avatarID, files.stlLink, files.parasolidLink]) if (id) uploaded.push(id);
   }
@@ -341,7 +343,9 @@ async function preparePart(
     avatarID: replaceFile(row.saved?.avatarID, files.avatarID, toDelete),
     stlLink: wantStl ? replaceFile(row.saved?.stlLink, files.stlLink, toDelete) : "",
     parasolidLink: wantParasolid ? replaceFile(row.saved?.parasolidLink, files.parasolidLink, toDelete) : "",
-    filesModelVersion: version ?? undefined,
+    // After a failed export the saved files may be stale: no version, so
+    // the next publish exports again.
+    filesModelVersion: exportFailed ? undefined : version ?? undefined,
   };
   // Size for the website. Sent only when known: a failed read never blanks a saved one.
   // Read from Onshape only when there's no size, or the saved one is from an older model.

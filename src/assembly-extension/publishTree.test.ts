@@ -33,7 +33,6 @@ function context(rows: AssemblyBomRow[], stopped = false): PublishRowContext {
     onshapeUrlOf: () => "https://cad.onshape.com/x",
     linksOf: () => ({ parts: [], subAssemblies: [] }),
     problems: [],
-    fileFailures: [],
     unsavedEdits: new Set(),
     rowUpdates: new Map(),
     geometryAt: async () => ({ wvmType: "m", wvmID: "mv" }),
@@ -85,14 +84,19 @@ describe("publish in two phases", () => {
     expect(api.upsertPartById).not.toHaveBeenCalled();
   });
 
-  it("a file that couldn't be made is reported (the page then saves nothing)", async () => {
+  it("a file that couldn't be made is a warning: the part is saved without it, and exported again next time", async () => {
     api.syncPartFilesToDrive.mockResolvedValue({ avatarID: "new-img", stlLink: null, parasolidLink: null, failures: ['STL of "Plate v2": 429'] });
     const row = part();
     const ctx = context([row]);
     const prepared = await prepareRow(row, progress, ctx);
-    expect(ctx.fileFailures).toEqual(['STL of "Plate v2": 429']);
-    // The thumbnail that was made is listed, so it can be deleted.
+    expect(ctx.problems).toEqual(['STL of "Plate v2": 429']);
     expect(prepared.uploaded).toEqual(["new-img"]);
+    await prepared.commit(progress);
+    // Saved, with the new thumbnail and the old STL, and no files version: the next publish exports again.
+    expect(api.upsertPartById).toHaveBeenCalledWith(
+      "p",
+      expect.objectContaining({ avatarID: "new-img", stlLink: "old-stl", filesModelVersion: "" })
+    );
   });
 
   it("an assembly's picture is staged too, its record saved only on commit", async () => {

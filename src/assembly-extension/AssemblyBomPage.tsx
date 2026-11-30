@@ -1014,8 +1014,6 @@ export default function AssemblyBomPage() {
         const rowUpdates = new Map<string, Partial<AssemblyBomRow>>();
         // Rows whose edits could not be written to Onshape stay marked.
         const unsavedEdits = new Set<string>();
-        /** Files that couldn't be made: nothing is saved then (publish again). */
-        const fileFailures: string[] = [];
 
         const publishCtx: PublishRowContext = {
           rows,
@@ -1024,7 +1022,6 @@ export default function AssemblyBomPage() {
           onshapeUrlOf,
           linksOf: buildLinkArrays,
           problems,
-          fileFailures,
           unsavedEdits,
           rowUpdates,
           geometryAt: documentMicroversionReader(),
@@ -1034,7 +1031,8 @@ export default function AssemblyBomPage() {
 
         // ---- Phase 1: prepare every item (files staged, sizes and shapes read). Nothing saved. ----
         const prepared = new Map<string, PreparedRow>();
-        const prepareFailures: string[] = [];
+        /** Items that couldn't be prepared: not saved (nor the assemblies above them); the rest is. */
+        const prepareFailures: { row: AssemblyBomRow; reason: string }[] = [];
         let stopped = false;
         {
           const queue = [...rowsToPublish];
@@ -1050,7 +1048,7 @@ export default function AssemblyBomPage() {
                   prepared.set(row.id, await prepareRow(row, progress, publishCtx));
                 } catch (err: any) {
                   if (isPublishStopped(err)) stopped = true;
-                  else prepareFailures.push(`"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err)}`);
+                  else prepareFailures.push({ row, reason: `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err)}` });
                 } finally {
                   progress.finish();
                 }
@@ -1065,26 +1063,20 @@ export default function AssemblyBomPage() {
         if (!stopped && !publishStopRef.current && !rootUnchanged) {
           rootTrack.step("Making its thumbnail");
           rootAvatar = await syncBomThumbnailToDrive(rootKey, values.name, staging);
-          if (!rootAvatar) fileFailures.push(`Thumbnail of "${values.name}"`);
+          if (!rootAvatar) problems.push(`Thumbnail of "${values.name}"`);
         }
         if (publishStopRef.current) stopped = true;
 
-        // Stopped, or something couldn't be made: nothing was saved; the staged files go.
-        if (stopped || prepareFailures.length > 0 || fileFailures.length > 0) {
+        // Stopped: nothing was saved; the staged files go.
+        if (stopped) {
           rootTrack.finish();
           const aborted = await abortStaging(staging).catch(() => null);
           const deleted = aborted ? `${aborted.trashed} uploaded file${aborted.trashed === 1 ? " was" : "s were"} deleted` : "the uploaded files will be deleted later";
-          const reasons = [...prepareFailures, ...fileFailures];
-          const message = stopped
-            ? `Publish stopped: nothing was saved; ${deleted}.`
-            : `Not published: ${reasons.length} file${reasons.length === 1 ? "" : "s"} or item${reasons.length === 1 ? "" : "s"} couldn't be made ` +
-              `(first: ${reasons[0]}). Nothing was saved and ${deleted}. Publish BOM again.`;
-          if (!stopped) console.warn("[publish] not prepared:", reasons);
-          setPublishError(stopped ? null : message);
+          const message = `Publish stopped: nothing was saved; ${deleted}.`;
           client.showMessageBubble(message);
-          notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" ${stopped ? "stopped" : "failed"}`, message);
-          reportOperation({ failed: true, errorCode: stopped ? "STOPPED" : "FILES_NOT_MADE", error: message, items: total });
-          if (stopped) setPublishOpen(false);
+          notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" stopped`, message);
+          reportOperation({ failed: true, errorCode: "STOPPED", error: message, items: total });
+          setPublishOpen(false);
           return null; // marks the operation failed on /tele
         }
 
@@ -1118,6 +1110,7 @@ export default function AssemblyBomPage() {
         };
         const blockedBy = (parentRowId: string) =>
           (childrenByParentRowId.get(parentRowId) ?? []).filter((c) => notSaved.has(c.id));
+        for (const { row, reason } of prepareFailures) failSave(row, reason);
 
         /** Saves `items` up to PUBLISH_CONCURRENCY at once. One failing doesn't stop the others. */
         const commitAll = async (items: AssemblyBomRow[]) => {
@@ -1125,6 +1118,7 @@ export default function AssemblyBomPage() {
           await Promise.all(
             Array.from({ length: Math.min(PUBLISH_CONCURRENCY, queue.length) }, async () => {
               for (let row = queue.shift(); row; row = queue.shift()) {
+                if (notSaved.has(row.id)) continue; // couldn't be prepared (already reported)
                 const progress = track(row.name, "Saving");
                 try {
                   const blocked = row.isAssembly && !row.markedStandard ? blockedBy(row.id) : [];
