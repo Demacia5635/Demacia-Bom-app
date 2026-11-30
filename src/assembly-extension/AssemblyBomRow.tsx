@@ -60,6 +60,11 @@ export default interface AssemblyBomRow extends BomTableRow {
    */
   onshape?: { name?: string; material?: string };
   /**
+   * The server refused to look this item up in the database (e.g. an Onshape
+   * ID it doesn't accept): it's shown from Onshape only, marked as a problem.
+   */
+  lookupProblem?: string;
+  /**
    * Set only when `size` came from the database: the model version it was
    * read at (the record's filesModelVersion, "" if unknown). A different
    * current version means the geometry changed, so the size is read again.

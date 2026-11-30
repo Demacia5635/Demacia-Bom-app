@@ -31,6 +31,13 @@ export function findWorkOrderProblems(
     problems.set(id, byField);
   };
 
+  // Items the server wouldn't look up: shown from Onshape only (their saved data is unknown).
+  for (const r of rows) {
+    if (r.lookupProblem) {
+      add(r.id, "name", `Couldn't read this item's saved data (the server said: ${r.lookupProblem}). It's shown from Onshape only; publishing it may fail too.`);
+    }
+  }
+
   // The tree as the rules see it (a part used in several places is checked in each).
   const root: CatalogNode = { id: TOP_ASSEMBLY_ID, name: top.name, number: top.number, isAssembly: true, exempt: false, children: [] };
   const nodes = new Map<AssemblyBomRow, CatalogNode>();
