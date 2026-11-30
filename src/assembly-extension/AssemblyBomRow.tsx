@@ -54,6 +54,12 @@ export default interface AssemblyBomRow extends BomTableRow {
    */
   size?: string;
   /**
+   * What Onshape itself says (its BOM at the last load), for Publish's
+   * name / material question (publishConflicts): absent when Onshape had no
+   * value to compare (e.g. no Material column).
+   */
+  onshape?: { name?: string; material?: string };
+  /**
    * Set only when `size` came from the database: the model version it was
    * read at (the record's filesModelVersion, "" if unknown). A different
    * current version means the geometry changed, so the size is read again.

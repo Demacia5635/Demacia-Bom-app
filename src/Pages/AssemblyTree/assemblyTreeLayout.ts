@@ -110,6 +110,20 @@ const FONT_PX: Record<TextKind, number> = { boxNumber: 13.6, boxName: 11.5, part
 /** A rough measure (tests): average character widths. */
 export const roughMeasure = (text: string, kind: TextKind) => text.length * FONT_PX[kind] * 0.56;
 
+/** The diagram's zoom range. */
+export const MIN_ZOOM = 0.1;
+export const MAX_ZOOM = 2;
+export const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100));
+
+/**
+ * "Fit"'s zoom for a diagram `width` wide in `available` px: never past 100%,
+ * rounded down so it never needs a sideways scroll. 1 means the 100% button
+ * would do the same, so it isn't shown.
+ */
+export function fitZoomFor(available: number, width: number): number {
+  return clampZoom(Math.floor(Math.min(1, available / width) * 100) / 100);
+}
+
 /** Catalog-number order, numbers within the text compared as numbers; items without one last. */
 export function byCatalogNumber(a: { catalogNumber: string; name: string }, b: { catalogNumber: string; name: string }): number {
   if (!a.catalogNumber !== !b.catalogNumber) return a.catalogNumber ? -1 : 1;

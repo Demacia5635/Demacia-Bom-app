@@ -433,7 +433,7 @@ export default function BomDetailsPage() {
         {bomId && (
           <Link
             to={`/bom/${encodeURIComponent(bomId)}/tree`}
-            title="See this BOM as an assembly tree diagram (zoom, print / PDF)"
+            title="See this BOM as an assembly tree diagram (zoom, images)"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap ${isLight ? "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100" : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"}`}
           >
             <Network className="w-4 h-4" aria-hidden="true" />

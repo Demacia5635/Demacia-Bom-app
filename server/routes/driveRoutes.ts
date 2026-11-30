@@ -29,6 +29,10 @@ router.delete(
     await driveController.deleteFile(drive, req, res, next),
 );
 
+// Stoppable publish: stop (trash what was staged) or finish (move it out of staging).
+router.delete("/staging/:publishId", driveController.abortPublish);
+router.post("/staging/:publishId/finish", driveController.finishPublish);
+
 // Admin: sort the parts' and assemblies' files into assembly folders
 // (services/driveOrganizer.ts). Needs x-admin-secret as well.
 router.post("/organize", checkAdmin, (req, res) => {

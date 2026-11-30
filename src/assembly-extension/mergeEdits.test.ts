@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasEdits, mergeEdits, takeOnshape } from "./mergeEdits";
+import { hasEdits, mergeEdits, publishConflicts, takeOnshape } from "./mergeEdits";
 import { retrackRow, withChangeTracking } from "./rowRules";
 import { testRow } from "./testRows";
 import type AssemblyBomRow from "./AssemblyBomRow";
@@ -58,5 +58,41 @@ describe("mergeEdits (Refresh BOM keeps the user's edits)", () => {
   it("knows whether there are edits to keep", () => {
     expect(hasEdits([loaded("a")])).toBe(false);
     expect(hasEdits([edit(loaded("a"), { price: 3 })])).toBe(true);
+  });
+});
+
+describe("publishConflicts (Publish asks about name and material vs Onshape)", () => {
+  it("asks when the panel's name differs from Onshape's, even if Onshape didn't change (the user's case)", () => {
+    const row = edit(loaded("p", { name: "part testKAKFNAKSA", onshape: { name: "Part 7" } }), { name: "part BEERSASA" });
+    expect(publishConflicts([row])).toEqual([
+      { rowId: "p", item: "part BEERSASA", field: "name", kind: "changed", mine: "part BEERSASA", onshape: "Part 7" },
+    ]);
+    // "Take Onshape's" publishes Onshape's name.
+    expect(takeOnshape([row], publishConflicts([row])[0])[0].name).toBe("Part 7");
+  });
+
+  it("ignores case and extra spaces", () => {
+    expect(publishConflicts([loaded("p", { name: "  part  7 ", onshape: { name: "Part 7" } })])).toEqual([]);
+  });
+
+  it("asks about a material Onshape doesn't have yet, and about a different one", () => {
+    const empty = loaded("a", { material: "Aluminum 6061", onshape: { name: "a", material: "" } });
+    const other = loaded("b", { material: "Polycarbonate", onshape: { name: "b", material: "Aluminum 6061" } });
+    expect(publishConflicts([empty, other]).map((c) => [c.rowId, c.field, c.onshape])).toEqual([
+      ["a", "material", ""],
+      ["b", "material", "Aluminum 6061"],
+    ]);
+  });
+
+  it("asks about nothing else, nor about values Onshape didn't give (no Material column)", () => {
+    const row = edit(loaded("p", { onshape: { name: "p" } }), { description: "new", comments: "x", price: 3, material: "Steel" });
+    expect(publishConflicts([row])).toEqual([]);
+  });
+
+  it("skips locked items, an assembly's material, and repeats of a shared sub-assembly", () => {
+    const vendor = loaded("v", { name: "Bearing", vendor: "McMaster", onshape: { name: "Bearing 6x10" } });
+    const asm = loaded("s", { isAssembly: true, name: "Arm", material: "x", onshape: { name: "Arm v2", material: "y" } });
+    const again = { ...asm, parentId: "other" };
+    expect(publishConflicts([vendor, asm, again]).map((c) => [c.rowId, c.field])).toEqual([["s", "name"]]);
   });
 });

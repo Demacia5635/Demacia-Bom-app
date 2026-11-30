@@ -1,4 +1,5 @@
 
+import { LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ProgressBar from "./ProgressBar";
@@ -91,6 +92,12 @@ interface PublishBomModalProps {
   checkingShapes?: boolean;
   /** Why Publish can't run right now (e.g. a saved copy); shown, and Publish is disabled. */
   blockedReason?: string | null;
+  /** Something running before Publish can go on (e.g. checking Onshape for changes); shown, Publish waits. */
+  preparing?: string | null;
+  /** While publishing: "upload" (nothing saved yet, can be stopped) or "save" (can't be stopped). */
+  phase?: "upload" | "save" | null;
+  /** "■ Stop publishing" (only while uploading). */
+  onStop?: () => void;
 }
 
 export default function PublishBomModal({
@@ -106,6 +113,9 @@ export default function PublishBomModal({
   checking = false,
   error = null,
   blockedReason = null,
+  preparing = null,
+  phase = null,
+  onStop,
   changes = [],
   checkingShapes = false,
 }: PublishBomModalProps) {
@@ -124,7 +134,7 @@ export default function PublishBomModal({
   const needsAck = checks.some((c) => c.kind !== "note");
   const combines = checks.some((c) => c.kind === "combine");
   const canSubmit =
-    !blockedReason && name.trim().length > 0 && catalogNumber.trim().length > 0 && (!needsAck || acknowledged);
+    !blockedReason && !preparing && name.trim().length > 0 && catalogNumber.trim().length > 0 && (!needsAck || acknowledged);
 
   /** Esc closes the dialog (not while publishing); Ctrl+Enter publishes. */
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -271,6 +281,21 @@ export default function PublishBomModal({
             </div>
           )}
 
+          {submitting && phase && (
+            <div className="publish-stop-row">
+              <span className="text-xs opacity-80">
+                {phase === "upload" ? "Uploading the files. Nothing is saved yet." : "Saving to the database…"}
+              </span>
+              {phase === "upload" ? (
+                <button type="button" className="publish-btn-secondary publish-stop-btn" onClick={onStop}>
+                  ■ Stop publishing
+                </button>
+              ) : (
+                <span className="text-xs font-semibold">Saving… can&apos;t stop now</span>
+              )}
+            </div>
+          )}
+
           {submitting && progress && (
             <div className="publish-progress" role="status" aria-live="polite">
               <div className="publish-progress-row">
@@ -297,6 +322,16 @@ export default function PublishBomModal({
                   {item.name}: {item.step}
                 </div>
               ))}
+            </div>
+          )}
+
+          {!submitting && preparing && (
+            <div className="publish-progress" role="status">
+              {/* One row: the box stacks its children, so the icon must not be one of them on its own. */}
+              <span className="flex items-center gap-2">
+                <LoaderCircle size={14} className="animate-spin shrink-0" aria-hidden="true" />
+                <span>{preparing}</span>
+              </span>
             </div>
           )}
 

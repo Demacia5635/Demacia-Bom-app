@@ -7,6 +7,8 @@ import { updatedByOf } from "./upsert";
 import Part from "../models/Part";
 import Bom from "../models/Bom";
 import { FILE_FIELDS } from "../services/driveFolderPlan";
+import { PUBLISH_ID, abortStaging, finishStaging, stagingFolderFor } from "../services/publishStaging";
+import { viaOf } from "../services/audit";
 
 /** The part or BOM that still points at a Drive file, if any. */
 async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {
@@ -133,6 +135,11 @@ export async function uploadFile(
   next: NextFunction,
 ) {
   try {
+    // ?staging=<publishId>: a stoppable publish's upload, into its staging folder (services/publishStaging.ts).
+    const staging = req.query.staging;
+    if (staging !== undefined && (typeof staging !== "string" || !PUBLISH_ID.test(staging))) {
+      return res.status(400).json({ message: "staging must be a publish ID (a lowercase UUID)", fields: ["staging"] });
+    }
     const buffer = req.body;
     let safeBuffer: Buffer;
 
@@ -155,12 +162,14 @@ export async function uploadFile(
       buffer: safeBuffer,
       fileName: req.params.fileName,
       mimeType: req.params.mimeType,
-      // STL / Parasolid / image folder, by file type.
-      folderId: folderForUpload(req.params.fileName, req.params.mimeType),
+      // STL / Parasolid / image folder, by file type (its staging folder for a staged upload).
+      folderId: typeof staging === "string"
+        ? await stagingFolderFor(folderForUpload(req.params.fileName, req.params.mimeType), staging)
+        : folderForUpload(req.params.fileName, req.params.mimeType),
     });
     recordAudit(req, res, {
       action: "create", collection: "driveFile", recordId: file.id, recordName: file.name,
-      changes: [{ field: "file", before: null, after: `${file.name} (${file.mimeType})` }],
+      changes: [{ field: "file", before: null, after: `${file.name} (${file.mimeType})${typeof staging === "string" ? ` staged for publish ${staging}` : ""}` }],
     });
     return res.status(201).json(file);
   } catch (err) {
@@ -197,6 +206,39 @@ export async function deleteFile(
     const who = updatedByOf(req).updatedBy;
     recordEvent({ kind: "drive.fileDelete", who, message: `${whoOf(who)} moved a replaced Drive file to the trash`, details: { fileId: id } });
     return res.status(204).send();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/** Checks :publishId; answers 400 and returns null when it isn't one. */
+function publishIdOf(req: Request<{ publishId: string }>, res: Response): string | null {
+  const id = req.params.publishId;
+  if (PUBLISH_ID.test(id ?? "")) return id;
+  res.status(400).json({ message: "A publish ID (a lowercase UUID) is required", fields: ["publishId"] });
+  return null;
+}
+
+/** DELETE /drive/staging/:publishId: a stopped publish. 200 { trashed, kept }, also when nothing was staged. */
+export async function abortPublish(req: Request<{ publishId: string }>, res: Response, next: NextFunction) {
+  try {
+    const publishId = publishIdOf(req, res);
+    if (!publishId) return;
+    const result = await abortStaging(publishId, { who: updatedByOf(req).updatedBy || "", via: viaOf(req, res), requestId: res.locals.requestId });
+    return res.status(200).json({ trashed: result.trashed, kept: result.kept, ...(result.failed ? { failed: result.failed } : {}) });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/** POST /drive/staging/:publishId/finish: after the records are saved. 200 { moved }. */
+export async function finishPublish(req: Request<{ publishId: string }>, res: Response, next: NextFunction) {
+  try {
+    const publishId = publishIdOf(req, res);
+    if (!publishId) return;
+    const result = await finishStaging(publishId);
+    if (result.moved || result.folders) console.log(`[publish finish ${res.locals.requestId}] publish ${publishId}: ${result.moved} file(s) moved out of staging`);
+    return res.status(200).json({ moved: result.moved, ...(result.failed ? { failed: result.failed } : {}) });
   } catch (err) {
     return next(err);
   }
