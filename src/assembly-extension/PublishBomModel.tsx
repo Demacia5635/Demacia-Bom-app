@@ -1,4 +1,5 @@
 
+import { LoaderCircle } from "lucide-react";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ProgressBar from "./ProgressBar";
@@ -305,8 +306,11 @@ export default function PublishBomModal({
 
           {!submitting && preparing && (
             <div className="publish-progress" role="status">
-              <span className="inline-block animate-spin mr-1" aria-hidden="true">↻</span>
-              {preparing}
+              {/* One row: the box stacks its children, so the icon must not be one of them on its own. */}
+              <span className="flex items-center gap-2">
+                <LoaderCircle size={14} className="animate-spin shrink-0" aria-hidden="true" />
+                <span>{preparing}</span>
+              </span>
             </div>
           )}
 
