@@ -46,6 +46,27 @@ export async function recordOrNull<T>(request: Promise<T>): Promise<T | null> {
 }
 
 /**
+ * One item's database record, for loading the tree: null when it isn't saved
+ * (404). When the server refuses the lookup itself (400, e.g. an Onshape ID it
+ * doesn't accept), the item is still shown from Onshape, with `problem` saying
+ * why its saved data is missing: one such item never empties the whole BOM.
+ * Other errors (the server down...) still fail the load.
+ */
+export async function recordLookup<T>(request: Promise<T>): Promise<{ record: T | null; problem?: string }> {
+  try {
+    return { record: await request };
+  } catch (err) {
+    const e = err as ApiError;
+    if (e?.statusCode === 404) return { record: null };
+    if (e?.statusCode === 400) {
+      console.warn("[load] database lookup refused:", e?.message);
+      return { record: null, problem: e?.message || "The server refused to look this item up" };
+    }
+    throw err;
+  }
+}
+
+/**
  * Per-load cache in front of the network: each BOM / record is requested once
  * (at most `limit` requests at a time), and asking again returns the same
  * promise. Lets a parallel prefetch run ahead of the in-order tree walk.
