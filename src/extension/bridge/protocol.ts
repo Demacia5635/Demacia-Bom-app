@@ -25,6 +25,14 @@ export const WELCOME = "demacia-bom:welcome";
 export const FEATURES = ["onshape", "image", "location", "notify", "openTab", "copy", "session", "shellOptions"] as const;
 export type Feature = (typeof FEATURES)[number];
 
+/**
+ * The Chrome shell's origin: its ID is fixed by the manifest's `key` (the same
+ * for a dev build loaded unpacked). The hosted panel accepts a welcome only
+ * from here: any website can frame the panel and could pretend to be a shell.
+ */
+export const EXTENSION_ID = "ijejpoheiljnajdnanepbkhiegidelkl";
+export const SHELL_ORIGIN = `chrome-extension://${EXTENSION_ID}`;
+
 /** The website the hosted panel comes from (its origin, for postMessage). */
 export const WEBSITE_ORIGIN = "https://demacia5635.github.io";
 export const WEBSITE_URL = `${WEBSITE_ORIGIN}/Demacia-Bom-app/`;

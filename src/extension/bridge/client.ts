@@ -8,7 +8,7 @@
  * isHostedPanel() is a build-time constant (Web's /panel/ target sets
  * VITE_PANEL_HOSTED = "1"), so this code is dropped from them.
  */
-import { HELLO, PROTOCOL, WELCOME, type ErrorCode, type FetchReply, type PanelLocation, type Session, type Welcome } from "./protocol";
+import { HELLO, PROTOCOL, SHELL_ORIGIN, WELCOME, type ErrorCode, type FetchReply, type PanelLocation, type Session, type Welcome } from "./protocol";
 
 /** Built as the website's hosted panel (not the extension's bundled one). */
 export const isHostedPanel = (): boolean => import.meta.env.VITE_PANEL_HOSTED === "1";
@@ -28,8 +28,11 @@ export class BridgeRequestError extends Error {
   }
 }
 
-/** Why the bridge can't be used: the shell is too old, or it didn't answer. */
-export type BridgeProblem = "update-needed" | "no-answer";
+/**
+ * Why the bridge can't be used: the shell is too old, it didn't answer, or
+ * the page isn't inside the extension at all (opened directly).
+ */
+export type BridgeProblem = "update-needed" | "no-answer" | "not-in-extension";
 
 interface Pending {
   resolve: (value: unknown) => void;
@@ -59,13 +62,19 @@ export function bridgeProblemWith(w: Pick<Welcome, "protocol" | "features">): Br
  */
 export function connectBridge(): Promise<Welcome> {
   connecting ??= new Promise<Welcome>((resolve, reject) => {
+    // Opened directly in a tab: there's no shell to talk to.
+    if (window.parent === window) {
+      reject("not-in-extension" satisfies BridgeProblem);
+      return;
+    }
     const timer = setTimeout(() => {
       window.removeEventListener("message", onWelcome);
       reject("no-answer" satisfies BridgeProblem);
     }, WELCOME_TIMEOUT_MS);
     function onWelcome(event: MessageEvent) {
-      // Only from the page that framed us, with the private port.
-      if (event.source !== window.parent || event.data?.type !== WELCOME || !event.ports[0]) return;
+      // Only from our extension (any website can frame this page and pretend
+      // to be a shell), from the page that framed us, with the private port.
+      if (!isShellWelcome(event)) return;
       window.removeEventListener("message", onWelcome);
       clearTimeout(timer);
       const w = event.data as Welcome;
@@ -84,6 +93,16 @@ export function connectBridge(): Promise<Welcome> {
     window.parent.postMessage({ type: HELLO, protocol: PROTOCOL, needs: PANEL_NEEDS }, "*");
   });
   return connecting;
+}
+
+/** A welcome from our extension's shell, the page that framed us, with the port. */
+export function isShellWelcome(event: Pick<MessageEvent, "origin" | "source" | "data" | "ports">): boolean {
+  return (
+    event.origin === SHELL_ORIGIN &&
+    event.source === window.parent &&
+    event.data?.type === WELCOME &&
+    event.ports.length > 0
+  );
 }
 
 /** The shell's welcome once connected (shell version, browser, tab), else null. */
