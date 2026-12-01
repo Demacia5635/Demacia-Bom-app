@@ -1,3 +1,5 @@
+import { bridgeRequest, isHostedPanel } from "../extension/bridge/client";
+
 /**
  * Stored links (from the database) are only followed when they're safe:
  * - any link: http(s) only, so a stored "javascript:" or "data:" URL never runs;
@@ -32,6 +34,12 @@ export function safeOnshapeUrl(url: string | null | undefined): string | null {
 
 function openHref(href: string | null): boolean {
   if (!href) return false;
+  // The hosted panel (an iframe in the extension's side panel) asks the shell
+  // to open the tab; it only opens our website, Onshape and Google Drive links.
+  if (isHostedPanel()) {
+    void bridgeRequest("openTab", { url: href }).catch(() => window.open(href, "_blank", "noopener,noreferrer"));
+    return true;
+  }
   window.open(href, "_blank", "noopener,noreferrer");
   return true;
 }

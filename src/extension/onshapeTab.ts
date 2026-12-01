@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { PANEL_PORT_PREFIX } from "./messages";
+import { isHostedPanel, onBridgeLocation, shellWelcome } from "./bridge/client";
 
 export type WvmType = "w" | "v" | "m";
 
@@ -91,6 +92,7 @@ export function getOwnTab(): Promise<chrome.tabs.Tab | undefined> {
  * open the panel instead of closing it. If the port drops anyway, reconnect.
  */
 export function reportPanelOpen(): void {
+  if (isHostedPanel()) return; // the shell reports it
   if (!("sidePanel" in chrome)) return; // Firefox toggles its sidebar itself.
   void getOwnTab().then((tab) => {
     if (tab?.id === undefined) return;
@@ -151,6 +153,10 @@ export function useOwnOnshapeTab(): ActiveTabState {
  * function.
  */
 export function watchOwnOnshapeTab(onChange: (tabId: number | null, location: OnshapeLocation | null) => void): () => void {
+  // The hosted panel: the shell watches its tab and sends the location.
+  if (isHostedPanel()) {
+    return onBridgeLocation((location) => onChange(shellWelcome()?.tabId ?? null, location ? { configuration: null, ...location } : null));
+  }
   let cancelled = false;
   let ownTabId: number | null = null;
 

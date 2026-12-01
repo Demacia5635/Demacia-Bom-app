@@ -53,6 +53,8 @@ export interface PanelLocation {
   wvmType: "w" | "v" | "m";
   wvmId: string;
   elementId: string;
+  /** The tab's ?configuration= (a configured part studio or assembly), null when none. */
+  configuration?: string | null;
 }
 
 /** The Google sign-in the shell holds (Serv's /api/auth/google reply). */
