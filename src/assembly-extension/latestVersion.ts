@@ -4,6 +4,7 @@
  * once a new version's builds are in the team's Drive folder. Checked when the
  * panel opens and every 6 hours while it stays open; one fetch an hour at most.
  */
+import { isHostedPanel, shellWelcome } from "../extension/bridge/client";
 import { useEffect, useState } from "react";
 import { WEBSITE_URL } from "./websiteLinks";
 
@@ -28,6 +29,8 @@ export function compareVersions(a: string, b: string): number {
 
 /** The running extension's version ("" outside the extension). */
 export function runningVersion(): string {
+  // The hosted panel: the installed shell's version (from its welcome).
+  if (isHostedPanel()) return shellWelcome()?.shellVersion ?? "";
   try {
     return chrome.runtime.getManifest().version;
   } catch {

@@ -21,6 +21,22 @@ declare const __DEMACIA_LOGO__: { viewBox: string; transform: string; d: string 
 
   const elementTypeCache = new Map<string, string>();
 
+  /**
+   * The tab types that get the button: set by the website (shell-config.json,
+   * cached by the Chrome background as "shellOptions"); assemblies only when
+   * there's none. Keep in sync with shell/shellOptions.ts (this script can't import).
+   */
+  async function buttonTypes(): Promise<string[]> {
+    try {
+      const options = (await chrome.storage.local.get("shellOptions")).shellOptions as { buttonOn?: unknown } | undefined;
+      const on = Array.isArray(options?.buttonOn) ? options.buttonOn : ["assembly"];
+      const types = on.map((t) => (t === "assembly" ? "ASSEMBLY" : t === "partstudio" ? "PARTSTUDIO" : "")).filter(Boolean);
+      return types.length > 0 ? types : ["ASSEMBLY"];
+    } catch {
+      return ["ASSEMBLY"];
+    }
+  }
+
   // /documents/{did}/{w|v|m}/{wvmId}/e/{eid}
   function parseLocation() {
     const m = location.pathname.match(
@@ -211,8 +227,8 @@ declare const __DEMACIA_LOGO__: { viewBox: string; transform: string; d: string 
       return;
     }
     try {
-      const type = await getElementType(loc);
-      if (location.href === href) setVisible(type === "ASSEMBLY");
+      const [type, types] = await Promise.all([getElementType(loc), buttonTypes()]);
+      if (location.href === href) setVisible(types.includes(type));
     } catch (err) {
       console.warn("[Demacia BOM] could not determine element type", err);
       // A late failure for a page the user already left must not hide the

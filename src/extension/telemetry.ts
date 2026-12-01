@@ -9,6 +9,7 @@
  */
 import { apiUrl } from "../util/backendHost";
 import { isFirefox, telemetryAllowedNow } from "./telemetryConsent";
+import { isHostedPanel, shellWelcome } from "./bridge/client";
 
 export type OnshapeCallKind =
   | "bom"
@@ -94,6 +95,8 @@ let ambient: Operation | null = null;
 const queue: TelemetryEventData[] = [];
 
 function version(): string {
+  // The hosted panel: the installed shell's version (from its welcome).
+  if (isHostedPanel()) return shellWelcome()?.shellVersion ?? "";
   try {
     return chrome.runtime.getManifest().version;
   } catch {

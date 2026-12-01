@@ -14,6 +14,7 @@
  */
 import type { ApiError } from "../util/ApiService";
 import { recordOnshapeCall } from "./telemetry";
+import { BridgeRequestError, bridgeOnshapeFetch, isHostedPanel } from "./bridge/client";
 import type { OnshapeBomTable } from "../assembly-extension/OnshapeBom";
 import type { BoundingBox } from "../util/partSize";
 
@@ -89,6 +90,9 @@ export async function onshapeFetch(
   init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; accept?: string } = {}
 ): Promise<Response> {
   const method = init.method ?? "GET";
+  // The hosted panel (website, inside the Chrome shell) goes through the shell,
+  // which holds the Onshape session and the allow-list.
+  if (isHostedPanel()) return hostedOnshapeFetch(path, method, init);
   const headers: Record<string, string> = { Accept: init.accept ?? JSON_ACCEPT };
   if (method !== "GET") {
     headers["X-XSRF-TOKEN"] = await getXsrfToken();
@@ -119,6 +123,35 @@ export async function onshapeFetch(
   if (!res.ok) {
     throw onshapeError(res.status, await readErrorDetail(res));
   }
+  return res;
+}
+
+/** onshapeFetch for the hosted panel: the same results and errors, through the shell. */
+async function hostedOnshapeFetch(
+  path: string,
+  method: "GET" | "POST" | "DELETE",
+  init: { body?: unknown; accept?: string }
+): Promise<Response> {
+  let res: Response;
+  try {
+    if (method === "DELETE") throw new BridgeRequestError("NOT_ALLOWED", "The extension doesn't delete anything in Onshape");
+    res = await bridgeOnshapeFetch("onshape", `/api${path}`, {
+      method,
+      body: init.body,
+      binary: init.accept !== undefined && init.accept !== JSON_ACCEPT,
+    });
+  } catch (err) {
+    recordOnshapeCall(method, path, false);
+    const e = err as BridgeRequestError;
+    if (e?.code === "NO_SESSION") throw onshapeError(401, "No Onshape session found. Sign in to Onshape in this browser.");
+    if (e?.code === "RATE_LIMITED") throw onshapeError(429, e.message);
+    if (e?.code === "NETWORK" || e?.code === "TIMEOUT") {
+      throw { source: "onshape", onshapeStatus: 0, message: `Could not reach Onshape: ${e.message}` } satisfies OnshapeApiError;
+    }
+    throw { source: "onshape", onshapeStatus: 0, message: `The extension refused this Onshape request (${e?.code ?? "error"}): ${e?.message ?? err}` } satisfies OnshapeApiError;
+  }
+  recordOnshapeCall(method, path, res.ok);
+  if (!res.ok) throw onshapeError(res.status, await readErrorDetail(res));
   return res;
 }
 
