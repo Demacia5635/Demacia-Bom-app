@@ -1,0 +1,101 @@
+/**
+ * The bridge between the Chrome shell (the installed extension) and the
+ * hosted panel (the website's /panel/ page in the shell's iframe). A1 design
+ * v2, approved 2026-12-01.
+ *
+ * Handshake: the panel posts HELLO to its parent; the shell checks the
+ * origin AND that it came from its own iframe, then posts WELCOME (to the
+ * website's origin only) with a MessagePort. Everything else goes over that
+ * private port: requests { id, type, ... } and replies { id, ok, ... }, plus
+ * pushes from the shell (location, session) without an id.
+ *
+ * The shell is never reinstalled (the last manual install), so message types
+ * are only ever added; FEATURES says which this shell has.
+ */
+
+import protocolFile from "./protocol.json";
+
+/** The shell's version of the message set (in protocol.json: the website's build writes it into panel/version.json). */
+export const PROTOCOL: number = protocolFile.protocol;
+
+export const HELLO = "demacia-bom:hello";
+export const WELCOME = "demacia-bom:welcome";
+
+/** Every request type this shell understands. */
+export const FEATURES = ["onshape", "image", "location", "notify", "openTab", "copy", "session", "shellOptions"] as const;
+export type Feature = (typeof FEATURES)[number];
+
+/** The website the hosted panel comes from (its origin, for postMessage). */
+export const WEBSITE_ORIGIN = "https://demacia5635.github.io";
+export const WEBSITE_URL = `${WEBSITE_ORIGIN}/Demacia-Bom-app/`;
+
+export interface Hello {
+  type: typeof HELLO;
+  protocol: number;
+  /** The features this panel needs (the shell lacking one → "Please update the extension"). */
+  needs: string[];
+}
+
+export interface Welcome {
+  type: typeof WELCOME;
+  protocol: number;
+  features: string[];
+  shellVersion: string;
+  browser: "chrome" | "firefox";
+  /** The Onshape tab this panel belongs to. */
+  tabId: number | null;
+}
+
+/** Where the panel's tab is in Onshape (null: not an Onshape document tab). */
+export interface PanelLocation {
+  server: string;
+  documentId: string;
+  wvmType: "w" | "v" | "m";
+  wvmId: string;
+  elementId: string;
+}
+
+/** The Google sign-in the shell holds (Serv's /api/auth/google reply). */
+export interface Session {
+  token: string;
+  expiresAt: string;
+  user: { email: string; name?: string; role?: string; picture?: string };
+}
+
+export type ErrorCode =
+  | "NOT_ALLOWED"
+  | "RATE_LIMITED"
+  | "TIMEOUT"
+  | "NETWORK"
+  | "BAD_REQUEST"
+  | "NO_SESSION"
+  | "NO_GOOGLE_SESSION"
+  | "SIGN_IN_FAILED"
+  | "NOT_ON_TEAM";
+
+/** Requests the panel sends over the port (each with an `id`). */
+export type BridgeRequest =
+  | { type: "onshape"; method: "GET" | "POST"; path: string; body?: unknown; timeoutMs?: number }
+  | { type: "image"; path: string }
+  | { type: "notify"; title: string; body: string }
+  | { type: "openTab"; url: string }
+  | { type: "copy"; text: string }
+  | { type: "session.get" | "session.signIn" | "session.signOut" | "session.refresh" }
+  | { type: "shellOptions.get" };
+
+/** The reply to an onshape / image request. HTTP errors are ok, with their status. */
+export interface FetchReply {
+  status: number;
+  contentType: string;
+  retryAfter?: number;
+  body: ArrayBuffer;
+}
+
+/** Pushed by the shell (no id). */
+export type BridgePush =
+  | { type: "location"; location: PanelLocation | null }
+  | { type: "session"; session: Session | null };
+
+/** Default and longest waits for a request (exports take longer). */
+export const DEFAULT_TIMEOUT_MS = 30_000;
+export const MAX_TIMEOUT_MS = 120_000;

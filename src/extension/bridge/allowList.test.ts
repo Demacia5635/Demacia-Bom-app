@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { checkOnshapeRequest, isAllowedTabUrl, isOnshapeServer } from "./allowList";
+import { createRateLimiter } from "./rateLimit";
+
+const D = "a".repeat(24);
+const W = "b".repeat(24);
+const E = "c".repeat(24);
+const el = `d/${D}/w/${W}/e/${E}`;
+const ok = (method: string, path: string, body?: unknown) => checkOnshapeRequest(method, path, body).ok;
+
+describe("the shell's Onshape allow-list", () => {
+  it("allows every read the panel makes today", () => {
+    const reads = [
+      `/api/assemblies/${el}/bom?multiLevel=true&indented=true`,
+      `/api/metadata/${el}`,
+      `/api/metadata/${el}/p/J%2FD`,
+      `/api/v9/documents/d/${D}/w/${W}/elements`,
+      `/api/v9/documents/d/${D}/w/${W}/elements?elementId=${E}`,
+      `/api/v9/documents/d/${D}/w/${W}/currentmicroversion`,
+      `/api/thumbnails/${el}/s/300x300`,
+      `/api/thumbnails/${el}/p/JHD/s/300x300`,
+      `/api/v9/parts/${el}/partid/JHD/shadedviews?viewMatrix=isometric&outputHeight=120&outputWidth=120&pixelSize=0`,
+      `/api/v9/assemblies/${el}/shadedviews?viewMatrix=isometric`,
+      `/api/parts/${el}/partid/JHD/boundingboxes?configuration=Size%3DBig`,
+      `/api/parts/${el}/partid/JHD/stl?units=meter&mode=binary`,
+      `/api/parts/${el}/partid/JHD/parasolid`,
+      `/api/v9/parts/d/${D}/m/${W}/e/${E}/partid/JHD/bodydetails`,
+      "/api/users/sessioninfo",
+      "/api/teams?limit=100",
+      "/api/v6/teams?offset=100&limit=100",
+    ];
+    for (const path of reads) expect(ok("GET", path), path).toBe(true);
+  });
+
+  it("allows the Part Studio reads #2 will need, in versions too", () => {
+    for (const path of [
+      `/api/parts/${el}`,
+      `/api/v9/partstudios/d/${D}/v/${W}/e/${E}/massproperties?massAsGroup=false`,
+      `/api/partstudios/${el}/features`,
+      `/api/v9/documents/d/${D}/v/${W}/elements`,
+      `/api/documents/${D}`,
+    ]) {
+      expect(ok("GET", path), path).toBe(true);
+    }
+  });
+
+  it("allows only metadata writes, in a workspace, with a properties body", () => {
+    const body = { properties: [{ propertyId: "57f3fb8efa3416c06701d60d", value: "Plate" }] };
+    expect(ok("POST", `/api/metadata/${el}/p/JHD`, body)).toBe(true);
+    expect(ok("POST", `/api/metadata/${el}`, body)).toBe(true);
+    // Not in a version, not another body, not any other write.
+    expect(ok("POST", `/api/metadata/d/${D}/v/${W}/e/${E}/p/JHD`, body)).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}/p/JHD`, { properties: body.properties, extra: 1 })).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}/p/JHD`, { properties: [{ value: "x" }] })).toBe(false);
+    expect(ok("POST", `/api/assemblies/${el}/instances`, {})).toBe(false);
+    expect(ok("POST", `/api/partstudios/${el}/features`, {})).toBe(false);
+  });
+
+  it("refuses everything else", () => {
+    for (const [method, path] of [
+      ["DELETE", `/api/metadata/${el}`],
+      ["PUT", `/api/metadata/${el}`],
+      ["GET", `/api/documents/${D}/shares`],
+      ["GET", `/api/documents/d/${D}/w/${W}/versions`],
+      ["GET", `/api/users/${D}`],
+      ["GET", `/api/companies`],
+      ["GET", `/api/assemblies/d/notanid/w/${W}/e/${E}/bom`],
+      ["GET", `/api/assemblies/d/${D}/x/${W}/e/${E}/bom`],
+      ["GET", `/api/assemblies/${el}/../../../documents/${D}/shares`],
+      ["GET", `//evil.example/api/users/sessioninfo`],
+      ["GET", `/api/users/sessioninfo#x`],
+      ["GET", `https://evil.example/api/users/sessioninfo`],
+      ["GET", `/apiusers/sessioninfo`],
+      ["GET", `/api/users/sessioninfo?a=<script>`],
+    ] as const) {
+      expect(ok(method, path), `${method} ${path}`).toBe(false);
+    }
+  });
+
+  it("opens only our website, Onshape and Google Drive links", () => {
+    const site = "https://demacia5635.github.io";
+    expect(isAllowedTabUrl("https://demacia5635.github.io/Demacia-Bom-app/#/bom/x", site)).toBe(true);
+    expect(isAllowedTabUrl("https://cad.onshape.com/documents/x", site)).toBe(true);
+    expect(isAllowedTabUrl("https://drive.google.com/drive/folders/x", site)).toBe(true);
+    expect(isAllowedTabUrl("http://cad.onshape.com/", site)).toBe(false);
+    expect(isAllowedTabUrl("https://evil.example/", site)).toBe(false);
+    expect(isAllowedTabUrl("https://onshape.com.evil.example/", site)).toBe(false);
+    expect(isAllowedTabUrl("javascript:alert(1)", site)).toBe(false);
+  });
+
+  it("knows an Onshape server", () => {
+    expect(isOnshapeServer("https://cad.onshape.com")).toBe(true);
+    expect(isOnshapeServer("https://acme.onshape.com")).toBe(true);
+    expect(isOnshapeServer("https://cad.onshape.com.evil.example")).toBe(false);
+    expect(isOnshapeServer("http://cad.onshape.com")).toBe(false);
+  });
+});
+
+describe("the shell's rate limit", () => {
+  it("allows a burst, then about perMinute a minute", () => {
+    let t = 0;
+    const limit = createRateLimiter(300, 60, () => t);
+    for (let i = 0; i < 60; i++) expect(limit.take()).toBe(true);
+    expect(limit.take()).toBe(false);
+    t += 1000; // 1 s = 5 more
+    for (let i = 0; i < 5; i++) expect(limit.take()).toBe(true);
+    expect(limit.take()).toBe(false);
+  });
+});
