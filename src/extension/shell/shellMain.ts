@@ -38,6 +38,8 @@ const PANEL_ORIGIN = new URL(PANEL_URL).origin;
 const HELLO_TIMEOUT_MS = 15_000;
 /** The website check before showing "can't reach". */
 const SITE_CHECK_TIMEOUT_MS = 5_000;
+/** The approved wording (A1 design v2, §4). */
+const UNREACHABLE = "Can't reach the Demacia BOM website. Check your internet connection, then Retry.";
 /** Onshape images at once (today's limit in images.ts). */
 const IMAGE_CONCURRENCY = 4;
 
@@ -79,14 +81,15 @@ function loadPanel(): void {
   frame.src = url.href;
   clearTimeout(helloTimer);
   helloTimer = setTimeout(() => {
-    if (!port) showNotice("The extension didn't answer. Retry, or reload the page.");
+    // The website's panel didn't start (or couldn't be fetched).
+    if (!port) showNotice(UNREACHABLE);
   }, HELLO_TIMEOUT_MS);
   void fetch(new URL("version.json", PANEL_URL), { cache: "no-store", signal: AbortSignal.timeout(SITE_CHECK_TIMEOUT_MS) })
     .then((res) => {
       if (!res.ok) throw new Error(String(res.status));
     })
     .catch(() => {
-      if (!port) showNotice("Can't reach the Demacia BOM website. Check your internet connection, then Retry.");
+      if (!port) showNotice(UNREACHABLE);
     });
 }
 
@@ -196,8 +199,11 @@ window.addEventListener("message", (event: MessageEvent) => {
   if (event.origin !== PANEL_ORIGIN || event.source !== frame.contentWindow) return;
   const hello = event.data as Hello;
   if (hello?.type !== HELLO) return;
-  if (port) return; // one channel per load of the iframe (a reload drops the old one)
 
+  // Every hello gets a fresh channel: the panel says hello once per load
+  // (often before the iframe's "load" event fires), so a new hello means a
+  // new panel and the old channel is dead.
+  port?.close();
   const channel = new MessageChannel();
   port = channel.port1;
   clearTimeout(helloTimer);
@@ -221,12 +227,6 @@ window.addEventListener("message", (event: MessageEvent) => {
   };
   frame.contentWindow?.postMessage(welcome, PANEL_ORIGIN, [channel.port2]);
   push({ type: "location", location });
-});
-
-// The iframe reloaded (Retry, or the panel navigated): the next hello opens a new channel.
-frame.addEventListener("load", () => {
-  port?.close();
-  port = null;
 });
 
 // ---- Start ----

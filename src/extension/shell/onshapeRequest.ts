@@ -59,7 +59,10 @@ export async function forwardOnshapeRequest(server: string | null, request: Onsh
     if ((err as Error)?.name === "TimeoutError") throw new BridgeError("TIMEOUT", `Onshape didn't answer within ${Math.round(timeoutMs / 1000)} s`);
     throw new BridgeError("NETWORK", `Could not reach Onshape: ${(err as Error)?.message || err}`);
   }
-  // Exports redirect to a regional host: it must still be Onshape.
+  // Exports redirect to a regional host: it must still be Onshape. (fetch has
+  // already followed the redirect with the cookies by now; acceptable, since
+  // only Onshape's own allow-listed paths are requested and Onshape only
+  // redirects to its own hosts. A foreign host's reply is never handed over.)
   if (!isOnshapeResponseUrl(res.url)) throw new BridgeError("NOT_ALLOWED", "Onshape redirected somewhere else");
   const retryAfter = Number(res.headers.get("Retry-After")) || undefined;
   return {

@@ -11,7 +11,9 @@ describe("the extension's Google session", () => {
   it("asks Google for an ID token with this sign-in's nonce", () => {
     const url = new URL(googleAuthUrl("client-1", "https://ijejpoheiljnajdnanepbkhiegidelkl.chromiumapp.org/", "n0nce"));
     expect(url.origin + url.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
-    expect(Object.fromEntries(url.searchParams)).toEqual({
+    const params: Record<string, string | null> = {};
+    url.searchParams.forEach((value, key) => (params[key] = value));
+    expect(params).toEqual({
       client_id: "client-1",
       response_type: "id_token",
       redirect_uri: "https://ijejpoheiljnajdnanepbkhiegidelkl.chromiumapp.org/",
