@@ -15,3 +15,4 @@
 ## For the team
 
 - `npm test` also runs the server's tests (`server/**/*.test.ts`). (`f42eff7`)
+- `API.md` documents the sign-in routes, the `EXTENSION_SIGNIN` switch and the counter. (`abd158f`)
