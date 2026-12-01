@@ -7,6 +7,8 @@
 - **Versions in the top bar.** Next to "Bom App": "v3.1.1 · extension Chrome 5.0.0 / Firefox 5.1.0" (or "extension 6.0.0" when both browsers match), small and grey, linking to What's new. On phones only the website version shows; What's new now starts with both. The extension versions are read from `extension-version.json` when the page loads, so a release that only changes that file updates the label without a website rebuild. (`cc8d071`)
 - **Work-order list: bought parts in the summary line.** "2 in manufacturing · 24 finished manufacturing · 1 to buy · 19 bought". Untracked parts and zero counts aren't listed. (`ff94caf`)
 
+- **`#/server`: "Extension sign-in" section** (admin). Says whether old extensions without sign-in are still allowed, how many writes came without sign-in in the last 7 days ("No writes without sign-in in the last 7 days ✓" at zero), and a table "Who still uses an old extension" (Name, Browser, Writes, Last); in required mode also "Refused attempts". Hidden on servers older than the sign-in round. (`62ebf0c`)
+
 ## Changes
 
 - `extension-version.json` lists each browser's version next to the old `version` field (which stays: Chrome 5.0.0 and Firefox 5.1.0 read it for their "Update available" tag): `{ "version": "5.0.0", "chrome": "5.0.0", "firefox": "5.1.0" }`. (`62c5822`)
