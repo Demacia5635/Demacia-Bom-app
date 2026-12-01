@@ -75,7 +75,7 @@ export type ErrorCode =
 
 /** Requests the panel sends over the port (each with an `id`). */
 export type BridgeRequest =
-  | { type: "onshape"; method: "GET" | "POST"; path: string; body?: unknown; timeoutMs?: number }
+  | { type: "onshape"; method: "GET" | "POST"; path: string; body?: unknown; timeoutMs?: number; accept?: "json" | "binary" }
   | { type: "image"; path: string }
   | { type: "notify"; title: string; body: string }
   | { type: "openTab"; url: string }

@@ -25,6 +25,11 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const EXT_DIR = resolve(ROOT, 'extension');
 const MANIFEST_PATH = resolve(EXT_DIR, 'manifest.json');
 
+/** The team's website; the Chrome shell shows its /panel/ (A1). */
+const WEBSITE_URL = 'https://demacia5635.github.io/Demacia-Bom-app/';
+/** The hosted panel: the website's, or (a "panel-dev" build) the local dev server's. */
+const panelUrlFor = (mode: string) => (mode === 'panel-dev' ? 'http://localhost:5173/panel/' : `${WEBSITE_URL}panel/`);
+
 // Same fallback the web app's SignIn page uses.
 const DEFAULT_BACKEND_URL = 'https://demacia-bom-app-n2ag.onrender.com';
 
@@ -49,6 +54,7 @@ function toFirefoxManifest(manifest: Record<string, unknown>): Record<string, un
     minimum_chrome_version: _minChrome,
     side_panel: _sidePanel,
     background: _background,
+    content_security_policy: _csp,
     permissions,
     ...rest
   } = manifest;
@@ -86,7 +92,7 @@ function toFirefoxManifest(manifest: Record<string, unknown>): Record<string, un
  * origin added to host_permissions (so the side panel can call it without CORS
  * depending on the extension's origin).
  */
-function manifestPlugin(backendUrl: string, target: ExtensionTarget): Plugin {
+function manifestPlugin(backendUrl: string, target: ExtensionTarget, panelUrl: string): Plugin {
   return {
     name: 'demacia-extension-manifest',
     buildStart() {
@@ -99,6 +105,10 @@ function manifestPlugin(backendUrl: string, target: ExtensionTarget): Plugin {
 
       manifest.version = pkg.version;
       manifest.host_permissions = [...new Set([...manifest.host_permissions, backendPattern])];
+      // The shell's page may frame only the hosted panel (A1 design v2, §3).
+      manifest.content_security_policy = {
+        extension_pages: `script-src 'self'; object-src 'self'; frame-src ${new URL(panelUrl).origin}`,
+      };
       if (target === 'firefox') manifest = toFirefoxManifest(manifest);
 
       this.emitFile({
@@ -129,14 +139,19 @@ export function createExtensionConfig(target: ExtensionTarget) {
   return defineConfig(({ mode }) => {
     const env = loadEnv(mode, ROOT, 'VITE_');
     const backendUrl = env.VITE_CLIENT_URL || DEFAULT_BACKEND_URL;
+    const panelUrl = panelUrlFor(mode);
 
     return {
       root: EXT_DIR,
       base: '/',
       envDir: ROOT,
       publicDir: resolve(EXT_DIR, 'public'),
-      define: { __DEMACIA_LOGO__: JSON.stringify(readLogo()) },
-      plugins: [react(), tailwindcss(), manifestPlugin(backendUrl, target)],
+      define: {
+        __DEMACIA_LOGO__: JSON.stringify(readLogo()),
+        __PANEL_URL__: JSON.stringify(panelUrl),
+        __WEBSITE_URL__: JSON.stringify(WEBSITE_URL),
+      },
+      plugins: [react(), tailwindcss(), manifestPlugin(backendUrl, target, panelUrl)],
       build: {
         outDir: resolve(ROOT, target === 'firefox' ? 'dist-extension-firefox' : 'dist-extension'),
         emptyOutDir: true,
@@ -144,7 +159,10 @@ export function createExtensionConfig(target: ExtensionTarget) {
         modulePreload: { polyfill: false },
         rollupOptions: {
           input: {
-            panel: resolve(EXT_DIR, 'panel.html'),
+            // Chrome: the shell (an iframe of the hosted panel + the bridge). Firefox: the bundled panel.
+            ...(target === 'firefox'
+              ? { panel: resolve(EXT_DIR, 'panel.html') }
+              : { shell: resolve(EXT_DIR, 'shell/panel.html') }),
             background: resolve(
               ROOT,
               target === 'firefox' ? 'src/extension/background.firefox.ts' : 'src/extension/background.ts'
@@ -155,7 +173,7 @@ export function createExtensionConfig(target: ExtensionTarget) {
           output: {
             // manifest.json references background.js / content.js by fixed name.
             entryFileNames: (chunk) =>
-              chunk.name === 'panel' ? 'assets/[name]-[hash].js' : '[name].js',
+              chunk.name === 'panel' || chunk.name === 'shell' ? 'assets/[name]-[hash].js' : '[name].js',
           },
         },
       },
