@@ -8,6 +8,7 @@
 - **Work-order list: bought parts in the summary line.** "2 in manufacturing · 24 finished manufacturing · 1 to buy · 19 bought". Untracked parts and zero counts aren't listed. (`ff94caf`)
 - **`#/server`: "Extension sign-in" section** (admin). Says whether old extensions without sign-in are still allowed, how many writes came without sign-in in the last 7 days ("No writes without sign-in in the last 7 days ✓" at zero), and a table "Who still uses an old extension" (Name, Browser, Writes, Last); in required mode also "Refused attempts". Hidden on servers older than the sign-in round. (`62ebf0c`)
 - **The extension's panel is now also a page of the website** (`/panel/`, for Chrome 6.0.0's shell). `npm run build` builds it next to the website (no deploy change); `npm run dev:panel` serves it locally. It has its own strict content security policy (scripts only from the site, connections only to the site and the server, no frames, no forms) and publishes `panel/version.json` (version + bridge protocol) and `panel/shell-config.json` (which tab types show the extension button: assemblies). Opened outside the extension it only shows "The extension didn't answer. [Retry]". (`3bad2bb`)
+- **Every website deploy is a new panel version.** `panel/version.json` gains `build` (the commit plus the build time) and `builtAt`; the same id is built into the panel, so the extension can tell any deploy apart, even one without a version bump. (`48e9ca8`)
 
 ## Changes
 
