@@ -3,7 +3,7 @@
  * =============================================================================
  */
 
-import { fetchFromApi, updatedByHeader, type ApiError } from "../util/ApiService";
+import { authHeader, fetchFromApi, updatedByHeader, type ApiError } from "../util/ApiService";
 import { apiUrl } from "../util/backendHost";
 import type { BomModel, PartModel } from "../util/Models";
 import type { OnshapeBomTable } from "./OnshapeBom";
@@ -16,7 +16,7 @@ import * as onshapeDirect from "../extension/onshapeDirect";
  */
 function getBomApiHeaders(contentType = "application/json"): Record<string, string> {
   const secret = import.meta.env.VITE_CLIENT_SECRET;
-  const headers: Record<string, string> = { ...updatedByHeader() };
+  const headers: Record<string, string> = { ...updatedByHeader(), ...authHeader() };
   if (contentType) {
     headers["Content-Type"] = contentType;
   }

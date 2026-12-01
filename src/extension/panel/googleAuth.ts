@@ -1,0 +1,85 @@
+/**
+ * The panel's Google session (the user's rule: no sign-in = no communication
+ * with Onshape; nothing else runs before it). The hosted panel asks the
+ * Chrome shell, which holds the session; Firefox's bundled panel holds it
+ * itself (googleSession.ts). Either way every call to our server carries it
+ * (ApiService's auth hooks), and a "sign in again" answer from the server
+ * signs the panel out, back to the sign-in screen.
+ */
+import { setAuthHooks } from "../../util/ApiService";
+import { BridgeRequestError, bridgeRequest, isHostedPanel, onBridgeSession } from "../bridge/client";
+import * as local from "../googleSession";
+import type { GoogleSession, SignInFailure } from "../googleSession";
+
+let current: GoogleSession | null = null;
+const listeners = new Set<(session: GoogleSession | null) => void>();
+
+function set(session: GoogleSession | null): void {
+  current = session;
+  listeners.forEach((l) => l(session));
+}
+
+/** The session now (null: show the sign-in screen). */
+export const currentSession = (): GoogleSession | null => current;
+
+/** Every server call carries the session; the server saying "sign in" signs out. */
+setAuthHooks({
+  getToken: () => current?.token ?? null,
+  onSignInRequired: () => void signOutOfGoogle(),
+});
+
+/** Calls back when the session changes (signed in, out, renewed, or another panel did). */
+export function onGoogleSession(listener: (session: GoogleSession | null) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+// Changes made elsewhere (another panel, the background's renewal).
+if (isHostedPanel()) onBridgeSession((session) => set(session as GoogleSession | null));
+else if (typeof chrome !== "undefined" && chrome.storage) local.onSessionChange(set);
+
+/** The stored session, renewed quietly when it's due (null: not signed in). */
+export async function loadGoogleSession(): Promise<GoogleSession | null> {
+  const session = isHostedPanel()
+    ? ((await bridgeRequest<{ session: GoogleSession | null }>("session.get")).session ?? null)
+    : await local.refreshIfNeeded();
+  set(session);
+  return session;
+}
+
+/** Why signing in didn't work, for the sign-in screen. */
+export class GoogleSignInError extends Error {
+  readonly reason: SignInFailure;
+  constructor(reason: SignInFailure, message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+/** Opens Google's sign-in; resolves with the session, or rejects with GoogleSignInError. */
+export async function signInWithGoogle(): Promise<GoogleSession> {
+  try {
+    const session = isHostedPanel()
+      ? (await bridgeRequest<{ session: GoogleSession }>("session.signIn", {}, 10 * 60_000)).session
+      : await local.signIn();
+    set(session);
+    return session;
+  } catch (err) {
+    if (err instanceof local.SignInError) throw new GoogleSignInError(err.reason, err.message);
+    if (err instanceof BridgeRequestError) {
+      const reason: SignInFailure = err.code === "NOT_ON_TEAM" ? "not-on-team" : err.message.startsWith("not-set-up") ? "not-set-up" : "failed";
+      throw new GoogleSignInError(reason, err.message);
+    }
+    throw new GoogleSignInError("failed", String((err as Error)?.message || err));
+  }
+}
+
+export async function signOutOfGoogle(): Promise<void> {
+  set(null);
+  try {
+    if (isHostedPanel()) await bridgeRequest("session.signOut");
+    else await local.signOut();
+  } catch {
+    // Signed out here anyway: the panel shows the sign-in screen.
+  }
+}
