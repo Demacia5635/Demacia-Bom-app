@@ -41,6 +41,8 @@ export const ADMIN_SECRET: string = process.env.ADMIN_SECRET ?? "";
 
 /** Google sign-in (website): the Web OAuth client ID its ID tokens must be issued for. */
 export const GOOGLE_SIGNIN_CLIENT_ID: string = (process.env.GOOGLE_SIGNIN_CLIENT_ID ?? "").trim();
+/** The OAuth client IDs a Google ID token may be for (GOOGLE_SIGNIN_CLIENT_ID may list several, comma-separated). */
+export const GOOGLE_SIGNIN_CLIENT_IDS: string[] = GOOGLE_SIGNIN_CLIENT_ID.split(",").map((id) => id.trim()).filter(Boolean);
 /** Signs the website's session tokens (HMAC). Not set: sign-in is off. */
 export const SESSION_SECRET: string = process.env.SESSION_SECRET ?? "";
 // A short secret could be guessed and sessions forged (security review L5).
