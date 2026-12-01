@@ -1,4 +1,5 @@
 import { useGoogleUser } from "../extension/panel/googleUser";
+import { PANEL_BUILD, PANEL_VERSION } from "../extension/panel/panelUpdate";
 import type { usePanelThemeSetting } from "../extension/panel/theme";
 import { openExternal } from "../util/openExternal";
 import { DOWNLOADS_URL, useUpdateAvailable } from "./latestVersion";
@@ -69,7 +70,7 @@ export default function BomHeader({
   return (
     <div className="assembly-bom-header flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b border-zinc-200 dark:border-zinc-800 pb-4">
       <div>
-        <h1 className="assembly-bom-title text-2xl font-bold">
+        <h1 className="assembly-bom-title text-2xl font-bold" title={PANEL_BUILD ? `Panel ${PANEL_VERSION ? `${PANEL_VERSION} · ` : ""}build ${PANEL_BUILD}` : undefined}>
           {displayName}
           <ServerStatusBadge status={serverStatus} onCheck={onCheckServer} />
           {update && (

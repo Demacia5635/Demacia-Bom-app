@@ -23,6 +23,19 @@ export const WELCOME = "demacia-bom:welcome";
 
 /** Every request type this shell understands. */
 export const FEATURES = ["onshape", "image", "location", "notify", "openTab", "copy", "session", "shellOptions"] as const;
+
+/**
+ * THE RULE (6.0.0 is the last manual install): the shell installed in 6.0.0
+ * speaks protocol 1 with exactly these features, and users never get another
+ * shell. So the hosted panel must work with protocol 1 FOREVER:
+ * - it only ever asks for these features (and the allow-list 6.0.0 has);
+ * - anything newer is optional: used only if a later shell's welcome lists
+ *   it, with a graceful fallback when it doesn't;
+ * - client.ts's MIN_SHELL_PROTOCOL stays 1 and PANEL_NEEDS stays inside this
+ *   list, or every user gets "Please update the extension" with nothing to
+ *   update to. bridge/foreverCompatible.test.ts enforces it.
+ */
+export const PROTOCOL_1_FEATURES: readonly string[] = ["onshape", "image", "location", "notify", "openTab", "copy", "session", "shellOptions"];
 export type Feature = (typeof FEATURES)[number];
 
 /**

@@ -14,6 +14,7 @@ import OnshapeSignInCheck from "./OnshapeSignInCheck";
 import GoogleSignInGate from "./GoogleSignInGate";
 import TelemetryConsentPrompt from "./TelemetryConsentPrompt";
 import PanelServerBanner from "./PanelServerBanner";
+import PanelUpdateBar from "./PanelUpdateBar";
 import { Toasts } from "./toast";
 import { setOnshapeImageCache, setOnshapeImageListener } from "../../util/ApiService";
 import { recordOnshapeCall } from "../telemetry";
@@ -74,6 +75,7 @@ export default function PanelApp() {
     <PanelThemeContext.Provider value={theme}>
     <OnshapeLocationProvider location={location}>
       <main className="min-h-screen bg-zinc-950 text-zinc-100">
+        <PanelUpdateBar />
         <PanelServerBanner />
         {/* The user's rule: no Google sign-in, no communication with Onshape (nothing else runs before it). */}
         <GoogleSignInGate>
