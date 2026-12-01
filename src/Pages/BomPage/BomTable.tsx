@@ -47,7 +47,7 @@ const BomRow: React.FC<BomRowProps> = ({
         return;
       }
       try {
-        const fullBom = await fetchFromApi<BomModel>(`/db/bom/id/${bom.id}`);
+        const fullBom = await fetchFromApi<BomModel>(`/db/bom/id/${encodeURIComponent(bom.id)}`);
         if (isMounted) {
           setHasSubAssemblies(Boolean(fullBom?.subAssemblies && fullBom.subAssemblies.length > 0));
         }
@@ -71,7 +71,7 @@ const BomRow: React.FC<BomRowProps> = ({
       setLoading(true);
       try {
         const listed = (bom as Partial<BomModel>).subAssemblies;
-        const fullBom = Array.isArray(listed) ? { subAssemblies: listed } : await fetchFromApi<BomModel>(`/db/bom/id/${bom.id}`);
+        const fullBom = Array.isArray(listed) ? { subAssemblies: listed } : await fetchFromApi<BomModel>(`/db/bom/id/${encodeURIComponent(bom.id)}`);
         if (fullBom?.subAssemblies && fullBom.subAssemblies.length > 0) {
           // All sub-assemblies in one request.
           const records = await fetchBomsByIds(fullBom.subAssemblies.map((sub) => sub.bomID));
