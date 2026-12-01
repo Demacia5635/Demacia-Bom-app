@@ -10,7 +10,7 @@
  *   npm run dev:panel          -> http://localhost:5173/panel/ (the shell's dev build points there)
  *
  * Next to the page:
- * - version.json      { version: <site-version.json>, protocol } (the shell fetches it to
+ * - version.json      { version: <site-version.json>, protocol, build, builtAt } (the shell fetches it to
  *                     tell "website unreachable"; protocol from src/extension/bridge/protocol.json);
  * - shell-config.json from panel-public/panel/ (e.g. { "buttonOn": ["assembly"] }).
  * The built page carries a Content-Security-Policy <meta> (A2.5): scripts only
@@ -18,6 +18,7 @@
  */
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +29,30 @@ const PROTOCOL_FILE = resolve(ROOT, 'src/extension/bridge/protocol.json');
 
 /** The website's version (the panel ships with it). */
 const siteVersion = (): string => JSON.parse(readFileSync(resolve(ROOT, 'site-version.json'), 'utf8')).version;
+
+/**
+ * This build's id, different on EVERY deploy (even with no version bump, even
+ * the same commit built again): "<commit12>-<YYYYMMDDHHmmss UTC>". The panel
+ * compares the id baked into its bundle (VITE_PANEL_BUILD) with
+ * version.json's `build`, and reloads when they differ.
+ */
+export function panelBuildId(commit: string, builtAt: Date): string {
+  const stamp = builtAt.toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  return `${commit.slice(0, 12) || 'local'}-${stamp}`;
+}
+
+function currentCommit(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA; // the deploy
+  try {
+    return execSync('git rev-parse HEAD', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'local';
+  }
+}
+
+/** Computed once per build, so version.json and the bundle carry the same id. */
+const BUILT_AT = new Date();
+const BUILD_ID = panelBuildId(currentCommit(), BUILT_AT);
 
 /** The bridge protocol the panel speaks (Ext's file; 1 until it exists). */
 const bridgeProtocol = (): number => (existsSync(PROTOCOL_FILE) ? JSON.parse(readFileSync(PROTOCOL_FILE, 'utf8')).protocol : 1);
@@ -69,7 +94,8 @@ function hostedPanelPlugin(serverOrigin: string): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'panel/version.json',
-        source: JSON.stringify({ version: siteVersion(), protocol: bridgeProtocol() }, null, 2) + '\n',
+        source:
+          JSON.stringify({ version: siteVersion(), protocol: bridgeProtocol(), build: BUILD_ID, builtAt: BUILT_AT.toISOString() }, null, 2) + '\n',
       });
     },
   };
@@ -94,6 +120,9 @@ export default defineConfig(({ command, mode }) => {
     plugins: [react(), tailwindcss(), hostedPanelPlugin(serverOrigin)],
     define: {
       'import.meta.env.VITE_PANEL_HOSTED': JSON.stringify('1'),
+      // This build's id (panelBuildId), also in version.json: a different one there means a newer deploy.
+      'import.meta.env.VITE_PANEL_BUILD': JSON.stringify(BUILD_ID),
+      'import.meta.env.VITE_PANEL_BUILT_AT': JSON.stringify(BUILT_AT.toISOString()),
       __APP_VERSION__: JSON.stringify(siteVersion()),
     },
     server: { port: 5173, strictPort: true },
