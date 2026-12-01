@@ -20,6 +20,7 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import { isAllowedOrigin } from "./config";
+import { countUnsignedWrite } from "./services/unsignedWrites";
 
 type Access = "open" | "extension" | "admin" | "member";
 
@@ -58,6 +59,10 @@ export function requireAccess(req: Request, res: Response, next: NextFunction) {
     if (access === "open" || access === "admin") return next();
     if (res.locals.user) return next();
     const origin = req.get("Origin");
-    if (access === "extension" && (!origin || isExtensionOrigin(origin))) return next();
+    if (access === "extension" && (!origin || isExtensionOrigin(origin))) {
+        // The old rights, without signing in: counted for #/server (plan C).
+        countUnsignedWrite(req, "allowed");
+        return next();
+    }
     return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in with Google to do this." });
 }

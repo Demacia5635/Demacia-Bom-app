@@ -12,6 +12,7 @@ import { drive } from "../services/driveClient";
 import { listJobs } from "../services/driveOrganizer";
 import { requestTimes } from "../services/requestStats";
 import { imageCacheStats } from "../services/imageCache";
+import { unsignedWriteStats } from "../services/unsignedWrites";
 
 /** Drive's answer, kept for a minute (each check is a Drive request). */
 const DRIVE_CHECK_MS = 60_000;
@@ -37,6 +38,8 @@ export async function getServerStatus(req: Request, res: Response, next: NextFun
             lockouts: adminLockouts(),
             requests: requestTimes(),
             imageCache: imageCacheStats(),
+            // The extension's writes without signing in, last 7 days (plan C).
+            unsignedWrites: await unsignedWriteStats().catch(() => null),
         });
     } catch (err) {
         return next(err);
