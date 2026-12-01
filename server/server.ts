@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 import type { Server } from 'node:http';
 import mongoose from 'mongoose';
-import { ADMIN_EMAIL, ADMIN_SECRET, GOOGLE_SIGNIN_CLIENT_IDS, PORT, SERVER_VERSION, SESSION_SECRET, allowedOrigins, google } from './config';
+import { ADMIN_EMAIL, ADMIN_SECRET, EXTENSION_SIGNIN, GOOGLE_SIGNIN_CLIENT_IDS, PORT, SERVER_VERSION, SESSION_SECRET, allowedOrigins, google } from './config';
 import { allowedCount } from './services/allowedEmails';
 import app from './app';
 import { markStopping } from './services/lifecycle';
@@ -21,6 +21,7 @@ function settingsSummary(): string {
     `telemetry kept ${Math.round(TELEMETRY_TTL_SECONDS / 86_400)} days`,
     `admin routes ${ADMIN_SECRET ? "on" : "off (ADMIN_SECRET not set)"}`,
     `sign-in ${GOOGLE_SIGNIN_CLIENT_IDS.length && SESSION_SECRET ? `on (${allowedCount()} allowed emails, admin email ${ADMIN_EMAIL ? "set" : "MISSING"})` : "off (GOOGLE_SIGNIN_CLIENT_ID or SESSION_SECRET not set)"}`,
+    `extension sign-in ${EXTENSION_SIGNIN}`,
   ].join(" | ");
 }
 

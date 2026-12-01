@@ -17,9 +17,11 @@
  * KNOWN LIMIT (accepted by the user until the extension signs in): outside a
  * browser, a script can send any Origin, and the client secret is public in
  * the website's code, so a script can still use the extension's routes.
+ * The extension's own sign-in (plan C) closes it: with EXTENSION_SIGNIN=
+ * required, the extension's routes need a session too.
  */
 import type { NextFunction, Request, Response } from "express";
-import { isAllowedOrigin } from "./config";
+import { EXTENSION_SIGNIN, isAllowedOrigin } from "./config";
 import { countUnsignedWrite } from "./services/unsignedWrites";
 
 type Access = "open" | "extension" | "admin" | "member";
@@ -60,7 +62,12 @@ export function requireAccess(req: Request, res: Response, next: NextFunction) {
     if (res.locals.user) return next();
     const origin = req.get("Origin");
     if (access === "extension" && (!origin || isExtensionOrigin(origin))) {
-        // The old rights, without signing in: counted for #/server (plan C).
+        // The old rights, without signing in, are counted for #/server (plan C);
+        // with EXTENSION_SIGNIN=required they're gone.
+        if (EXTENSION_SIGNIN === "required") {
+            countUnsignedWrite(req, "refused");
+            return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in to the extension to do this. If it has no sign-in, update it first." });
+        }
         countUnsignedWrite(req, "allowed");
         return next();
     }

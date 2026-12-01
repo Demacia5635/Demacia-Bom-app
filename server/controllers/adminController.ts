@@ -5,7 +5,7 @@ import Event from "../models/Event";
 import AuditEntry from "../models/AuditEntry";
 import Part from "../models/Part";
 import { isOpenOrder, loadOrderLines } from "./workOrderSummary";
-import { SERVER_VERSION, STARTED_AT } from "../config";
+import { EXTENSION_SIGNIN, SERVER_VERSION, STARTED_AT } from "../config";
 import { isConnected } from "../db/connection";
 import { adminLockouts } from "../auth";
 import { drive } from "../services/driveClient";
@@ -38,7 +38,9 @@ export async function getServerStatus(req: Request, res: Response, next: NextFun
             lockouts: adminLockouts(),
             requests: requestTimes(),
             imageCache: imageCacheStats(),
-            // The extension's writes without signing in, last 7 days (plan C).
+            // "optional" or "required" (EXTENSION_SIGNIN), and the extension's
+            // writes without signing in, last 7 days (plan C).
+            extensionSignIn: EXTENSION_SIGNIN,
             unsignedWrites: await unsignedWriteStats().catch(() => null),
         });
     } catch (err) {
