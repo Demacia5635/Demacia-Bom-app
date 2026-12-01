@@ -24,7 +24,7 @@ export default function HostedPanel() {
   useEffect(() => {
     connectBridge().then(
       () => setState("ready"),
-      (problem: BridgeProblem) => setState(problem === "update-needed" ? "update-needed" : "no-answer")
+      (problem: BridgeProblem) => setState(problem === "update-needed" || problem === "not-in-extension" ? problem : "no-answer")
     );
   }, []);
 
@@ -33,6 +33,13 @@ export default function HostedPanel() {
     return (
       <Message>
         <p className="text-sm text-zinc-400">Starting…</p>
+      </Message>
+    );
+  }
+  if (state === "not-in-extension") {
+    return (
+      <Message>
+        <p className="text-sm">Open this from the Demacia BOM extension.</p>
       </Message>
     );
   }
