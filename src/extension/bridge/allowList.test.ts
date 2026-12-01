@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkOnshapeRequest, isAllowedTabUrl, isOnshapeServer } from "./allowList";
+import { checkOnshapeRequest, isAllowedTabUrl, isOnshapeResponseUrl, isOnshapeServer, onshapeUrl } from "./allowList";
 import { createRateLimiter } from "./rateLimit";
 
 const D = "a".repeat(24);
@@ -75,6 +75,33 @@ describe("the shell's Onshape allow-list", () => {
     ] as const) {
       expect(ok(method, path), `${method} ${path}`).toBe(false);
     }
+  });
+
+  it("refuses encoded dot segments, slashes and backslashes (no way out of a family)", () => {
+    const body = { properties: [{ propertyId: "x", value: "y" }] };
+    for (const seg of ["%2e%2e", "%2E%2e", ".%2e", "%2e.", "%2e", "%2f", "%2F", "%5c", "%5C", "..", "."]) {
+      const escape = `/api/assemblies/${el}/${seg}/${seg}/${seg}/${seg}/${seg}/${seg}/users/sessioninfo`;
+      expect(ok("GET", escape), escape).toBe(false);
+    }
+    for (const pid of ["%2e%2e", "%2E%2E", ".%2e", "%2e.", "..", "a%5cb"]) {
+      expect(ok("GET", `/api/metadata/${el}/p/${pid}`), pid).toBe(false);
+      expect(ok("POST", `/api/metadata/${el}/p/${pid}`, body), pid).toBe(false);
+    }
+    // A part ID with a slash, encoded, still passes (parts like "J/D").
+    expect(ok("GET", `/api/metadata/${el}/p/J%2FD`)).toBe(true);
+    expect(ok("GET", `/api/parts/${el}/partid/J%2FD/stl?units=meter`)).toBe(true);
+    expect(ok("POST", `/api/metadata/${el}/p/R%2FHD`, body)).toBe(true);
+  });
+
+  it("builds the URL only when nothing would change it, and checks where a redirect went", () => {
+    const server = "https://cad.onshape.com";
+    expect(onshapeUrl(server, `/api/metadata/${el}/p/J%2FD`)).toBe(`${server}/api/metadata/${el}/p/J%2FD`);
+    expect(onshapeUrl(server, "/api/users/sessioninfo?x=1")).toBe(`${server}/api/users/sessioninfo?x=1`);
+    expect(onshapeUrl(server, `/api/assemblies/${el}/%2e%2e/x`)).toBeNull();
+    expect(onshapeUrl(server, "/api/../x")).toBeNull();
+    expect(onshapeUrl("https://evil.example", "/api/users/sessioninfo")).toBeNull();
+    expect(isOnshapeResponseUrl("https://cad-euw1.onshape.com/api/x")).toBe(true);
+    expect(isOnshapeResponseUrl("https://evil.example/api/x")).toBe(false);
   });
 
   it("opens only our website, Onshape and Google Drive links", () => {

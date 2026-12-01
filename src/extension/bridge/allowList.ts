@@ -16,15 +16,23 @@
 
 const H = "[0-9a-f]{24}";
 const WVM = "[wvm]";
-/** An encoded part ID (encodeURIComponent leaves these characters). */
-const PID = "[A-Za-z0-9_.:+=%~!'()*-]{1,300}";
-/** One path segment below a family root (feature IDs, partid/<id>, bom, shadedviews...). */
-const SEG = "[A-Za-z0-9_.:+=%~!'()*-]+";
+/** Characters encodeURIComponent leaves as they are. */
+const PLAIN = "[A-Za-z0-9_.:+=~!'()*-]";
+/**
+ * An encoded part ID. "%2F" is allowed (part IDs like "J/D"); never an
+ * encoded dot ("%2E": "%2e%2e" is a ".." segment once the URL is
+ * normalized) or backslash ("%5C").
+ */
+const PID = `(?:${PLAIN}|%(?!2[eE]|5[cC])[0-9A-Fa-f]{2}){1,300}`;
+/** One path segment below a family root: as PID, and no encoded slash ("%2F") either. */
+const SEG = `(?:${PLAIN}|%(?!2[eEfF]|5[cC])[0-9A-Fa-f]{2})+`;
 const ELEMENT = `/d/${H}/${WVM}/${H}/e/${H}`;
 
 /** Read paths (after "/api" and an optional "/v<N>"). */
 const GET_PATHS: RegExp[] = [
   new RegExp(`^/(assemblies|partstudios|parts)${ELEMENT}(/${SEG})*$`),
+  // A part's own reads: its ID may hold an encoded slash ("J%2FD").
+  new RegExp(`^/parts${ELEMENT}/partid/${PID}(/${SEG})*$`),
   new RegExp(`^/metadata${ELEMENT}(/p/${PID})?$`),
   new RegExp(`^/thumbnails${ELEMENT}(/p/${PID})?/s/\\d{1,4}x\\d{1,4}$`),
   new RegExp(`^/documents/d/${H}/${WVM}/${H}/(elements|currentmicroversion)$`),
@@ -52,6 +60,11 @@ export function checkOnshapeRequest(method: string, path: unknown, body?: unknow
   }
   const [pathname, query = "", ...extra] = path.split("?");
   if (extra.length > 0 || !QUERY.test(query)) return { ok: false, reason: "Malformed query" };
+  // No dot segments, plain or encoded: URL normalization would turn them into a
+  // way out of the allowed paths ("%2e%2e" is ".."), and no encoded backslash.
+  if (/%2e|%5c/i.test(pathname) || pathname.split("/").some((seg) => seg === "." || seg === "..")) {
+    return { ok: false, reason: "Dot segments aren't allowed" };
+  }
   const match = /^\/api(\/v\d{1,2})?(\/.*)$/.exec(pathname);
   if (!match) return { ok: false, reason: "Not an Onshape API path" };
   const route = match[2];
@@ -78,6 +91,32 @@ function isMetadataBody(body: unknown): boolean {
     properties.length <= 200 &&
     properties.every((p) => p && typeof p === "object" && !Array.isArray(p) && typeof (p as { propertyId?: unknown }).propertyId === "string")
   );
+}
+
+/**
+ * The URL the shell fetches for an allowed `path` on `server`, or null if
+ * building it changed anything (normalization, another origin): the request
+ * must reach exactly the path that was checked.
+ */
+export function onshapeUrl(server: string, path: string): string | null {
+  if (!isOnshapeServer(server)) return null;
+  try {
+    const url = new URL(server + path);
+    if (url.origin !== server || url.pathname + url.search !== path || url.hash) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+/** After following redirects (exports go to a regional host): still Onshape? */
+export function isOnshapeResponseUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && /(^|\.)onshape\.com$/.test(u.hostname);
+  } catch {
+    return false;
+  }
 }
 
 /** Links the shell may open in a new tab for the panel. */
