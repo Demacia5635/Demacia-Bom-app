@@ -89,16 +89,19 @@ describe("the #/server summary", () => {
                 { source: "Chrome extension", route: "POST /db/part/id", who: "Noa", outcome: "allowed", count: 5, lastAt: new Date("2026-12-07T09:00:00Z") },
                 { source: "Chrome extension", route: "POST /db/bom/id", who: "Noa", outcome: "allowed", count: 1, lastAt: new Date("2026-12-08T11:00:00Z") },
                 { source: "no Origin (Firefox)", route: "POST /db/part/id", who: "Dan", outcome: "refused", count: 2, lastAt: new Date("2026-12-02T08:00:00Z") },
+                { source: "Firefox extension", route: "POST /db/part/id", who: "Noa", outcome: "allowed", count: 1, lastAt: new Date("2026-12-03T08:00:00Z") },
             ] };
         };
         const stats = await mod.unsignedWriteStats(now);
         expect(asked).toEqual({ day: { $gte: "2026-12-02" } });
-        expect(stats.total).toBe(8);
+        expect(stats.total).toBe(9);
         expect(stats.refused).toBe(2);
         expect(stats.lastAt).toBe("2026-12-08T11:00:00.000Z");
+        // Noa used two browsers: two rows.
+        expect(stats.byWho.find((w) => w.who === "Noa" && w.source === "Firefox extension")?.count).toBe(1);
         expect(stats.bySource[0]).toEqual({ source: "Chrome extension", count: 6, lastAt: "2026-12-08T11:00:00.000Z" });
-        expect(stats.byWho.map((w) => [w.who, w.count])).toEqual([["Noa", 6], ["Dan", 2]]);
-        expect(stats.byRoute[0]).toMatchObject({ route: "POST /db/part/id", count: 7 });
+        expect(stats.byWho.map((w) => [w.who, w.source, w.count])).toEqual([["Noa", "Chrome extension", 6], ["Dan", "no Origin (Firefox)", 2], ["Noa", "Firefox extension", 1]]);
+        expect(stats.byRoute[0]).toMatchObject({ route: "POST /db/part/id", count: 8 });
     });
     it("is empty with no unsigned writes", async () => {
         UnsignedWrite.find = () => ({ lean: async () => [] });

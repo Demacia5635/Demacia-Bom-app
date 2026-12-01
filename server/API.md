@@ -262,7 +262,7 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
   "extensionSignIn": "optional",
   "unsignedWrites": { "days": 7, "total": 6, "refused": 0, "lastAt": "...",
                       "bySource": [{ "source": "Chrome extension", "count": 6, "lastAt": "..." }],
-                      "byWho": [{ "who": "Noa", "count": 6, "lastAt": "..." }],
+                      "byWho": [{ "who": "Noa", "source": "Chrome extension", "count": 6, "lastAt": "..." }],
                       "byRoute": [{ "route": "POST /db/part/id", "count": 5, "lastAt": "..." }] }
 }
 ```
@@ -273,7 +273,7 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 - **`extensionSignIn`** is `EXTENSION_SIGNIN`: `"optional"` or `"required"`.
 - **`unsignedWrites`** counts the extension's writes made without signing in, over the last 7 days (today included). It's `null` if the database couldn't be read.
   - `source`: `Chrome extension`, `Firefox extension`, or `no Origin (Chrome|Firefox|other browser)`.
-  - `who`: the `X-Updated-By` name the old extension sent (`""` if none). It shows who still has to update.
+  - `who`: the `X-Updated-By` name the old extension sent (`""` if none). It shows who still has to update. `byWho` has one row per name and `source`, so a name that used two browsers has two rows.
   - `route`: the method and the first path segments, IDs as `:id`.
   - `refused`: the attempts refused in `required` mode.
   - They're saved in MongoDB (`unsignedwrites`, rows expire 35 days after their last write), so restarts and sleep don't reset them. New writes show within 30 s.

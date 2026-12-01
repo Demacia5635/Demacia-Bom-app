@@ -74,7 +74,7 @@ setInterval(() => void flushUnsignedWrites(), FLUSH_EVERY_MS).unref();
 
 /**
  * The last SHOWN_DAYS days (today included) for GET /admin/status: totals,
- * the last unsigned write, and the counts by source, name and route.
+ * the last unsigned write, and the counts by source, by name and source, and by route.
  */
 export async function unsignedWriteStats(now = new Date()) {
     await flushUnsignedWrites();
@@ -97,7 +97,11 @@ export async function unsignedWriteStats(now = new Date()) {
         refused: rows.filter((r) => r.outcome === "refused").reduce((sum, r) => sum + r.count, 0),
         lastAt: last ? last.toISOString() : null,
         bySource: group((r) => r.source).map(({ key, ...v }) => ({ source: key, ...v })),
-        byWho: group((r) => r.who).map(({ key, ...v }) => ({ who: key, ...v })),
+        // One row per name and source (a name that used two browsers has two rows).
+        byWho: group((r) => JSON.stringify([r.who, r.source])).map(({ key, ...v }) => {
+            const [who, source] = JSON.parse(key) as [string, string];
+            return { who, source, ...v };
+        }),
         byRoute: group((r) => r.route).map(({ key, ...v }) => ({ route: key, ...v })),
     };
 }
