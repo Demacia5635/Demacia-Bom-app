@@ -110,6 +110,7 @@ import EditConflictsModal from "./EditConflictsModal";
 import { showToast } from "../extension/panel/toastStore";
 import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
 import { usePanelServerDown } from "../extension/panelServerStatus";
+import { setPanelActivity } from "../extension/panel/panelActivity";
 
 function resolveWvm(context: Pick<ReturnType<typeof useOnshapeContext>, "workspaceId" | "versionId">): { wvmType: string; wvmID: string } | null {
   if (context.workspaceId) return { wvmType: "w", wvmID: context.workspaceId };
@@ -1442,6 +1443,12 @@ export default function AssemblyBomPage() {
   const cancelDiscard = useCallback(() => setDiscardEdits(null), []);
 
   const busy = loading || publishing || subtreeLoads > 0;
+  // For the panel's new-version check: reload by itself only when idle with no unpublished edits.
+  const unpublishedEdits = useMemo(() => rows.filter((r) => changedFields(r, r.loaded).length > 0).length, [rows]);
+  useEffect(() => {
+    setPanelActivity({ unpublishedEdits, busy });
+  }, [unpublishedEdits, busy]);
+  useEffect(() => () => setPanelActivity({ unpublishedEdits: 0, busy: false }), []);
   /** Opens the Publish dialog (the header button and Ctrl+Enter). */
   const openPublish = useCallback(() => {
     if (serverDownRef.current) return; // the button is off meanwhile (Ctrl+Enter too)

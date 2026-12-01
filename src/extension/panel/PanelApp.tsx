@@ -4,14 +4,17 @@
  * see background.ts). There are no Demacia accounts; every
  * Onshape call uses the browser's Onshape session.
  */
-import { type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { readTabKind, TAB_KIND_MESSAGES, type TabKind } from "./tabType";
 import AssemblyBomPage from "../../assembly-extension/AssemblyBomPage";
 import OnshapeLocationProvider from "../OnshapeLocationProvider";
 import { setOnshapeServer } from "../onshapeDirect";
 import { useOwnOnshapeTab, type OnshapeLocation } from "../onshapeTab";
 import OnshapeSignInCheck from "./OnshapeSignInCheck";
+import GoogleSignInGate from "./GoogleSignInGate";
 import TelemetryConsentPrompt from "./TelemetryConsentPrompt";
 import PanelServerBanner from "./PanelServerBanner";
+import PanelUpdateBar from "./PanelUpdateBar";
 import { Toasts } from "./toast";
 import { setOnshapeImageCache, setOnshapeImageListener } from "../../util/ApiService";
 import { recordOnshapeCall } from "../telemetry";
@@ -32,12 +35,31 @@ function Message({ children }: { children: ReactNode }) {
   );
 }
 
-/** The BOM page for this panel's tab, or a hint when the tab isn't an Onshape element. */
+/** The BOM page for this panel's tab, or a hint when the tab isn't an assembly. */
 function BomForActiveTab({ loading, location }: { loading: boolean; location: OnshapeLocation | null }) {
+  const key = location ? `${location.documentId}/${location.wvmType}/${location.wvmId}/${location.elementId}` : "";
+  // The tab's kind, for the element it's on (re-checked when the tab changes).
+  const [kind, setKind] = useState<{ key: string; kind: TabKind | "unknown" } | null>(null);
+  useEffect(() => {
+    if (!location) return;
+    let cancelled = false;
+    readTabKind(location).then(
+      (k) => !cancelled && setKind({ key, kind: k }),
+      // Onshape couldn't say: try the BOM as before (its own error explains).
+      () => !cancelled && setKind({ key, kind: "unknown" })
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [key, location]);
+
   if (loading) return <Message>Reading this tab...</Message>;
   if (!location) return <Message>Open an Onshape assembly in this tab to see its bill of materials.</Message>;
+  const current = kind?.key === key ? kind.kind : null;
+  if (current === null) return <Message>Reading this tab...</Message>;
+  if (current === "partstudio" || current === "other") return <Message>{TAB_KIND_MESSAGES[current]}</Message>;
   // Remount per element so each assembly starts from a clean state.
-  return <AssemblyBomPage key={`${location.documentId}/${location.wvmType}/${location.wvmId}/${location.elementId}`} />;
+  return <AssemblyBomPage key={key} />;
 }
 
 export default function PanelApp() {
@@ -53,11 +75,15 @@ export default function PanelApp() {
     <PanelThemeContext.Provider value={theme}>
     <OnshapeLocationProvider location={location}>
       <main className="min-h-screen bg-zinc-950 text-zinc-100">
+        <PanelUpdateBar />
         <PanelServerBanner />
-        <TelemetryConsentPrompt />
-        <OnshapeSignInCheck>
-          <BomForActiveTab loading={loading} location={location} />
-        </OnshapeSignInCheck>
+        {/* The user's rule: no Google sign-in, no communication with Onshape (nothing else runs before it). */}
+        <GoogleSignInGate>
+          <TelemetryConsentPrompt />
+          <OnshapeSignInCheck>
+            <BomForActiveTab loading={loading} location={location} />
+          </OnshapeSignInCheck>
+        </GoogleSignInGate>
       </main>
       <Toasts />
     </OnshapeLocationProvider>

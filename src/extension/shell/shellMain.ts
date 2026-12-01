@@ -29,6 +29,7 @@ import { reportPanelOpen, watchOwnOnshapeTab, type OnshapeLocation } from "../on
 import { BridgeError, forwardOnshapeRequest } from "./onshapeRequest";
 import { notificationIcon } from "./notifyIcon";
 import { readShellOptions } from "./shellOptions";
+import { panelUrlFor } from "./panelUrl";
 import "./shell.css";
 
 /** The hosted panel (a dev build points at localhost: vite.extension.config.ts). */
@@ -71,27 +72,33 @@ function hideNotice(): void {
   frame.hidden = false;
 }
 
-/** Loads (or reloads) the hosted panel, and checks the website answers. */
+/** Loads (or reloads) the hosted panel: its newest build, after checking the website answers. */
 function loadPanel(): void {
   port?.close();
   port = null;
   hideNotice();
-  const url = new URL(PANEL_URL);
-  if (tabId !== null) url.searchParams.set("tab", String(tabId));
-  frame.src = url.href;
   clearTimeout(helloTimer);
-  helloTimer = setTimeout(() => {
-    // The website's panel didn't start (or couldn't be fetched).
-    if (!port) showNotice(UNREACHABLE);
-  }, HELLO_TIMEOUT_MS);
+  const load = ++loads;
   void fetch(new URL("version.json", PANEL_URL), { cache: "no-store", signal: AbortSignal.timeout(SITE_CHECK_TIMEOUT_MS) })
-    .then((res) => {
+    .then(async (res) => {
       if (!res.ok) throw new Error(String(res.status));
+      return ((await res.json()) as { build?: unknown }).build;
     })
-    .catch(() => {
-      if (!port) showNotice(UNREACHABLE);
-    });
+    .then(
+      (build) => {
+        if (load !== loads) return; // a newer Retry started meanwhile
+        frame.src = panelUrlFor(PANEL_URL, tabId, build);
+        helloTimer = setTimeout(() => {
+          // The website's panel didn't start (or couldn't be fetched).
+          if (!port) showNotice(UNREACHABLE);
+        }, HELLO_TIMEOUT_MS);
+      },
+      () => {
+        if (load === loads && !port) showNotice(UNREACHABLE);
+      }
+    );
 }
+let loads = 0;
 
 // ---- The bridge ----
 
