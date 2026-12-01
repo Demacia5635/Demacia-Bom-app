@@ -123,6 +123,8 @@ export default defineConfig(({ command, mode }) => {
       // This build's id (panelBuildId), also in version.json: a different one there means a newer deploy.
       'import.meta.env.VITE_PANEL_BUILD': JSON.stringify(BUILD_ID),
       'import.meta.env.VITE_PANEL_BUILT_AT': JSON.stringify(BUILT_AT.toISOString()),
+      // The website version the panel ships with (shown in its title tooltip).
+      'import.meta.env.VITE_PANEL_VERSION': JSON.stringify(siteVersion()),
       __APP_VERSION__: JSON.stringify(siteVersion()),
     },
     server: { port: 5173, strictPort: true },
