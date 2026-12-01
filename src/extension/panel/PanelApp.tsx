@@ -10,6 +10,7 @@ import OnshapeLocationProvider from "../OnshapeLocationProvider";
 import { setOnshapeServer } from "../onshapeDirect";
 import { useOwnOnshapeTab, type OnshapeLocation } from "../onshapeTab";
 import OnshapeSignInCheck from "./OnshapeSignInCheck";
+import GoogleSignInGate from "./GoogleSignInGate";
 import TelemetryConsentPrompt from "./TelemetryConsentPrompt";
 import PanelServerBanner from "./PanelServerBanner";
 import { Toasts } from "./toast";
@@ -54,10 +55,13 @@ export default function PanelApp() {
     <OnshapeLocationProvider location={location}>
       <main className="min-h-screen bg-zinc-950 text-zinc-100">
         <PanelServerBanner />
-        <TelemetryConsentPrompt />
-        <OnshapeSignInCheck>
-          <BomForActiveTab loading={loading} location={location} />
-        </OnshapeSignInCheck>
+        {/* The user's rule: no Google sign-in, no communication with Onshape (nothing else runs before it). */}
+        <GoogleSignInGate>
+          <TelemetryConsentPrompt />
+          <OnshapeSignInCheck>
+            <BomForActiveTab loading={loading} location={location} />
+          </OnshapeSignInCheck>
+        </GoogleSignInGate>
       </main>
       <Toasts />
     </OnshapeLocationProvider>

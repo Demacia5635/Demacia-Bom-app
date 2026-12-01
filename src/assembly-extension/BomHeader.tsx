@@ -1,3 +1,4 @@
+import { useGoogleUser } from "../extension/panel/googleUser";
 import type { usePanelThemeSetting } from "../extension/panel/theme";
 import { openExternal } from "../util/openExternal";
 import { DOWNLOADS_URL, useUpdateAvailable } from "./latestVersion";
@@ -63,6 +64,8 @@ export default function BomHeader({
   const now = useNow(30_000);
   /** A newer extension version is in the team's Drive folder (latestVersion.ts). */
   const update = useUpdateAvailable();
+  /** Signed in with Google (the extension's panel): its Sign out. */
+  const googleUser = useGoogleUser();
   return (
     <div className="assembly-bom-header flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b border-zinc-200 dark:border-zinc-800 pb-4">
       <div>
@@ -142,6 +145,16 @@ export default function BomHeader({
         >
           ? Keys
         </button>
+        {googleUser && (
+          <button
+            type="button"
+            onClick={googleUser.signOut}
+            title={`Signed in as ${googleUser.user.email}. Sign out of Google in this extension.`}
+            className="p-1.5 rounded-md text-sm text-zinc-400 hover:text-zinc-100 whitespace-nowrap"
+          >
+            Sign out
+          </button>
+        )}
         {theme && (
           // Same as the website's switch (components/Appbar.tsx).
           <button

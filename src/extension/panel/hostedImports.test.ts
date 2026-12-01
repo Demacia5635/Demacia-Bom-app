@@ -50,4 +50,8 @@ describe("the hosted panel's code", () => {
     expect(graph.size).toBeGreaterThan(50); // the walk really followed the panel
     expect(graph.has("/src/util/auth.ts")).toBe(false);
   });
+
+  it("uses the shell's session instead", () => {
+    expect(graph.has("/src/extension/panel/googleAuth.ts")).toBe(true);
+  });
 });
