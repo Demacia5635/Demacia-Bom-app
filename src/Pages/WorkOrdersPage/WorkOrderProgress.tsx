@@ -1,13 +1,11 @@
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
-import type { WorkOrderSummary } from "./workOrderSummary";
+import { summaryLine, type WorkOrderSummary } from "./workOrderSummary";
 import { progressOfSummary } from "../../util/workOrderProgress";
-
-/** The statuses shown in the summary line, in workflow order (others after). */
-const STATUS_ORDER = ["In Planning", "Manufacturing approved", "In manufacturing", "Finished Manufacturing"];
 
 /**
  * A work order's progress in the list (QW14): a bar of finished parts (made
- * and bought, untracked left out) and a status summary line of the made parts,
+ * and bought, untracked left out) and a summary line (made parts by status,
+ * then bought parts: summaryLine),
  * from the server's work-order summary.
  */
 export default function WorkOrderProgress({ summary }: { summary: WorkOrderSummary }) {
@@ -16,12 +14,7 @@ export default function WorkOrderProgress({ summary }: { summary: WorkOrderSumma
     return <p className="text-xs text-amber-600" title={summary.error}>⚠ Progress unavailable: {summary.error}</p>;
   }
   const { finished, total, percent } = progressOfSummary(summary);
-  const statuses = Object.entries(summary.byStatus ?? {})
-    .filter(([status, count]) => status !== "Untracked" && count > 0)
-    .sort(([a], [b]) => {
-      const ia = STATUS_ORDER.indexOf(a), ib = STATUS_ORDER.indexOf(b);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    });
+  const line = summaryLine(summary);
   const qty = summary.madeQty != null ? `${summary.finishedQty ?? 0} of ${summary.madeQty} pieces finished` : undefined;
 
   return (
@@ -45,9 +38,7 @@ export default function WorkOrderProgress({ summary }: { summary: WorkOrderSumma
       ) : (
         <p className={`text-xs ${theme.textMuted}`}>No parts to follow (all untracked)</p>
       )}
-      {statuses.length > 0 && (
-        <p className={`text-xs ${theme.textMuted}`}>{statuses.map(([status, count]) => `${count} ${status.toLowerCase()}`).join(" · ")}</p>
-      )}
+      {line && <p className={`text-xs ${theme.textMuted}`}>{line}</p>}
     </div>
   );
 }
