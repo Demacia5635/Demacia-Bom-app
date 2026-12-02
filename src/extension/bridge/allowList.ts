@@ -7,8 +7,10 @@
  *   thumbnails, document elements / microversion / name, the signed-in user,
  *   their teams). Covers everything the panel uses today and #2's Part Studio
  *   import. Path shapes are checked (24-hex IDs, w|v|m).
- * - POST: only part / element metadata, in a workspace, with a
- *   `{ properties: [...] }` body. Nothing else can be written.
+ * - POST: only part / element metadata, in a workspace, with one of Onshape's
+ *   metadata body shapes (metadataBodyProblem): properties for this part or
+ *   element, or a "metadata-update" list of items in this same element.
+ *   Nothing else can be written.
  * - Everything else (DELETE, PUT, sharing, copying, feature edits...) is refused.
  *
  * The host is never part of the request: the shell adds its own tab's server.
@@ -74,23 +76,95 @@ export function checkOnshapeRequest(method: string, path: unknown, body?: unknow
   }
   if (method === "POST") {
     if (!POST_PATHS.some((re) => re.test(route))) return { ok: false, reason: `Not an allowed write: ${route}` };
-    if (!isMetadataBody(body)) return { ok: false, reason: "A metadata write must be { properties: [...] }" };
+    const problem = metadataBodyProblem(route, body);
+    if (problem) return { ok: false, reason: `Not an allowed metadata write: ${problem}` };
     return { ok: true, path };
   }
   return { ok: false, reason: `Method ${String(method)} isn't allowed` };
 }
 
-/** `{ properties: [{ propertyId, value }, ...] }` and nothing else. */
-function isMetadataBody(body: unknown): boolean {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
-  const keys = Object.keys(body);
-  if (keys.length !== 1 || keys[0] !== "properties") return false;
-  const properties = (body as { properties: unknown }).properties;
+const MAX_PROPERTIES = 200;
+const MAX_ITEMS = 200;
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const onlyKeys = (o: Record<string, unknown>, allowed: string[]) => Object.keys(o).every((k) => allowed.includes(k));
+
+/** `[{ propertyId: "...", value }, ...]`, at most 200. */
+function isPropertyList(properties: unknown): boolean {
   return (
     Array.isArray(properties) &&
-    properties.length <= 200 &&
-    properties.every((p) => p && typeof p === "object" && !Array.isArray(p) && typeof (p as { propertyId?: unknown }).propertyId === "string")
+    properties.length <= MAX_PROPERTIES &&
+    properties.every((p) => isPlainObject(p) && typeof p.propertyId === "string")
   );
+}
+
+/** A metadata route's IDs: ["/metadata/d/<d>/w/<w>/e/<e>", "<encoded part ID>" or undefined]. */
+const METADATA_ROUTE = new RegExp(`^(/metadata/d/${H}/w/${H}/e/${H})(?:/p/(${PID}))?$`);
+
+const decodedPartId = (encoded: string): string | null => {
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Why `body` isn't one of Onshape's metadata write shapes for `route` (null:
+ * it is). Exactly these keys, nothing else:
+ * - a part (/p/<id>): `{ properties }` or
+ *   `{ jsonType: "metadata-part", partId: <this part>, properties }`
+ *   (what the panel's updatePartMetadata sends);
+ * - an element: `{ properties }` or `{ jsonType: "metadata-element", properties }`
+ *   (updateElementMetadata), or the batch form
+ *   `{ jsonType: "metadata-update", items: [{ href, properties }, ...] }`
+ *   where every href is this same element's (or one of its parts')
+ *   metadata URL on an Onshape server, so a batch can't reach another document.
+ */
+export function metadataBodyProblem(route: string, body: unknown): string | null {
+  const ids = METADATA_ROUTE.exec(route);
+  if (!ids) return "not a metadata path";
+  const [, elementRoute, partSegment] = ids;
+  if (!isPlainObject(body)) return "the body isn't an object";
+
+  if (partSegment !== undefined) {
+    if (!onlyKeys(body, ["jsonType", "partId", "properties"])) return "unknown keys in a part's metadata";
+    if (body.jsonType !== undefined && body.jsonType !== "metadata-part") return "jsonType must be metadata-part";
+    if (body.partId !== undefined && body.partId !== decodedPartId(partSegment)) return "partId isn't this path's part";
+    return isPropertyList(body.properties) ? null : "properties must be [{ propertyId, value }] (at most 200)";
+  }
+
+  if (body.jsonType === "metadata-update") {
+    if (!onlyKeys(body, ["jsonType", "items"])) return "unknown keys in a metadata-update";
+    const items = body.items;
+    if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS) return "items must be a list (at most 200)";
+    for (const item of items) {
+      if (!isPlainObject(item) || !onlyKeys(item, ["href", "properties"])) return "an item must be { href, properties }";
+      if (!isPropertyList(item.properties)) return "an item's properties must be [{ propertyId, value }] (at most 200)";
+      if (!isSameElementHref(item.href, elementRoute)) return "an item's href isn't this element's metadata";
+    }
+    return null;
+  }
+  if (!onlyKeys(body, ["jsonType", "properties"])) return "unknown keys in an element's metadata";
+  if (body.jsonType !== undefined && body.jsonType !== "metadata-element") return "jsonType must be metadata-element or metadata-update";
+  return isPropertyList(body.properties) ? null : "properties must be [{ propertyId, value }] (at most 200)";
+}
+
+/** `https://<onshape server>/api[/vN]<elementRoute>[/p/<part>]`, no query, nothing else. */
+function isSameElementHref(href: unknown, elementRoute: string): boolean {
+  if (typeof href !== "string" || href.length > 2048) return false;
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return false;
+  }
+  if (!isOnshapeServer(url.origin) || url.search || url.hash || url.username || url.password) return false;
+  if (/%2e|%5c/i.test(url.pathname)) return false;
+  const m = /^\/api(?:\/v\d{1,2})?(\/.*)$/.exec(url.pathname);
+  if (!m) return false;
+  const ids = METADATA_ROUTE.exec(m[1]);
+  return !!ids && ids[1] === elementRoute;
 }
 
 /**

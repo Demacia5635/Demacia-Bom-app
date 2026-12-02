@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { firefoxPermissions } from './src/extension/firefoxPermissions.ts';
 
 export type ExtensionTarget = 'chrome' | 'firefox';
 
@@ -60,7 +61,8 @@ function toFirefoxManifest(manifest: Record<string, unknown>): Record<string, un
   } = manifest;
   return {
     ...rest,
-    permissions: (permissions as string[]).filter((p) => p !== 'sidePanel'),
+    // No sidePanel or clipboardWrite: a permission with a warning would hold back the automatic update (firefoxPermissions.test.ts).
+    permissions: firefoxPermissions(permissions as string[]),
     background: { scripts: ['background.js'], type: 'module' },
     sidebar_action: {
       default_title: 'Demacia BOM',
