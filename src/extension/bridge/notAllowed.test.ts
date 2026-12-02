@@ -46,7 +46,8 @@ vi.stubGlobal("window", {
 });
 
 const { onshapeJson } = await import("../onshapeDirect");
-const { explainPublishError } = await import("../../assembly-extension/publishErrors");
+const { describePublishError } = await import("../../assembly-extension/publishErrors");
+const { errorCodeOf } = await import("../telemetry");
 
 /** A read outside every allow-listed family (e.g. a future feature's). */
 const NEW_READ = "/v9/releasepackages/abc123";
@@ -65,10 +66,17 @@ describe("an Onshape read the shell's allow-list doesn't cover (test 2.8)", () =
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("Publish shows the refusal too (in its details)", async () => {
+  it("Publish says the extension refused it (not \"can't reach Onshape\"), with the approved wording", async () => {
     const err = await onshapeJson(NEW_READ).catch((e: unknown) => e);
-    const explained = explainPublishError(err);
-    expect(explained.detail).toContain("NOT_ALLOWED");
-    expect(`${explained.cause} ${explained.next}`.trim().length).toBeGreaterThan(0);
+    expect(describePublishError(err)).toBe(
+      "The extension doesn't allow this Onshape request. This needs a panel fix: tell Eyal. " +
+        "(Details: The extension refused this Onshape request (NOT_ALLOWED): Not an allowed read: /releasepackages/abc123)"
+    );
+  });
+
+  it("usage statistics record it as EXTENSION_REFUSED", async () => {
+    const err = await onshapeJson(NEW_READ).catch((e: unknown) => e);
+    expect(errorCodeOf(err)).toBe("EXTENSION_REFUSED");
+    expect(errorCodeOf({ source: "onshape", onshapeStatus: 0, message: "Could not reach Onshape" })).toBe("ONSHAPE_UNREACHABLE");
   });
 });
