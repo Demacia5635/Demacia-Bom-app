@@ -6,6 +6,7 @@ import { FIELD_LABELS, changedFields, isStandardPart, revisionUpdate } from "./p
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, recordAudit } from "../services/audit";
 import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
+import { unsignedFileChangeProblem } from "../services/recentUploads";
 import { makeGetByIds } from "./getByIds";
 import { makeListAll } from "./listAll";
 
@@ -101,6 +102,12 @@ export async function upsertPartByID(
     } else if ("name" in updateData && (!updateData.name || updateData.name === id)) {
       // Never overwrite a saved name with an empty one or the raw ID.
       delete updateData.name;
+    }
+
+    // Without a session, file fields may only point at fresh uploads (security review H4).
+    if (!res.locals.user) {
+      const fileProblem = await unsignedFileChangeProblem(existing, updateData);
+      if (fileProblem) return res.status(403).json({ code: "FILE_CHANGE_NEEDS_SIGN_IN", message: fileProblem.message, fields: [fileProblem.field] });
     }
 
     // The revision is the server's: bumped only when the geometry changes (partRevision.ts).

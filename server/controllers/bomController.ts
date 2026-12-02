@@ -5,6 +5,7 @@ import { loadBoms, partIDsOf } from './bomTree';
 import { bomSaveClash, publishedElsewhere } from './bomNameClash';
 import { plainRecord, recordAudit } from '../services/audit';
 import { RECORD_ID, validBodyOnshapeID } from '../onshapeIds';
+import { unsignedFileChangeProblem } from '../services/recentUploads';
 import { scheduleOrganizeAfterSave } from '../services/driveOrganizer';
 import { cleanUpdateBody, updatedByOf, upsertByID } from './upsert';
 import { makeGetByIds } from './getByIds';
@@ -190,6 +191,11 @@ export async function upsertBomByID(
         // A new BOM's ID must look like Onshape's (security review H2).
         if (!before && !RECORD_ID.test(id)) {
             return res.status(400).json({ message: "A new BOM's ID must be documentID_wvmType_wvmID_elementID_bomID (Onshape IDs)", fields: ["id"] });
+        }
+        // Without a session, file fields may only point at fresh uploads (security review H4).
+        if (!res.locals.user) {
+            const fileProblem = await unsignedFileChangeProblem(before, fields);
+            if (fileProblem) return res.status(403).json({ code: "FILE_CHANGE_NEEDS_SIGN_IN", message: fileProblem.message, fields: [fileProblem.field] });
         }
         let dropped: string[] = [];
         if (Array.isArray(fields.parts)) {

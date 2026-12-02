@@ -9,6 +9,7 @@ import Bom from "../models/Bom";
 import { FILE_FIELDS } from "../services/driveFolderPlan";
 import { PUBLISH_ID, abortStaging, finishStaging, stagingFolderFor } from "../services/publishStaging";
 import { viaOf } from "../services/audit";
+import { rememberUpload } from "../services/recentUploads";
 
 /** The part or BOM that still points at a Drive file, if any. */
 async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {
@@ -167,6 +168,8 @@ export async function uploadFile(
         ? await stagingFolderFor(folderForUpload(req.params.fileName, req.params.mimeType), staging)
         : folderForUpload(req.params.fileName, req.params.mimeType),
     });
+    // An unsigned save may point a record at it for a few hours (security review H4).
+    rememberUpload(file.id);
     recordAudit(req, res, {
       action: "create", collection: "driveFile", recordId: file.id, recordName: file.name,
       changes: [{ field: "file", before: null, after: `${file.name} (${file.mimeType})${typeof staging === "string" ? ` staged for publish ${staging}` : ""}` }],
