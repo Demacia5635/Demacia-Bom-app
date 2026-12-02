@@ -41,6 +41,23 @@ export const ADMIN_SECRET: string = process.env.ADMIN_SECRET ?? "";
 
 /** Google sign-in (website): the Web OAuth client ID its ID tokens must be issued for. */
 export const GOOGLE_SIGNIN_CLIENT_ID: string = (process.env.GOOGLE_SIGNIN_CLIENT_ID ?? "").trim();
+/** The OAuth client IDs a Google ID token may be for (GOOGLE_SIGNIN_CLIENT_ID may list several, comma-separated). */
+export const GOOGLE_SIGNIN_CLIENT_IDS: string[] = GOOGLE_SIGNIN_CLIENT_ID.split(",").map((id) => id.trim()).filter(Boolean);
+/**
+ * The extension's sign-in (plan C):
+ * - "optional" (default, during the rollout): the extension's routes take a
+ *   session, or the old rights (an extension Origin, or no Origin) as before;
+ * - "required" (once every extension signs in): only a session. Writes
+ *   without one get 401 SIGN_IN_REQUIRED.
+ * Anything else stops the server, so a typo can't leave the old rights on.
+ */
+export const EXTENSION_SIGNIN: "optional" | "required" = (() => {
+    const value = (process.env.EXTENSION_SIGNIN ?? "").trim().toLowerCase() || "optional";
+    if (value !== "optional" && value !== "required") {
+        throw new Error(`EXTENSION_SIGNIN must be "optional" or "required" (it is "${process.env.EXTENSION_SIGNIN}").`);
+    }
+    return value;
+})();
 /** Signs the website's session tokens (HMAC). Not set: sign-in is off. */
 export const SESSION_SECRET: string = process.env.SESSION_SECRET ?? "";
 // A short secret could be guessed and sessions forged (security review L5).

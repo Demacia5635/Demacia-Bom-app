@@ -13,6 +13,7 @@ One file per version: `v<version>.md`, listing what changed in the server (`serv
 
 | Version | Pushed | Highlights |
 |---|---|---|
+| [6.3.0](v6.3.0.md) | 2026-12-02 | Extension sign-in (server side) |
 | [6.2.1](v6.2.1.md) | 2026-11-30 | Hotfix: part IDs with "/" |
 | [6.2.0](v6.2.0.md) | 2026-11-30 | Stoppable publish (staging) |
 | [6.1.0](v6.1.0.md) | 2026-11-29 | Starting / updating states; revisions follow shape only |
