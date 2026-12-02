@@ -18,7 +18,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 
 | Version | Pushed | Highlights |
 |---|---|---|
-| [next](vNEXT.md) | Unreleased | Versions in the top bar, bought parts in the work-order summary |
+| [3.2.0](v3.2.0.md) | 2026-12-02 | Extension panel page (/panel/), versions in the top bar, bought parts in the work-order summary, #/server sign-in section |
 | [3.1.1](v3.1.1.md) | 2026-11-30 | Tree: Print removed, 100% hidden when it equals Fit |
 | [3.1.0](v3.1.0.md) | 2026-11-29 | Assembly tree, "being updated" screen, colour-blind labels |
 | [3.0.1](v3.0.1.md) | 2026-11-29 | Taller BOM table; phone work order shows parts first |
