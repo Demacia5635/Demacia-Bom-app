@@ -50,7 +50,7 @@ function currentCommit(): string {
   }
 }
 
-/** Computed once per build, so version.json and the bundle carry the same id. */
+/** Computed once per build, so version.json and the bundle carry the same id (a new deploy = a new id). */
 const BUILT_AT = new Date();
 const BUILD_ID = panelBuildId(currentCommit(), BUILT_AT);
 
