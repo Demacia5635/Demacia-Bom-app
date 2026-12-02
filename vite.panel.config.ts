@@ -54,7 +54,7 @@ function currentCommit(): string {
 const BUILT_AT = new Date();
 const BUILD_ID = panelBuildId(currentCommit(), BUILT_AT);
 
-/** The bridge protocol the panel speaks (Ext's file; 1 until it exists). */
+/** The bridge protocol the panel speaks (Ext's file protocol.json; 1 until it exists). */
 const bridgeProtocol = (): number => (existsSync(PROTOCOL_FILE) ? JSON.parse(readFileSync(PROTOCOL_FILE, 'utf8')).protocol : 1);
 
 /**
