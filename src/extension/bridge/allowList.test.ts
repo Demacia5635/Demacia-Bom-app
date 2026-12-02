@@ -56,6 +56,30 @@ describe("the shell's Onshape allow-list", () => {
     expect(ok("POST", `/api/partstudios/${el}/features`, {})).toBe(false);
   });
 
+  it("allows Onshape's documented metadata body shapes, and nothing more", () => {
+    const properties = [{ propertyId: "57f3fb8efa3416c06701d60d", value: "Plate" }];
+    // A part: what updatePartMetadata sends (its own partId, decoded).
+    expect(ok("POST", `/api/metadata/${el}/p/J%2FD`, { jsonType: "metadata-part", partId: "J/D", properties })).toBe(true);
+    expect(ok("POST", `/api/metadata/${el}/p/JHD`, { jsonType: "metadata-part", partId: "OTHER", properties })).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}/p/JHD`, { jsonType: "metadata-element", properties })).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}/p/JHD`, { jsonType: "metadata-part", partId: "JHD", properties, href: "x" })).toBe(false);
+    // An element.
+    expect(ok("POST", `/api/metadata/${el}`, { jsonType: "metadata-element", properties })).toBe(true);
+    expect(ok("POST", `/api/metadata/${el}`, { jsonType: "metadata-part", properties })).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}`, { properties: Array(201).fill(properties[0]) })).toBe(false);
+    // The batch form: items in this same element only.
+    const href = (path: string) => `https://cad.onshape.com/api/v9${path}`;
+    const batch = (h: string) => ({ jsonType: "metadata-update", items: [{ href: h, properties }] });
+    expect(ok("POST", `/api/metadata/${el}`, batch(href(`/metadata/${el}/p/J%2FD`)))).toBe(true);
+    expect(ok("POST", `/api/metadata/${el}`, batch(href(`/metadata/${el}`)))).toBe(true);
+    expect(ok("POST", `/api/metadata/${el}`, batch(href(`/metadata/d/${D}/w/${W}/e/${"e".repeat(24)}/p/JHD`)))).toBe(false); // another element
+    expect(ok("POST", `/api/metadata/${el}`, batch(`https://evil.example/api/metadata/${el}/p/JHD`))).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}`, batch(`${href(`/metadata/${el}/p/JHD`)}?x=1`))).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}`, batch(href(`/metadata/${el}/p/%2e%2e`)))).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}`, { jsonType: "metadata-update", items: [{ href: href(`/metadata/${el}/p/JHD`), properties, extra: 1 }] })).toBe(false);
+    expect(ok("POST", `/api/metadata/${el}/p/JHD`, batch(href(`/metadata/${el}/p/JHD`)))).toBe(false); // the batch form is per element
+  });
+
   it("refuses everything else", () => {
     for (const [method, path] of [
       ["DELETE", `/api/metadata/${el}`],

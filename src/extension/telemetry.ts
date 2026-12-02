@@ -161,12 +161,14 @@ export function reportOperation(report: OperationReport): void {
  * A short, stable code for an error (upper snake case), for the /tele page's
  * "most common errors": the server's own code when it sends one, else
  * HTTP_<status> / SERVER_UNREACHABLE; ONSHAPE_<status> / ONSHAPE_UNREACHABLE
- * for Onshape; CANCELLED for a replaced load; EXTENSION_ERROR otherwise.
+ * for Onshape; EXTENSION_REFUSED for an Onshape request the extension's
+ * allow-list refused; CANCELLED for a replaced load; EXTENSION_ERROR otherwise.
  */
 export function errorCodeOf(err: unknown): string {
   const e = (err ?? {}) as { source?: unknown; onshapeStatus?: unknown; statusCode?: unknown; code?: unknown; cancelled?: unknown; name?: unknown };
   if (e.cancelled === true) return "CANCELLED";
   if (e.source === "onshape") {
+    if (e.code === "NOT_ALLOWED") return "EXTENSION_REFUSED"; // the shell's allow-list, not the network
     return typeof e.onshapeStatus === "number" && e.onshapeStatus > 0 ? `ONSHAPE_${e.onshapeStatus}` : "ONSHAPE_UNREACHABLE";
   }
   if (typeof e.code === "string" && /^[A-Z][A-Z0-9_]*$/.test(e.code)) return e.code;
