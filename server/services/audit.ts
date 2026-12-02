@@ -97,7 +97,7 @@ export function diffRecords(before: Rec | null, after: Rec | null): Change[] {
 
 /** How a request came in. */
 export function viaOf(req: Request, res: Response): string {
-    if (res.locals.user) return "website";
+    if (res.locals.user) return res.locals.user.client === "extension" ? "extension (signed in)" : "website";
     if (isExtensionOrigin(req.get("Origin"))) return "extension";
     if (req.get("x-admin-secret")) return "admin-secret";
     // No Origin gets the extension's rights too (Firefox), but could be a script.

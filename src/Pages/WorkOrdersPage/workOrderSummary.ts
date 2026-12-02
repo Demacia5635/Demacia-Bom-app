@@ -40,3 +40,28 @@ export const hasUnfinishedParts = (summary: WorkOrderSummary | undefined): boole
   const p = progressOfSummary(summary);
   return p.finished < p.total;
 };
+
+/** The statuses shown in the summary line, in workflow order (others after). */
+const STATUS_ORDER = ["In Planning", "Manufacturing approved", "In manufacturing", "Finished Manufacturing"];
+
+/**
+ * A work order's grey summary line in the list: its made parts by status,
+ * then its bought parts: "2 in manufacturing · 24 finished manufacturing ·
+ * 1 to buy · 19 bought". Untracked parts (made or bought) aren't listed, as
+ * the progress bar leaves them out. "" when there's nothing to list.
+ */
+export function summaryLine(summary: Pick<WorkOrderSummary, "byStatus" | "purchased">): string {
+  const made = Object.entries(summary.byStatus ?? {})
+    .filter(([status, count]) => status !== "Untracked" && count > 0)
+    .sort(([a], [b]) => {
+      const ia = STATUS_ORDER.indexOf(a), ib = STATUS_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    })
+    .map(([status, count]) => `${count} ${status.toLowerCase()}`);
+  const bought = summary.purchased;
+  const boughtParts = [
+    bought?.toBuy ? `${bought.toBuy} to buy` : "",
+    bought?.finished ? `${bought.finished} bought` : "",
+  ].filter(Boolean);
+  return [...made, ...boughtParts].join(" · ");
+}

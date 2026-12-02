@@ -1,5 +1,6 @@
 /**
- * The website's session after Google sign-in: a token the server signs itself
+ * The session after Google sign-in (the website's, and the extension's since
+ * its own sign-in round): a token the server signs itself
  * (HMAC-SHA256 with SESSION_SECRET), sent back as `Authorization: Bearer`.
  * Stateless: changing SESSION_SECRET signs everyone out. Every request also
  * re-checks the email against the team list, so removing someone from it
@@ -13,11 +14,15 @@ import { allowedAccount } from "./allowedEmails";
 /** How long a sign-in lasts (the user's choice). */
 export const SESSION_DAYS = 30;
 
+/** Which app signed in: shown in the audit log, kept when the token is renewed. */
+export type SessionClient = "website" | "extension";
+
 export interface SessionUser {
     email: string;
     name: string;
     role: "member" | "admin";
     picture?: string;
+    client: SessionClient;
 }
 
 const b64 = (data: string | Buffer) => Buffer.from(data).toString("base64url");
@@ -56,6 +61,8 @@ export function readSession(token: string): (SessionUser & { expiresAt: string }
         name: account.name || payload.name || account.email,
         role: account.role,
         ...(typeof payload.picture === "string" ? { picture: payload.picture } : {}),
+        // Tokens from before the extension's sign-in are the website's.
+        client: payload.client === "extension" ? "extension" : "website",
         expiresAt: new Date(payload.exp).toISOString(),
     };
 }

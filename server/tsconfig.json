@@ -12,5 +12,6 @@
     "noEmit": true
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules"]
+  // Unit tests run with vitest from the repo root (vitest.config.ts), not here.
+  "exclude": ["node_modules", "**/*.test.ts"]
 }

@@ -5,6 +5,8 @@
  * optional). Until it's allowed, telemetry.ts sends nothing. Chrome has no
  * such setting: telemetry is always on there, as before.
  */
+import { isHostedPanel, shellWelcome } from "./bridge/client";
+
 const CATEGORY = "technicalAndInteraction";
 const ASKED_KEY = "demacia-bom:telemetryConsentAsked";
 
@@ -16,7 +18,9 @@ interface DataCollectionPermissions {
 }
 
 /** Firefox's sidebar (Chrome has chrome.sidePanel). */
-export const isFirefox = (): boolean => typeof chrome !== "undefined" && !("sidePanel" in chrome);
+export const isFirefox = (): boolean =>
+  // The hosted panel is shown only by the Chrome shell (its welcome says which browser).
+  isHostedPanel() ? shellWelcome()?.browser === "firefox" : typeof chrome !== "undefined" && !("sidePanel" in chrome);
 
 function permissionsApi(): DataCollectionPermissions | null {
   const b = (globalThis as unknown as { browser?: { permissions?: DataCollectionPermissions } }).browser;

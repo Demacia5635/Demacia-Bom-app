@@ -2,6 +2,7 @@ import { SidebarIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useThemeSync } from "../util/misc/useThemeSync";
 import AccountButton from "./AccountButton";
+import { extensionVersionLabel, useExtensionVersions } from "../util/extensionVersions";
 
 // The running build's version (vite.config.js). Not defined in the extension's
 // build, which doesn't use this bar.
@@ -9,6 +10,7 @@ const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 
 export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSidebar?: boolean }> = ({ onOpenDrawer, title = "Bom App", isSidebar = true }) => {
     const { isLight, toggleTheme } = useThemeSync();
+    const extensionLabel = extensionVersionLabel(useExtensionVersions());
 
     const headerBg = isLight 
         ? "bg-white border-zinc-200 text-zinc-900 shadow-sm" 
@@ -38,7 +40,11 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
                 {title}
                 {APP_VERSION && (
                     // Opens "What's new" (every version's update log).
-                    <Link to="/whatsnew" title="What's new" className={`text-xs font-medium tracking-normal hover:underline hover:text-blue-500 ${versionColor}`}>v{APP_VERSION}</Link>
+                    <Link to="/whatsnew" title="What's new" className={`text-xs font-medium tracking-normal hover:underline hover:text-blue-500 ${versionColor}`}>
+                        v{APP_VERSION}
+                        {/* The extension's version(s), on wider screens (phones: on the What's new page). */}
+                        {extensionLabel && <span className="hidden sm:inline"> · {extensionLabel}</span>}
+                    </Link>
                 )}
             </h1>
 

@@ -91,6 +91,16 @@ export function setAuthHooks(hooks: AuthHooks | null): void {
 }
 
 /**
+ * `Authorization: Bearer <token>` for the signed-in session ({} when none),
+ * for requests that don't go through fetchFromApi (the extension's Drive
+ * uploads and deletes, its usage statistics).
+ */
+export function authHeader(): Record<string, string> {
+  const token = authHooks?.getToken() ?? null;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/**
  * The website's "being updated" screen (util/serverStatus.ts) hears how
  * requests go: an answer, the server's 503 while it deploys / starts /
  * lost its database, no answer at all, or a request still running after 5 s.
