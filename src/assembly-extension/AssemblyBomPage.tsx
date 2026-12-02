@@ -90,6 +90,7 @@ import {
   isHiddenByStandardToggle,
   isLockedRow,
   isStandardRow,
+  needsCatalogNumber,
   retrackRow,
   stampOf,
 } from "./rowRules";
@@ -680,14 +681,38 @@ export default function AssemblyBomPage() {
   const [search, setSearch] = useState("");
   /** "N problems" button: show only parts that would stop a work order. */
   const [problemsOnly, setProblemsOnly] = useState(false);
+  /** Publish's "Show them": only the made items without a catalog number (the problems button clears it). */
+  const [showMissingNumbers, setMissingNumbersOnly] = useState(false);
+  /** Made items without a catalog number (each item once): Publish waits for them. */
+  const missingCatalogNumbers = useMemo(() => distinctRows(rows).filter(needsCatalogNumber).length, [rows]);
+  // Once the last one is filled in, everything shows again.
+  const missingNumbersOnly = showMissingNumbers && missingCatalogNumbers > 0;
   const searchFilter = useMemo(() => {
     const q = search.trim().toLowerCase();
     const showProblems = problemsOnly && problemCount > 0;
-    if (!q && !showProblems) return undefined;
+    if (!q && !showProblems && !missingNumbersOnly) return undefined;
     return (row: AssemblyBomRow) =>
       (!showProblems || workOrderProblems.has(row.id)) &&
+      (!missingNumbersOnly || needsCatalogNumber(row)) &&
       (!q || [row.name, row.catalogNumber, row.description].some((v) => String(v ?? "").toLowerCase().includes(q)));
-  }, [search, problemsOnly, problemCount, workOrderProblems]);
+  }, [search, problemsOnly, problemCount, workOrderProblems, missingNumbersOnly]);
+  /** Publish's "Show them": closes the dialog, shows only those items and puts the cursor in the first one's catalog number. */
+  const showMissingCatalogNumbers = useCallback(() => {
+    setPublishOpen(false);
+    setProblemsOnly(false);
+    setMissingNumbersOnly(true);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const page = document.querySelector(".assembly-bom-page") ?? document;
+        const cell =
+          page.querySelector<HTMLElement>('td.cell-problem[data-col-key="catalogNumber"]') ??
+          page.querySelector<HTMLElement>('td[data-col-key="catalogNumber"]');
+        if (!cell) return;
+        cell.scrollIntoView({ block: "center", inline: "nearest" });
+        cell.querySelector<HTMLElement>("input:not(:disabled)")?.focus({ preventScroll: true });
+      })
+    );
+  }, []);
   const searchMatchCount = useMemo(() => (searchFilter ? rows.filter(searchFilter).length : 0), [rows, searchFilter]);
 
   /**
@@ -1678,8 +1703,13 @@ export default function AssemblyBomPage() {
             searching={!!searchFilter}
             searchMatchCount={searchMatchCount}
             problemCount={problemCount}
-            problemsOnly={problemsOnly}
-            onToggleProblemsOnly={() => setProblemsOnly((v) => !v)}
+            problemsOnly={problemsOnly || missingNumbersOnly}
+            missingNumbersOnly={missingNumbersOnly}
+            onToggleProblemsOnly={() => {
+              // Showing only the items without a catalog number: one click shows everything again.
+              if (missingNumbersOnly) setMissingNumbersOnly(false);
+              else setProblemsOnly((v) => !v);
+            }}
             hasRows={rows.length > 0}
             subtreeLoads={subtreeLoads}
             setAllExpanded={setAllExpanded}
@@ -1764,6 +1794,8 @@ export default function AssemblyBomPage() {
             progress={publishProgress}
             preview={publishPreview}
             checks={publishChecks}
+            missingCatalogNumbers={missingCatalogNumbers}
+            onShowMissingCatalogNumbers={showMissingCatalogNumbers}
             checking={savedRecords === null}
             error={publishError}
             changes={publishChanges}

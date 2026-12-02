@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fileRuleForMaterial, hasNoRevision, initialFileChoice, materialEditedParts, revisionChange, revisionLabel } from "./rowRules";
+import { fileRuleForMaterial, hasNoRevision, initialFileChoice, materialEditedParts, needsCatalogNumber, revisionChange, revisionLabel } from "./rowRules";
 import { testRow } from "./testRows";
 
 describe("materialEditedParts", () => {
@@ -95,5 +95,20 @@ describe("revisionChange", () => {
       from: "—",
       to: "1",
     });
+  });
+});
+
+describe("needsCatalogNumber (Publish waits for these)", () => {
+  it("is every made item, part or assembly, without a catalog number", () => {
+    expect(needsCatalogNumber(testRow({ catalogNumber: "" }))).toBe(true);
+    expect(needsCatalogNumber(testRow({ catalogNumber: "   " }))).toBe(true);
+    expect(needsCatalogNumber(testRow({ isAssembly: true, catalogNumber: "" }))).toBe(true);
+    expect(needsCatalogNumber(testRow({ catalogNumber: "2714-1003" }))).toBe(false);
+  });
+
+  it("skips bought items: Standard Content, vendor parts, items marked standard", () => {
+    expect(needsCatalogNumber(testRow({ catalogNumber: "", isStandardContent: true }))).toBe(false);
+    expect(needsCatalogNumber(testRow({ catalogNumber: "", vendor: "McMaster" }))).toBe(false);
+    expect(needsCatalogNumber(testRow({ catalogNumber: "", markedStandard: true }))).toBe(false);
   });
 });

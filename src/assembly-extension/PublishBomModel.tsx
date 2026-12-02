@@ -71,6 +71,10 @@ export interface PublishCheck {
 interface PublishBomModalProps {
   /** Shown above the buttons; any "combine" or "warning" needs a tick before Publish. */
   checks?: PublishCheck[];
+  /** Made items without a catalog number (distinct): Publish waits until there are none. */
+  missingCatalogNumbers?: number;
+  /** "Show them": closes the dialog and shows only those items. */
+  onShowMissingCatalogNumbers?: () => void;
   /** Still checking the database: shown as a note; Publish isn't held up by it. */
   checking?: boolean;
   progress?: PublishProgress | null;
@@ -110,6 +114,8 @@ export default function PublishBomModal({
   progress = null,
   preview = null,
   checks = [],
+  missingCatalogNumbers = 0,
+  onShowMissingCatalogNumbers,
   checking = false,
   error = null,
   blockedReason = null,
@@ -134,7 +140,12 @@ export default function PublishBomModal({
   const needsAck = checks.some((c) => c.kind !== "note");
   const combines = checks.some((c) => c.kind === "combine");
   const canSubmit =
-    !blockedReason && !preparing && name.trim().length > 0 && catalogNumber.trim().length > 0 && (!needsAck || acknowledged);
+    !blockedReason &&
+    !preparing &&
+    name.trim().length > 0 &&
+    catalogNumber.trim().length > 0 &&
+    missingCatalogNumbers === 0 &&
+    (!needsAck || acknowledged);
 
   /** Esc closes the dialog (not while publishing); Ctrl+Enter publishes. */
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -185,6 +196,7 @@ export default function PublishBomModal({
               placeholder="e.g. 1234-A"
               disabled={submitting}
             />
+            {!catalogNumber.trim() && <small className="publish-field-required">Required: the assembly needs a catalog number to publish.</small>}
           </label>
 
           <label className="publish-field">
@@ -263,10 +275,20 @@ export default function PublishBomModal({
             </div>
           )}
 
-          {!submitting && (checking || checks.length > 0) && (
+          {!submitting && (checking || checks.length > 0 || missingCatalogNumbers > 0) && (
             <div className="publish-checks" aria-label="Catalog numbers to check before publishing">
               <div className="publish-checks-title">Catalog numbers</div>
               <ul>
+                {missingCatalogNumbers > 0 && (
+                  <li className="publish-check publish-check-missing">
+                    {missingCatalogNumbers} item{missingCatalogNumbers === 1 ? " has" : "s have"} no catalog number. Fill them in to publish.{" "}
+                    {onShowMissingCatalogNumbers && (
+                      <button type="button" className="publish-check-link" onClick={onShowMissingCatalogNumbers}>
+                        Show them
+                      </button>
+                    )}
+                  </li>
+                )}
                 {checks.map((c, i) => (
                   <li key={i} className={`publish-check publish-check-${c.kind}`}>{c.text}</li>
                 ))}

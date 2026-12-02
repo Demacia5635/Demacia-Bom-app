@@ -13,6 +13,7 @@ export default function BomToolbar({
   searchMatchCount,
   problemCount,
   problemsOnly,
+  missingNumbersOnly = false,
   onToggleProblemsOnly,
   hasRows,
   subtreeLoads,
@@ -39,6 +40,8 @@ export default function BomToolbar({
   searchMatchCount: number;
   problemCount: number;
   problemsOnly: boolean;
+  /** Showing only the items without a catalog number (Publish's "Show them"). */
+  missingNumbersOnly?: boolean;
   onToggleProblemsOnly: () => void;
   hasRows: boolean;
   /** Sub-assemblies whose insides are loading after their standard mark was removed. */
@@ -105,7 +108,7 @@ export default function BomToolbar({
       >
         ↺ Revert all
       </button>
-      {problemCount > 0 ? (
+      {problemCount > 0 || missingNumbersOnly ? (
         // One compact control: "⚠ N" on top (shows only those parts), « | » below (go to the previous / next one).
         <div className={`bom-problems-group ${problemsOnly ? "bom-problems-btn-active" : ""}`} role="group" aria-label="Work-order problems">
           <button
@@ -114,7 +117,9 @@ export default function BomToolbar({
             onClick={() => onToggleProblemsOnly()}
             aria-pressed={problemsOnly}
             title={
-              problemsOnly
+              missingNumbersOnly
+                ? "Showing only items without a catalog number. Click to show everything."
+                : problemsOnly
                 ? "Showing only parts that would stop a work order. Click to show everything."
                 : "Items with values that would stop a work order (catalog number that fits its assembly and is unique, material, engineer). " +
                   "Marked in red; hover a cell for details. Click to show only those parts."
