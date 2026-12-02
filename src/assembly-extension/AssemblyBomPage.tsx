@@ -108,6 +108,7 @@ import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./panelTree";
 import { mergeEdits, publishConflicts, takeOnshape, type EditConflict } from "./mergeEdits";
 import EditConflictsModal from "./EditConflictsModal";
+import PublishCheckingModal from "./PublishCheckingModal";
 import { showToast } from "../extension/panel/toastStore";
 import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
 import { usePanelServerDown } from "../extension/panelServerStatus";
@@ -210,7 +211,14 @@ export default function AssemblyBomPage() {
    * changes…"); its checks below start once that's done.
    */
   const [publishPreparing, setPublishPreparing] = useState(false);
-  const publishReady = publishOpen && !publishPreparing;
+  /**
+   * Where Publish BOM is (the user's order): "checking" (Onshape read again,
+   * edits kept), "conflicts" (only if there are clashes), "final" (the
+   * database's catalog numbers and the parts' shapes), then "dialog", shown
+   * once. Only meaningful while publishOpen.
+   */
+  const [publishStage, setPublishStage] = useState<"checking" | "conflicts" | "final" | "dialog">("checking");
+  const publishReady = publishOpen && !publishPreparing && (publishStage === "final" || publishStage === "dialog");
   /** The dialog is still open (a refresh that finishes after it was closed doesn't reopen it). */
   const publishOpenRef = useRef(false);
   useEffect(() => {
@@ -1335,6 +1343,10 @@ export default function AssemblyBomPage() {
     };
   }, [publishReady]);
 
+  // The last checks are in: the Publish dialog, once.
+  const publishChecksDone = publishStage === "final" && savedRecords !== null && publishShapes !== null;
+  if (publishOpen && publishChecksDone) setPublishStage("dialog");
+
   /** What the Publish dialog asks about: catalog numbers shared in this tree, and ones already used in the database. */
   const publishChecks = useMemo((): PublishCheck[] => {
     if (!publishOpen) return [];
@@ -1448,13 +1460,13 @@ export default function AssemblyBomPage() {
         saveRows(takeOnshapeFor.reduce(takeOnshape, before));
       }
       setConflictsBeforePublish(false);
-      // Publish refreshed first: it goes on now.
+      // Publish refreshed first: its last checks, then its dialog.
       if (publishAfterConflictsRef.current) {
         publishAfterConflictsRef.current = false;
         setPublishError(null);
         setSavedRecords(null);
         setPublishShapes(null);
-        setPublishOpen(true);
+        setPublishStage("final");
       }
     },
     [recordEdit, saveRows]
@@ -1482,26 +1494,37 @@ export default function AssemblyBomPage() {
     setSavedRecords(null); // checked again for this dialog
     setPublishShapes(null); // read again for this dialog
     setPublishOpen(true);
-    // Every publish reads Onshape again first, keeping the edits (the user's
-    // rule): only cells Onshape changed that were also edited here ask
-    // (the conflicts dialog, "Use mine" by default); then the dialog goes on.
+    // The user's order: all the checking first (a "checking" box), then the
+    // conflicts dialog only if there are clashes, then the Publish dialog,
+    // once. Every publish reads Onshape again first, keeping the edits.
+    setPublishStage("checking");
+    publishOpenRef.current = true; // before the refresh can finish
     setPublishPreparing(true);
     setPublishCheckFailed(false);
     void refreshKeepingEdits({ forPublish: true }).then(({ ok, conflicts }) => {
       setPublishPreparing(false);
-      if (!publishOpenRef.current) return; // closed meanwhile: the refresh just stays
+      if (!publishOpenRef.current) return; // cancelled meanwhile: the refresh just stays
       if (!ok) {
+        // The dialog says why it can't publish (blockedReason), once.
         setPublishCheckFailed(true);
+        setPublishStage("dialog");
         return;
       }
       if (conflicts) {
-        // The conflicts dialog first; Publish opens again after it.
-        setPublishOpen(false);
         publishAfterConflictsRef.current = true;
         setConflictsBeforePublish(true);
+        setPublishStage("conflicts");
+      } else {
+        setPublishStage("final");
       }
     });
   }, [checkServer, refreshKeepingEdits]);
+
+  /** Cancel while Publish checks: nothing opens; a refresh that finishes later just stays. */
+  const cancelPublishChecks = useCallback(() => {
+    publishOpenRef.current = false;
+    setPublishOpen(false);
+  }, []);
 
   const [showShortcuts, setShowShortcuts] = useState(false);
   const closeShortcuts = useCallback(() => setShowShortcuts(false), []);
@@ -1776,7 +1799,20 @@ export default function AssemblyBomPage() {
           </>
         )}
 
-        {publishOpen && (
+        {publishOpen && (publishStage === "checking" || publishStage === "final") && (
+          <PublishCheckingModal
+            steps={
+              publishStage === "checking"
+                ? ["Checking Onshape for changes… Your unpublished edits are kept."]
+                : [
+                    ...(savedRecords === null ? ["Checking which catalog numbers are already used in the database..."] : []),
+                    ...(publishShapes === null ? ["Checking parts' shapes for revision changes…"] : []),
+                  ]
+            }
+            onCancel={cancelPublishChecks}
+          />
+        )}
+        {publishOpen && publishStage === "dialog" && (
           <PublishBomModal
             open
             mode={rootIsPublished ? "update" : "publish"}
@@ -1803,7 +1839,7 @@ export default function AssemblyBomPage() {
             phase={publishPhase}
             onStop={() => setConfirmStop(true)}
             // A saved copy (or Onshape changed): the dialog reloads first (openPublish).
-            preparing={publishPreparing ? "Checking Onshape for changes… Your unpublished edits are kept." : null}
+            preparing={null}
             blockedReason={
               !publishPreparing && (publishCheckFailed || cachedAt !== null)
                 ? "Couldn't check Onshape for changes, so this can't be published yet. Close this dialog and try Publish BOM again."
