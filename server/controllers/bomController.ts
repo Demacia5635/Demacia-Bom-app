@@ -205,8 +205,17 @@ export async function upsertBomByID(
         });
         // A minute after the publish's last save, in the background (never
         // fails this save): deletes the dropped parts no BOM uses by then,
-        // and sorts its assembly's Drive files into folders.
-        scheduleOrganizeAfterSave(id, dropped, updatedBy ?? "");
+        // and sorts its assembly's Drive files into folders. Only a signed-in
+        // save may lead to deletes (security review H4): without a session,
+        // anyone with the public client secret could save every BOM with no
+        // parts and have the server delete them. An unsigned save's dropped
+        // parts stay, for the /orphans page; the sort still runs (it only
+        // moves files).
+        const signedIn = !!res.locals.user;
+        if (!signedIn && dropped.length) {
+            console.log(`[bom save ${res.locals.requestId}] unsigned save of ${id} dropped ${dropped.length} part(s): not deleted automatically (sign-in needed); they stay for /orphans`);
+        }
+        scheduleOrganizeAfterSave(id, signedIn ? dropped : [], updatedBy ?? "");
 
         return res.status(created ? 201 : 200).json(bom);
     } catch (err) {

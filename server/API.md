@@ -460,7 +460,7 @@ Inside each type folder (Images, STL, Parasolid), the files are sorted into one 
 
 The server sorts an assembly's tree by itself after a publish: 60 s after the last BOM save in that tree, in the background (it never delays or fails a save).
 
-Just before that sort, the same background run deletes the parts the publish dropped from its BOMs that no BOM uses by then, under the same rules as `POST /api/db/part/orphans/delete`: it re-checks each part, moves unshared Drive files to Drive's trash, and writes one log line per part. A part moved between sub-assemblies within one publish is listed again by then, so it stays. Only parts a publish dropped are considered; other orphans are left to the `/orphans` page. If the cleanup fails, the sort still runs. The first full sort is started by hand with the admin routes below.
+Just before that sort, the same background run deletes the parts the publish dropped from its BOMs that no BOM uses by then (only for BOM saves made with a signed-in session: an unsigned save's dropped parts are left for the `/orphans` page, security review H4), under the same rules as `POST /api/db/part/orphans/delete`: it re-checks each part, moves unshared Drive files to Drive's trash, and writes one log line per part. A part moved between sub-assemblies within one publish is listed again by then, so it stays. Only parts a publish dropped are considered; other orphans are left to the `/orphans` page. If the cleanup fails, the sort still runs. The first full sort is started by hand with the admin routes below.
 
 ### Admin: `/api/drive/organize`
 
