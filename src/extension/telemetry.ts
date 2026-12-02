@@ -8,7 +8,9 @@
  * Telemetry never breaks the panel: every failure here is swallowed.
  */
 import { apiUrl } from "../util/backendHost";
+import { authHeader } from "../util/ApiService";
 import { isFirefox, telemetryAllowedNow } from "./telemetryConsent";
+import { isHostedPanel, shellWelcome } from "./bridge/client";
 
 export type OnshapeCallKind =
   | "bom"
@@ -94,6 +96,8 @@ let ambient: Operation | null = null;
 const queue: TelemetryEventData[] = [];
 
 function version(): string {
+  // The hosted panel: the installed shell's version (from its welcome).
+  if (isHostedPanel()) return shellWelcome()?.shellVersion ?? "";
   try {
     return chrome.runtime.getManifest().version;
   } catch {
@@ -283,6 +287,7 @@ export async function flush(keepalive = false): Promise<void> {
       headers: {
         "Content-Type": "application/json",
         "x-client-secret": import.meta.env.VITE_CLIENT_SECRET ?? "",
+        ...authHeader(),
       },
       body: JSON.stringify({ events: batch }),
     });

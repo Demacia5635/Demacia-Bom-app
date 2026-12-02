@@ -75,7 +75,7 @@ export function useWorkOrderRows(workOrderID: string | undefined, onLoaded: (wor
 
     async function getWOData() {
         try {
-            const data = await fetchFromApi<WorkOrderModel>(`/db/workOrder/id/${workOrderID}`);
+            const data = await fetchFromApi<WorkOrderModel>(`/db/workOrder/id/${encodeURIComponent(workOrderID)}`);
             if (cancelled) return;
             setWorkOrderData(data);
             // Its CNC groups as loaded (later changes come back from the server).

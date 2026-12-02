@@ -62,23 +62,54 @@ const BUMPS = ["patch", "minor", "major"];
 
 // ---- arguments ----
 const args = process.argv.slice(2);
+// Read first, so every subcommand below honours it: a dry run changes nothing.
+const dryRun = args.includes("--dry-run");
+/** The arguments that aren't flags (the subcommand, then its own). */
+const positional = args.filter((a) => !a.startsWith("--"));
+
+const EXTENSION_VERSION_FILE = join(ROOT, "public", "extension-version.json");
 
 /**
- * Tells installed panels a new version is out: writes package.json's version
- * to the website's public/extension-version.json, which the panel's "Update
- * available" tag reads (it links to the team's Drive folder of builds). Run
- * once the new builds are in that folder; firefox-update runs it too.
+ * Sets some fields of the website's public/extension-version.json, keeping
+ * the others: { version, chrome, firefox, ... }. `version` is the field the
+ * installed panels (Chrome 5.0.0, Firefox 5.1.0) read for their "Update
+ * available" tag: it's never removed or renamed. Writes nothing in a dry run.
+ */
+function setExtensionVersions(fields) {
+  let current = {};
+  try {
+    current = JSON.parse(readFileSync(EXTENSION_VERSION_FILE, "utf8"));
+  } catch {
+    // No file yet: start from the fields given.
+  }
+  const next = { ...current, ...fields };
+  const text = JSON.stringify(next, null, 2) + "\n";
+  if (dryRun) console.log(`Would write public/extension-version.json:\n${text}`);
+  else {
+    writeFileSync(EXTENSION_VERSION_FILE, text);
+    console.log(`public/extension-version.json now says:\n${text}`);
+  }
+  return next;
+}
+
+const packageVersion = () => JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
+
+/**
+ * Tells installed panels a new CHROME version is out (run once its build is in
+ * the team's Drive folder): sets `chrome` and `version` (the field the old
+ * panels read; Firefox 5.1.0 reads it too, so release both together) to
+ * package.json's version. Panels on older versions then show "Update available".
  */
 function announceExtension() {
-  const version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
-  writeFileSync(join(ROOT, "public", "extension-version.json"), JSON.stringify({ version }, null, 2) + "\n");
-  console.log(`public/extension-version.json now says ${version}: panels on older versions show "Update available".`);
+  const version = packageVersion();
+  setExtensionVersions({ version, chrome: version });
   return version;
 }
 
-if (args[0] === "extension-announce") {
+if (positional[0] === "extension-announce") {
   announceExtension();
-  console.log("Left to do: commit public/extension-version.json, then push MASTER (the website deploy publishes it).");
+  if (dryRun) console.log("(dry run: nothing was changed)");
+  else console.log("Left to do: commit public/extension-version.json, then push MASTER (the website deploy publishes it).");
   process.exit(0);
 }
 
@@ -87,10 +118,12 @@ if (args[0] === "extension-announce") {
  * public/firefox/demacia-bom-<version>.xpi and adds it to
  * public/firefox/updates.json (with its sha256 update_hash), where installed
  * copies look for updates (the manifest's update_url). The version is
- * package.json's. Doesn't commit; deploy the website (push MASTER) to publish it.
+ * package.json's. Sets only `firefox` in extension-version.json (not `version`:
+ * that would show Chrome panels an update with no new Chrome build). Doesn't
+ * commit; deploy the website (push MASTER) to publish it.
  */
-if (args[0] === "firefox-update") {
-  const xpi = args[1];
+if (positional[0] === "firefox-update") {
+  const xpi = positional[1];
   if (!xpi || !existsSync(xpi) || !/\.xpi$/i.test(xpi)) {
     console.error("Usage: npm run release -- firefox-update <path to the signed .xpi from addons.mozilla.org>");
     process.exit(1);
@@ -108,9 +141,16 @@ if (args[0] === "firefox-update") {
   const at = list.findIndex((u) => u.version === version);
   if (at >= 0) list[at] = entry;
   else list.push(entry);
+  if (dryRun) {
+    console.log(`Would copy ${xpi} to public/firefox/${name}, and updates.json would list:`);
+    console.log(JSON.stringify(entry, null, 2));
+    setExtensionVersions({ firefox: version });
+    console.log("(dry run: nothing was changed)");
+    process.exit(0);
+  }
   copyFileSync(xpi, target);
   writeFileSync(updatesPath, JSON.stringify(updates, null, 2) + "\n");
-  announceExtension();
+  setExtensionVersions({ firefox: version });
   console.log(`Firefox ${version}: copied to public/firefox/${name}, updates.json now lists:`);
   console.log(JSON.stringify(entry, null, 2));
   console.log("\nLeft to do: put the builds in the team's Drive folder, commit public/firefox/ and");
@@ -118,9 +158,8 @@ if (args[0] === "firefox-update") {
   console.log("Copies installed from 5.0.0 or earlier have no update_url: install this version once by hand.");
   process.exit(0);
 }
-const dryRun = args.includes("--dry-run");
 const noChecks = args.includes("--no-checks");
-const [target, bump] = args.filter((a) => !a.startsWith("--"));
+const [target, bump] = positional;
 if (!(target in TARGETS) || !BUMPS.includes(bump)) {
   console.error(
     "Usage: npm run release -- <extension|website|server> <patch|minor|major> [--dry-run] [--no-checks]"

@@ -13,19 +13,20 @@ Every route of the Express server in `server/`, its body and its replies. The ro
 - **X-Updated-By** (optional, on writes): who is saving, URL-encoded with `encodeURIComponent` (header values can't carry Hebrew). The extension sends the Onshape user name; the website sends `website`. It's stored as `updatedBy` on the record. Nothing checks it, so it's a convenience, not an audit trail.
 - **Caching:** `GET /api/db/...` replies have an `ETag` and `Cache-Control: private, no-cache`, so the browser revalidates and an unchanged reply comes back as an empty `304`.
 
-### Google sign-in (website)
+### Google sign-in (website and extension)
 
-The website signs in with Google (Google Identity Services) and sends the resulting ID token to the server once. The server answers with its own session token, which the website sends on every request as `Authorization: Bearer <token>`, next to `x-client-secret`.
+The website signs in with Google (Google Identity Services), and the extension with `identity.launchWebAuthFlow` (a Google window, `response_type=id_token` with a nonce). Either sends the resulting ID token to the server once. The server answers with its own session token, which is sent on every request as `Authorization: Bearer <token>`, next to `x-client-secret`. In Chrome's hosted panel, the shell signs in and hands the token to the panel.
 
 | Route | Body | Reply |
 |---|---|---|
-| `POST /api/auth/google` | `{ credential }`: the Google ID token | `200 { token, expiresAt, user: { email, name, picture?, role: "member" \| "admin" } }`. `401 BAD_CREDENTIAL`: an invalid or expired token, the wrong audience, or an unverified email. `403 NOT_ALLOWED` (with `email`): a valid Google account that isn't on the team list. `503`: sign-in isn't set up (`GOOGLE_SIGNIN_CLIENT_ID` or `SESSION_SECRET` missing). |
+| `POST /api/auth/google` | `{ credential, client?, nonce? }`: the Google ID token; `client` is `"website"` (the default) or `"extension"`; `nonce` (16-128 of `A-Z a-z 0-9 _ -`) is the one sent to Google, **required for the extension**, and the ID token must carry the same one | `200 { token, expiresAt, user: { email, name, picture?, role: "member" \| "admin", client } }`. `400`: a missing credential, an unknown client, or a missing or malformed nonce. `401 BAD_CREDENTIAL`: an invalid or expired token, the wrong audience, an unverified email, or a nonce that doesn't match. `403 NOT_ALLOWED` (with `email`): a valid Google account that isn't on the team list. `503`: sign-in isn't set up (`GOOGLE_SIGNIN_CLIENT_ID` or `SESSION_SECRET` missing). |
+| `POST /api/auth/refresh` | none (`Authorization: Bearer <token>`) | `200 { token, expiresAt, user }`: a new 30-day token for the same person and `client`, while the token is valid and the email is still on the list. `401 SIGN_IN_REQUIRED` otherwise. The extension calls it quietly when less than 15 days are left, so a sign-in lasts as long as it's used. |
 | `GET /api/auth/me` | | `200 { user, expiresAt }`, or `401 SIGN_IN_REQUIRED` when the token is missing, expired, tampered with, or the email has been removed from the list. |
 
-- **Checking Google's token:** googleapis' built-in google-auth-library checks it against Google's published keys, plus the audience `GOOGLE_SIGNIN_CLIENT_ID`, the issuer and the expiry. The email must also be verified.
+- **Checking Google's token:** googleapis' built-in google-auth-library checks it against Google's published keys, plus the audience `GOOGLE_SIGNIN_CLIENT_ID`, the issuer and the expiry. The email must also be verified. The website and the extension use the same Google OAuth client; its redirect URIs list the extension's `https://<chrome-extension-id>.chromiumapp.org/` and Firefox's `identity.getRedirectURL()`. `GOOGLE_SIGNIN_CLIENT_ID` may list several client IDs, comma-separated.
 - **Who may sign in:** the team CSV (`email,name`), read from `ALLOWED_EMAILS_FILE`, else Render's Secret File `/etc/secrets/teamemails.csv`, else `teamemails.csv` at the repo root. It's re-read every 5 minutes. `ADMIN_EMAIL` is the one admin (`role: "admin"`) and may sign in without being in the CSV.
 - **Privacy:** emails are never logged, only how many are on the list.
-- **The session token:** signed by the server (HMAC-SHA256, `SESSION_SECRET`), valid for 30 days. It's stateless: changing `SESSION_SECRET` signs everyone out. Every request re-checks the email against the list, so removing someone takes effect within 5 minutes. Sign-out happens on the website, which just drops the token.
+- **The session token:** signed by the server (HMAC-SHA256, `SESSION_SECRET`), valid for 30 days, and records which app signed in (`client`, shown in the audit log's `via`). It's stateless: changing `SESSION_SECRET` signs everyone out. Every request re-checks the email against the list, so removing someone takes effect within 5 minutes. Sign-out happens in the app, which just drops the token.
 
 ### Who may call what
 
@@ -37,9 +38,12 @@ Every `/api` route needs `x-client-secret` (and an allowed origin), as before. O
 | **Signed in** | everything else: every write, every `/db/workOrder` route including reads, `/db/health` | `401 { code: "SIGN_IN_REQUIRED" }` |
 | **Admin** | `/api/admin/*`, `/drive/organize*`, `/db/part/orphans` (list and delete), `/db/part/revisions/init`, GET `/telemetry/*` | an admin session or `x-admin-secret` (see Admin secret) |
 
-**The extension, until its own sign-in round:** a request without a session keeps today's rights on the routes the extension uses when its `Origin` is the extension's (our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin, since Firefox gives each install a random id), or when it has **no `Origin` at all**. The user decided on the no-`Origin` case so the Firefox build works whatever it sends; a browser page always sends its `Origin` on these calls. Any other `Origin`, the website's included, follows the website's rules. Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id`, DELETE `/drive/staging/:publishId`, POST `/drive/staging/:publishId/finish` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension.
+**The extension's old rights (`EXTENSION_SIGNIN`):** the extension now signs in like the website. While older versions are still in use (`EXTENSION_SIGNIN=optional`, the default), a request without a session keeps the old rights on the routes the extension uses when its `Origin` is the extension's (our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin, since Firefox gives each install a random id), or when it has **no `Origin` at all**. The user decided on the no-`Origin` case so the Firefox build works whatever it sends; a browser page always sends its `Origin` on these calls. Any other `Origin`, the website's included, follows the website's rules. Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id`, DELETE `/drive/staging/:publishId`, POST `/drive/staging/:publishId/finish` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension. Chrome's hosted panel runs on the website's origin, so it always needs its session.
 
-**Known limit:** this isn't protection against scripts. Outside a browser, a script can send any `Origin`, or none, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. In the audit log, a request without an `Origin` shows as `via: "extension or script (no Origin)"`. The user accepted this until the extension signs in too. Work orders and admin routes are closed to the client secret alone.
+- **`EXTENSION_SIGNIN=required`** (set on Render once every extension signs in): the old rights are gone. Those routes need a session like every other write; without one they answer `401 SIGN_IN_REQUIRED` ("Sign in to the extension to do this. If it has no sign-in, update it first."). Reads stay open. Any other value stops the server at startup, so a typo can't leave the old rights on. It changes with an environment variable and a restart, no deploy.
+- **Knowing when:** every write that passes on the old rights is counted (by day, source, route and the `X-Updated-By` name), and `GET /api/admin/status` shows the last 7 days (`unsignedWrites`, below). Switch to `required` after a week at zero. In `required` mode, refused attempts are counted too.
+
+**Known limit (until `EXTENSION_SIGNIN=required`):** the old rights aren't protection against scripts. Outside a browser, a script can send any `Origin`, or none, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. In the audit log, a request without an `Origin` shows as `via: "extension or script (no Origin)"`. The user accepted this until the switch to `required`, which closes it. Work orders and admin routes are closed to the client secret alone.
 
 **`updatedBy`:** with a session, it's the signed-in person's name from the team list, and `X-Updated-By` is ignored.
 
@@ -253,14 +257,27 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
   "organizeJobs": [ /* the last 10 Drive sort runs, as in GET /api/drive/organize */ ],
   "lockouts": [{ "ip": "...", "wrongTries": 3, "lastAt": "...", "lockedUntil": "..." }],
   "requests": { "since": "...", "total": 1234, "window": 1000,
-                "routes": [{ "route": "GET /api/db/part/id/:id", "count": 40, "errors": 0, "p50": 12.5, "p95": 80.1, "maxMs": 300.2 }] }
+                "routes": [{ "route": "GET /api/db/part/id/:id", "count": 40, "errors": 0, "p50": 12.5, "p95": 80.1, "maxMs": 300.2 }] },
+  "imageCache": { "images": 12, "bytes": 1048576, "maxBytes": 67108864 },
+  "extensionSignIn": "optional",
+  "unsignedWrites": { "days": 7, "total": 6, "refused": 0, "lastAt": "...",
+                      "bySource": [{ "source": "Chrome extension", "count": 6, "lastAt": "..." }],
+                      "byWho": [{ "who": "Noa", "source": "Chrome extension", "count": 6, "lastAt": "..." }],
+                      "byRoute": [{ "route": "POST /db/part/id", "count": 5, "lastAt": "..." }] }
 }
 ```
 
 - **`drive`** is checked at most once a minute.
 - **`lockouts`** lists the IPs with wrong admin secrets in the current 15 minutes. `lockedUntil` is there only when the IP is locked.
 - **`requests`** covers the last 1000 requests. `errors` counts 5xx replies. Routes are the request path with IDs shown as `:id`, slowest `p95` first.
-- **Memory:** everything here is kept in memory, and a restart starts it over.
+- **`extensionSignIn`** is `EXTENSION_SIGNIN`: `"optional"` or `"required"`.
+- **`unsignedWrites`** counts the extension's writes made without signing in, over the last 7 days (today included). It's `null` if the database couldn't be read.
+  - `source`: `Chrome extension`, `Firefox extension`, or `no Origin (Chrome|Firefox|other browser)`.
+  - `who`: the `X-Updated-By` name the old extension sent (`""` if none). It shows who still has to update. `byWho` has one row per name and `source`, so a name that used two browsers has two rows.
+  - `route`: the method and the first path segments, IDs as `:id`.
+  - `refused`: the attempts refused in `required` mode.
+  - They're saved in MongoDB (`unsignedwrites`, rows expire 35 days after their last write), so restarts and sleep don't reset them. New writes show within 30 s.
+- **Memory:** everything else here is kept in memory, and a restart starts it over.
 
 ## Parts: `/api/db/part`
 

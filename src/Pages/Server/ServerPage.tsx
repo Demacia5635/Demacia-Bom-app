@@ -13,6 +13,8 @@ import ErrorBanner from "../../components/ErrorBanner";
 import { adminFetch } from "../../util/adminUnlock";
 import { formatUptime, jobCounts, maskIp } from "./serverFormat";
 import { CheckCircle2, XCircle } from "lucide-react";
+import { extensionSignInView, type ExtensionSignInStatus } from "./extensionSignIn";
+import { timeAgo } from "../Activity/activityData";
 
 interface OrganizeJob {
   id: string;
@@ -37,7 +39,7 @@ interface RouteTiming {
   maxMs: number;
 }
 
-export interface ServerStatus {
+export interface ServerStatus extends ExtensionSignInStatus {
   version?: string;
   startedAt?: string;
   uptimeSeconds?: number;
@@ -172,6 +174,8 @@ export default function ServerPage() {
               )}
             </section>
 
+            <ExtensionSignInSection status={status} />
+
             <section className={`${tile} space-y-2`}>
               <h2 className={head}>Wrong admin secrets (last 15 minutes)</h2>
               {(status.lockouts ?? []).length === 0 ? (
@@ -246,5 +250,53 @@ function Light({ ok, children }: { ok: boolean; children: ReactNode }) {
       <Icon className={`w-5 h-5 shrink-0 ${ok ? "text-green-500" : "text-red-500"}`} aria-hidden="true" />
       {children}
     </div>
+  );
+}
+
+/**
+ * Who still writes with an old extension (no sign-in), so the admin knows when
+ * EXTENSION_SIGNIN can become "required" (extensionSignIn.ts; none on an older server).
+ */
+function ExtensionSignInSection({ status }: { status: ServerStatus }) {
+  const theme = useThemeClasses();
+  const view = extensionSignInView(status, timeAgo);
+  if (!view) return null;
+  const cell = "px-3 py-1.5 text-sm whitespace-nowrap";
+  return (
+    <section className={`border rounded-xl p-4 space-y-2 ${theme.card}`}>
+      <h2 className={`text-xs font-semibold uppercase tracking-wide ${theme.textMuted}`}>Extension sign-in</h2>
+      <p className="text-sm">{view.modeLine}</p>
+      {view.summary && (
+        <p className={`text-sm font-semibold ${view.zero ? "text-green-500" : "text-amber-500"}`}>{view.summary}</p>
+      )}
+      {view.refusedLine && <p className="text-sm">{view.refusedLine}</p>}
+      {view.rows.length > 0 && (
+        <>
+          <h3 className={`pt-1 text-xs font-semibold ${theme.textLabel}`}>Who still uses an old extension</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className={`border-b ${theme.border} ${theme.textMuted} text-xs uppercase`}>
+                  <th className={`${cell} text-left`}>Name</th>
+                  <th className={`${cell} text-left`}>Browser</th>
+                  <th className={`${cell} text-right`}>Writes</th>
+                  <th className={`${cell} text-right`}>Last</th>
+                </tr>
+              </thead>
+              <tbody>
+                {view.rows.map((r, i) => (
+                  <tr key={`${r.name}-${r.browser}-${i}`} className={`border-b last:border-0 ${theme.border}`}>
+                    <td className={`${cell} ${r.name === "(no name)" ? theme.textMuted : ""}`}>{r.name}</td>
+                    <td className={cell}>{r.browser}</td>
+                    <td className={`${cell} text-right tabular-nums`}>{r.writes}</td>
+                    <td className={`${cell} text-right ${theme.textMuted}`} title={r.lastAt ? when(r.lastAt) : undefined}>{r.lastAt ? timeAgo(r.lastAt) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

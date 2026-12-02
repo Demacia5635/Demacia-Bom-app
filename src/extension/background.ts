@@ -8,9 +8,34 @@
  * edits, a publish still running). Each Onshape tab can have its own panel.
  * If the tab itself navigates away from Onshape, its panel is closed.
  */
+import { refreshIfNeeded } from "./googleSession";
 import { isOnshapeUrl, OPEN_PANEL_MESSAGE, PANEL_PORT_PREFIX } from "./messages";
+import { parseShellOptions, SHELL_OPTIONS_KEY } from "./shell/shellOptions";
 
-const PANEL_PATH = "panel.html";
+/** The shell's page: an iframe of the website's hosted panel (A1). */
+const PANEL_PATH = "shell/panel.html";
+
+// ---- What the website sets for the shell, and the quiet Google session renewal ----
+
+/** Read hourly: e.g. which Onshape tabs get the in-page "BOM" button. */
+const SHELL_CONFIG_URL = `${__WEBSITE_URL__}panel/shell-config.json`;
+
+async function readShellConfig(): Promise<void> {
+  try {
+    const res = await fetch(SHELL_CONFIG_URL, { cache: "no-store" });
+    if (res.ok) await chrome.storage.local.set({ [SHELL_OPTIONS_KEY]: parseShellOptions(await res.json()) });
+  } catch {
+    // Unreachable: the last copy (or assemblies only) stays.
+  }
+}
+
+chrome.alarms.create("shell-config", { periodInMinutes: 60 }).catch(console.error);
+chrome.alarms.create("session-refresh", { periodInMinutes: 24 * 60 }).catch(console.error);
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "shell-config") void readShellConfig();
+  if (alarm.name === "session-refresh") void refreshIfNeeded();
+});
+void readShellConfig();
 
 // No window-wide panel: only tabs it's opened for get one. (The manifest's
 // default_path would otherwise show the same panel on every tab.) Runs each

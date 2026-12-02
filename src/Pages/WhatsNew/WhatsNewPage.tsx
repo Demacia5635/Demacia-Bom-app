@@ -1,5 +1,6 @@
 import SimpleMarkdown from "../../components/SimpleMarkdown";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
+import { extensionVersionLabel, useExtensionVersions } from "../../util/extensionVersions";
 
 // Every website version's update log, bundled into this page when the site is built.
 const LOGS = import.meta.glob("../../upd. logs/v*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -19,10 +20,16 @@ const VERSIONS = Object.entries(LOGS)
  */
 export default function WhatsNewPage() {
   const theme = useThemeClasses();
+  const extensionLabel = extensionVersionLabel(useExtensionVersions());
   return (
     <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
       <div className="max-w-3xl mx-auto space-y-4">
         <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>What&apos;s new</h1>
+        {/* The versions in use (the top bar shows them too, on wider screens). */}
+        <p className={`text-sm ${theme.textValue}`}>
+          Website v{typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "?"}
+          {extensionLabel && <> · {extensionLabel.charAt(0).toUpperCase() + extensionLabel.slice(1)}</>}
+        </p>
         <p className={`text-sm ${theme.textMuted}`}>What each version of the website changed, newest first.</p>
         {VERSIONS.map(({ version, text }, i) => (
           <details key={version.join(".")} open={i < 3} className={`rounded-xl border px-5 py-4 shadow-sm ${theme.cardWithText}`}>
