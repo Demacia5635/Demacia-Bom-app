@@ -32,6 +32,9 @@ export interface OnshapeApiError extends ApiError {
   onshapeStatus: number;
 }
 
+/** The code on an OnshapeApiError for a request the Chrome shell's allow-list refused. */
+export const NOT_ALLOWED = "NOT_ALLOWED";
+
 const JSON_ACCEPT = "application/json;charset=UTF-8; qs=0.09";
 
 let onshapeServer = "https://cad.onshape.com";
@@ -148,7 +151,13 @@ async function hostedOnshapeFetch(
     if (e?.code === "NETWORK" || e?.code === "TIMEOUT") {
       throw { source: "onshape", onshapeStatus: 0, message: `Could not reach Onshape: ${e.message}` } satisfies OnshapeApiError;
     }
-    throw { source: "onshape", onshapeStatus: 0, message: `The extension refused this Onshape request (${e?.code ?? "error"}): ${e?.message ?? err}` } satisfies OnshapeApiError;
+    throw {
+      source: "onshape",
+      onshapeStatus: 0,
+      // NOT_ALLOWED: outside the shell's allow-list (a panel bug, not the network): said so in Publish and in /tele.
+      ...(e?.code === "NOT_ALLOWED" ? { code: NOT_ALLOWED } : {}),
+      message: `The extension refused this Onshape request (${e?.code ?? "error"}): ${e?.message ?? err}`,
+    } satisfies OnshapeApiError;
   }
   recordOnshapeCall(method, path, res.ok);
   if (!res.ok) throw onshapeError(res.status, await readErrorDetail(res));

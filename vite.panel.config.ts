@@ -50,11 +50,11 @@ function currentCommit(): string {
   }
 }
 
-/** Computed once per build, so version.json and the bundle carry the same id. */
+/** Computed once per build, so version.json and the bundle carry the same id (a new deploy = a new id). */
 const BUILT_AT = new Date();
 const BUILD_ID = panelBuildId(currentCommit(), BUILT_AT);
 
-/** The bridge protocol the panel speaks (Ext's file; 1 until it exists). */
+/** The bridge protocol the panel speaks (Ext's file protocol.json; 1 until it exists). */
 const bridgeProtocol = (): number => (existsSync(PROTOCOL_FILE) ? JSON.parse(readFileSync(PROTOCOL_FILE, 'utf8')).protocol : 1);
 
 /**
@@ -81,6 +81,10 @@ export function panelCsp(serverOrigin: string): string {
   ].join('; ');
 }
 
+/** What version.json says (the shell fetches it to check the site is reachable; the panel polls it). */
+const versionJson = (): string =>
+  JSON.stringify({ version: siteVersion(), protocol: bridgeProtocol(), build: BUILD_ID, builtAt: BUILT_AT.toISOString() }, null, 2) + '\n';
+
 /** Build only (the dev server injects inline scripts): the CSP <meta>, and version.json. */
 function hostedPanelPlugin(serverOrigin: string): Plugin {
   return {
@@ -91,11 +95,22 @@ function hostedPanelPlugin(serverOrigin: string): Plugin {
       return html.replace(/<head>/i, `<head>\n    ${meta}`);
     },
     generateBundle() {
-      this.emitFile({
-        type: 'asset',
-        fileName: 'panel/version.json',
-        source:
-          JSON.stringify({ version: siteVersion(), protocol: bridgeProtocol(), build: BUILD_ID, builtAt: BUILT_AT.toISOString() }, null, 2) + '\n',
+      this.emitFile({ type: 'asset', fileName: 'panel/version.json', source: versionJson() });
+    },
+  };
+}
+
+/** The dev server (npm run dev:panel) serves /panel/version.json too, as the shell's dev build fetches it. */
+function devVersionJsonPlugin(): Plugin {
+  return {
+    name: 'demacia-hosted-panel-dev-version',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/panel/version.json', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(versionJson());
       });
     },
   };
@@ -117,7 +132,7 @@ export default defineConfig(({ command, mode }) => {
     base: command === 'build' ? '/Demacia-Bom-app/' : '/',
     // panel-public/panel/shell-config.json -> dist/panel/shell-config.json.
     publicDir: resolve(ROOT, 'panel-public'),
-    plugins: [react(), tailwindcss(), hostedPanelPlugin(serverOrigin)],
+    plugins: [react(), tailwindcss(), hostedPanelPlugin(serverOrigin), devVersionJsonPlugin()],
     define: {
       'import.meta.env.VITE_PANEL_HOSTED': JSON.stringify('1'),
       // This build's id (panelBuildId), also in version.json: a different one there means a newer deploy.

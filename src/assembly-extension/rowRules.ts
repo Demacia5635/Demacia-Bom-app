@@ -192,6 +192,15 @@ export function isLockedRow(row: AssemblyBomRow): boolean {
   return isExternalRow(row) || !!row.markedStandard;
 }
 
+/**
+ * A made item without a catalog number: Publish BOM waits until it has one
+ * (the user's rule, 2026-12-02). Bought items (Standard Content, vendor
+ * parts, items marked standard) don't need one.
+ */
+export function needsCatalogNumber(row: AssemblyBomRow): boolean {
+  return !isLockedRow(row) && String(row.catalogNumber ?? "").trim() === "";
+}
+
 /** Editable cells of `row` that differ from `against` (none for Standard Content, which isn't editable). */
 export function changedFields(row: AssemblyBomRow, against: FieldValues | undefined): string[] {
   if (!against || isExternalRow(row)) return [];
