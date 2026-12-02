@@ -493,6 +493,24 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
   color: #a1a1aa;
 }
 
+/* "Checking Onshape for changes" (PublishCheckingModal): one line per step. */
+.publish-checking-step + .publish-checking-step {
+  margin-top: 6px;
+}
+.publish-checking-done {
+  opacity: 0.7;
+}
+.publish-checking-waiting {
+  opacity: 0.45;
+}
+.publish-checking-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
 /* Made items without a catalog number: Publish waits for them. */
 .publish-check-missing {
   color: #fca5a5;

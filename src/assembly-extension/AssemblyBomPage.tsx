@@ -761,10 +761,14 @@ export default function AssemblyBomPage() {
    * null while reading. Publish reads them again itself.
    */
   const [publishShapes, setPublishShapes] = useState<Map<string, string> | null>(null);
+  /** How far the shapes check is (for the checking box): null until it knows how many. */
+  const [shapesProgress, setShapesProgress] = useState<{ done: number; total: number } | null>(null);
   useEffect(() => {
     if (!publishReady) return;
     let cancelled = false;
     void (async () => {
+      await Promise.resolve(); // not synchronously in the effect
+      if (!cancelled) setShapesProgress(null);
       const rowsNow = distinctRows(currentTreeRef.current.rows).filter(
         (r) => !r.isAssembly && r.source === "db" && !hasNoRevision(r) && !!r.saved?.geometryHash
       );
@@ -777,6 +781,8 @@ export default function AssemblyBomPage() {
           return !version || r.saved?.filesModelVersion !== version;
         });
         const at = documentMicroversionReader();
+        let done = 0;
+        if (!cancelled) setShapesProgress({ done, total: changed.length });
         await Promise.all(
           changed.map((r) =>
             limit(() => readGeometryHash(r, at))
@@ -784,6 +790,10 @@ export default function AssemblyBomPage() {
                 if (hash) shapes.set(r.id, hash);
               })
               .catch(() => {}) // unknown: no Revision line
+              .finally(() => {
+                done++;
+                if (!cancelled) setShapesProgress({ done, total: changed.length });
+              })
           )
         );
       }
@@ -1801,14 +1811,24 @@ export default function AssemblyBomPage() {
 
         {publishOpen && (publishStage === "checking" || publishStage === "final") && (
           <PublishCheckingModal
-            steps={
-              publishStage === "checking"
-                ? ["Checking Onshape for changes… Your unpublished edits are kept."]
-                : [
-                    ...(savedRecords === null ? ["Checking which catalog numbers are already used in the database..."] : []),
-                    ...(publishShapes === null ? ["Checking parts' shapes for revision changes…"] : []),
-                  ]
-            }
+            steps={[
+              {
+                text: "Checking Onshape for changes… Your unpublished edits are kept.",
+                state: publishStage === "checking" ? "running" : "done",
+                ...(publishStage === "checking" && loadProgress
+                  ? { done: loadProgress.done, total: loadProgress.total, current: loadProgress.current }
+                  : {}),
+              },
+              {
+                text: "Checking which catalog numbers are already used in the database...",
+                state: publishStage === "checking" ? "waiting" : savedRecords === null ? "running" : "done",
+              },
+              {
+                text: "Checking parts' shapes for revision changes…",
+                state: publishStage === "checking" ? "waiting" : publishShapes === null ? "running" : "done",
+                ...(shapesProgress ? { done: shapesProgress.done, total: shapesProgress.total } : {}),
+              },
+            ]}
             onCancel={cancelPublishChecks}
           />
         )}
