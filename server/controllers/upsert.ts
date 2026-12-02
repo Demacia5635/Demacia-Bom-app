@@ -16,14 +16,34 @@ const SERVER_OWNED = new Set(["_id", "__v", "id", "createdAt", "updatedAt", "upd
  * - keys starting with "$": passed straight into the update, they run as
  *   MongoDB operators ({"$unset": ...}, {"$rename": ...});
  * - dotted keys ("parts.0.partID"), which write inside nested documents;
- * - server-owned fields (ids and timestamps).
+ * - server-owned fields (ids and timestamps);
+ * - at any depth (inside onshapeID, parts[], ...): __proto__ / constructor /
+ *   prototype keys, which reach an object's prototype (security review H6:
+ *   mongoose below 9.11.4 followed them while setting and merging), and keys
+ *   starting with "$".
  */
 export function cleanUpdateBody(body: unknown): Record<string, unknown> {
     if (!body || typeof body !== "object" || Array.isArray(body)) return {};
     const clean: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(body)) {
         if (key.startsWith("$") || key.includes(".") || SERVER_OWNED.has(key) || PROTOTYPE_KEYS.has(key)) continue;
-        clean[key] = value;
+        clean[key] = cleanNested(value, 0);
+    }
+    return clean;
+}
+
+/** Deepest nesting copied from a body; anything deeper is dropped. */
+const MAX_DEPTH = 20;
+
+/** A nested value without prototype keys or "$" keys, as plain objects and arrays. */
+function cleanNested(value: unknown, depth: number): unknown {
+    if (!value || typeof value !== "object") return value;
+    if (depth >= MAX_DEPTH) return undefined;
+    if (Array.isArray(value)) return value.map((item) => cleanNested(item, depth + 1));
+    const clean: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) {
+        if (PROTOTYPE_KEYS.has(key) || key.startsWith("$")) continue;
+        clean[key] = cleanNested(item, depth + 1);
     }
     return clean;
 }
