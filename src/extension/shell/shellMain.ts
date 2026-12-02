@@ -30,6 +30,7 @@ import { BridgeError, forwardOnshapeRequest } from "./onshapeRequest";
 import { notificationIcon } from "./notifyIcon";
 import { readShellOptions } from "./shellOptions";
 import { panelUrlFor } from "./panelUrl";
+import { createSignInGate, SignInBusyError } from "./signInGate";
 import "./shell.css";
 
 /** The hosted panel (a dev build points at localhost: vite.extension.config.ts). */
@@ -104,6 +105,10 @@ let loads = 0;
 
 const onshapeLimit = createRateLimiter(300, 60);
 const openTabLimit = createRateLimiter(10, 10);
+/** Copies for the panel (Sec's L12): the website can't keep rewriting the clipboard. */
+const copyLimit = createRateLimiter(20, 5);
+/** Google sign-in windows: one at a time, none within 2 s of the last (L12). */
+const signInOnce = createSignInGate(signIn, 2000);
 let lastNotify = 0;
 let imagesActive = 0;
 const imageQueue: (() => void)[] = [];
@@ -171,8 +176,9 @@ async function handle(message: Record<string, unknown>): Promise<{ reply: Reply;
       return { reply: { ok: true } };
     }
     case "copy": {
-      const text = String(message.text ?? "");
-      if (text.length > 100_000) return { reply: fail("BAD_REQUEST", "Too much to copy") };
+      const text = typeof message.text === "string" ? message.text : "";
+      if (text.length === 0 || text.length > 100_000) return { reply: fail("BAD_REQUEST", "Nothing (or too much) to copy") };
+      if (!copyLimit.take()) return { reply: fail("RATE_LIMITED", "Too many copies at once") };
       await navigator.clipboard.writeText(text);
       return { reply: { ok: true } };
     }
@@ -182,8 +188,9 @@ async function handle(message: Record<string, unknown>): Promise<{ reply: Reply;
       return { reply: { ok: true, session: await refreshIfNeeded(true) } };
     case "session.signIn":
       try {
-        return { reply: { ok: true, session: await signIn() } };
+        return { reply: { ok: true, session: await signInOnce() } };
       } catch (err) {
+        if (err instanceof SignInBusyError) return { reply: fail("RATE_LIMITED", err.message) };
         const reason = err instanceof SignInError ? err.reason : "failed";
         return { reply: fail(reason === "not-on-team" ? "NOT_ON_TEAM" : "SIGN_IN_FAILED", `${reason}: ${(err as Error)?.message || err}`) };
       }
