@@ -7,7 +7,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Loading the whole app (mongoose, googleapis...) can take well over the
+// default 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 let server: Server;
 let api = "";
@@ -44,8 +48,13 @@ beforeAll(async () => {
 });
 afterAll(() => server?.close());
 
-const get = (path: string, token?: string) =>
-    fetch(`${api}${path}`, { headers: { "x-client-secret": "test-client-secret", ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+/** client: a client address of its own (a fresh budget), sent as Render's proxies do. */
+const get = (path: string, token?: string, client?: string) =>
+    fetch(`${api}${path}`, { headers: {
+        "x-client-secret": "test-client-secret",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(client ? { "X-Forwarded-For": `${client}, 172.71.150.5, 10.28.153.94` } : {}),
+    } });
 
 describe("L6: error replies", () => {
     it("a cast error names the field, not the value", async () => {
@@ -70,6 +79,10 @@ describe("L6: error replies", () => {
 });
 
 describe("L8: reads without a session", () => {
+    // Freeze Date only (timers and sockets stay real): a slow machine mustn't
+    // refill the bucket while the test runs.
+    beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); });
+    afterAll(() => { vi.useRealTimers(); });
     it("cost 1, or 20 for a whole list or a BOM tree", () => {
         expect(readLimiter.readCost("GET", "/part/id/x", {})).toBe(1);
         expect(readLimiter.readCost("GET", "/part/all", {})).toBe(20);
@@ -89,10 +102,12 @@ describe("L8: reads without a session", () => {
     });
     it("allow 60 whole lists at once, then 429 with Retry-After", async () => {
         const statuses: number[] = [];
-        for (let i = 0; i < 61; i++) statuses.push((await get(i % 2 ? "/db/part/all" : `/db/part/all?x=${i}`)).status);
+        // A client no other test used: its budget starts full (1,200 = 60 x 20).
+        const client = "198.51.100.60";
+        for (let i = 0; i < 61; i++) statuses.push((await get(i % 2 ? "/db/part/all" : `/db/part/all?x=${i}`, undefined, client)).status);
         expect(statuses.slice(0, 60).every((s) => s === 200)).toBe(true);
         expect(statuses[60]).toBe(429);
-        const r = await get("/db/part/all");
+        const r = await get("/db/part/all", undefined, client);
         expect(Number(r.headers.get("retry-after"))).toBeGreaterThan(0);
     });
     it("don't limit signed-in reads", async () => {

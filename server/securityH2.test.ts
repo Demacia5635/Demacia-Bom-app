@@ -5,7 +5,11 @@
  * 30 MB budget runs out.
  */
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Loading the whole app (mongoose, googleapis...) can take well over the
+// default 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 const D = "0123456789abcdef01234567", W = "89abcdef0123456789abcdef", E = "fedcba9876543210fedcba98";
 let server: Server;

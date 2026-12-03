@@ -5,7 +5,11 @@
  * unsigned extension request is counted while a signed-in one isn't.
  */
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Loading the whole app (mongoose, googleapis...) can take well over the
+// default 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 let mod: typeof import("./services/unsignedWrites");
 let session: typeof import("./services/session");
@@ -121,8 +125,12 @@ describe("through the app", () => {
         expect((await telemetry({ "User-Agent": FIREFOX_UA })).status).toBeLessThan(300);
         const { token } = session.createSession({ email: "admin@example.com", name: "A", role: "admin", client: "extension" });
         expect((await telemetry({ Authorization: `Bearer ${token}`, Origin: "http://localhost:5173" })).status).toBeLessThan(300);
-        await mod.flushUnsignedWrites();
-        expect(saved).toHaveLength(1);
+        // Counted on the response's "finish", which can come just after the
+        // client has the reply: flush until it's there.
+        await vi.waitFor(async () => {
+            await mod.flushUnsignedWrites();
+            expect(saved).toHaveLength(1);
+        }, { timeout: 30_000, interval: 10 });
         expect(saved[0].updateOne.filter).toMatchObject({ source: "no Origin (Firefox)", route: "POST /telemetry/events", outcome: "allowed" });
         expect(saved[0].updateOne.update.$inc.count).toBe(1);
     });
