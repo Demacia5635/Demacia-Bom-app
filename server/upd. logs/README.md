@@ -13,6 +13,7 @@ One file per version: `v<version>.md`, listing what changed in the server (`serv
 
 | Version | Pushed | Highlights |
 |---|---|---|
+| [next](vNEXT.md) | Unreleased | Steadier tests |
 | [6.4.1](v6.4.1.md) | 2026-12-03 | Hotfix: real client IPs behind Render's proxies |
 | [6.4.0](v6.4.0.md) | 2026-12-03 | Security round, work-order deletes |
 | [6.3.0](v6.3.0.md) | 2026-12-02 | Extension sign-in (server side) |
