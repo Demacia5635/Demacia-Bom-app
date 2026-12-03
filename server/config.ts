@@ -58,6 +58,23 @@ export const EXTENSION_SIGNIN: "optional" | "required" = (() => {
     }
     return value;
 })();
+/**
+ * How many proxies in front of the server Express trusts for req.ip
+ * ("trust proxy"). On Render (checked live on 2026-12-03) the X-Forwarded-For
+ * chain is <client>, <Cloudflare>, <Render internal>, then the socket peer is
+ * Render's: 3 hops, so req.ip is the address Cloudflare saw. Entries a client
+ * forges sit further left and are ignored. A whole number 0-10; anything else
+ * stops the server, since a wrong value shares one key between all clients.
+ */
+export const TRUST_PROXY_HOPS: number = (() => {
+    const raw = (process.env.TRUST_PROXY_HOPS ?? "").trim();
+    if (raw === "") return 3;
+    const hops = Number(raw);
+    if (!Number.isInteger(hops) || hops < 0 || hops > 10) {
+        throw new Error(`TRUST_PROXY_HOPS must be a whole number from 0 to 10 (it is "${process.env.TRUST_PROXY_HOPS}").`);
+    }
+    return hops;
+})();
 /** Signs the website's session tokens (HMAC). Not set: sign-in is off. */
 export const SESSION_SECRET: string = process.env.SESSION_SECRET ?? "";
 // A short secret could be guessed and sessions forged (security review L5).
