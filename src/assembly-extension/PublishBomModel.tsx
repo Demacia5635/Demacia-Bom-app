@@ -281,7 +281,9 @@ export default function PublishBomModal({
               <ul>
                 {missingCatalogNumbers > 0 && (
                   <li className="publish-check publish-check-missing">
-                    {missingCatalogNumbers} item{missingCatalogNumbers === 1 ? " has" : "s have"} no catalog number. Fill them in to publish.{" "}
+                    {missingCatalogNumbers === 1
+                      ? "1 item has no catalog number. Fill it in to publish."
+                      : `${missingCatalogNumbers} items have no catalog number. Fill them in to publish.`}{" "}
                     {onShowMissingCatalogNumbers && (
                       <button type="button" className="publish-check-link" onClick={onShowMissingCatalogNumbers}>
                         Show them
