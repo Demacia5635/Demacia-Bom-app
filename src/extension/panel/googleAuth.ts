@@ -9,6 +9,7 @@
 import { setAuthHooks } from "../../util/ApiService";
 import { BridgeRequestError, bridgeRequest, isHostedPanel, onBridgeSession } from "../bridge/client";
 import * as local from "../googleSession";
+import { flushBeforeSignOut, setTelemetrySession } from "../telemetry";
 import type { GoogleSession, SignInFailure } from "../googleSession";
 
 let current: GoogleSession | null = null;
@@ -16,6 +17,7 @@ const listeners = new Set<(session: GoogleSession | null) => void>();
 
 function set(session: GoogleSession | null): void {
   current = session;
+  setTelemetrySession(session?.user?.email ?? null);
   listeners.forEach((l) => l(session));
 }
 
@@ -25,7 +27,8 @@ export const currentSession = (): GoogleSession | null => current;
 /** Every server call carries the session; the server saying "sign in" signs out. */
 setAuthHooks({
   getToken: () => current?.token ?? null,
-  onSignInRequired: () => void signOutOfGoogle(),
+  // The session is no longer valid: usage waits for the next sign-in.
+  onSignInRequired: () => void signOutOfGoogle({ sendUsage: false }),
 });
 
 /** Calls back when the session changes (signed in, out, renewed, or another panel did). */
@@ -74,7 +77,9 @@ export async function signInWithGoogle(): Promise<GoogleSession> {
   }
 }
 
-export async function signOutOfGoogle(): Promise<void> {
+/** `sendUsage`: send the queued usage first, while the session is still valid (the Sign out button). */
+export async function signOutOfGoogle({ sendUsage = true }: { sendUsage?: boolean } = {}): Promise<void> {
+  if (sendUsage && current) flushBeforeSignOut();
   set(null);
   try {
     if (isHostedPanel()) await bridgeRequest("session.signOut");
