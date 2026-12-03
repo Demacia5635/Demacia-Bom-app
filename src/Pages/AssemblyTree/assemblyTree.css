@@ -77,9 +77,11 @@
   min-width: 0;
 }
 
+/* Fixed line heights (BOX_LINE_NUMBER / BOX_LINE_NAME): the layout sizes boxes by them. */
 .assembly-tree-box .assembly-tree-number {
   font-weight: 600;
   font-size: 13.6px;
+  line-height: 18px;
   color: var(--text-heading);
 }
 
@@ -90,6 +92,7 @@
 
 .assembly-tree-box .assembly-tree-name {
   font-size: 11.52px;
+  line-height: 15px;
   color: var(--text-muted);
 }
 

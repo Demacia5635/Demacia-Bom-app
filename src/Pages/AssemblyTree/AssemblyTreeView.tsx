@@ -17,6 +17,7 @@ import {
   BOX_IMAGE,
   BOX_IMAGE_GAP,
   BOX_PAD_X,
+  BOX_PAD_Y,
   clampZoom,
   fitZoomFor,
   layoutTreeInput,
@@ -227,7 +228,7 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
               const href = b.missing ? null : boxHref?.(b.bomId) ?? null;
               const props = {
                 className: `assembly-tree-box${b.root ? " is-root" : ""}${b.bought ? " is-bought" : ""}${b.missing ? " is-missing" : ""}${href ? "" : " is-static"}`,
-                style: { left: b.x + PAD, top: b.y + PAD, width: b.w, height: b.h, padding: `4px ${BOX_PAD_X}px`, gap: BOX_IMAGE_GAP },
+                style: { left: b.x + PAD, top: b.y + PAD, width: b.w, height: b.h, padding: `${BOX_PAD_Y}px ${BOX_PAD_X}px`, gap: BOX_IMAGE_GAP },
                 title: [b.catalogNumber, b.name, b.bought ? "Bought whole" : "", b.missing ? "Not in the database" : href ? boxLinkHint ?? "" : ""]
                   .filter(Boolean)
                   .join("\n"),

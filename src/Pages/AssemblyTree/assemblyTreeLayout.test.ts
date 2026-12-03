@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BomTree } from "../../util/bomTree";
 import type { BomModel, PartModel } from "../../util/Models";
-import { BOX_H, fitZoomFor, layoutTree, PART_IMAGE, PART_IMAGE_GAP, type LayoutOptions, type TreeLayout } from "./assemblyTreeLayout";
+import { BOX_BORDER, BOX_H, BOX_H_IMAGE, BOX_IMAGE, BOX_IMAGE_GAP, BOX_LINE_NAME, BOX_LINE_NUMBER, BOX_PAD_X, BOX_PAD_Y, BOX_W, fitZoomFor, layoutTree, PART_IMAGE, PART_IMAGE_GAP, type LayoutOptions, type TreeLayout } from "./assemblyTreeLayout";
 
 const bom = (id: string, subs: string[], parts: string[], extra: Partial<BomModel> = {}): BomModel => ({
   id,
@@ -138,5 +138,32 @@ describe("fitZoomFor", () => {
     expect(fitZoomFor(300, 1000)).toBe(0.3);
     expect(fitZoomFor(333, 1000)).toBe(0.33);
     expect(fitZoomFor(10, 1000)).toBe(0.1);
+  });
+});
+
+describe("assembly boxes fit what they hold", () => {
+  // 7 px per character: the name below is wider than the smallest box.
+  const measure = (text: string) => text.length * 7;
+  const longName = "BOM : 9901-0000 main robot frame, welded and painted";
+  const root = bom("9901-0000", [], [], { name: longName, driveFileId: "img1" });
+  const small = treeOf(root, [], []);
+
+  it("is tall enough for both text lines, and for the image, inside its padding and border", () => {
+    const inside = (h: number) => h - 2 * (BOX_PAD_Y + BOX_BORDER);
+    expect(inside(BOX_H)).toBeGreaterThanOrEqual(BOX_LINE_NUMBER + BOX_LINE_NAME);
+    expect(inside(BOX_H_IMAGE)).toBeGreaterThanOrEqual(Math.max(BOX_IMAGE, BOX_LINE_NUMBER + BOX_LINE_NAME));
+    const box = layoutTree(small, { assemblyImages: true, measure }).boxes[0];
+    expect(box.h).toBe(BOX_H_IMAGE);
+  });
+
+  it("with long names, is wide enough for its longest line, the image and the padding", () => {
+    const box = layoutTree(small, { longNames: true, assemblyImages: true, measure }).boxes[0];
+    expect(box.imageSrc).toBeTruthy();
+    expect(box.w).toBeGreaterThanOrEqual(2 * (BOX_PAD_X + BOX_BORDER) + BOX_IMAGE + BOX_IMAGE_GAP + measure(longName));
+  });
+
+  it("is never narrower than now", () => {
+    const tiny = treeOf(bom("1", [], [], { name: "" }), [], []);
+    expect(layoutTree(tiny, { longNames: true, measure }).boxes[0].w).toBe(BOX_W);
   });
 });
