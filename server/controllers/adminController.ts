@@ -7,7 +7,7 @@ import Part from "../models/Part";
 import { isOpenOrder, loadOrderLines } from "./workOrderSummary";
 import { EXTENSION_SIGNIN, SERVER_VERSION, STARTED_AT } from "../config";
 import { isConnected } from "../db/connection";
-import { adminLockouts } from "../auth";
+import { adminLockouts, isPrivateAddress } from "../auth";
 import { drive } from "../services/driveClient";
 import { listJobs } from "../services/driveOrganizer";
 import { requestTimes } from "../services/requestStats";
@@ -45,9 +45,10 @@ export async function getServerStatus(req: Request, res: Response, next: NextFun
             unsignedWrites: await unsignedWriteStats().catch(() => null),
             // #/deletes: work orders waiting for the admin (M4).
             pendingDeletes: await pendingDeleteCount().catch(() => null),
-            // Security review L1: is "trust proxy" (1 hop) right? ip must be
-            // the caller's own public IP; forwardedFor is the chain Render sent.
-            proxyCheck: { trustProxyHops: req.app.get("trust proxy"), ip: req.ip, forwardedFor: req.get("x-forwarded-for") ?? null },
+            // Security review L1: is "trust proxy" (TRUST_PROXY_HOPS) right? ip
+            // must be the caller's own public IP (ipIsPrivate false);
+            // forwardedFor is the chain Render sent.
+            proxyCheck: { trustProxyHops: req.app.get("trust proxy"), ip: req.ip, ipIsPrivate: isPrivateAddress(req.ip ?? ""), forwardedFor: req.get("x-forwarded-for") ?? null },
         });
     } catch (err) {
         return next(err);
