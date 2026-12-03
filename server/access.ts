@@ -22,7 +22,7 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import { EXTENSION_SIGNIN, isAllowedOrigin } from "./config";
-import { countUnsignedWrite } from "./services/unsignedWrites";
+import { countUnsignedWrite, countUnsignedWriteIfDone } from "./services/unsignedWrites";
 
 type Access = "open" | "extension" | "admin" | "member";
 
@@ -68,7 +68,8 @@ export function requireAccess(req: Request, res: Response, next: NextFunction) {
             countUnsignedWrite(req, "refused");
             return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in to the extension to do this. If it has no sign-in, update it first." });
         }
-        countUnsignedWrite(req, "allowed");
+        // Counted once it succeeds: a write the route refuses changed nothing.
+        countUnsignedWriteIfDone(req, res);
         return next();
     }
     return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in with Google to do this." });

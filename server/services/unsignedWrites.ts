@@ -3,7 +3,7 @@
  * kept in memory and added to MongoDB every 30 s (a publish makes hundreds),
  * shown on #/server for the last 7 days.
  */
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import UnsignedWrite from "../models/UnsignedWrite";
 import { isConnected } from "../db/connection";
 
@@ -40,7 +40,11 @@ export function whoOf(header: string | undefined): string {
 
 const pending = new Map<string, { day: string; source: string; route: string; who: string; outcome: string; count: number; lastAt: Date }>();
 
-/** Counts one unsigned write (in memory; added to the database within 30 s). */
+/**
+ * Counts one unsigned write (in memory; added to the database within 30 s).
+ * Call it while handling the request: the route is read from req.path, which
+ * Express changes back to the full path once the request is done.
+ */
 export function countUnsignedWrite(req: Request, outcome: "allowed" | "refused", now = new Date()): void {
     const row = {
         day: now.toISOString().slice(0, 10),
@@ -49,6 +53,29 @@ export function countUnsignedWrite(req: Request, outcome: "allowed" | "refused",
         who: whoOf(req.get("X-Updated-By")),
         outcome,
     };
+    addRow(row, now);
+}
+
+/**
+ * An allowed unsigned write, counted only if it succeeds (a 2xx reply): a
+ * write the route refuses (400, 404, 409...) or that fails changed nothing,
+ * so it says nothing about who still writes with an old extension.
+ */
+export function countUnsignedWriteIfDone(req: Request, res: Response): void {
+    const row = {
+        source: sourceOf(req.get("Origin"), req.get("User-Agent")),
+        route: routeOf(req.method, req.path),
+        who: whoOf(req.get("X-Updated-By")),
+        outcome: "allowed",
+    };
+    res.once("finish", () => {
+        if (res.statusCode < 200 || res.statusCode >= 300) return;
+        const now = new Date();
+        addRow({ day: now.toISOString().slice(0, 10), ...row }, now);
+    });
+}
+
+function addRow(row: { day: string; source: string; route: string; who: string; outcome: string }, now: Date): void {
     const key = JSON.stringify(row);
     const entry = pending.get(key) ?? { ...row, count: 0, lastAt: now };
     entry.count++;

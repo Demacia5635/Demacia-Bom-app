@@ -8,9 +8,13 @@
  * - JSON bytes: 30 MB, refilled 30 KB per second. That publish sends about
  *   2 MB of JSON. (File uploads go to Drive, not the database: not counted.)
  * Over either: 429 TOO_MANY_REQUESTS with Retry-After.
+ * The JSON bytes are charged from Content-Length before the body is read,
+ * and corrected by chargeJsonBody once it is: a chunked body has no
+ * Content-Length and used to count as 0 (security review H2).
  */
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { NextFunction, Request, Response } from "express";
-import { clientIP } from "../auth";
+import { limitKey } from "../auth";
 
 const WRITES = { capacity: 3000, perSecond: 5 };
 const BYTES = { capacity: 30 * 1024 * 1024, perSecond: 30 * 1024 };
@@ -41,7 +45,7 @@ function bucketOf(ip: string, now: number): Bucket {
 export function limitWrites(req: Request, res: Response, next: NextFunction) {
     if (!WRITE_METHODS.has(req.method) || READ_POSTS.has(req.path.replace(/\/+$/, ""))) return next();
     const now = Date.now();
-    const bucket = bucketOf(clientIP(req), now);
+    const bucket = bucketOf(limitKey(req), now);
     const isJSON = (req.get("Content-Type") ?? "").includes("json");
     const bytes = isJSON ? Number(req.get("Content-Length")) || 0 : 0;
     if (bucket.writes < 1 || bucket.bytes < bytes) {
@@ -55,5 +59,29 @@ export function limitWrites(req: Request, res: Response, next: NextFunction) {
     }
     bucket.writes -= 1;
     bucket.bytes -= bytes;
+    res.locals.chargedJsonBytes = bytes;
     return next();
+}
+
+/**
+ * express.json's verify hook: charges the bytes actually read beyond what
+ * Content-Length announced (all of them for a chunked body). Over the budget:
+ * 429, and the body is never used.
+ */
+export function chargeJsonBody(req: IncomingMessage, res: ServerResponse, body: Buffer): void {
+    const request = req as Request;
+    const response = res as Response;
+    // Mounted at the app root (not /api, as limitWrites is): the path starts with /api.
+    const path = request.path.replace(/^\/api(?=\/)/, "").replace(/\/+$/, "");
+    if (!WRITE_METHODS.has(request.method) || READ_POSTS.has(path)) return;
+    const extra = body.length - (Number(response.locals?.chargedJsonBytes) || 0);
+    if (extra <= 0) return;
+    const bucket = bucketOf(limitKey(request), Date.now());
+    if (bucket.bytes < extra) {
+        const wait = Math.max(1, Math.ceil((extra - bucket.bytes) / BYTES.perSecond));
+        response.setHeader("Retry-After", String(wait));
+        console.warn(`>>> [WRITE LIMIT] ${request.method} ${request.originalUrl}: body of ${body.length} bytes over the budget (no or wrong Content-Length)`);
+        throw Object.assign(new Error(`Too many changes in a short time. Try again in ${wait} s.`), { status: 429, expose: true });
+    }
+    bucket.bytes -= extra;
 }

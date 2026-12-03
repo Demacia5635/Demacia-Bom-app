@@ -6,6 +6,7 @@ import { FIELD_LABELS, changedFields, isStandardPart, revisionUpdate } from "./p
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, recordAudit } from "../services/audit";
 import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
+import { rememberMovedOff, unsignedFileChangeProblem } from "../services/recentUploads";
 import { makeGetByIds } from "./getByIds";
 import { makeListAll } from "./listAll";
 
@@ -103,12 +104,20 @@ export async function upsertPartByID(
       delete updateData.name;
     }
 
+    // Without a session, file fields may only point at fresh uploads (security review H4).
+    if (!res.locals.user) {
+      const fileProblem = await unsignedFileChangeProblem(existing, updateData);
+      if (fileProblem) return res.status(403).json({ code: "FILE_CHANGE_NEEDS_SIGN_IN", message: fileProblem.message, fields: [fileProblem.field] });
+    }
+
     // The revision is the server's: bumped only when the geometry changes (partRevision.ts).
     const revision = revisionUpdate(existing, updateData);
     const { doc: part, created } = await upsertByID(Part, id, {
       ...revision,
       $set: { ...updateData, ...updatedByOf(req), ...(revision.$set ?? {}) },
     });
+    // The files this save moved the part off may now be deleted without a session.
+    rememberMovedOff(existing, updateData);
 
     recordAudit(req, res, {
       action: created ? "create" : "update", collection: "part", recordId: id,

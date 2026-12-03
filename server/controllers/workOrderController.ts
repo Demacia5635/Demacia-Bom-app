@@ -1,9 +1,10 @@
 import { randomUUID } from "crypto";
 import { NextFunction, Request, Response } from "express";
-import WorkOrder from "../models/WorkOrder";
+import WorkOrder, { LIVE_ORDERS } from "../models/WorkOrder";
 import Part from "../models/Part";
 import { cleanUpdateBody, updatedByOf, upsertByID } from "./upsert";
 import { makeListAll } from "./listAll";
+import { hiddenOrderReply } from "./workOrderDeletes";
 import { recordEvent, whoOf } from "../services/events";
 import { creationSnapshot } from "./workOrderSummary";
 import { diffRecords, plainRecord, recordAudit } from "../services/audit";
@@ -42,7 +43,7 @@ interface WorkOrderBody {
  * one page of them (see makeListAll). ?bomID= keeps only the work orders
  * of that assembly.
  */
-export const getAllWorkOrders = makeListAll(WorkOrder, { createdAt: 1, id: 1 }, ["name", "description", "workOrderOwner", "id"], ["bomID"]);
+export const getAllWorkOrders = makeListAll(WorkOrder, { createdAt: 1, id: 1 }, ["name", "description", "workOrderOwner", "id"], ["bomID"], LIVE_ORDERS);
 
 export async function getWorkOrderByID(
   req: Request<{ id: string }>,
@@ -108,6 +109,8 @@ export async function upsertWorkOrderByID(
     }
 
     const before = await WorkOrder.findOne({ id }).lean<Record<string, any>>();
+    // A deleted (or waiting) work order isn't saved, e.g. from a tab left open (M4).
+    if (before?.deletion) return hiddenOrderReply(res, before);
     const { doc: workOrder, created } = await upsertByID(WorkOrder, id, update);
     recordAudit(req, res, {
       action: created ? "create" : "update", collection: "workOrder", recordId: id,
@@ -229,23 +232,6 @@ export async function updateWorkOrderPart(
   }
 }
 
-export async function deleteWorkOrderByID(
-  req: Request<{ id: string }>,
-  res: Response,
-  next: NextFunction,
-) {
-  try {
-    const id = req.params.id;
-    const deleted = await WorkOrder.findOneAndDelete({ id: id });
-
-    if (!deleted)
-      return res.status(404).json({ message: `Work order ${id} not found` });
-    recordAudit(req, res, { action: "delete", collection: "workOrder", recordId: id, recordName: (deleted as Record<string, any>).name, before: plainRecord(deleted), after: null });
-    return res.status(204).json();
-  } catch (err) {
-    return next(err);
-  }
-}
 const GROUP_ID = /^[A-Za-z0-9_-]{1,64}$/;
 // Size caps: this route writes with the native driver, so no schema checks it.
 const MAX_GROUP_PARTS = 500;

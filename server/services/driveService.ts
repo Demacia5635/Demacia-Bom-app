@@ -76,6 +76,13 @@ function isRetryableDriveError(err: any): boolean {
 
 /** Most file IDs remembered by isInTeamFolders. */
 const TEAM_FILE_CACHE_MAX = 5000;
+/**
+ * "Not a team file" answers are kept apart (security review M2), fewer and
+ * for a short time, so made-up IDs sent to the public file route can't push
+ * the real files out of the cache above.
+ */
+const NOT_TEAM_FILE_CACHE_MAX = 1000;
+const NOT_TEAM_FILE_TTL_MS = 10 * 60 * 1000;
 /** Deepest folder nesting isInTeamFolders follows up to a type folder. */
 const MAX_FOLDER_DEPTH = 20;
 
@@ -88,14 +95,23 @@ export class GoogleDriveService {
   }
 
   /** fileId -> whether it's inside one of the team folders (at any depth). */
-  private teamFileCache = new Map<string, boolean>();
+  private teamFileCache = new Map<string, true>();
+  /** fileId -> until when it's known NOT to be a team file (or unknown to Drive). */
+  private notTeamFileCache = new Map<string, number>();
   /** folderId -> whether it is, or is inside, one of the team folders. */
   private teamFolderCache = new Map<string, boolean>();
 
+  /** Team files' type and size, learnt with their folder (the public route's download limit, M2). */
+  private teamFileMeta = new Map<string, { mimeType: string; size: number }>();
+
   /** A file's or folder's parent folder IDs; null if Drive doesn't know the ID. */
-  private async parentsOf(id: string): Promise<string[] | null> {
+  private async parentsOf(id: string, withMeta = false): Promise<string[] | null> {
     try {
-      const res = await this.drive.files.get({ fileId: id, fields: "parents" });
+      const res = await this.drive.files.get({ fileId: id, fields: withMeta ? "parents,mimeType,size" : "parents" });
+      if (withMeta && typeof res.data.mimeType === "string") {
+        if (this.teamFileMeta.size >= TEAM_FILE_CACHE_MAX) this.teamFileMeta.delete(this.teamFileMeta.keys().next().value!);
+        this.teamFileMeta.set(id, { mimeType: res.data.mimeType, size: Number(res.data.size) || 0 });
+      }
       return res.data.parents ?? [];
     } catch (err: any) {
       const status = Number(err?.response?.status ?? err?.code);
@@ -140,10 +156,10 @@ export class GoogleDriveService {
    * IDs answer false.
    */
   async isInTeamFolders(fileId: string): Promise<boolean> {
-    const cached = this.teamFileCache.get(fileId);
-    if (cached !== undefined) return cached;
+    const known = this.knownTeamFile(fileId);
+    if (known !== undefined) return known;
 
-    const parents = await this.parentsOf(fileId);
+    const parents = await this.parentsOf(fileId, true);
     let inTeam = false;
     for (const parent of parents ?? []) {
       if (await this.isTeamFolderOrInside(parent)) {
@@ -152,12 +168,36 @@ export class GoogleDriveService {
       }
     }
 
-    if (this.teamFileCache.size >= TEAM_FILE_CACHE_MAX) {
-      // Forget the oldest entry (Maps keep insertion order).
-      this.teamFileCache.delete(this.teamFileCache.keys().next().value!);
+    // Forget the oldest entry when full (Maps keep insertion order).
+    if (inTeam) {
+      if (this.teamFileCache.size >= TEAM_FILE_CACHE_MAX) this.teamFileCache.delete(this.teamFileCache.keys().next().value!);
+      this.teamFileCache.set(fileId, true);
+    } else {
+      if (this.notTeamFileCache.size >= NOT_TEAM_FILE_CACHE_MAX) this.notTeamFileCache.delete(this.notTeamFileCache.keys().next().value!);
+      this.notTeamFileCache.set(fileId, Date.now() + NOT_TEAM_FILE_TTL_MS);
+      this.teamFileMeta.delete(fileId);
     }
-    this.teamFileCache.set(fileId, inTeam);
     return inTeam;
+  }
+
+  /** A file's type and size if isInTeamFolders learnt them (no Drive request). */
+  cachedFileMeta(fileId: string): { mimeType: string; size: number } | undefined {
+    return this.teamFileMeta.get(fileId);
+  }
+
+  /** isInTeamFolders' cached answer, or undefined when it would ask Drive. */
+  knownTeamFile(fileId: string, now = Date.now()): boolean | undefined {
+    if (this.teamFileCache.has(fileId)) return true;
+    const until = this.notTeamFileCache.get(fileId);
+    if (until === undefined) return undefined;
+    if (until > now) return false;
+    this.notTeamFileCache.delete(fileId);
+    return undefined;
+  }
+
+  /** For #/server and tests: how many answers each cache holds. */
+  teamFileCacheStats() {
+    return { teamFiles: this.teamFileCache.size, notTeamFiles: this.notTeamFileCache.size };
   }
 
   async getFile(fileId: string): Promise<DriveFile> {
@@ -225,6 +265,7 @@ export class GoogleDriveService {
   async deleteFile(fileId: string): Promise<void> {
     await this.drive.files.update({ fileId, requestBody: { trashed: true } });
     this.teamFileCache.delete(fileId);
+    this.notTeamFileCache.delete(fileId);
   }
 
   // ---- Sorting files into folders (services/driveOrganizer.ts) ----
@@ -411,6 +452,7 @@ export class GoogleDriveService {
   async trashNow(fileId: string): Promise<void> {
     await this.stagingCall(() => this.drive.files.update({ fileId, requestBody: { trashed: true } }));
     this.teamFileCache.delete(fileId);
+    this.notTeamFileCache.delete(fileId);
   }
 
   private assertImageFolderConfigured() {

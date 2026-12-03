@@ -69,6 +69,10 @@ async function startServer(): Promise<void> {
     server = app.listen(PORT, () => {
       console.log(`Server listening on port ${PORT}`);
       console.log(settingsSummary());
+      // Security review L10: a short admin secret could be guessed despite the lock.
+      if (ADMIN_SECRET && ADMIN_SECRET.length < 32) {
+        console.warn(`>>> [SETTINGS WARNING] ADMIN_SECRET is only ${ADMIN_SECRET.length} characters: use at least 32 random characters (e.g. openssl rand -hex 24).`);
+      }
     });
     await connect();
     // Abandoned publishes' staged files (services/publishStaging.ts).
