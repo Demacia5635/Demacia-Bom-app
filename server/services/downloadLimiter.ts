@@ -11,7 +11,7 @@
  * Over it: 429 with Retry-After. The files stay public.
  */
 import type { Request } from "express";
-import { clientIP } from "../auth";
+import { limitKey } from "../auth";
 
 export const DOWNLOAD_FILES = { capacity: 1000, perSecond: 1000 / 86_400 };
 export const DOWNLOAD_BYTES = { capacity: 1024 ** 3, perSecond: 1024 ** 3 / 86_400 };
@@ -39,7 +39,7 @@ function bucketOf(ip: string, now: number): Bucket {
  * taken, or the seconds to wait (nothing taken) when the budget is used up.
  */
 export function takeDownload(req: Request, bytes: number, now = Date.now()): number {
-    const bucket = bucketOf(clientIP(req), now);
+    const bucket = bucketOf(limitKey(req), now);
     const size = Math.min(Math.max(0, bytes), DOWNLOAD_BYTES.capacity);
     if (bucket.files >= 1 && bucket.bytes >= size) {
         bucket.files -= 1;

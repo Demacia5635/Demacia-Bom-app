@@ -8,7 +8,7 @@
  * already know answer 429 with Retry-After; known files are still served.
  */
 import type { Request } from "express";
-import { clientIP } from "../auth";
+import { limitKey } from "../auth";
 
 export const MISS_CAPACITY = 120;
 const MISS_REFILL_PER_SECOND = 1 / 5;
@@ -31,12 +31,12 @@ function bucketOf(ip: string, now: number): Bucket {
 
 /** Seconds until this IP may look up an unknown ID again; 0 when it may now. */
 export function missWaitSeconds(req: Request, now = Date.now()): number {
-    const bucket = bucketOf(clientIP(req), now);
+    const bucket = bucketOf(limitKey(req), now);
     return bucket.misses >= 1 ? 0 : Math.ceil((1 - bucket.misses) / MISS_REFILL_PER_SECOND);
 }
 
 /** An ID that cost Drive requests and wasn't a team file. */
 export function chargeMiss(req: Request, now = Date.now()): void {
-    const bucket = bucketOf(clientIP(req), now);
+    const bucket = bucketOf(limitKey(req), now);
     bucket.misses = Math.max(0, bucket.misses - 1);
 }

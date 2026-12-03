@@ -14,7 +14,7 @@
  * Retry-After.
  */
 import type { NextFunction, Request, Response } from "express";
-import { clientIP } from "../auth";
+import { limitKey } from "../auth";
 
 export const READS = { capacity: 1200, perSecond: 20 };
 export const HEAVY_READ_COST = 20;
@@ -54,7 +54,7 @@ export function limitReads(req: Request, res: Response, next: NextFunction) {
     if (res.locals.user) return next();
     const cost = readCost(req.method, req.path, req.query as Record<string, unknown>);
     if (!cost) return next();
-    const bucket = bucketOf(clientIP(req), Date.now());
+    const bucket = bucketOf(limitKey(req), Date.now());
     if (bucket.reads < cost) {
         const wait = Math.max(1, Math.ceil((cost - bucket.reads) / READS.perSecond));
         res.setHeader("Retry-After", String(wait));

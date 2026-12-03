@@ -17,7 +17,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { NextFunction, Request, Response } from "express";
-import { clientIP } from "../auth";
+import { limitKey } from "../auth";
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const CAD_MAX_BYTES = 20 * 1024 * 1024;
@@ -82,7 +82,7 @@ function tooMany(res: Response, wait: number, message: string) {
  * Content-Length, then a place among the uploads being read.
  */
 export function uploadGate(req: Request<{ fileName: string }>, res: Response, next: NextFunction) {
-    const ip = clientIP(req);
+    const ip = limitKey(req);
     const declared = Number(req.get("Content-Length")) || 0;
     const max = maxBytesOf(req.params.fileName);
     if (declared > max) {
@@ -130,5 +130,5 @@ export function uploadGate(req: Request<{ fileName: string }>, res: Response, ne
 /** express.raw's verify hook: charges the bytes actually read beyond Content-Length. */
 export function chargeUploadBody(req: IncomingMessage, res: ServerResponse, body: Buffer): void {
     const extra = body.length - (Number((res as Response).locals?.chargedUploadBytes) || 0);
-    if (extra > 0) bucketOf(clientIP(req as Request)).bytes -= extra;
+    if (extra > 0) bucketOf(limitKey(req as Request)).bytes -= extra;
 }

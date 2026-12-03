@@ -1,5 +1,6 @@
 // The API's access check: allowed browser origins plus the client secret.
 import { timingSafeEqual } from "crypto";
+import { isIPv6 } from "node:net";
 import { NextFunction, Request, Response } from "express";
 import { ADMIN_SECRET, isAllowedOrigin, CLIENT_SECRET as CLIENT_SECRET_KEY } from "./config";
 import { recordEvent } from "./services/events";
@@ -40,6 +41,29 @@ export function clientIP(req: Request): string {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
 
+/**
+ * The key every per-IP limit counts by (admin-secret lock, writes, uploads,
+ * reads, unknown files, downloads): an IPv4 address as is (also when written
+ * as ::ffff:a.b.c.d), an IPv6 address by its /64 network, since one home or
+ * server gets a whole /64 and could otherwise rotate through it.
+ */
+export function limitKey(req: Request): string {
+  return limitKeyOf(clientIP(req));
+}
+
+export function limitKeyOf(ip: string): string {
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (mapped) return mapped[1];
+  if (!isIPv6(ip)) return ip;
+  // Expand "::" to the missing zero groups, then keep the first four.
+  const [head, tail = ""] = ip.toLowerCase().split("%")[0].split("::");
+  const left = head ? head.split(":") : [];
+  const right = ip.includes("::") && tail ? tail.split(":") : [];
+  // An embedded IPv4 tail (e.g. 64:ff9b::1.2.3.4) is two groups; only the first four matter.
+  const groups = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
 /** The wrong tries of `key` in the current window (an older window is forgotten). */
 function triesOf(key: string, now: number) {
   const entry = wrongTries.get(key);
@@ -73,7 +97,7 @@ export function checkAdmin(req: Request, res: Response, next: NextFunction) {
     return res.status(403).json({ code: "ADMIN_ONLY", message: "Only the team admin can open this." });
   }
   const now = Date.now();
-  const ip = clientIP(req);
+  const ip = limitKey(req);
   const mine = triesOf(ip, now);
   const locked = mine >= MAX_WRONG_PER_IP || (mine > 0 && triesOf(OVERALL, now) >= MAX_WRONG_OVERALL);
   if (!locked && matches(req.headers["x-admin-secret"], ADMIN)) {

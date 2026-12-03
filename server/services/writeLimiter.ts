@@ -14,7 +14,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { NextFunction, Request, Response } from "express";
-import { clientIP } from "../auth";
+import { limitKey } from "../auth";
 
 const WRITES = { capacity: 3000, perSecond: 5 };
 const BYTES = { capacity: 30 * 1024 * 1024, perSecond: 30 * 1024 };
@@ -45,7 +45,7 @@ function bucketOf(ip: string, now: number): Bucket {
 export function limitWrites(req: Request, res: Response, next: NextFunction) {
     if (!WRITE_METHODS.has(req.method) || READ_POSTS.has(req.path.replace(/\/+$/, ""))) return next();
     const now = Date.now();
-    const bucket = bucketOf(clientIP(req), now);
+    const bucket = bucketOf(limitKey(req), now);
     const isJSON = (req.get("Content-Type") ?? "").includes("json");
     const bytes = isJSON ? Number(req.get("Content-Length")) || 0 : 0;
     if (bucket.writes < 1 || bucket.bytes < bytes) {
@@ -76,7 +76,7 @@ export function chargeJsonBody(req: IncomingMessage, res: ServerResponse, body: 
     if (!WRITE_METHODS.has(request.method) || READ_POSTS.has(path)) return;
     const extra = body.length - (Number(response.locals?.chargedJsonBytes) || 0);
     if (extra <= 0) return;
-    const bucket = bucketOf(clientIP(request), Date.now());
+    const bucket = bucketOf(limitKey(request), Date.now());
     if (bucket.bytes < extra) {
         const wait = Math.max(1, Math.ceil((extra - bucket.bytes) / BYTES.perSecond));
         response.setHeader("Retry-After", String(wait));
