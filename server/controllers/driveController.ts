@@ -3,6 +3,7 @@ import { GoogleDriveService, folderForUpload } from "../services/driveService";
 import { recordAudit } from "../services/audit";
 import { cachedFile, forgetFile } from "../services/imageCache";
 import { chargeMiss, missWaitSeconds } from "../services/fileMissLimiter";
+import { takeDownload } from "../services/downloadLimiter";
 import { recordEvent, whoOf } from "../services/events";
 import { updatedByOf } from "./upsert";
 import Part from "../models/Part";
@@ -20,6 +21,9 @@ async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; 
   const bom = await Bom.findOne(filter, { id: 1, name: 1 }).lean<Record<string, any>>();
   return bom ? { kind: "bom", id: bom.id, name: bom.name } : null;
 }
+
+/** Images served with their type (and cached); anything else is a download. */
+const isRasterImage = (mimeType: string) => /^image\/(png|jpeg|gif|webp|bmp)$/i.test(mimeType);
 
 /** What a Drive file ID looks like; anything else isn't sent to Drive. */
 const DRIVE_FILE_ID = /^[A-Za-z0-9_-]{10,100}$/;
@@ -107,9 +111,27 @@ export async function getFileFromId(
       // only files that passed this check are ever cached.
       file = await cachedFile(fileID, async () => {
         if (!(await client.isInTeamFolders(fileID))) throw Object.assign(new Error("not in the team folders"), { code: 404 });
-        return client.getFileContent(fileID);
+        // STL / Parasolid aren't cached: each is a whole Drive download, limited
+        // per IP (security review M2). Checked before downloading when the type
+        // is known, otherwise right after (and then not sent).
+        const meta = client.cachedFileMeta?.(fileID);
+        const limited = (wait: number) => Object.assign(new Error("download limit"), { downloadWait: wait });
+        if (meta && !isRasterImage(meta.mimeType)) {
+          const wait = takeDownload(req, meta.size);
+          if (wait) throw limited(wait);
+        }
+        const content = await client.getFileContent(fileID);
+        if (!meta && !isRasterImage(content.mimeType)) {
+          const wait = takeDownload(req, content.data.length);
+          if (wait) throw limited(wait);
+        }
+        return content;
       });
     } catch (err: any) {
+      if (err?.downloadWait) {
+        res.setHeader("Retry-After", String(err.downloadWait));
+        return res.status(429).json({ message: "Too many file downloads from here today. Try again later." });
+      }
       // Not a team-folder file: the same 404 as an unknown ID, without the error log.
       if (err?.message === "not in the team folders") return notFound();
       const errorDetails = err?.response?.data || err?.message || err;
@@ -130,13 +152,13 @@ export async function getFileFromId(
     // Images keep their type so <img> tags render them; everything else (STL,
     // Parasolid, or anything unexpected such as HTML/SVG) is sent as a plain
     // download so it can never run as a page on this server's origin.
-    const isRasterImage = /^image\/(png|jpeg|gif|webp|bmp)$/i.test(file.mimeType);
-    res.setHeader("Content-Type", isRasterImage ? file.mimeType : "application/octet-stream");
+    const image = isRasterImage(file.mimeType);
+    res.setHeader("Content-Type", image ? file.mimeType : "application/octet-stream");
     res.setHeader("X-Content-Type-Options", "nosniff");
     // A file's content never changes (a re-export uploads a new file with a new
     // ID): the browser keeps an image for a year without asking again. Other
     // files: a day. Shared caches (proxies, CDNs) may not keep either.
-    res.setHeader("Cache-Control", isRasterImage ? "private, max-age=31536000, immutable" : "private, max-age=86400");
+    res.setHeader("Cache-Control", image ? "private, max-age=31536000, immutable" : "private, max-age=86400");
     res.setHeader("X-Cache", file.hit ? "hit" : "miss");
     return res.status(200).send(file.data);
   } catch (err: any) {

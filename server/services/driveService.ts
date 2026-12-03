@@ -101,10 +101,17 @@ export class GoogleDriveService {
   /** folderId -> whether it is, or is inside, one of the team folders. */
   private teamFolderCache = new Map<string, boolean>();
 
+  /** Team files' type and size, learnt with their folder (the public route's download limit, M2). */
+  private teamFileMeta = new Map<string, { mimeType: string; size: number }>();
+
   /** A file's or folder's parent folder IDs; null if Drive doesn't know the ID. */
-  private async parentsOf(id: string): Promise<string[] | null> {
+  private async parentsOf(id: string, withMeta = false): Promise<string[] | null> {
     try {
-      const res = await this.drive.files.get({ fileId: id, fields: "parents" });
+      const res = await this.drive.files.get({ fileId: id, fields: withMeta ? "parents,mimeType,size" : "parents" });
+      if (withMeta && typeof res.data.mimeType === "string") {
+        if (this.teamFileMeta.size >= TEAM_FILE_CACHE_MAX) this.teamFileMeta.delete(this.teamFileMeta.keys().next().value!);
+        this.teamFileMeta.set(id, { mimeType: res.data.mimeType, size: Number(res.data.size) || 0 });
+      }
       return res.data.parents ?? [];
     } catch (err: any) {
       const status = Number(err?.response?.status ?? err?.code);
@@ -152,7 +159,7 @@ export class GoogleDriveService {
     const known = this.knownTeamFile(fileId);
     if (known !== undefined) return known;
 
-    const parents = await this.parentsOf(fileId);
+    const parents = await this.parentsOf(fileId, true);
     let inTeam = false;
     for (const parent of parents ?? []) {
       if (await this.isTeamFolderOrInside(parent)) {
@@ -168,8 +175,14 @@ export class GoogleDriveService {
     } else {
       if (this.notTeamFileCache.size >= NOT_TEAM_FILE_CACHE_MAX) this.notTeamFileCache.delete(this.notTeamFileCache.keys().next().value!);
       this.notTeamFileCache.set(fileId, Date.now() + NOT_TEAM_FILE_TTL_MS);
+      this.teamFileMeta.delete(fileId);
     }
     return inTeam;
+  }
+
+  /** A file's type and size if isInTeamFolders learnt them (no Drive request). */
+  cachedFileMeta(fileId: string): { mimeType: string; size: number } | undefined {
+    return this.teamFileMeta.get(fileId);
   }
 
   /** isInTeamFolders' cached answer, or undefined when it would ask Drive. */
