@@ -73,14 +73,23 @@ describe("L8: reads without a session", () => {
     it("cost 1, or 20 for a whole list or a BOM tree", () => {
         expect(readLimiter.readCost("GET", "/part/id/x", {})).toBe(1);
         expect(readLimiter.readCost("GET", "/part/all", {})).toBe(20);
-        expect(readLimiter.readCost("GET", "/part/all", { search: "plate" })).toBe(1);
+        expect(readLimiter.readCost("GET", "/part/all", { q: "plate" })).toBe(1);
+        expect(readLimiter.readCost("GET", "/part/all", { limit: "100" })).toBe(1);
+        expect(readLimiter.readCost("GET", "/bom/all", { after: "x" })).toBe(1);
+        // Not paging parameters: listAll still returns everything (Sec's bypass).
+        expect(readLimiter.readCost("GET", "/part/all", { x: "1" })).toBe(20);
+        expect(readLimiter.readCost("GET", "/bom/all/", { search: "plate" })).toBe(20);
+        expect(readLimiter.readCost("GET", "/workOrder/all", { bomID: "b" })).toBe(20);
+        expect(readLimiter.readCost("GET", "/workOrder/summary", {})).toBe(20);
+        expect(readLimiter.readCost("GET", "/PART/All", {})).toBe(20);
+        expect(readLimiter.readCost("POST", "/Part/IDs", {})).toBe(1);
         expect(readLimiter.readCost("GET", "/bom/tree/x", {})).toBe(20);
         expect(readLimiter.readCost("POST", "/part/ids", {})).toBe(1);
         expect(readLimiter.readCost("POST", "/part/id/x", {})).toBe(0);
     });
     it("allow 60 whole lists at once, then 429 with Retry-After", async () => {
         const statuses: number[] = [];
-        for (let i = 0; i < 61; i++) statuses.push((await get("/db/part/all")).status);
+        for (let i = 0; i < 61; i++) statuses.push((await get(i % 2 ? "/db/part/all" : `/db/part/all?x=${i}`)).status);
         expect(statuses.slice(0, 60).every((s) => s === 200)).toBe(true);
         expect(statuses[60]).toBe(429);
         const r = await get("/db/part/all");

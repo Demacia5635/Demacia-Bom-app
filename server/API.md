@@ -5,7 +5,7 @@ Every route of the Express server in `server/`, its body and its replies. The ro
 ## Basics
 
 - **Base URL:** `https://demacia-bom-app-n2ag.onrender.com/api` (local: `http://localhost:5050/api`).
-- **Read limit (security review L8):** database reads (`/api/db` GETs and the `ids` batch lookups) without a session are limited per IP: 1,200, refilled 20 a second. A whole list (`/all` with no filter) or a BOM tree costs 20, anything else 1. Over it: `429` with `Retry-After`. Signed-in reads aren't limited.
+- **Read limit (security review L8):** database reads (`/api/db` GETs and the `ids` batch lookups) without a session are limited per IP: 1,200, refilled 20 a second. A whole list (`/all` without `limit`, `after` or `q`, whatever else it has, since it then returns everything), a BOM tree or `/workOrder/summary` costs 20, anything else 1. Paths are compared in any case, as Express routes them. Over it: `429` with `Retry-After`. Signed-in reads aren't limited.
 - **Auth:** every `/api` route needs the `x-client-secret` header (the shared `CLIENT_SECRET`). Two routes are public: `GET /api` and `GET /api/drive/file/id/:fileID` (so images load in `<img>` tags). A browser `Origin` must be in `ALLOWED_ORIGINS` (localhost is allowed too, unless `NODE_ENV=production`).
 - **Bodies** are JSON: up to 2 MB on a BOM save and a whole work-order save, 256 KB everywhere else (`413` above that). File uploads are the exception: they send the raw file.
 - **Write limit, per IP:** at most 3000 writes, refilled 5 per second, and 30 MB of JSON, refilled 30 KB per second. Beyond that the server answers `429` with `Retry-After`. A big real publish (about 300 parts) uses about 1300 writes and 2 MB.

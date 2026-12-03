@@ -1,10 +1,14 @@
 /**
  * A per-IP limit on database reads without a session (security review L8).
  * Reads are open to anyone with the public client secret, and a few return a
- * lot: the whole parts or BOM list (`/all`), or a BOM tree (up to 2000 BOMs).
+ * lot: the whole parts, BOM or work-order list (`/all` without paging), a
+ * BOM tree (up to 2000 BOMs), or the work-order summary (every order and
+ * its BOMs).
  * Hammering them would load the free Render instance and Atlas. One token
  * bucket per IP, in memory: 1200, refilled 20 per second. An ordinary read
- * costs 1; a whole list (`/all` with no filter) or a BOM tree costs 20, so a
+ * costs 1; a whole list (`/all` without limit, after or q, whatever other
+ * parameters it has: listAll then returns everything), a BOM tree or the
+ * work-order summary costs 20, so a
  * script gets about 60 of those at once and then one a second. A real page or
  * publish uses far less. Signed-in requests aren't limited. Over it: 429 with
  * Retry-After.
@@ -34,11 +38,14 @@ function bucketOf(ip: string, now: number) {
 
 /** What a read costs; 0 when it isn't a read. Paths are relative to /api/db. */
 export function readCost(method: string, path: string, query: Record<string, unknown>): number {
-    const p = path.replace(/\/+$/, "");
+    // Express matches routes in any case (/PART/ALL is /part/all): compare in lower case.
+    const p = path.replace(/\/+$/, "").toLowerCase();
     if (method === "POST") return READ_POSTS.has(p) ? 1 : 0;
     if (method !== "GET" && method !== "HEAD") return 0;
-    if (/^\/(bom|part|workOrder)\/all$/.test(p) && Object.keys(query).length === 0) return HEAVY_READ_COST;
-    if (p.startsWith("/bom/tree/")) return HEAVY_READ_COST;
+    // listAll pages only with limit, after or q; anything else gets the whole collection.
+    const paged = ["limit", "after", "q"].some((key) => query[key] !== undefined);
+    if (/^\/(bom|part|workorder)\/all$/.test(p) && !paged) return HEAVY_READ_COST;
+    if (p.startsWith("/bom/tree/") || p === "/workorder/summary") return HEAVY_READ_COST;
     return 1;
 }
 
