@@ -9,7 +9,7 @@ import Bom from "../models/Bom";
 import { FILE_FIELDS } from "../services/driveFolderPlan";
 import { PUBLISH_ID, abortStaging, finishStaging, stagingFolderFor } from "../services/publishStaging";
 import { viaOf } from "../services/audit";
-import { rememberUpload } from "../services/recentUploads";
+import { forgetMovedOff, rememberUpload, wasMovedOffRecently } from "../services/recentUploads";
 
 /** The part or BOM that still points at a Drive file, if any. */
 async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {
@@ -189,6 +189,14 @@ export async function deleteFile(
   try {
     const id = req.params.fileID;
     if (!DRIVE_FILE_ID.test(id ?? "")) return res.status(400).json({ message: "A valid file ID is required" });
+    // Without a session, only a file a save just moved a record off (a
+    // publish's replaced or unticked file; security review H4).
+    if (!res.locals.user && !wasMovedOffRecently(id)) {
+      return res.status(403).json({
+        code: "FILE_DELETE_NEEDS_SIGN_IN",
+        message: "Sign in to delete this file: without signing in, only a file a save just replaced can be deleted.",
+      });
+    }
     // Only files in the team folders may be deleted through the API.
     if (!(await client.isInTeamFolders(id)))
       return res.status(404).json({ message: `File ${id} not found` });
@@ -205,6 +213,7 @@ export async function deleteFile(
     }
     await client.deleteFile(id);
     forgetFile(id);
+    forgetMovedOff(id);
     recordAudit(req, res, { action: "delete", collection: "driveFile", recordId: id, changes: [{ field: "file", before: id, after: "Drive's trash" }] });
     const who = updatedByOf(req).updatedBy;
     recordEvent({ kind: "drive.fileDelete", who, message: `${whoOf(who)} moved a replaced Drive file to the trash`, details: { fileId: id } });

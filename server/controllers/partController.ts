@@ -6,7 +6,7 @@ import { FIELD_LABELS, changedFields, isStandardPart, revisionUpdate } from "./p
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, recordAudit } from "../services/audit";
 import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
-import { unsignedFileChangeProblem } from "../services/recentUploads";
+import { rememberMovedOff, unsignedFileChangeProblem } from "../services/recentUploads";
 import { makeGetByIds } from "./getByIds";
 import { makeListAll } from "./listAll";
 
@@ -116,6 +116,8 @@ export async function upsertPartByID(
       ...revision,
       $set: { ...updateData, ...updatedByOf(req), ...(revision.$set ?? {}) },
     });
+    // The files this save moved the part off may now be deleted without a session.
+    rememberMovedOff(existing, updateData);
 
     recordAudit(req, res, {
       action: created ? "create" : "update", collection: "part", recordId: id,

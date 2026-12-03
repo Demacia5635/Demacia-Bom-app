@@ -5,7 +5,7 @@ import { loadBoms, partIDsOf } from './bomTree';
 import { bomSaveClash, publishedElsewhere } from './bomNameClash';
 import { plainRecord, recordAudit } from '../services/audit';
 import { RECORD_ID, validBodyOnshapeID } from '../onshapeIds';
-import { unsignedFileChangeProblem } from '../services/recentUploads';
+import { rememberMovedOff, unsignedFileChangeProblem } from '../services/recentUploads';
 import { scheduleOrganizeAfterSave } from '../services/driveOrganizer';
 import { cleanUpdateBody, updatedByOf, upsertByID } from './upsert';
 import { makeGetByIds } from './getByIds';
@@ -205,6 +205,8 @@ export async function upsertBomByID(
         }
         const { updatedBy } = updatedByOf(req);
         const { doc: bom, created } = await upsertByID(Bom, id, { $set: { ...fields, ...updatedByOf(req), id: id } });
+        // The files this save moved the BOM off may now be deleted without a session.
+        rememberMovedOff(before, fields);
         recordAudit(req, res, {
             action: created ? "create" : "update", collection: "bom", recordId: id,
             recordName: (bom as Record<string, any> | null)?.name, before, after: plainRecord(bom),
