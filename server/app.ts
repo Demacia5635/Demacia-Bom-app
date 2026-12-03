@@ -2,9 +2,9 @@ import { randomUUID } from "crypto";
 import express, { Request, Response, ErrorRequestHandler, Express, NextFunction } from "express";
 import cors from "cors";
 import apiRoutes from './routes';
-import { checkAuth } from "./auth";
+import { checkAuth, isPrivateAddress } from "./auth";
 import morgan from "morgan";
-import { allowedOrigins, isAllowedOrigin } from "./config";
+import { TRUST_PROXY_HOPS, allowedOrigins, isAllowedOrigin } from "./config";
 import { recordRequestTimes } from "./services/requestStats";
 import { attachSession } from "./services/session";
 import { requireAccess } from "./access";
@@ -13,10 +13,23 @@ import { limitReads } from "./services/readLimiter";
 import { refuseWhileStopping, requireDatabase } from "./services/lifecycle";
 
 const app: Express = express();
-// Render puts one proxy in front of the server: trust exactly that hop, so
-// req.ip is the address the proxy saw, not whatever X-Forwarded-For a client
-// sends (security review L1).
-app.set("trust proxy", 1);
+// Render's proxies in front of the server (TRUST_PROXY_HOPS, 3: Render's
+// internal hops and Cloudflare): trust exactly those, so req.ip is the client
+// address Cloudflare saw, not whatever X-Forwarded-For a client sends, and
+// not a Render-internal address shared by everyone (security review L1).
+app.set("trust proxy", TRUST_PROXY_HOPS);
+
+// If a proxied request's req.ip is still private, the hop count is wrong
+// (e.g. Render changed its proxies) and every client shares one key in the
+// per-IP limits and the admin lock: say so in the log, at most every 10 minutes.
+let lastProxyWarning = 0;
+app.use((req: Request, _res: Response, next: NextFunction) => {
+    if (req.headers["x-forwarded-for"] && isPrivateAddress(req.ip ?? "") && Date.now() - lastProxyWarning > 10 * 60 * 1000) {
+        lastProxyWarning = Date.now();
+        console.warn(`>>> [PROXY WARNING] req.ip is a private address (${req.ip}) with TRUST_PROXY_HOPS=${TRUST_PROXY_HOPS}: every client may share one per-IP limit. X-Forwarded-For has ${String(req.headers["x-forwarded-for"]).split(",").length} entries.`);
+    }
+    next();
+});
 
 // A request ID on every request (X-Request-Id, also in the log line and in
 // error replies), so a user's error can be found in Render's logs. A caller's

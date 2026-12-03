@@ -1,6 +1,6 @@
 // The API's access check: allowed browser origins plus the client secret.
 import { timingSafeEqual } from "crypto";
-import { isIPv6 } from "node:net";
+import { BlockList, isIPv4, isIPv6 } from "node:net";
 import { NextFunction, Request, Response } from "express";
 import { ADMIN_SECRET, isAllowedOrigin, CLIENT_SECRET as CLIENT_SECRET_KEY } from "./config";
 import { recordEvent } from "./services/events";
@@ -47,6 +47,18 @@ export function clientIP(req: Request): string {
  * as ::ffff:a.b.c.d), an IPv6 address by its /64 network, since one home or
  * server gets a whole /64 and could otherwise rotate through it.
  */
+/** Private, loopback, link-local or shared (CGNAT) addresses: never a real client behind Render. */
+const PRIVATE = new BlockList();
+for (const [net, prefix] of [["10.0.0.0", 8], ["172.16.0.0", 12], ["192.168.0.0", 16], ["127.0.0.0", 8], ["169.254.0.0", 16], ["100.64.0.0", 10], ["0.0.0.0", 8]] as const) PRIVATE.addSubnet(net, prefix, "ipv4");
+for (const [net, prefix] of [["fc00::", 7], ["fe80::", 10], ["::1", 128], ["::", 128]] as const) PRIVATE.addSubnet(net, prefix, "ipv6");
+
+export function isPrivateAddress(ip: string): boolean {
+  const v4 = limitKeyOf(ip);
+  if (isIPv4(v4)) return PRIVATE.check(v4, "ipv4");
+  if (isIPv6(ip)) return PRIVATE.check(ip.split("%")[0], "ipv6");
+  return true; // "unknown": not a usable client address either.
+}
+
 export function limitKey(req: Request): string {
   return limitKeyOf(clientIP(req));
 }
