@@ -103,6 +103,20 @@ export async function getFileFromId(
       }
     }
 
+    // STL / Parasolid aren't cached: each is a whole download, limited per
+    // IP (security review M2). Every caller is charged here, not in the shared
+    // load (simultaneous requests share one Drive download): before it when
+    // the type is known, otherwise once the file is here (and then not sent).
+    const downloadLimited = (wait: number) => {
+      res.setHeader("Retry-After", String(wait));
+      return res.status(429).json({ message: "Too many file downloads from here today. Try again later." });
+    };
+    const meta = client.cachedFileMeta?.(fileID);
+    if (meta && !isRasterImage(meta.mimeType)) {
+      const wait = takeDownload(req, meta.size);
+      if (wait) return downloadLimited(wait);
+    }
+
     let file: { data: Buffer; mimeType: string; hit: boolean };
     try {
       // This route is public (for <img> tags), so it may only serve files in
@@ -111,27 +125,9 @@ export async function getFileFromId(
       // only files that passed this check are ever cached.
       file = await cachedFile(fileID, async () => {
         if (!(await client.isInTeamFolders(fileID))) throw Object.assign(new Error("not in the team folders"), { code: 404 });
-        // STL / Parasolid aren't cached: each is a whole Drive download, limited
-        // per IP (security review M2). Checked before downloading when the type
-        // is known, otherwise right after (and then not sent).
-        const meta = client.cachedFileMeta?.(fileID);
-        const limited = (wait: number) => Object.assign(new Error("download limit"), { downloadWait: wait });
-        if (meta && !isRasterImage(meta.mimeType)) {
-          const wait = takeDownload(req, meta.size);
-          if (wait) throw limited(wait);
-        }
-        const content = await client.getFileContent(fileID);
-        if (!meta && !isRasterImage(content.mimeType)) {
-          const wait = takeDownload(req, content.data.length);
-          if (wait) throw limited(wait);
-        }
-        return content;
+        return client.getFileContent(fileID);
       });
     } catch (err: any) {
-      if (err?.downloadWait) {
-        res.setHeader("Retry-After", String(err.downloadWait));
-        return res.status(429).json({ message: "Too many file downloads from here today. Try again later." });
-      }
       // Not a team-folder file: the same 404 as an unknown ID, without the error log.
       if (err?.message === "not in the team folders") return notFound();
       const errorDetails = err?.response?.data || err?.message || err;
@@ -153,6 +149,10 @@ export async function getFileFromId(
     // Parasolid, or anything unexpected such as HTML/SVG) is sent as a plain
     // download so it can never run as a page on this server's origin.
     const image = isRasterImage(file.mimeType);
+    if (!image && !(meta && !isRasterImage(meta.mimeType))) {
+      const wait = takeDownload(req, file.data.length);
+      if (wait) return downloadLimited(wait);
+    }
     res.setHeader("Content-Type", image ? file.mimeType : "application/octet-stream");
     res.setHeader("X-Content-Type-Options", "nosniff");
     // A file's content never changes (a re-export uploads a new file with a new
