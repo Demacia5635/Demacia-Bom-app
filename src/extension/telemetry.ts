@@ -119,6 +119,35 @@ export function setTelemetryAccess(next: "member" | "blocked"): void {
   }
 }
 
+/**
+ * The Google account the queued events belong to: they're sent only with its
+ * session (never without one, which the server refuses), and dropped when a
+ * different account signs in.
+ */
+let queueAccount: string | null = null;
+
+/** The panel's Google session changed (googleAuth.ts): the account's email, or null when signed out. */
+export function setTelemetrySession(email: string | null): void {
+  if (email === null) return; // kept until the next sign-in
+  if (queueAccount !== null && queueAccount !== email) {
+    queue.length = 0;
+    ambient = null;
+  }
+  queueAccount = email;
+  void flush(); // what was kept while signed out
+}
+
+/**
+ * The user signs out: what's queued goes now, with the session that's still
+ * valid (a keepalive request takes its headers right away), and the rest is
+ * dropped, so nothing of this account goes out later under another one.
+ */
+export function flushBeforeSignOut(): void {
+  void flush(true);
+  queue.length = 0;
+  ambient = null;
+}
+
 /** The Onshape account using the extension (from the sign-in check). */
 export function setTelemetryUser(name: string): void {
   user = name;
@@ -266,6 +295,11 @@ function scheduleFlush(): void {
 
 /** Sends queued events to the server. `keepalive` lets it finish while the panel closes. */
 export async function flush(keepalive = false): Promise<void> {
+  // Sending now: a timed send still waiting would only repeat it.
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
   // Not known yet to be in Demacia's Onshape team: kept (and dropped if not).
   if (access !== "member") {
     if (access === "blocked") {
@@ -281,7 +315,15 @@ export async function flush(keepalive = false): Promise<void> {
     queue.length = 0;
     return;
   }
+  // Signed out: nothing is sent (the server refuses it) and nothing is
+  // scheduled; the events wait for the next sign-in (setTelemetrySession).
+  const auth = authHeader();
+  if (!auth.Authorization) {
+    if (queue.length > 1000) queue.splice(0, queue.length - 1000);
+    return;
+  }
   const batch = queue.splice(0, MAX_BATCH);
+  let signInRequired = false;
   try {
     const res = await fetch(apiUrl("/telemetry/events"), {
       method: "POST",
@@ -289,16 +331,18 @@ export async function flush(keepalive = false): Promise<void> {
       headers: {
         "Content-Type": "application/json",
         "x-client-secret": import.meta.env.VITE_CLIENT_SECRET ?? "",
-        ...authHeader(),
+        ...auth,
       },
       body: JSON.stringify({ events: batch }),
     });
+    signInRequired = res.status === 401 || res.status === 403;
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch {
     // Put them back for the next try (bounded, so a dead server can't grow it forever).
     if (!keepalive && queue.length < 1000) queue.unshift(...batch);
   }
-  if (queue.length > 0 && !keepalive) scheduleFlush();
+  // A session the server no longer takes: wait for the next sign-in, no retries.
+  if (queue.length > 0 && !keepalive && !signInRequired) scheduleFlush();
 }
 
 // Background requests (image loads) are flushed on the same timer.
