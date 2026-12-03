@@ -25,7 +25,7 @@ import {
  * the admin's (signed in as the admin account) deletes at once, restorable
  * for 30 days. Then back to the work-order list, where it's no longer listed.
  */
-export function DeleteWorkOrderButton({ workOrder, className = "" }: { workOrder: WorkOrderModel; className?: string }) {
+export function DeleteWorkOrderButton({ workOrder }: { workOrder: WorkOrderModel }) {
   const navigate = useNavigate();
   const asAdmin = isAdmin(useSession());
   const [asking, setAsking] = useState(false);
@@ -52,7 +52,7 @@ export function DeleteWorkOrderButton({ workOrder, className = "" }: { workOrder
       <button
         type="button"
         onClick={() => setAsking(true)}
-        className={`rounded-lg border border-red-500/60 px-3 py-1 text-xs font-semibold text-red-500 hover:bg-red-500/10 ${className}`}
+        className="rounded-lg border border-red-500/60 px-4 py-2.5 text-xs font-semibold tracking-wide text-red-500 hover:bg-red-500/10"
       >
         Delete
       </button>

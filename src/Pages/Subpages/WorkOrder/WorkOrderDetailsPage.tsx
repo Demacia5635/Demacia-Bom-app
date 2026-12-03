@@ -22,6 +22,7 @@ import { isPurchasedRow, toggleIn, useWorkOrderFilters } from "./useWorkOrderFil
 import WorkOrderFilters from "./WorkOrderFilters";
 import { madeStatus } from "./workOrderOptions";
 import { linkFinished } from "./finishedLink";
+import { useWorkOrderPdfExport } from "./useWorkOrderPdfExport";
 import { partListText } from "./copyPartList";
 import RecordCardList, { CardViewToggle } from "../../../components/RecordCardList";
 import { usePhoneCards } from "../../../components/usePhoneCards";
@@ -35,6 +36,7 @@ import { showToast } from "../../../util/toast";
 import { usePartInAddress } from "../../../components/usePartInAddress";
 import SaveStatus from "../../../components/SaveStatus";
 import { SkeletonTable } from "../../../components/Skeleton";
+import { downloadTableCsv, safeFileName } from "../../../util/exportCsv";
 import { revisionLabel } from "../../../util/partRevision";
 import { progressOfLines } from "../../../util/workOrderProgress";
 import { SlidersHorizontal } from "lucide-react";
@@ -256,8 +258,13 @@ export default function WorkOrderDetailsPage() {
     const [filtersOpen, setFiltersOpen] = useState(false);
     const filtersActive = filters.describe().length;
 
-    // The table (or the phone cards): Copy list and the image viewer read the rows as shown.
-    const tableAreaRef = useRef<HTMLDivElement>(null);
+    // ---- Export the shown parts (image, name, quantity) to PDF ----
+    const { tableAreaRef, pdfProgress, exportPdf: handleExportPdf } = useWorkOrderPdfExport({
+        rowFromElement,
+        title: workOrderData?.name || "Work order",
+        assemblyName: bomName?.workOrderID === workOrderID ? bomName?.name || undefined : undefined,
+        filterLines: filters.describe(),
+    });
 
     // The pictures of the rows as shown (filter and sort), for ← / → in the viewer.
     const shownImages = () =>
@@ -337,7 +344,12 @@ export default function WorkOrderDetailsPage() {
         <div className={`p-4 sm:p-8 min-h-screen transition-colors duration-200 ${theme.page}`}>
 
             {workOrderData && (
-                <WorkOrderDataUI workOrder={workOrderData} totals={loading ? undefined : rowTotals} />
+                <WorkOrderDataUI
+                    workOrder={workOrderData}
+                    totals={loading ? undefined : rowTotals}
+                    // Delete (M4) at the top, next to Open BOM; not on a hidden order.
+                    deleteButton={!hidden && <DeleteWorkOrderButton workOrder={workOrderData} />}
+                />
             )}
             {/* Under the title card: the note on the left, "Show size" on the right. */}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 -mt-3 mb-3">
@@ -355,12 +367,6 @@ export default function WorkOrderDetailsPage() {
                 </label>
             </div>
             {workOrderData && deletion && <DeletionBanner workOrder={workOrderData} deletion={deletion} onChange={setDeletion} />}
-            {/* No parts to show (no assembly, or an empty one): Delete sits here instead of the filter row. */}
-            {workOrderData && !hidden && !loading && rows.length === 0 && (
-                <div className="mb-4 flex justify-end">
-                    <DeleteWorkOrderButton workOrder={workOrderData} />
-                </div>
-            )}
             {error && (
                 <ErrorBanner title="Error Loading Work Order Data" className="mb-6 p-4 rounded-lg">
                     <ApiErrorText error={error} />
@@ -399,7 +405,6 @@ export default function WorkOrderDetailsPage() {
                         >
                             Copy list
                         </button>
-                        {workOrderData && !hidden && <DeleteWorkOrderButton workOrder={workOrderData} className="py-1.5" />}
                         <span className="ml-auto">
                             <CardViewToggle tableView={phone.tableView} onChange={phone.setTableView} />
                         </span>
@@ -408,8 +413,31 @@ export default function WorkOrderDetailsPage() {
                 )}
                 {rows.length > 0 && (!phone.narrow || filtersOpen) && (
                     <WorkOrderFilters rows={rows} filters={filters} shownCount={shownCount}>
-                        {/* Where Export CSV / PDF were (removed: not needed). On phones Delete is in the row above. */}
-                        {workOrderData && !hidden && !phone.narrow && <DeleteWorkOrderButton workOrder={workOrderData} />}
+                        <button
+                            type="button"
+                            disabled={shownCount === 0 || phone.showCards}
+                            onClick={() => {
+                                if (!tableAreaRef.current) return;
+                                downloadTableCsv(tableAreaRef.current, showSize ? WorkOrderColumns : COLUMNS_WITHOUT_SIZE, rowFromElement, safeFileName(workOrderData?.name || "Work order", "csv"));
+                            }}
+                            title="Save the parts shown below (their columns, in order) as a CSV file (opens in Excel)"
+                            className={`rounded-lg border px-3 py-1 text-xs font-semibold ${theme.border} ${theme.textValue} hover:bg-zinc-500/10 disabled:opacity-50 disabled:cursor-default`}
+                        >
+                            Export CSV
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleExportPdf}
+                            disabled={pdfProgress !== null || shownCount === 0}
+                            title="Save the parts shown below (image, name, quantity) as a PDF"
+                            className="rounded-lg bg-blue-600 px-3 py-1 font-semibold text-white hover:bg-blue-500 disabled:opacity-50 disabled:cursor-default"
+                        >
+                            {pdfProgress === null
+                                ? "Export PDF"
+                                : pdfProgress.total > 0
+                                    ? `Loading images ${pdfProgress.loaded}/${pdfProgress.total}…`
+                                    : "Preparing PDF…"}
+                        </button>
                     </WorkOrderFilters>
                 )}
                 {/* Not on phones: merging is a right-click on a computer. */}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import type { WorkOrderModel, BomModel } from "../../../util/Models";
 import { fetchFromApi } from "../../../util/ApiService";
 import { recordImageSrc } from "../../../util/recordImage";
@@ -12,10 +12,12 @@ interface WorkOrderDataUIProps {
     workOrder: WorkOrderModel;
     /** The rows' totals (once loaded): lines, pieces, and the finished progress (workOrderProgress.ts). */
     totals?: { parts: number; quantity: number; progress: Progress };
+    /** Next to "Open BOM": the red Delete (none on a hidden order). */
+    deleteButton?: ReactNode;
 }
 
 /** The work-order page's header: the work order, with its assembly's image and catalog number. */
-const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals }) => {
+const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, deleteButton }) => {
     // Kept with the id it was loaded for: another work order's BOM is never shown.
     const [loadedBom, setLoadedBom] = useState<{ bomID: string; bom: BomModel } | null>(null);
     const bomData = workOrder?.bomID && loadedBom?.bomID === workOrder.bomID ? loadedBom.bom : null;
@@ -59,14 +61,19 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals }) 
                     ]}
                 />
             )}
-            actions={workOrder.bomID && (
-                // Back to the assembly this work order was made from (QW4).
-                <Link
-                    to={`/bom/${encodeURIComponent(workOrder.bomID)}`}
-                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-md w-full lg:w-auto text-center"
-                >
-                    Open BOM
-                </Link>
+            actions={(workOrder.bomID || deleteButton) && (
+                <div className="flex w-full lg:w-auto items-stretch gap-2">
+                    {workOrder.bomID && (
+                        // Back to the assembly this work order was made from (QW4).
+                        <Link
+                            to={`/bom/${encodeURIComponent(workOrder.bomID)}`}
+                            className="flex-1 lg:flex-none px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-md text-center"
+                        >
+                            Open BOM
+                        </Link>
+                    )}
+                    {deleteButton}
+                </div>
             )}
             comments={workOrder.comments}
         />
