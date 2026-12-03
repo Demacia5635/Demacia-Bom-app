@@ -8,7 +8,7 @@
  *   kept by default; "Take Onshape's" (takeOnshape) puts Onshape's back.
  */
 import type AssemblyBomRow from "./AssemblyBomRow";
-import { changedFields, isLockedRow, retrackRow, sameValue } from "./rowRules";
+import { changedFields, fillCatalogNumberAfterEdit, fillCatalogNumberFromName, isLockedRow, retrackRow, sameValue } from "./rowRules";
 
 export interface EditConflict {
   rowId: string;
@@ -78,7 +78,8 @@ export function mergeEdits(oldRows: AssemblyBomRow[], freshRows: AssemblyBomRow[
 
   const rows = freshRows.map((r) => {
     const patch = toApply.get(r.id);
-    return patch ? retrackRow({ ...r, ...patch } as AssemblyBomRow) : r;
+    // The final row (name and number after the edits) gets the load's fill too.
+    return patch ? fillCatalogNumberFromName(retrackRow({ ...r, ...patch } as AssemblyBomRow)) : r;
   });
   return { rows, kept, conflicts };
 }
@@ -116,6 +117,6 @@ export function publishConflicts(rows: AssemblyBomRow[]): EditConflict[] {
 export function takeOnshape(rows: AssemblyBomRow[], conflict: EditConflict): AssemblyBomRow[] {
   if (conflict.kind !== "changed") return rows;
   return rows.map((r) =>
-    r.id === conflict.rowId ? retrackRow({ ...r, [conflict.field]: conflict.onshape } as AssemblyBomRow) : r
+    r.id === conflict.rowId ? fillCatalogNumberAfterEdit(r, retrackRow({ ...r, [conflict.field]: conflict.onshape } as AssemblyBomRow)) : r
   );
 }

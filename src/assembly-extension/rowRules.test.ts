@@ -3,6 +3,7 @@ import {
   catalogNumberInName,
   countMissingCatalogNumbers,
   fileRuleForMaterial,
+  fillCatalogNumberAfterEdit,
   fillCatalogNumberFromName,
   hasNoRevision,
   initialFileChoice,
@@ -10,6 +11,7 @@ import {
   needsCatalogNumber,
   revisionChange,
   revisionLabel,
+  withChangeTracking,
 } from "./rowRules";
 import { findSameNumberGroups } from "./sameParts";
 import { testRow } from "./testRows";
@@ -190,5 +192,33 @@ describe("fillCatalogNumberFromName", () => {
     const groups = findSameNumberGroups([other, named]);
     expect(groups).toHaveLength(1);
     expect(groups[0].items.map((i) => i.id).sort()).toEqual(["x", "y"]);
+  });
+});
+
+describe("fillCatalogNumberAfterEdit (a name or number edit in the panel)", () => {
+  const part = withChangeTracking(testRow({ id: "p9", name: "Part 9", catalogNumber: "" }), null);
+
+  it("a new name that starts with a number fills an empty one, in the same edit", () => {
+    const renamed = fillCatalogNumberAfterEdit(part, { ...part, name: "9901-0006 beer" });
+    expect(renamed.catalogNumber).toBe("9901-0006");
+    expect(renamed.modified).toEqual(expect.arrayContaining(["name", "catalogNumber"]));
+  });
+
+  it("never overwrites a number, and leaves bought items alone", () => {
+    const numbered = { ...part, catalogNumber: "9901-0007" };
+    expect(fillCatalogNumberAfterEdit(numbered, { ...numbered, name: "9901-0006 beer" }).catalogNumber).toBe("9901-0007");
+    const bought = { ...part, isStandardContent: true };
+    expect(fillCatalogNumberAfterEdit(bought, { ...bought, name: "9901-0006 beer" }).catalogNumber).toBe("");
+    const marked = { ...part, markedStandard: true };
+    expect(fillCatalogNumberAfterEdit(marked, { ...marked, name: "9901-0006 beer" }).catalogNumber).toBe("");
+  });
+
+  it("emptying the number of a numbered name fills it again; another number is kept", () => {
+    const named = { ...part, name: "9901-0006 beer", catalogNumber: "9901-0004" };
+    expect(fillCatalogNumberAfterEdit(named, { ...named, catalogNumber: "" }).catalogNumber).toBe("9901-0006");
+    expect(fillCatalogNumberAfterEdit(named, { ...named, catalogNumber: "9901-0009" }).catalogNumber).toBe("9901-0009");
+    // Other edits leave the row as it is.
+    const other = { ...part, catalogNumber: "" };
+    expect(fillCatalogNumberAfterEdit(other, { ...other, comments: "x" }).catalogNumber).toBe("");
   });
 });

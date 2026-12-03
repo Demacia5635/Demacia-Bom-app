@@ -244,9 +244,12 @@ export function catalogNumberInName(name: string): string | null {
 }
 
 /**
- * On load: an item without a catalog number whose name is one gets the name as
- * its catalog number. It's an edit (marked, and written to Onshape's Part
- * number on Publish BOM). Locked items are left alone.
+ * An item without a catalog number whose name starts with one gets it as its
+ * catalog number. It's an edit (marked, and written to Onshape's Part number
+ * on Publish BOM). Never overwrites a number; locked items are left alone.
+ * Runs on load (on the final row, after kept edits are put back) and on a
+ * panel edit of the name or the number (fillCatalogNumberAfterEdit): emptying
+ * the number of a numbered name fills it again (the user's rule, 2026-12-04).
  */
 export function fillCatalogNumberFromName(row: AssemblyBomRow): AssemblyBomRow {
   if (isLockedRow(row) || String(row.catalogNumber ?? "").trim()) return row;
@@ -254,6 +257,16 @@ export function fillCatalogNumberFromName(row: AssemblyBomRow): AssemblyBomRow {
   if (!fromName) return row;
   const filled = { ...row, catalogNumber: fromName };
   return { ...filled, modified: changedFields(filled, filled.baseline ?? filled.loaded) };
+}
+
+/**
+ * A panel edit (typing, paste, Revert, Take Onshape's) of the name or the
+ * catalog number: a name that starts with a number fills an empty catalog
+ * number in the same edit, so one undo reverts both. Other edits don't.
+ */
+export function fillCatalogNumberAfterEdit(before: AssemblyBomRow, after: AssemblyBomRow): AssemblyBomRow {
+  const touched = !sameValue("name", before.name, after.name) || !sameValue("catalogNumber", before.catalogNumber, after.catalogNumber);
+  return touched ? fillCatalogNumberFromName(after) : after;
 }
 
 /** Sets baseline/loaded/modified on a freshly loaded row. `saved` = its database values, if saved. */
