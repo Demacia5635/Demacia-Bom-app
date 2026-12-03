@@ -515,7 +515,7 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 .publish-check-missing {
   color: #fca5a5;
 }
-.publish-check-missing::marker { content: "A0  "; }
+.publish-check-missing::marker { content: "⚠  "; } /* ⚠ */
 .publish-check-link {
   background: none;
   border: none;
