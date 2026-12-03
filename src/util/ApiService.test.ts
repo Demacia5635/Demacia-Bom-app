@@ -66,8 +66,19 @@ describe("fetchFromApi: the server's newer refusals (security review L8, H4)", (
     replyWith(429, { message: "Too many requests in a short time. Try again in 12 s." });
     const err = await errorOf(fetchFromApi("/db/part/all"));
     expect(err.statusCode).toBe(429);
-    expect(err.message).toBe("Too many requests in a short time. Try again in 12 s.");
+    expect(err.message).toBe("Too many requests in a short time. Try again in 12 s. Signing in removes this limit.");
     expect(onSignInRequired).not.toHaveBeenCalled();
+  });
+
+  it("429 when signed in: no sign-in hint (the limit is only for visitors)", async () => {
+    setAuthHooks({ getToken: () => "tok", onSignInRequired: () => undefined });
+    replyWith(429, { message: "Too many requests in a short time. Try again in 12 s." });
+    expect((await errorOf(fetchFromApi("/db/part/all"))).message).toBe("Too many requests in a short time. Try again in 12 s.");
+  });
+
+  it("429 outside the database reads (wrong admin secrets): no sign-in hint", async () => {
+    replyWith(429, { message: "Too many wrong admin secrets." });
+    expect((await errorOf(fetchFromApi("/admin/unlock", { method: "POST" }))).message).toBe("Too many wrong admin secrets.");
   });
 
   it("403 FILE_DELETE_NEEDS_SIGN_IN: the code and the server's message", async () => {
