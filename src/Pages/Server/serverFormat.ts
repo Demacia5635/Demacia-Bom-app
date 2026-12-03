@@ -36,3 +36,23 @@ export function jobCounts(obj?: Record<string, unknown> | null): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** GET /api/admin/status's proxyCheck (newer servers; security review L1): the caller's own request as the server saw it. */
+export interface ProxyCheck {
+  trustProxyHops?: unknown;
+  ip?: string | null;
+  forwardedFor?: string | null;
+}
+
+/**
+ * "Your IP as the server sees it: 1.2.3.4 (trusted proxy hops: 1)", for the
+ * admin to confirm the server sees real client addresses (a Render or
+ * Cloudflare address there means the proxy setting is wrong). null on an
+ * older server, which doesn't send proxyCheck.
+ */
+export function proxyCheckLine(check?: ProxyCheck | null): string | null {
+  if (!check || typeof check !== "object") return null;
+  const ip = typeof check.ip === "string" && check.ip ? check.ip : "unknown";
+  const hops = check.trustProxyHops == null ? "?" : String(check.trustProxyHops);
+  return `Your IP as the server sees it: ${ip} (trusted proxy hops: ${hops})`;
+}

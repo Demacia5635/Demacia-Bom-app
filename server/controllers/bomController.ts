@@ -5,6 +5,7 @@ import { loadBoms, partIDsOf } from './bomTree';
 import { bomSaveClash, publishedElsewhere } from './bomNameClash';
 import { plainRecord, recordAudit } from '../services/audit';
 import { RECORD_ID, validBodyOnshapeID } from '../onshapeIds';
+import { rememberMovedOff, unsignedFileChangeProblem } from '../services/recentUploads';
 import { scheduleOrganizeAfterSave } from '../services/driveOrganizer';
 import { cleanUpdateBody, updatedByOf, upsertByID } from './upsert';
 import { makeGetByIds } from './getByIds';
@@ -191,6 +192,11 @@ export async function upsertBomByID(
         if (!before && !RECORD_ID.test(id)) {
             return res.status(400).json({ message: "A new BOM's ID must be documentID_wvmType_wvmID_elementID_bomID (Onshape IDs)", fields: ["id"] });
         }
+        // Without a session, file fields may only point at fresh uploads (security review H4).
+        if (!res.locals.user) {
+            const fileProblem = await unsignedFileChangeProblem(before, fields);
+            if (fileProblem) return res.status(403).json({ code: "FILE_CHANGE_NEEDS_SIGN_IN", message: fileProblem.message, fields: [fileProblem.field] });
+        }
         let dropped: string[] = [];
         if (Array.isArray(fields.parts)) {
             const listed = new Set((fields.parts as Record<string, any>[]).map((p) => p?.partID));
@@ -199,14 +205,25 @@ export async function upsertBomByID(
         }
         const { updatedBy } = updatedByOf(req);
         const { doc: bom, created } = await upsertByID(Bom, id, { $set: { ...fields, ...updatedByOf(req), id: id } });
+        // The files this save moved the BOM off may now be deleted without a session.
+        rememberMovedOff(before, fields);
         recordAudit(req, res, {
             action: created ? "create" : "update", collection: "bom", recordId: id,
             recordName: (bom as Record<string, any> | null)?.name, before, after: plainRecord(bom),
         });
         // A minute after the publish's last save, in the background (never
         // fails this save): deletes the dropped parts no BOM uses by then,
-        // and sorts its assembly's Drive files into folders.
-        scheduleOrganizeAfterSave(id, dropped, updatedBy ?? "");
+        // and sorts its assembly's Drive files into folders. Only a signed-in
+        // save may lead to deletes (security review H4): without a session,
+        // anyone with the public client secret could save every BOM with no
+        // parts and have the server delete them. An unsigned save's dropped
+        // parts stay, for the /orphans page; the sort still runs (it only
+        // moves files).
+        const signedIn = !!res.locals.user;
+        if (!signedIn && dropped.length) {
+            console.log(`[bom save ${res.locals.requestId}] unsigned save of ${id} dropped ${dropped.length} part(s): not deleted automatically (sign-in needed); they stay for /orphans`);
+        }
+        scheduleOrganizeAfterSave(id, signedIn ? dropped : [], updatedBy ?? "");
 
         return res.status(created ? 201 : 200).json(bom);
     } catch (err) {

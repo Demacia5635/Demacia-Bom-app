@@ -20,7 +20,7 @@ const PRIORITY = WorkOrderColumns.find((c) => c.key === "Priority")!;
  * are the table's dropdowns: same choices (a bought item's own status list),
  * and the change goes through the table's save (`onChange`).
  */
-export default function WorkOrderCardChips({ row, onChange }: { row: WorkOrderTableRow; onChange: (changes: Partial<WorkOrderTableRow>) => void }) {
+export default function WorkOrderCardChips({ row, onChange, readOnly = false }: { row: WorkOrderTableRow; onChange: (changes: Partial<WorkOrderTableRow>) => void; readOnly?: boolean }) {
   const { isLight } = useThemeSync();
   const chip = (label: string, field: "statusCode" | "Priority", options: string[]) => {
     const value = String(row[field] ?? "");
@@ -31,6 +31,7 @@ export default function WorkOrderCardChips({ row, onChange }: { row: WorkOrderTa
         <select
           value={value}
           onChange={(e) => onChange({ [field]: e.target.value })}
+          disabled={readOnly}
           className={`min-w-0 max-w-full rounded-full border px-2.5 py-1 text-xs font-semibold ${(TONES[valueColour(value) ?? ""] ?? PLAIN)[isLight ? 0 : 1]}`}
         >
           {!value && <option value="">—</option>}

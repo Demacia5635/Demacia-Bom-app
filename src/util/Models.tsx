@@ -126,6 +126,22 @@ export interface WorkOrderPartModel {
   createdAt?: string;
 }
 
+/**
+ * A hidden work order (M4, util/workOrderDeletion.ts): waiting for the admin
+ * to approve its deletion, or deleted (the database removes it at purgeAt).
+ */
+export interface WorkOrderDeletion {
+  state: "pending" | "deleted";
+  /** ISO */
+  requestedAt: string;
+  /** Who asked ("" when unknown). */
+  requestedBy: string;
+  decidedAt?: string;
+  decidedBy?: string;
+  /** ISO; only when "deleted": the database removes it then. */
+  purgeAt?: string;
+}
+
 /** A work order as stored (server/models/WorkOrder.ts). */
 export interface WorkOrderModel {
   id: string;
@@ -144,6 +160,8 @@ export interface WorkOrderModel {
   updatedAt?: string;
   /** Who saved it last (X-Updated-By: an Onshape user name, or "website"), when known. */
   updatedBy?: string;
+  /** Hidden: waiting for the admin to approve its deletion, or deleted (util/workOrderDeletion.ts). Absent on normal orders. */
+  deletion?: WorkOrderDeletion;
 }
 
 /**

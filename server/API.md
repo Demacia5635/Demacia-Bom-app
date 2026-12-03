@@ -5,6 +5,8 @@ Every route of the Express server in `server/`, its body and its replies. The ro
 ## Basics
 
 - **Base URL:** `https://demacia-bom-app-n2ag.onrender.com/api` (local: `http://localhost:5050/api`).
+- **"Per IP" in every limit** (admin-secret lock, writes, uploads, reads, unknown files, downloads): an IPv4 address on its own (also written as `::ffff:a.b.c.d`), an IPv6 address by its `/64` network, since one home or server gets a whole `/64` and could otherwise rotate through it. `#/server`'s lockouts show that key.
+- **Read limit (security review L8):** database reads (`/api/db` GETs and the `ids` batch lookups) without a session are limited per IP: 1,200, refilled 20 a second. A whole list (`/all` without `limit`, `after` or `q`, whatever else it has, since it then returns everything), a BOM tree or `/workOrder/summary` costs 20, anything else 1. Paths are compared in any case, as Express routes them. Over it: `429` with `Retry-After`. Signed-in reads aren't limited.
 - **Auth:** every `/api` route needs the `x-client-secret` header (the shared `CLIENT_SECRET`). Two routes are public: `GET /api` and `GET /api/drive/file/id/:fileID` (so images load in `<img>` tags). A browser `Origin` must be in `ALLOWED_ORIGINS` (localhost is allowed too, unless `NODE_ENV=production`).
 - **Bodies** are JSON: up to 2 MB on a BOM save and a whole work-order save, 256 KB everywhere else (`413` above that). File uploads are the exception: they send the raw file.
 - **Write limit, per IP:** at most 3000 writes, refilled 5 per second, and 30 MB of JSON, refilled 30 KB per second. Beyond that the server answers `429` with `Retry-After`. A big real publish (about 300 parts) uses about 1300 writes and 2 MB.
@@ -41,7 +43,10 @@ Every `/api` route needs `x-client-secret` (and an allowed origin), as before. O
 **The extension's old rights (`EXTENSION_SIGNIN`):** the extension now signs in like the website. While older versions are still in use (`EXTENSION_SIGNIN=optional`, the default), a request without a session keeps the old rights on the routes the extension uses when its `Origin` is the extension's (our `chrome-extension://` id from `ALLOWED_ORIGINS`, or any `moz-extension://` origin, since Firefox gives each install a random id), or when it has **no `Origin` at all**. The user decided on the no-`Origin` case so the Firefox build works whatever it sends; a browser page always sends its `Origin` on these calls. Any other `Origin`, the website's included, follows the website's rules. Those routes are POST `/db/bom/id/:id`, `/db/bom/<Onshape key>`, `/db/part/id/:id`, DELETE `/db/part/id/:id`, POST `/drive/file/name/...`, DELETE `/drive/file/id/:id`, DELETE `/drive/staging/:publishId`, POST `/drive/staging/:publishId/finish` and POST `/telemetry/events`. The website's requests always carry the website's origin, which a browser sets and a page can't change, so the website can't pass as the extension. Chrome's hosted panel runs on the website's origin, so it always needs its session.
 
 - **`EXTENSION_SIGNIN=required`** (set on Render once every extension signs in): the old rights are gone. Those routes need a session like every other write; without one they answer `401 SIGN_IN_REQUIRED` ("Sign in to the extension to do this. If it has no sign-in, update it first."). Reads stay open. Any other value stops the server at startup, so a typo can't leave the old rights on. It changes with an environment variable and a restart, no deploy.
-- **Knowing when:** every write that passes on the old rights is counted (by day, source, route and the `X-Updated-By` name), and `GET /api/admin/status` shows the last 7 days (`unsignedWrites`, below). Switch to `required` after a week at zero. In `required` mode, refused attempts are counted too.
+- **Knowing when:** every write that succeeds (a `2xx` reply) on the old rights is counted (by day, source, route and the `X-Updated-By` name); one the route refuses changed nothing and isn't, and `GET /api/admin/status` shows the last 7 days (`unsignedWrites`, below). Switch to `required` after a week at zero. In `required` mode, refused attempts are counted too.
+
+- **File fields without a session (security review H4):** an unsigned part or BOM save may set `avatarID`, `driveFileId`, `stlLink` or `parasolidLink` only to a file uploaded in the last 6 hours (through this server, or created that recently in the team folders). Unchanged fields are always allowed; clearing (`""`) is allowed only for `stlLink` and `parasolidLink` (the old extension clears them when they're unticked). Anything else answers `403 { code: "FILE_CHANGE_NEEDS_SIGN_IN", fields: [field] }`. And an unsigned `DELETE /drive/file/id/:id` may only remove a file that a part or BOM save moved a record off (replaced or cleared) in the last 6 hours, once; any other answers `403 { code: "FILE_DELETE_NEEDS_SIGN_IN" }`. This server remembers those files in memory, so after a restart a publish's leftover file isn't deleted; it shows on the website's Files page for a signed-in delete. So a script can't point a record at another record's file, or at any ID, and then delete the old file as unused. It can still untick STL / Parasolid on a part (or point a field at a junk upload) and delete that part's old file; the file stays in Drive's trash for 30 days. `EXTENSION_SIGNIN=required` closes that. Signed-in saves and deletes aren't checked.
+- **No automatic deletes after an unsigned BOM save (H4):** see "Sorted folders".
 
 **Known limit (until `EXTENSION_SIGNIN=required`):** the old rights aren't protection against scripts. Outside a browser, a script can send any `Origin`, or none, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. In the audit log, a request without an `Origin` shows as `via: "extension or script (no Origin)"`. The user accepted this until the switch to `required`, which closes it. Work orders and admin routes are closed to the client secret alone.
 
@@ -57,7 +62,7 @@ Every error reply has this shape:
 
 - `code` follows the status: `BAD_REQUEST` (400), `UNAUTHORIZED` (401), `FORBIDDEN` (403, origin not allowed), `NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `CONFLICT` (409; a BOM save's clashes have their own codes, see the BOM routes), `TOO_LARGE` (413), `UNSUPPORTED_TYPE` (415), `TOO_MANY_REQUESTS` (429, admin secret locked), `INTERNAL` (500), `UNAVAILABLE` (503).
 - `fields` (only when known) lists the input fields that were wrong.
-- `message` is safe to show. For a 500 it is just "Internal server error"; the details are in the log under the `requestId`.
+- `message` is safe to show. For a 500 it is just "Internal server error"; the details are in the log under the `requestId`. A field of the wrong type or value says only which field (`Invalid value for quantity`), not the value or Mongoose's message (security review L6).
 
 ### While the server is updating or starting
 
@@ -91,7 +96,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 | `GET /api/admin/files[?refresh=1]` | **Admin.** The team's Drive files for `#/files`, described below. |
 | `POST /api/admin/files/delete` | **Admin.** `{ ids }` (1-200 Drive file IDs): moves unused files to Drive's trash. Each file is re-checked first and refused if a part or BOM uses it, if it isn't in the team folders, or if it's not found. Returns `200 { deleted: [{ fileId, name }], refused: [{ fileId, reason }] }`, with one log line per file. |
 | `GET /api/db/health` | Every problem in the parts and BOMs (the website's data health page), described below. Read-only. |
-| `GET /api/drive` | `200` when Drive answers, `503` when it doesn't: `{ connected, ... }`. |
+| `GET /api/drive` | `200` when Drive answers, `503` when it doesn't: `{ connected }`, and for the admin also the Drive account (`user`) or Drive's error (`error`). Others get only a generic `error` (security review L6); the real one is in the log. |
 
 ### `GET /api/db/health`
 
@@ -147,12 +152,12 @@ A signed-in member without the secret gets `403 { code: "ADMIN_ONLY" }` at once;
 - `POST /api/db/part/orphans/delete`
 - `POST /api/db/part/revisions/init`
 
-Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they didn't exist.
+Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they didn't exist. A secret shorter than 32 characters logs a `[SETTINGS WARNING]` at startup (security review L10); use 32 or more random characters.
 
 Against guessing:
 - **Delay:** every wrong try is answered after 1 s.
-- **Lock:** after 10 wrong tries from one IP within 15 minutes, or 100 overall, every admin call answers `429 TOO_MANY_REQUESTS`, even one with the right secret, until 15 minutes pass with no tries.
-- **IP:** Express's `req.ip` with `trust proxy` 1, i.e. the address Render's proxy saw. A client can't change it by adding `X-Forwarded-For` entries. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
+- **Lock:** after 10 wrong tries from one IP within 15 minutes, every admin call from that IP answers `429 TOO_MANY_REQUESTS`, even one with the right secret, until 15 minutes pass with no tries. Other addresses aren't affected (security review L1). A safety net: past 1,000 wrong tries overall within 15 minutes (many addresses guessing), every IP with at least one wrong try in that time is locked too; an address that hasn't guessed wrong never is. Signing in as the admin always works.
+- **IP:** Express's `req.ip` with `trust proxy` 1, i.e. the address Render's proxy saw. A client can't change it by adding `X-Forwarded-For` entries. Render appends the address it saw to `X-Forwarded-For` and doesn't remove what a client sent, so only the last entry can be trusted, which is what 1 hop takes. Render doesn't document whether more of its own proxies sit in front; `proxyCheck` in `GET /api/admin/status` shows it (security review L1): its `ip` must be your own public IP. If it's a Render or Cloudflare address instead, every client shares one budget and one lock, and the hop count must go up. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
 - **Memory:** the counts are kept in memory, and a restart clears them.
 
 ### Events: `GET /api/admin/events`
@@ -271,6 +276,7 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 - **`lockouts`** lists the IPs with wrong admin secrets in the current 15 minutes. `lockedUntil` is there only when the IP is locked.
 - **`requests`** covers the last 1000 requests. `errors` counts 5xx replies. Routes are the request path with IDs shown as `:id`, slowest `p95` first.
 - **`extensionSignIn`** is `EXTENSION_SIGNIN`: `"optional"` or `"required"`.
+- **`proxyCheck`** `{ trustProxyHops, ip, forwardedFor }`: the caller's own request as the server saw it, to check `trust proxy` (see Admin secret). `ip` must be the caller's public IP.
 - **`unsignedWrites`** counts the extension's writes made without signing in, over the last 7 days (today included). It's `null` if the database couldn't be read.
   - `source`: `Chrome extension`, `Firefox extension`, or `no Origin (Chrome|Firefox|other browser)`.
   - `who`: the `X-Updated-By` name the old extension sent (`""` if none). It shows who still has to update. `byWho` has one row per name and `source`, so a name that used two browsers has two rows.
@@ -364,7 +370,7 @@ The server makes one query per level, then one for all the parts. A sub-assembly
 | `POST /id/:id` | The work order's fields | Creates or updates it: `201` or `200`. `parts` is used only on create (deduplicated by `partID`, first wins). On create, the server also stores each part's `revisionAtCreation` and `quantityAtCreation` (its total through the live BOM) for `#/stale`; values the client sends for them are ignored. `cncGroups` is ignored. Both change only through the routes below. |
 | `POST /id/:id/part` | `{ partID, changes: { field: value } }` | Changes one part of the work order (it is added if missing). Returns that part. Editable fields: `statusCode`, `Priority`, `manufacturingMethod`, `productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`, `quantityMade`. |
 | `POST /id/:id/cncGroup` | `{ groupID?, partIDs?, links? }` | Creates, changes or dissolves a CNC group (parts cut together that share one G-code link). Returns `{ groupID, cncGroups }`. |
-| `DELETE /id/:id` | | `204`, or `404`. |
+| `DELETE /id/:id` | | Soft delete (see Deleting a work order below): `202 { id, deletion }`, or `404`. |
 
 How the CNC-group route behaves:
 
@@ -374,6 +380,22 @@ How the CNC-group route behaves:
 - **A `groupID` with no `partIDs`:** changes only the links. If someone else removed the group meanwhile, the reply is `409`.
 
 The whole change is a single atomic update, so people merging at the same time don't overwrite each other.
+
+### Deleting a work order
+
+Security review M4, the user's design: a member's Delete only asks the admin; nothing is lost by mistake.
+
+- **`deletion`** on a work order (absent on normal ones): `{ state: "pending" | "deleted", requestedAt, requestedBy, decidedAt?, decidedBy?, purgeAt? }`, dates as ISO text. It's server-owned: a save's body can't set or clear it.
+- **A member's `DELETE /id/:id`:** `state: "pending"`, `202 { id, deletion }`. The order is hidden at once and waits for the admin. Again: the same `202`, nothing changes.
+- **The admin's `DELETE /id/:id`** (signed in as the admin): straight to `state: "deleted"`, with `purgeAt` 30 days later.
+- **Hidden** (any `deletion`): left out of `GET /all` (also `?bomID=` and paged), `/summary`, `/api/admin/production`, `/stale`, `/revisions` and the open work orders in `/events`. `GET /id/:id` still returns it, with `deletion`, so the page can say so. Writes to it (`POST /id/:id`, `/part`, `/cncGroup`) answer `409 { code: "WORK_ORDER_DELETED", message, deletion }`.
+- **Admin (`#/deletes`):**
+  - `GET /api/admin/deletes?state=pending|deleted` (default `pending`): `{ items }`, newest request first. Each item is a `/summary` item (`id`, `name`, `owner`, progress... or `error`) plus `deletion`.
+  - `POST /api/admin/deletes/:id/accept`: pending → `deleted`, `purgeAt` 30 days later: `200 { id, deletion }`. Already deleted: the same `200`, unchanged. Otherwise `404`.
+  - `POST /api/admin/deletes/:id/deny`: removes `deletion`, so the order is back (a pending one is kept; a deleted one is restored before its purge): `200 { id, restored: true }`, or `404`.
+  - `GET /api/admin/status` has `pendingDeletes`.
+- **Purge:** MongoDB removes a deleted order at `purgeAt` by itself (a TTL index on `deletion.purgeAt`); that isn't logged when it happens, but the accept's entries say when.
+- **Audit and events:** audit actions `deleteRequest` (with the whole order, as a delete always had), `deleteAccept`, `deleteDeny` and `restore` (deny on a deleted order); events `workOrder.deleteRequest`, `.deleteAccept`, `.deleteDeny`, `.restore` for `#/activity`. The admin's own Delete writes `deleteRequest` and `deleteAccept`.
 
 ### `GET /api/db/workOrder/summary`
 
@@ -425,9 +447,9 @@ The whole list costs one query for the work orders, one per BOM level for all of
 
 | Route | Body | Reply |
 |---|---|---|
-| `GET /file/id/:fileID` | | The file's content. **Public.** Only files in the three team folders are served; anything else is `404`. A malformed ID is `400`. Images keep their type; anything else is sent as `application/octet-stream`. **Caching:** a Drive file's content never changes, because a re-export uploads a new file with a new ID. So images are sent with `Cache-Control: private, max-age=31536000, immutable` and the browser keeps them; other files get one day. The server also keeps recent images in memory (64 MB in all, at most 3 MB each, least recently used first out), so after the first view they don't wait for Drive. Simultaneous requests for one image share one download, and `X-Cache: hit\|miss` says which happened. A deleted file is dropped from the cache. `GET /api/admin/status` shows the cache's fill (`imageCache`). |
-| `POST /file/name/:fileName/mime/:mimeType` | The raw file, up to 20 MB | Uploads it to the image, STL or Parasolid folder, chosen by type, and returns `201` with the Drive file. Only `png`, `jpg`/`jpeg` and `webp` images, `stl`, and `x_t`/`x_b` files are accepted, with a MIME type that fits the extension (CAD files may also be `application/octet-stream`). Anything else is `415`; too large is `413`. With `?staging=<publishId>` the file goes into that publish's staging folder instead (see Stoppable publish below; a malformed ID is `400`). |
-| `DELETE /file/id/:fileID` | | Moves a team-folder file to Drive's trash (Drive empties it after 30 days): `204`, or `404`. Refused with `409 { code: "FILE_IN_USE", usedBy: { kind, id, name } }` while a part or BOM still points at the file. The extension deletes a replaced file only after saving the record that points at the new one, so replacing still works. Writes an event and an audit entry. |
+| `GET /file/id/:fileID` | | The file's content. **Public.** Only files in the three team folders are served; anything else is `404`. A malformed ID is `400`. Images keep their type; anything else is sent as `application/octet-stream`. **Caching:** a Drive file's content never changes, because a re-export uploads a new file with a new ID. So images are sent with `Cache-Control: private, max-age=31536000, immutable` and the browser keeps them; other files get one day. The server also keeps recent images in memory (64 MB in all, at most 3 MB each, least recently used first out), so after the first view they don't wait for Drive. Simultaneous requests for one image share one download, and `X-Cache: hit\|miss` says which happened. A deleted file is dropped from the cache. `GET /api/admin/status` shows the cache's fill (`imageCache`). **STL and Parasolid are public too** (anyone with a file's ID can download it), as before. They aren't cached, so each one is a whole Drive download: per IP, at most 1,000 such files and 1 GB a day, refilled over the day (security review M2). A 300-part BOM's STL and Parasolid files are a few hundred MB at most. Over it: `429` with `Retry-After`, checked before asking Drive for the content. Images aren't counted. **Unknown IDs (security review M2):** the "is it a team file" answers are cached apart: up to 5,000 team files, and up to 1,000 "not a team file" answers for 10 minutes each, so made-up IDs can't push real files out. An ID the server doesn't already know costs Drive requests, so each IP may look up 120 that turn out not to exist, refilled one every 5 seconds; past that, unknown IDs answer `429` with `Retry-After` (without asking Drive), while known files are still served. |
+| `POST /file/name/:fileName/mime/:mimeType` | The raw file, up to 20 MB | Uploads it to the image, STL or Parasolid folder, chosen by type, and returns `201` with the Drive file. Only `png`, `jpg`/`jpeg` and `webp` images, `stl`, and `x_t`/`x_b` files are accepted, with a MIME type that fits the extension (CAD files may also be `application/octet-stream`). Anything else is `415`. Too large is `413`: images (thumbnails) up to 5 MB, STL and Parasolid up to 20 MB. **Limits (security review H5):** the bytes uploaded per IP have a budget of 2 GB, refilled 2 GB a day (over it: `429` with `Retry-After`; counted from the bytes actually read). At most 3 uploads per IP (8 on the server) are read at once: more wait their turn before their body is read, and only past 30 waiting for one IP, or after 2 minutes, answer `429`. With `?staging=<publishId>` the file goes into that publish's staging folder instead (see Stoppable publish below; a malformed ID is `400`). |
+| `DELETE /file/id/:fileID` | | Moves a team-folder file to Drive's trash (Drive empties it after 30 days): `204`, or `404`. Refused with `409 { code: "FILE_IN_USE", usedBy: { kind, id, name } }` while a part or BOM still points at the file. The extension deletes a replaced file only after saving the record that points at the new one, so replacing still works. Without a session, only a file a save just moved a record off (`403 FILE_DELETE_NEEDS_SIGN_IN` otherwise; see Who may call what). Writes an event and an audit entry. |
 
 | `DELETE /staging/:publishId` | | Stops a publish: `200 { trashed, kept }`. See below. |
 | `POST /staging/:publishId/finish` | | Ends a publish's staging: `200 { moved }`. See below. |
@@ -460,7 +482,7 @@ Inside each type folder (Images, STL, Parasolid), the files are sorted into one 
 
 The server sorts an assembly's tree by itself after a publish: 60 s after the last BOM save in that tree, in the background (it never delays or fails a save).
 
-Just before that sort, the same background run deletes the parts the publish dropped from its BOMs that no BOM uses by then, under the same rules as `POST /api/db/part/orphans/delete`: it re-checks each part, moves unshared Drive files to Drive's trash, and writes one log line per part. A part moved between sub-assemblies within one publish is listed again by then, so it stays. Only parts a publish dropped are considered; other orphans are left to the `/orphans` page. If the cleanup fails, the sort still runs. The first full sort is started by hand with the admin routes below.
+Just before that sort, the same background run deletes the parts the publish dropped from its BOMs that no BOM uses by then (only for BOM saves made with a signed-in session: an unsigned save's dropped parts are left for the `/orphans` page, security review H4), under the same rules as `POST /api/db/part/orphans/delete`: it re-checks each part, moves unshared Drive files to Drive's trash, and writes one log line per part. A part moved between sub-assemblies within one publish is listed again by then, so it stays. Only parts a publish dropped are considered; other orphans are left to the `/orphans` page. If the cleanup fails, the sort still runs. The first full sort is started by hand with the admin routes below.
 
 ### Admin: `/api/drive/organize`
 

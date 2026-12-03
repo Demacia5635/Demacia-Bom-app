@@ -126,4 +126,21 @@ describe("through the app", () => {
         expect(saved[0].updateOne.filter).toMatchObject({ source: "no Origin (Firefox)", route: "POST /telemetry/events", outcome: "allowed" });
         expect(saved[0].updateOne.update.$inc.count).toBe(1);
     });
+    it("doesn't count an unsigned write the route refuses (nothing was written)", async () => {
+        saved = [];
+        const badUpload = await fetch(`${api}/drive/file/name/x.exe/mime/${encodeURIComponent("application/x-msdownload")}`, {
+            method: "POST",
+            headers: { "x-client-secret": "test-client-secret", "Content-Type": "application/octet-stream", "User-Agent": CHROME_UA },
+            body: "x",
+        });
+        expect(badUpload.status).toBe(415);
+        const badTelemetry = await fetch(`${api}/telemetry/events`, {
+            method: "POST",
+            headers: { "x-client-secret": "test-client-secret", "Content-Type": "application/json", "User-Agent": CHROME_UA },
+            body: JSON.stringify({ events: "not a list" }),
+        });
+        expect(badTelemetry.status).toBe(400);
+        await mod.flushUnsignedWrites();
+        expect(saved).toHaveLength(0);
+    });
 });

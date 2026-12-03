@@ -16,12 +16,13 @@ const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"
  *   next is null on the last page.
  * - `exactFields` (e.g. bomID): ?field=value keeps only records with exactly
  *   that value, in either mode.
+ * - `base`: a filter every record must also match (work orders: not deleted).
  */
-export function makeListAll(model: Model<any>, sort: Record<string, SortOrder>, searchFields: string[], exactFields: string[] = []) {
+export function makeListAll(model: Model<any>, sort: Record<string, SortOrder>, searchFields: string[], exactFields: string[] = [], base: Record<string, unknown> = {}) {
     return async function listAll(req: Request, res: Response, next: NextFunction) {
         try {
             const { limit, after, q } = req.query;
-            const exact: Record<string, string> = {};
+            const exact: Record<string, unknown> = { ...base };
             for (const field of exactFields) {
                 const value = req.query[field];
                 if (value === undefined) continue;

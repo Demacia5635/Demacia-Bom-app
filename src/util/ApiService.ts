@@ -176,11 +176,11 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
 
     if (!response.ok) {
       if (response.status === 401 && parsedData?.code === "SIGN_IN_REQUIRED" && authToken) authHooks?.onSignInRequired();
-      throw new ApiRequestError(
-        parsedData?.message || `Failed request to ${endpoint}: ${response.statusText}`,
-        response.status,
-        errorDetails(parsedData),
-      );
+      let message: string = parsedData?.message || `Failed request to ${endpoint}: ${response.statusText}`;
+      // The read limit (database reads without a session) doesn't apply to signed-in
+      // members: say so to a visitor. Not on other 429s (e.g. wrong admin secrets).
+      if (response.status === 429 && !authToken && endpoint.startsWith("/db/")) message += " Signing in removes this limit.";
+      throw new ApiRequestError(message, response.status, errorDetails(parsedData));
     }
 
     return parsedData as T;
