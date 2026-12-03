@@ -6,6 +6,7 @@ import { getAudit, getEvents, getRevisions, getServerStatus } from '../controlle
 import { getProduction, getStale } from '../controllers/workOrderSummary';
 import { deleteUnusedFiles, getFilesOverview } from '../controllers/driveFiles';
 import { repairFinished } from '../controllers/workOrderRepair';
+import { acceptDelete, denyDelete, listDeletes } from '../controllers/workOrderDeletes';
 
 const router = express.Router();
 router.use(checkAdmin);
@@ -29,5 +30,9 @@ router.get('/stale', getStale);
 router.get('/audit', getAudit);
 // One-off repair: lines with Priority "Finished" but a status that isn't (dry run first).
 router.post('/workorders/repair-finished', repairFinished);
+// #/deletes: work orders members asked to delete (accept / deny), and deleted ones (restore).
+router.get('/deletes', listDeletes);
+router.post('/deletes/:id/accept', acceptDelete);
+router.post('/deletes/:id/deny', denyDelete);
 
 export default router;

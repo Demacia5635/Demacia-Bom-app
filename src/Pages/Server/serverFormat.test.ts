@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUptime, jobCounts, maskIp } from "./serverFormat";
+import { formatUptime, jobCounts, maskIp, proxyCheckLine } from "./serverFormat";
 
 describe("formatUptime", () => {
   it("is minutes, hours or days", () => {
@@ -23,5 +23,22 @@ describe("jobCounts", () => {
       "moved 300 · already in place 150 · skipped 5 · folders created 0"
     );
     expect(jobCounts(null)).toBe("");
+  });
+});
+
+describe("proxyCheckLine", () => {
+  it("shows the IP and the trusted proxy hops", () => {
+    expect(proxyCheckLine({ trustProxyHops: 1, ip: "203.0.113.7", forwardedFor: "203.0.113.7" })).toBe(
+      "Your IP as the server sees it: 203.0.113.7 (trusted proxy hops: 1)",
+    );
+  });
+
+  it("is hidden on an older server (no proxyCheck)", () => {
+    expect(proxyCheckLine(undefined)).toBeNull();
+    expect(proxyCheckLine(null)).toBeNull();
+  });
+
+  it("doesn't break on missing fields", () => {
+    expect(proxyCheckLine({})).toBe("Your IP as the server sees it: unknown (trusted proxy hops: ?)");
   });
 });

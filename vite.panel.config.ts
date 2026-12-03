@@ -50,11 +50,11 @@ function currentCommit(): string {
   }
 }
 
-/** Computed once per build, so version.json and the bundle carry the same id. */
+/** Computed once per build, so version.json and the bundle carry the same id (a new deploy = a new id). */
 const BUILT_AT = new Date();
 const BUILD_ID = panelBuildId(currentCommit(), BUILT_AT);
 
-/** The bridge protocol the panel speaks (Ext's file; 1 until it exists). */
+/** The bridge protocol the panel speaks (Ext's file protocol.json; 1 until it exists). */
 const bridgeProtocol = (): number => (existsSync(PROTOCOL_FILE) ? JSON.parse(readFileSync(PROTOCOL_FILE, 'utf8')).protocol : 1);
 
 /**

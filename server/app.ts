@@ -8,7 +8,8 @@ import { allowedOrigins, isAllowedOrigin } from "./config";
 import { recordRequestTimes } from "./services/requestStats";
 import { attachSession } from "./services/session";
 import { requireAccess } from "./access";
-import { limitWrites } from "./services/writeLimiter";
+import { chargeJsonBody, limitWrites } from "./services/writeLimiter";
+import { limitReads } from "./services/readLimiter";
 import { refuseWhileStopping, requireDatabase } from "./services/lifecycle";
 
 const app: Express = express();
@@ -99,8 +100,9 @@ app.use('/api', limitWrites);
 // JSON bodies: 2 MB only where a whole BOM or a new work order with all its
 // parts comes in (the default 100 KB is about 400 work-order parts); 256 KB
 // everywhere else (security review H2).
-const bigJson = express.json({ limit: "2mb" });
-const smallJson = express.json({ limit: "256kb" });
+// verify: the bytes actually read count against the write budget (H2).
+const bigJson = express.json({ limit: "2mb", verify: chargeJsonBody });
+const smallJson = express.json({ limit: "256kb", verify: chargeJsonBody });
 const BIG_BODY = /^\/api\/db\/(bom\/(id|d)\/|workOrder\/id\/[^/]+\/?$)/;
 app.use((req: Request, res: Response, next: NextFunction) =>
     (req.method === "POST" && BIG_BODY.test(req.path) ? bigJson : smallJson)(req, res, next));
@@ -125,6 +127,8 @@ app.use('/api/db', (req: Request, res: Response, next: NextFunction) => {
 // <img> tags can't send the client secret). Deleting one still needs the secret.
 // The website's Google sign-in: who is signed in (res.locals.user), if anyone.
 app.use('/api', attachSession);
+// Database reads without a session: a per-IP limit (security review L8).
+app.use('/api/db', limitReads);
 
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     if (req.method === "GET" && req.path.startsWith('/drive/file/id/')) {
@@ -153,15 +157,16 @@ const errorHandler: ErrorRequestHandler = (
     // A reply was already (partly) sent: Express's default handler closes it.
     if (res.headersSent) return next(err);
 
-    // Bad input the client can fix (e.g. a wrong field type): say what's wrong.
-    // fields: which input fields were wrong.
+    // Bad input the client can fix (e.g. a wrong field type): say which
+    // fields, but not Mongoose's message, which repeats the bad value and
+    // the model's internals (security review L6; the full error is logged above).
     if (err.name === "ValidationError") {
         const fields = Object.keys((err as { errors?: Record<string, unknown> }).errors ?? {});
-        return res.status(400).json({ message: err.message, ...(fields.length ? { fields } : {}) });
+        return res.status(400).json({ message: fields.length ? `Invalid value for ${fields.join(", ")}` : "Invalid values", ...(fields.length ? { fields } : {}) });
     }
     if (err.name === "CastError") {
         const path = (err as { path?: string }).path;
-        return res.status(400).json({ message: err.message, ...(path ? { fields: [path] } : {}) });
+        return res.status(400).json({ message: path ? `Invalid value for ${path}` : "Invalid value", ...(path ? { fields: [path] } : {}) });
     }
 
     // Duplicate key (a record with this id was created at the same moment):

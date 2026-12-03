@@ -21,6 +21,9 @@ export function explainPublishError(err: unknown): PublishErrorExplanation {
   const detail = typeof e.message === "string" && e.message ? e.message : String(err);
 
   if (e.source === "onshape") {
+    // The extension's allow-list refused it (onshapeDirect): Onshape was never asked. Approved wording (2026-12-02).
+    if ((e as { code?: unknown }).code === "NOT_ALLOWED")
+      return { cause: "The extension doesn't allow this Onshape request.", next: "This needs a panel fix: tell Eyal.", detail };
     const status = typeof e.onshapeStatus === "number" ? e.onshapeStatus : 0;
     if (status === 0)
       return { cause: "Onshape could not be reached.", next: `Check your internet connection, then ${lowerFirst(RETRY)}`, detail };

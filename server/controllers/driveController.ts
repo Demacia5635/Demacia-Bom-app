@@ -2,6 +2,8 @@ import { NextFunction, Request, Response } from "express";
 import { GoogleDriveService, folderForUpload } from "../services/driveService";
 import { recordAudit } from "../services/audit";
 import { cachedFile, forgetFile } from "../services/imageCache";
+import { chargeMiss, missWaitSeconds } from "../services/fileMissLimiter";
+import { takeDownload } from "../services/downloadLimiter";
 import { recordEvent, whoOf } from "../services/events";
 import { updatedByOf } from "./upsert";
 import Part from "../models/Part";
@@ -9,6 +11,7 @@ import Bom from "../models/Bom";
 import { FILE_FIELDS } from "../services/driveFolderPlan";
 import { PUBLISH_ID, abortStaging, finishStaging, stagingFolderFor } from "../services/publishStaging";
 import { viaOf } from "../services/audit";
+import { forgetMovedOff, rememberUpload, wasMovedOffRecently } from "../services/recentUploads";
 
 /** The part or BOM that still points at a Drive file, if any. */
 async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {
@@ -18,6 +21,9 @@ async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; 
   const bom = await Bom.findOne(filter, { id: 1, name: 1 }).lean<Record<string, any>>();
   return bom ? { kind: "bom", id: bom.id, name: bom.name } : null;
 }
+
+/** Images served with their type (and cached); anything else is a download. */
+const isRasterImage = (mimeType: string) => /^image\/(png|jpeg|gif|webp|bmp)$/i.test(mimeType);
 
 /** What a Drive file ID looks like; anything else isn't sent to Drive. */
 const DRIVE_FILE_ID = /^[A-Za-z0-9_-]{10,100}$/;
@@ -60,8 +66,14 @@ export async function checkConnection(
   req: Request,
   res: Response,
 ) {
+  // Members see only whether Drive works; the account's email and Drive's own
+  // error are for the logs and the admin's #/server (security review L6).
   const connected = await client.checkConnection();
-  return res.status(connected.connected ? 200 : 503).json(connected);
+  if (!connected.connected) console.error(">>> [DRIVE CONNECTION]", connected.error);
+  if (res.locals.user?.role === "admin") return res.status(connected.connected ? 200 : 503).json(connected);
+  return connected.connected
+    ? res.status(200).json({ connected: true })
+    : res.status(503).json({ connected: false, error: "Google Drive isn't reachable right now" });
 }
 
 export async function getFileFromId(
@@ -76,6 +88,35 @@ export async function getFileFromId(
       return res.status(400).json({ message: "A valid file ID is required" });
     }
 
+    // An ID the server doesn't know costs Drive requests: limited per IP
+    // when they turn out not to be team files (security review M2).
+    const known = client.knownTeamFile?.(fileID);
+    const notFound = () => {
+      if (known === undefined) chargeMiss(req);
+      return res.status(404).json({ message: `File ${fileID} not found` });
+    };
+    if (known === undefined) {
+      const wait = missWaitSeconds(req);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ message: "Too many requests for files that don't exist. Try again later." });
+      }
+    }
+
+    // STL / Parasolid aren't cached: each is a whole download, limited per
+    // IP (security review M2). Every caller is charged here, not in the shared
+    // load (simultaneous requests share one Drive download): before it when
+    // the type is known, otherwise once the file is here (and then not sent).
+    const downloadLimited = (wait: number) => {
+      res.setHeader("Retry-After", String(wait));
+      return res.status(429).json({ message: "Too many file downloads from here today. Try again later." });
+    };
+    const meta = client.cachedFileMeta?.(fileID);
+    if (meta && !isRasterImage(meta.mimeType)) {
+      const wait = takeDownload(req, meta.size);
+      if (wait) return downloadLimited(wait);
+    }
+
     let file: { data: Buffer; mimeType: string; hit: boolean };
     try {
       // This route is public (for <img> tags), so it may only serve files in
@@ -88,7 +129,7 @@ export async function getFileFromId(
       });
     } catch (err: any) {
       // Not a team-folder file: the same 404 as an unknown ID, without the error log.
-      if (err?.message === "not in the team folders") return res.status(404).json({ message: `File ${fileID} not found` });
+      if (err?.message === "not in the team folders") return notFound();
       const errorDetails = err?.response?.data || err?.message || err;
       console.error(`>>> [DRIVE GET CONTENT ERROR] fileID: ${fileID}:`, errorDetails);
 
@@ -98,9 +139,7 @@ export async function getFileFromId(
 
       // Drive answers 404 for unknown IDs and 400 for malformed ones.
       const driveStatus = Number(err?.response?.status ?? err?.code);
-      if (driveStatus === 404 || driveStatus === 400) {
-        return res.status(404).json({ message: `File ${fileID} not found` });
-      }
+      if (driveStatus === 404 || driveStatus === 400) return notFound();
       // Anything else (bad OAuth credentials, Drive outage) is the server's
       // problem, not the caller's.
       return res.status(502).json({ message: "Failed to stream file from Google Drive" });
@@ -109,13 +148,17 @@ export async function getFileFromId(
     // Images keep their type so <img> tags render them; everything else (STL,
     // Parasolid, or anything unexpected such as HTML/SVG) is sent as a plain
     // download so it can never run as a page on this server's origin.
-    const isRasterImage = /^image\/(png|jpeg|gif|webp|bmp)$/i.test(file.mimeType);
-    res.setHeader("Content-Type", isRasterImage ? file.mimeType : "application/octet-stream");
+    const image = isRasterImage(file.mimeType);
+    if (!image && !(meta && !isRasterImage(meta.mimeType))) {
+      const wait = takeDownload(req, file.data.length);
+      if (wait) return downloadLimited(wait);
+    }
+    res.setHeader("Content-Type", image ? file.mimeType : "application/octet-stream");
     res.setHeader("X-Content-Type-Options", "nosniff");
     // A file's content never changes (a re-export uploads a new file with a new
     // ID): the browser keeps an image for a year without asking again. Other
     // files: a day. Shared caches (proxies, CDNs) may not keep either.
-    res.setHeader("Cache-Control", isRasterImage ? "private, max-age=31536000, immutable" : "private, max-age=86400");
+    res.setHeader("Cache-Control", image ? "private, max-age=31536000, immutable" : "private, max-age=86400");
     res.setHeader("X-Cache", file.hit ? "hit" : "miss");
     return res.status(200).send(file.data);
   } catch (err: any) {
@@ -167,6 +210,8 @@ export async function uploadFile(
         ? await stagingFolderFor(folderForUpload(req.params.fileName, req.params.mimeType), staging)
         : folderForUpload(req.params.fileName, req.params.mimeType),
     });
+    // An unsigned save may point a record at it for a few hours (security review H4).
+    rememberUpload(file.id);
     recordAudit(req, res, {
       action: "create", collection: "driveFile", recordId: file.id, recordName: file.name,
       changes: [{ field: "file", before: null, after: `${file.name} (${file.mimeType})${typeof staging === "string" ? ` staged for publish ${staging}` : ""}` }],
@@ -186,6 +231,14 @@ export async function deleteFile(
   try {
     const id = req.params.fileID;
     if (!DRIVE_FILE_ID.test(id ?? "")) return res.status(400).json({ message: "A valid file ID is required" });
+    // Without a session, only a file a save just moved a record off (a
+    // publish's replaced or unticked file; security review H4).
+    if (!res.locals.user && !wasMovedOffRecently(id)) {
+      return res.status(403).json({
+        code: "FILE_DELETE_NEEDS_SIGN_IN",
+        message: "Sign in to delete this file: without signing in, only a file a save just replaced can be deleted.",
+      });
+    }
     // Only files in the team folders may be deleted through the API.
     if (!(await client.isInTeamFolders(id)))
       return res.status(404).json({ message: `File ${id} not found` });
@@ -202,6 +255,7 @@ export async function deleteFile(
     }
     await client.deleteFile(id);
     forgetFile(id);
+    forgetMovedOff(id);
     recordAudit(req, res, { action: "delete", collection: "driveFile", recordId: id, changes: [{ field: "file", before: id, after: "Drive's trash" }] });
     const who = updatedByOf(req).updatedBy;
     recordEvent({ kind: "drive.fileDelete", who, message: `${whoOf(who)} moved a replaced Drive file to the trash`, details: { fileId: id } });

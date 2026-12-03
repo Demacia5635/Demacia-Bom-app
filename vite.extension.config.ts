@@ -18,6 +18,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { firefoxPermissions } from './src/extension/firefoxPermissions.ts';
+import {
+  buildTargetProblem,
+  DEV_MODE,
+  PRODUCTION_BACKEND_ORIGIN,
+  PRODUCTION_PANEL_URL,
+  PRODUCTION_WEBSITE_URL,
+} from './src/extension/buildTargets.ts';
 
 export type ExtensionTarget = 'chrome' | 'firefox';
 
@@ -26,12 +34,12 @@ const EXT_DIR = resolve(ROOT, 'extension');
 const MANIFEST_PATH = resolve(EXT_DIR, 'manifest.json');
 
 /** The team's website; the Chrome shell shows its /panel/ (A1). */
-const WEBSITE_URL = 'https://demacia5635.github.io/Demacia-Bom-app/';
+const WEBSITE_URL = PRODUCTION_WEBSITE_URL;
 /** The hosted panel: the website's, or (a "panel-dev" build) the local dev server's. */
-const panelUrlFor = (mode: string) => (mode === 'panel-dev' ? 'http://localhost:5173/panel/' : `${WEBSITE_URL}panel/`);
+const panelUrlFor = (mode: string) => (mode === DEV_MODE ? 'http://localhost:5173/panel/' : PRODUCTION_PANEL_URL);
 
 // Same fallback the web app's SignIn page uses.
-const DEFAULT_BACKEND_URL = 'https://demacia-bom-app-n2ag.onrender.com';
+const DEFAULT_BACKEND_URL = PRODUCTION_BACKEND_ORIGIN;
 
 /** Firefox add-on ID (stands in for Chrome's "key": keeps the ID stable across installs). */
 const FIREFOX_ADDON_ID = 'demacia-bom@demacia5635';
@@ -60,7 +68,8 @@ function toFirefoxManifest(manifest: Record<string, unknown>): Record<string, un
   } = manifest;
   return {
     ...rest,
-    permissions: (permissions as string[]).filter((p) => p !== 'sidePanel'),
+    // No sidePanel or clipboardWrite: a permission with a warning would hold back the automatic update (firefoxPermissions.test.ts).
+    permissions: firefoxPermissions(permissions as string[]),
     background: { scripts: ['background.js'], type: 'module' },
     sidebar_action: {
       default_title: 'Demacia BOM',
@@ -140,6 +149,9 @@ export function createExtensionConfig(target: ExtensionTarget) {
     const env = loadEnv(mode, ROOT, 'VITE_');
     const backendUrl = env.VITE_CLIENT_URL || DEFAULT_BACKEND_URL;
     const panelUrl = panelUrlFor(mode);
+    // Sec's L11: a build bakes the server and panel in for good, so only production (or panel-dev).
+    const problem = buildTargetProblem(mode, backendUrl, panelUrl);
+    if (problem) throw new Error(`Extension build refused: ${problem}`);
 
     return {
       root: EXT_DIR,

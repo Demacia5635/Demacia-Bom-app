@@ -13,6 +13,7 @@ import { listJobs } from "../services/driveOrganizer";
 import { requestTimes } from "../services/requestStats";
 import { imageCacheStats } from "../services/imageCache";
 import { unsignedWriteStats } from "../services/unsignedWrites";
+import { pendingDeleteCount } from "./workOrderDeletes";
 
 /** Drive's answer, kept for a minute (each check is a Drive request). */
 const DRIVE_CHECK_MS = 60_000;
@@ -42,6 +43,11 @@ export async function getServerStatus(req: Request, res: Response, next: NextFun
             // writes without signing in, last 7 days (plan C).
             extensionSignIn: EXTENSION_SIGNIN,
             unsignedWrites: await unsignedWriteStats().catch(() => null),
+            // #/deletes: work orders waiting for the admin (M4).
+            pendingDeletes: await pendingDeleteCount().catch(() => null),
+            // Security review L1: is "trust proxy" (1 hop) right? ip must be
+            // the caller's own public IP; forwardedFor is the chain Render sent.
+            proxyCheck: { trustProxyHops: req.app.get("trust proxy"), ip: req.ip, forwardedFor: req.get("x-forwarded-for") ?? null },
         });
     } catch (err) {
         return next(err);

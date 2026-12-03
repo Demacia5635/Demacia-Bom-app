@@ -1,4 +1,4 @@
-import { HomeIcon, SearchIcon, ClipboardList, Package, X, Activity, HeartPulse, PackageX, ShieldCheck, Server, Factory, HardDrive, History, GitCompareArrows, ClockAlert, ScrollText, type LucideProps } from "lucide-react";
+import { HomeIcon, SearchIcon, ClipboardList, Package, X, Activity, HeartPulse, PackageX, ShieldCheck, Server, Factory, HardDrive, History, GitCompareArrows, ClockAlert, ScrollText, Trash2, type LucideProps } from "lucide-react";
 import { type ForwardRefExoticComponent, type RefAttributes } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useThemeSync } from "../util/misc/useThemeSync";
@@ -6,6 +6,7 @@ import { hasUnsavedEdits } from "../util/saveTracker";
 import { LEAVE_WITH_UNSAVED_EDITS } from "./useUnsavedEditsGuard";
 import { useAdminAccess } from "../util/adminUnlock";
 import { useSession } from "../util/auth";
+import { usePendingDeletes } from "../util/pendingDeletes";
 
 type NavIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>;
 
@@ -16,6 +17,8 @@ const ADMIN_ITEMS: { label: string; path: string; icon: NavIcon }[] = [
     { label: 'Production', path: '/production', icon: Factory },
     { label: 'Revisions', path: '/revisions', icon: GitCompareArrows },
     { label: 'Stale Orders', path: '/stale', icon: ClockAlert },
+    // Work orders members asked to delete (badge: how many wait).
+    { label: 'Deletes', path: '/deletes', icon: Trash2 },
     { label: 'Files', path: '/files', icon: HardDrive },
     { label: 'Onshape Footprint', path: '/tele', icon: Activity },
     { label: 'Parts in No Assembly', path: '/orphans', icon: PackageX },
@@ -29,6 +32,8 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
     const { isLight } = useThemeSync();
     const { allowed: adminAllowed } = useAdminAccess();
     const session = useSession();
+    // The Deletes badge: read when the sidebar opens (admin only).
+    const pendingDeletes = usePendingDeletes(isOpen && adminAllowed);
 
     const navItems: { label: string; path: string; icon: NavIcon }[] = [
         { label: 'Home', path: '/home', icon: HomeIcon },
@@ -125,6 +130,11 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                                     className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? navActive : navInactive}`}>
                                     <Icon className={`w-4 h-4 ${iconColor}`} />
                                     <span>{item.label}</span>
+                                    {item.path === "/deletes" && !!pendingDeletes && (
+                                        <span className="ml-auto rounded-full bg-amber-500 px-1.5 text-[11px] font-bold leading-5 text-black" aria-label={`${pendingDeletes} waiting`}>
+                                            {pendingDeletes}
+                                        </span>
+                                    )}
                                 </button>
                             );
                         })}

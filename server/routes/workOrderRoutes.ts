@@ -1,6 +1,7 @@
 import express from 'express';
 import * as workOrderController from '../controllers/workOrderController';
 import { getWorkOrderSummary } from '../controllers/workOrderSummary';
+import { deleteWorkOrderByID, refuseHiddenOrder } from '../controllers/workOrderDeletes';
 
 const router = express.Router();
 
@@ -11,8 +12,9 @@ router.get('/summary', getWorkOrderSummary);
 router.get('/id/:id', workOrderController.getWorkOrderByID);
 router.post('/id/:id', workOrderController.upsertWorkOrderByID);
 // One part's fields: { partID, changes } (partID in the body: part IDs can contain "/").
-router.post('/id/:id/part', workOrderController.updateWorkOrderPart);
-router.post('/id/:id/cncGroup', workOrderController.updateCncGroup);
-router.delete('/id/:id', workOrderController.deleteWorkOrderByID);
+router.post('/id/:id/part', refuseHiddenOrder, workOrderController.updateWorkOrderPart);
+router.post('/id/:id/cncGroup', refuseHiddenOrder, workOrderController.updateCncGroup);
+// Soft delete (M4): a member's asks the admin; the admin's deletes (restorable for 30 days).
+router.delete('/id/:id', deleteWorkOrderByID);
 
 export default router;
