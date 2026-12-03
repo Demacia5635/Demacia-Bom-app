@@ -13,7 +13,7 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import Part from "../models/Part";
-import WorkOrder from "../models/WorkOrder";
+import WorkOrder, { LIVE_ORDERS } from "../models/WorkOrder";
 import { loadBoms, type BomRecord } from "./bomTree";
 
 /** Generous limits: the walk below stops at cycles itself. */
@@ -144,11 +144,11 @@ export interface OrderLines {
  * classified like the work-order page. One query for the work orders, one per
  * BOM level for all of them together, one for the part records.
  */
-export async function loadOrderLines(): Promise<OrderLines[]> {
+export async function loadOrderLines(filter: Record<string, unknown> = LIVE_ORDERS): Promise<OrderLines[]> {
     const workOrders = await WorkOrder.find(
-        {},
+        filter,
         {
-            id: 1, name: 1, workOrderOwner: 1, createdAt: 1, updatedAt: 1, bomID: 1,
+            id: 1, name: 1, workOrderOwner: 1, createdAt: 1, updatedAt: 1, bomID: 1, deletion: 1,
             "parts.partID": 1, "parts.statusCode": 1, "parts.Priority": 1, "parts.manufacturingMethod": 1,
             "parts.revisionAtCreation": 1, "parts.quantityAtCreation": 1,
         },
@@ -274,6 +274,10 @@ export const isOpenOrder = (lines: OrderLine[]) => {
     return finished < total;
 };
 
+/** One /summary item per work order (also #/deletes' items). */
+export const summariesOf = (orders: OrderLines[]): WorkOrderSummary[] =>
+    orders.map(({ wo, lines, error }) => (lines ? { ...baseOf(wo), ...countLines(lines) } : { ...baseOf(wo), error }));
+
 const baseOf = (wo: Record_): WorkOrderSummary => ({
     id: wo.id,
     name: wo.name,
@@ -285,10 +289,7 @@ const baseOf = (wo: Record_): WorkOrderSummary => ({
 
 export async function getWorkOrderSummary(req: Request, res: Response, next: NextFunction) {
     try {
-        const orders = await loadOrderLines();
-        const summaries: WorkOrderSummary[] = orders.map(({ wo, lines, error }) =>
-            lines ? { ...baseOf(wo), ...countLines(lines) } : { ...baseOf(wo), error });
-        return res.status(200).json(summaries);
+        return res.status(200).json(summariesOf(await loadOrderLines()));
     } catch (err) {
         return next(err);
     }

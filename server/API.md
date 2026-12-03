@@ -369,7 +369,7 @@ The server makes one query per level, then one for all the parts. A sub-assembly
 | `POST /id/:id` | The work order's fields | Creates or updates it: `201` or `200`. `parts` is used only on create (deduplicated by `partID`, first wins). On create, the server also stores each part's `revisionAtCreation` and `quantityAtCreation` (its total through the live BOM) for `#/stale`; values the client sends for them are ignored. `cncGroups` is ignored. Both change only through the routes below. |
 | `POST /id/:id/part` | `{ partID, changes: { field: value } }` | Changes one part of the work order (it is added if missing). Returns that part. Editable fields: `statusCode`, `Priority`, `manufacturingMethod`, `productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`, `quantityMade`. |
 | `POST /id/:id/cncGroup` | `{ groupID?, partIDs?, links? }` | Creates, changes or dissolves a CNC group (parts cut together that share one G-code link). Returns `{ groupID, cncGroups }`. |
-| `DELETE /id/:id` | | `204`, or `404`. |
+| `DELETE /id/:id` | | Soft delete (see Deleting a work order below): `202 { id, deletion }`, or `404`. |
 
 How the CNC-group route behaves:
 
@@ -379,6 +379,22 @@ How the CNC-group route behaves:
 - **A `groupID` with no `partIDs`:** changes only the links. If someone else removed the group meanwhile, the reply is `409`.
 
 The whole change is a single atomic update, so people merging at the same time don't overwrite each other.
+
+### Deleting a work order
+
+Security review M4, the user's design: a member's Delete only asks the admin; nothing is lost by mistake.
+
+- **`deletion`** on a work order (absent on normal ones): `{ state: "pending" | "deleted", requestedAt, requestedBy, decidedAt?, decidedBy?, purgeAt? }`, dates as ISO text. It's server-owned: a save's body can't set or clear it.
+- **A member's `DELETE /id/:id`:** `state: "pending"`, `202 { id, deletion }`. The order is hidden at once and waits for the admin. Again: the same `202`, nothing changes.
+- **The admin's `DELETE /id/:id`** (signed in as the admin): straight to `state: "deleted"`, with `purgeAt` 30 days later.
+- **Hidden** (any `deletion`): left out of `GET /all` (also `?bomID=` and paged), `/summary`, `/api/admin/production`, `/stale`, `/revisions` and the open work orders in `/events`. `GET /id/:id` still returns it, with `deletion`, so the page can say so. Writes to it (`POST /id/:id`, `/part`, `/cncGroup`) answer `409 { code: "WORK_ORDER_DELETED", message, deletion }`.
+- **Admin (`#/deletes`):**
+  - `GET /api/admin/deletes?state=pending|deleted` (default `pending`): `{ items }`, newest request first. Each item is a `/summary` item (`id`, `name`, `owner`, progress... or `error`) plus `deletion`.
+  - `POST /api/admin/deletes/:id/accept`: pending → `deleted`, `purgeAt` 30 days later: `200 { id, deletion }`. Already deleted: the same `200`, unchanged. Otherwise `404`.
+  - `POST /api/admin/deletes/:id/deny`: removes `deletion`, so the order is back (a pending one is kept; a deleted one is restored before its purge): `200 { id, restored: true }`, or `404`.
+  - `GET /api/admin/status` has `pendingDeletes`.
+- **Purge:** MongoDB removes a deleted order at `purgeAt` by itself (a TTL index on `deletion.purgeAt`); that isn't logged when it happens, but the accept's entries say when.
+- **Audit and events:** audit actions `deleteRequest` (with the whole order, as a delete always had), `deleteAccept`, `deleteDeny` and `restore` (deny on a deleted order); events `workOrder.deleteRequest`, `.deleteAccept`, `.deleteDeny`, `.restore` for `#/activity`. The admin's own Delete writes `deleteRequest` and `deleteAccept`.
 
 ### `GET /api/db/workOrder/summary`
 

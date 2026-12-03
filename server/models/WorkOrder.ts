@@ -41,6 +41,22 @@ const cncGroupSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// A deletion (security review M4): a member's Delete hides the work order
+// and asks the admin ("pending"); the admin's accept (or the admin's own
+// Delete) makes it "deleted", kept until purgeAt for a restore, after which
+// MongoDB removes it (the TTL index below). Absent on normal work orders.
+const deletionSchema = new mongoose.Schema(
+  {
+    state: { type: String, enum: ["pending", "deleted"], required: true },
+    requestedAt: { type: Date, required: true },
+    requestedBy: { type: String, default: "" },
+    decidedAt: { type: Date },
+    decidedBy: { type: String },
+    purgeAt: { type: Date },
+  },
+  { _id: false },
+);
+
 const workOrderSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
@@ -58,6 +74,8 @@ const workOrderSchema = new mongoose.Schema(
     avatarID: { type: String },
 
     comments: { type: String },
+
+    deletion: { type: deletionSchema, default: undefined },
   },
   // No _id: false here: a top-level document needs its _id for .save()/create().
   { timestamps: true },
@@ -65,7 +83,14 @@ const workOrderSchema = new mongoose.Schema(
 
 // GET /all lists work orders oldest first (IDs are UUIDs, so not by id).
 workOrderSchema.index({ createdAt: 1, id: 1 });
+// An accepted deletion: MongoDB removes the work order at deletion.purgeAt.
+workOrderSchema.index({ "deletion.purgeAt": 1 }, { expireAfterSeconds: 0 });
+// #/deletes and the pendingDeletes count.
+workOrderSchema.index({ "deletion.state": 1 }, { sparse: true });
 
 const WorkOrder = mongoose.model("Work Order", workOrderSchema);
+
+/** Work orders that aren't deleted or waiting for deletion: every list and count uses this. */
+export const LIVE_ORDERS = { deletion: { $exists: false } };
 
 export default WorkOrder;

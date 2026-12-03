@@ -7,8 +7,11 @@ import type { Model } from "mongoose";
 /** Keys that could reach an object's prototype (security review L2). */
 const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
-/** Fields the server owns: never taken from a request body. */
-const SERVER_OWNED = new Set(["_id", "__v", "id", "createdAt", "updatedAt", "updatedBy", "revision"]);
+/**
+ * Fields the server owns: never taken from a request body. deletion: a work
+ * order's soft delete, changed only by DELETE and /admin/deletes (M4).
+ */
+const SERVER_OWNED = new Set(["_id", "__v", "id", "createdAt", "updatedAt", "updatedBy", "revision", "deletion"]);
 
 /**
  * The request body as plain field values for a `$set`. Mongoose already drops
