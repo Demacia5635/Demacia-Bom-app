@@ -5,6 +5,10 @@
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+// Loading the server's modules (mongoose...) can take well over the default
+// 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
+
 let auth: typeof import("./auth");
 let downloads: typeof import("./services/downloadLimiter");
 let misses: typeof import("./services/fileMissLimiter");
@@ -63,13 +67,16 @@ describe("the limiters use it", () => {
         }
     });
     it("downloads: one /64 shares one budget", () => {
-        expect(downloads.takeDownload(req("2001:db8:d0:1::1"), 1024 ** 3)).toBe(0);
-        expect(downloads.takeDownload(req("2001:db8:d0:1::2"), 1)).toBeGreaterThan(0);
-        expect(downloads.takeDownload(req("2001:db8:d0:2::1"), 1)).toBe(0);
+        // One fixed clock: 1 GB a day refills about 12 KB every millisecond.
+        const now = Date.now();
+        expect(downloads.takeDownload(req("2001:db8:d0:1::1"), 1024 ** 3, now)).toBe(0);
+        expect(downloads.takeDownload(req("2001:db8:d0:1::2"), 1024 * 1024, now)).toBeGreaterThan(0);
+        expect(downloads.takeDownload(req("2001:db8:d0:2::1"), 1024 * 1024, now)).toBe(0);
     });
     it("unknown files: one /64 shares one budget", () => {
-        for (let i = 0; i < misses.MISS_CAPACITY; i++) misses.chargeMiss(req(`2001:db8:e0:1::${(i + 1).toString(16)}`));
-        expect(misses.missWaitSeconds(req("2001:db8:e0:1::beef"))).toBeGreaterThan(0);
-        expect(misses.missWaitSeconds(req("2001:db8:e0:2::1"))).toBe(0);
+        const now = Date.now();
+        for (let i = 0; i < misses.MISS_CAPACITY; i++) misses.chargeMiss(req(`2001:db8:e0:1::${(i + 1).toString(16)}`), now);
+        expect(misses.missWaitSeconds(req("2001:db8:e0:1::beef"), now)).toBeGreaterThan(0);
+        expect(misses.missWaitSeconds(req("2001:db8:e0:2::1"), now)).toBe(0);
     });
 });

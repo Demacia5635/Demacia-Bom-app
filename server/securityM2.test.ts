@@ -5,7 +5,11 @@
  * per IP (120, then 429), while known files are still served.
  */
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Loading the whole app (mongoose, googleapis...) can take well over the
+// default 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 const IMAGE_FOLDER = "image_folder_id_123456";
 const REAL = "real_team_image_000001";
@@ -57,6 +61,10 @@ describe("the team-file cache", () => {
 });
 
 describe("misses per IP", () => {
+    // Freeze Date only (timers and sockets stay real): a slow machine mustn't
+    // refill the bucket while the test runs.
+    beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); });
+    afterAll(() => { vi.useRealTimers(); });
     it("allow 120 unknown IDs, then answer 429 without asking Drive", async () => {
         const statuses: number[] = [];
         for (let i = 0; i < 125; i++) statuses.push((await get(madeUp(i))).status);

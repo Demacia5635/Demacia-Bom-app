@@ -8,7 +8,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Loading the whole app (mongoose, googleapis...) can take well over the
+// default 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 type Rec = Record<string, any>;
 let server: Server;
@@ -99,7 +103,8 @@ const call = (method: string, path: string, token?: string, body?: unknown) => f
     headers: { "x-client-secret": "test-client-secret", "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
 });
-const flush = () => new Promise((r) => setTimeout(r, 20));
+// Audit entries and events are created before the reply is sent
+// (recordAudit / recordEvent call create at once), so no wait is needed.
 const listIDs = async () => ((await (await call("GET", "/db/workOrder/all", memberToken)).json()) as Rec[]).map((o) => o.id);
 
 describe("a member's Delete", () => {
@@ -111,19 +116,16 @@ describe("a member's Delete", () => {
         expect(body.deletion).toMatchObject({ state: "pending", requestedBy: "Member" });
         expect(body.deletion.purgeAt).toBeUndefined();
         expect(orders[0].deletion.state).toBe("pending");
-        await flush();
         expect(audits.map((a) => a.action)).toEqual(["deleteRequest"]);
         expect(audits[0].changes.length).toBeGreaterThan(0);
         expect(events.map((e) => e.kind)).toEqual(["workOrder.deleteRequest"]);
     });
     it("again: the same 202, nothing new", async () => {
         await call("DELETE", "/db/workOrder/id/wo-1", memberToken);
-        await flush();
         audits = [];
         const r = await call("DELETE", "/db/workOrder/id/wo-1", memberToken);
         expect(r.status).toBe(202);
         expect((await r.json()).deletion.state).toBe("pending");
-        await flush();
         expect(audits).toEqual([]);
     });
     it("unknown order: 404", async () => {
@@ -141,7 +143,6 @@ describe("the admin's own Delete", () => {
         expect(days).toBeGreaterThan(29.9);
         expect(days).toBeLessThan(30.1);
         expect(orders[0].deletion.purgeAt).toBeInstanceOf(Date);
-        await flush();
         expect(audits.map((a) => a.action)).toEqual(["deleteRequest", "deleteAccept"]);
     });
 });
@@ -215,16 +216,13 @@ describe("#/deletes", () => {
         expect(await r.json()).toEqual({ id: "wo-1", restored: true });
         expect(orders[0].deletion).toBeUndefined();
         expect(await listIDs()).toEqual(["wo-1", "wo-2"]);
-        await flush();
         expect(audits.map((a) => a.action)).toContain("deleteDeny");
     });
     it("restore after accept", async () => {
         await call("POST", "/admin/deletes/wo-1/accept", adminToken);
-        await flush();
         audits = [];
         expect((await call("POST", "/admin/deletes/wo-1/deny", adminToken)).status).toBe(200);
         expect(await listIDs()).toEqual(["wo-1", "wo-2"]);
-        await flush();
         expect(audits.map((a) => a.action)).toEqual(["restore"]);
     });
     it("404 for an order that isn't hidden", async () => {
