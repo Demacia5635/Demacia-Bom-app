@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError, fetchFromApi } from "./ApiService";
+import { ApiRequestError, fetchFromApi, setAuthHooks } from "./ApiService";
 
 /** fetch answers once with this status and JSON body. */
 function replyWith(status: number, body: unknown) {
@@ -49,5 +49,32 @@ describe("fetchFromApi errors", () => {
     expect(err.requestId).toBeUndefined();
     expect(err.fields).toBeUndefined();
     expect(err.message).toBe("Boom");
+  });
+});
+
+describe("fetchFromApi: the server's newer refusals (security review L8, H4)", () => {
+  beforeEach(() => vi.stubEnv("VITE_CLIENT_SECRET", "test-secret"));
+  afterEach(() => {
+    setAuthHooks(null);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("429 (too many reads without a session): the server's message, and nobody is signed out", async () => {
+    const onSignInRequired = vi.fn();
+    setAuthHooks({ getToken: () => null, onSignInRequired });
+    replyWith(429, { message: "Too many requests in a short time. Try again in 12 s." });
+    const err = await errorOf(fetchFromApi("/db/part/all"));
+    expect(err.statusCode).toBe(429);
+    expect(err.message).toBe("Too many requests in a short time. Try again in 12 s.");
+    expect(onSignInRequired).not.toHaveBeenCalled();
+  });
+
+  it("403 FILE_DELETE_NEEDS_SIGN_IN: the code and the server's message", async () => {
+    replyWith(403, { code: "FILE_DELETE_NEEDS_SIGN_IN", message: "Sign in to delete this file." });
+    const err = await errorOf(fetchFromApi("/drive/file/id/abc", { method: "DELETE" }));
+    expect(err.statusCode).toBe(403);
+    expect(err.code).toBe("FILE_DELETE_NEEDS_SIGN_IN");
+    expect(err.message).toBe("Sign in to delete this file.");
   });
 });
