@@ -17,12 +17,16 @@ const isClientSecret = (value: unknown) => matches(value, SECRET);
 
 // Guessing the admin secret: every wrong try waits a second, and too many
 // wrong tries lock the admin routes for a while (429, even for the right
-// secret). Per client IP, and overall, since a client can fake its
-// forwarded IP. In memory: a restart forgets them.
+// secret), per client IP: req.ip can't be faked any more (L1), so one
+// address's guesses no longer lock everyone (security review L1). A much
+// higher overall net (1,000 in 15 minutes, i.e. many addresses guessing)
+// locks only addresses that have guessed wrong themselves in that time, so
+// the admin who hasn't is never locked out by others. In memory: a restart
+// forgets them.
 const WRONG_TRY_DELAY_MS = 1000;
 const LOCK_WINDOW_MS = 15 * 60 * 1000;
 const MAX_WRONG_PER_IP = 10;
-const MAX_WRONG_OVERALL = 100;
+const MAX_WRONG_OVERALL = 1000;
 const wrongTries = new Map<string, { count: number; last: number }>();
 const OVERALL = "*";
 
@@ -58,9 +62,9 @@ function recordWrongTry(key: string, now: number) {
  * - the x-admin-secret header (curl, scripts, the website's backup unlock).
  * A signed-in member without the secret gets 403 ADMIN_ONLY. Otherwise, a
  * missing or wrong secret answers 404 (after a second), as if the route
- * didn't exist; after 10 wrong tries from one IP (or 100 overall) within 15
- * minutes, every try gets 429, even with the right secret, until 15 minutes
- * pass without one.
+ * didn't exist; after 10 wrong tries from one IP within 15 minutes, every try
+ * from that IP gets 429, even with the right secret, until 15 minutes pass
+ * without one. Past 1,000 wrong tries overall, so do the IPs with any wrong try.
  */
 export function checkAdmin(req: Request, res: Response, next: NextFunction) {
   const user = res.locals.user;
@@ -70,7 +74,8 @@ export function checkAdmin(req: Request, res: Response, next: NextFunction) {
   }
   const now = Date.now();
   const ip = clientIP(req);
-  const locked = triesOf(ip, now) >= MAX_WRONG_PER_IP || triesOf(OVERALL, now) >= MAX_WRONG_OVERALL;
+  const mine = triesOf(ip, now);
+  const locked = mine >= MAX_WRONG_PER_IP || (mine > 0 && triesOf(OVERALL, now) >= MAX_WRONG_OVERALL);
   if (!locked && matches(req.headers["x-admin-secret"], ADMIN)) {
     wrongTries.delete(ip);
     return next();

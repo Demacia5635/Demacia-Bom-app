@@ -155,7 +155,7 @@ Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they
 
 Against guessing:
 - **Delay:** every wrong try is answered after 1 s.
-- **Lock:** after 10 wrong tries from one IP within 15 minutes, or 100 overall, every admin call answers `429 TOO_MANY_REQUESTS`, even one with the right secret, until 15 minutes pass with no tries.
+- **Lock:** after 10 wrong tries from one IP within 15 minutes, every admin call from that IP answers `429 TOO_MANY_REQUESTS`, even one with the right secret, until 15 minutes pass with no tries. Other addresses aren't affected (security review L1). A safety net: past 1,000 wrong tries overall within 15 minutes (many addresses guessing), every IP with at least one wrong try in that time is locked too; an address that hasn't guessed wrong never is. Signing in as the admin always works.
 - **IP:** Express's `req.ip` with `trust proxy` 1, i.e. the address Render's proxy saw. A client can't change it by adding `X-Forwarded-For` entries. Render appends the address it saw to `X-Forwarded-For` and doesn't remove what a client sent, so only the last entry can be trusted, which is what 1 hop takes. Render doesn't document whether more of its own proxies sit in front; `proxyCheck` in `GET /api/admin/status` shows it (security review L1): its `ip` must be your own public IP. If it's a Render or Cloudflare address instead, every client shares one budget and one lock, and the hop count must go up. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
 - **Memory:** the counts are kept in memory, and a restart clears them.
 
