@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import { GoogleDriveService, folderForUpload } from "../services/driveService";
 import { recordAudit } from "../services/audit";
 import { cachedFile, forgetFile } from "../services/imageCache";
+import { chargeMiss, missWaitSeconds } from "../services/fileMissLimiter";
 import { recordEvent, whoOf } from "../services/events";
 import { updatedByOf } from "./upsert";
 import Part from "../models/Part";
@@ -77,6 +78,21 @@ export async function getFileFromId(
       return res.status(400).json({ message: "A valid file ID is required" });
     }
 
+    // An ID the server doesn't know costs Drive requests: limited per IP
+    // when they turn out not to be team files (security review M2).
+    const known = client.knownTeamFile?.(fileID);
+    const notFound = () => {
+      if (known === undefined) chargeMiss(req);
+      return res.status(404).json({ message: `File ${fileID} not found` });
+    };
+    if (known === undefined) {
+      const wait = missWaitSeconds(req);
+      if (wait > 0) {
+        res.setHeader("Retry-After", String(wait));
+        return res.status(429).json({ message: "Too many requests for files that don't exist. Try again later." });
+      }
+    }
+
     let file: { data: Buffer; mimeType: string; hit: boolean };
     try {
       // This route is public (for <img> tags), so it may only serve files in
@@ -89,7 +105,7 @@ export async function getFileFromId(
       });
     } catch (err: any) {
       // Not a team-folder file: the same 404 as an unknown ID, without the error log.
-      if (err?.message === "not in the team folders") return res.status(404).json({ message: `File ${fileID} not found` });
+      if (err?.message === "not in the team folders") return notFound();
       const errorDetails = err?.response?.data || err?.message || err;
       console.error(`>>> [DRIVE GET CONTENT ERROR] fileID: ${fileID}:`, errorDetails);
 
@@ -99,9 +115,7 @@ export async function getFileFromId(
 
       // Drive answers 404 for unknown IDs and 400 for malformed ones.
       const driveStatus = Number(err?.response?.status ?? err?.code);
-      if (driveStatus === 404 || driveStatus === 400) {
-        return res.status(404).json({ message: `File ${fileID} not found` });
-      }
+      if (driveStatus === 404 || driveStatus === 400) return notFound();
       // Anything else (bad OAuth credentials, Drive outage) is the server's
       // problem, not the caller's.
       return res.status(502).json({ message: "Failed to stream file from Google Drive" });
