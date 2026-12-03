@@ -201,6 +201,18 @@ export function needsCatalogNumber(row: AssemblyBomRow): boolean {
   return !isLockedRow(row) && String(row.catalogNumber ?? "").trim() === "";
 }
 
+/** How many made items (each once, wherever it's used) still need a catalog number: what Publish waits for. */
+export function countMissingCatalogNumbers(rows: AssemblyBomRow[]): number {
+  const seen = new Set<string>();
+  let missing = 0;
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    if (needsCatalogNumber(row)) missing++;
+  }
+  return missing;
+}
+
 /** Editable cells of `row` that differ from `against` (none for Standard Content, which isn't editable). */
 export function changedFields(row: AssemblyBomRow, against: FieldValues | undefined): string[] {
   if (!against || isExternalRow(row)) return [];
@@ -218,10 +230,17 @@ export function stampOf(updatedAt: unknown): string {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
-/** A name that is itself a catalog number (e.g. a part named 2714-1103). */
+/**
+ * A catalog number at the start of a name (the user's rule, 2026-12-03): the
+ * whole name ("2714-1103"), or followed by a space, "-", "_" or "("
+ * ("2714-1103 Drivetrain", "2714-1103_v2", "2714-1103 (old)"). Not a number
+ * inside a name ("Spacer for 2714-1103") or with letters stuck to it
+ * ("2714-1103A").
+ */
+const NUMBER_AT_START = /^(\d{4}-\d{4})(?=$|[\s\-_(])/;
 export function catalogNumberInName(name: string): string | null {
-  const trimmed = name.trim();
-  return CATALOG_NUMBER_FORMAT.test(trimmed) ? trimmed : null;
+  const match = NUMBER_AT_START.exec(name.trim());
+  return match && CATALOG_NUMBER_FORMAT.test(match[1]) ? match[1] : null;
 }
 
 /**
