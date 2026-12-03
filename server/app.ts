@@ -9,6 +9,7 @@ import { recordRequestTimes } from "./services/requestStats";
 import { attachSession } from "./services/session";
 import { requireAccess } from "./access";
 import { chargeJsonBody, limitWrites } from "./services/writeLimiter";
+import { limitReads } from "./services/readLimiter";
 import { refuseWhileStopping, requireDatabase } from "./services/lifecycle";
 
 const app: Express = express();
@@ -126,6 +127,8 @@ app.use('/api/db', (req: Request, res: Response, next: NextFunction) => {
 // <img> tags can't send the client secret). Deleting one still needs the secret.
 // The website's Google sign-in: who is signed in (res.locals.user), if anyone.
 app.use('/api', attachSession);
+// Database reads without a session: a per-IP limit (security review L8).
+app.use('/api/db', limitReads);
 
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     if (req.method === "GET" && req.path.startsWith('/drive/file/id/')) {
@@ -154,15 +157,16 @@ const errorHandler: ErrorRequestHandler = (
     // A reply was already (partly) sent: Express's default handler closes it.
     if (res.headersSent) return next(err);
 
-    // Bad input the client can fix (e.g. a wrong field type): say what's wrong.
-    // fields: which input fields were wrong.
+    // Bad input the client can fix (e.g. a wrong field type): say which
+    // fields, but not Mongoose's message, which repeats the bad value and
+    // the model's internals (security review L6; the full error is logged above).
     if (err.name === "ValidationError") {
         const fields = Object.keys((err as { errors?: Record<string, unknown> }).errors ?? {});
-        return res.status(400).json({ message: err.message, ...(fields.length ? { fields } : {}) });
+        return res.status(400).json({ message: fields.length ? `Invalid value for ${fields.join(", ")}` : "Invalid values", ...(fields.length ? { fields } : {}) });
     }
     if (err.name === "CastError") {
         const path = (err as { path?: string }).path;
-        return res.status(400).json({ message: err.message, ...(path ? { fields: [path] } : {}) });
+        return res.status(400).json({ message: path ? `Invalid value for ${path}` : "Invalid value", ...(path ? { fields: [path] } : {}) });
     }
 
     // Duplicate key (a record with this id was created at the same moment):

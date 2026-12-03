@@ -62,8 +62,14 @@ export async function checkConnection(
   req: Request,
   res: Response,
 ) {
+  // Members see only whether Drive works; the account's email and Drive's own
+  // error are for the logs and the admin's #/server (security review L6).
   const connected = await client.checkConnection();
-  return res.status(connected.connected ? 200 : 503).json(connected);
+  if (!connected.connected) console.error(">>> [DRIVE CONNECTION]", connected.error);
+  if (res.locals.user?.role === "admin") return res.status(connected.connected ? 200 : 503).json(connected);
+  return connected.connected
+    ? res.status(200).json({ connected: true })
+    : res.status(503).json({ connected: false, error: "Google Drive isn't reachable right now" });
 }
 
 export async function getFileFromId(

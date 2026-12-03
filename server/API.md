@@ -5,6 +5,7 @@ Every route of the Express server in `server/`, its body and its replies. The ro
 ## Basics
 
 - **Base URL:** `https://demacia-bom-app-n2ag.onrender.com/api` (local: `http://localhost:5050/api`).
+- **Read limit (security review L8):** database reads (`/api/db` GETs and the `ids` batch lookups) without a session are limited per IP: 1,200, refilled 20 a second. A whole list (`/all` with no filter) or a BOM tree costs 20, anything else 1. Over it: `429` with `Retry-After`. Signed-in reads aren't limited.
 - **Auth:** every `/api` route needs the `x-client-secret` header (the shared `CLIENT_SECRET`). Two routes are public: `GET /api` and `GET /api/drive/file/id/:fileID` (so images load in `<img>` tags). A browser `Origin` must be in `ALLOWED_ORIGINS` (localhost is allowed too, unless `NODE_ENV=production`).
 - **Bodies** are JSON: up to 2 MB on a BOM save and a whole work-order save, 256 KB everywhere else (`413` above that). File uploads are the exception: they send the raw file.
 - **Write limit, per IP:** at most 3000 writes, refilled 5 per second, and 30 MB of JSON, refilled 30 KB per second. Beyond that the server answers `429` with `Retry-After`. A big real publish (about 300 parts) uses about 1300 writes and 2 MB.
@@ -60,7 +61,7 @@ Every error reply has this shape:
 
 - `code` follows the status: `BAD_REQUEST` (400), `UNAUTHORIZED` (401), `FORBIDDEN` (403, origin not allowed), `NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `CONFLICT` (409; a BOM save's clashes have their own codes, see the BOM routes), `TOO_LARGE` (413), `UNSUPPORTED_TYPE` (415), `TOO_MANY_REQUESTS` (429, admin secret locked), `INTERNAL` (500), `UNAVAILABLE` (503).
 - `fields` (only when known) lists the input fields that were wrong.
-- `message` is safe to show. For a 500 it is just "Internal server error"; the details are in the log under the `requestId`.
+- `message` is safe to show. For a 500 it is just "Internal server error"; the details are in the log under the `requestId`. A field of the wrong type or value says only which field (`Invalid value for quantity`), not the value or Mongoose's message (security review L6).
 
 ### While the server is updating or starting
 
@@ -94,7 +95,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 | `GET /api/admin/files[?refresh=1]` | **Admin.** The team's Drive files for `#/files`, described below. |
 | `POST /api/admin/files/delete` | **Admin.** `{ ids }` (1-200 Drive file IDs): moves unused files to Drive's trash. Each file is re-checked first and refused if a part or BOM uses it, if it isn't in the team folders, or if it's not found. Returns `200 { deleted: [{ fileId, name }], refused: [{ fileId, reason }] }`, with one log line per file. |
 | `GET /api/db/health` | Every problem in the parts and BOMs (the website's data health page), described below. Read-only. |
-| `GET /api/drive` | `200` when Drive answers, `503` when it doesn't: `{ connected, ... }`. |
+| `GET /api/drive` | `200` when Drive answers, `503` when it doesn't: `{ connected }`, and for the admin also the Drive account (`user`) or Drive's error (`error`). Others get only a generic `error` (security review L6); the real one is in the log. |
 
 ### `GET /api/db/health`
 
@@ -150,12 +151,12 @@ A signed-in member without the secret gets `403 { code: "ADMIN_ONLY" }` at once;
 - `POST /api/db/part/orphans/delete`
 - `POST /api/db/part/revisions/init`
 
-Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they didn't exist.
+Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they didn't exist. A secret shorter than 32 characters logs a `[SETTINGS WARNING]` at startup (security review L10); use 32 or more random characters.
 
 Against guessing:
 - **Delay:** every wrong try is answered after 1 s.
 - **Lock:** after 10 wrong tries from one IP within 15 minutes, or 100 overall, every admin call answers `429 TOO_MANY_REQUESTS`, even one with the right secret, until 15 minutes pass with no tries.
-- **IP:** Express's `req.ip` with `trust proxy` 1, i.e. the address Render's proxy saw. A client can't change it by adding `X-Forwarded-For` entries. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
+- **IP:** Express's `req.ip` with `trust proxy` 1, i.e. the address Render's proxy saw. A client can't change it by adding `X-Forwarded-For` entries. Render appends the address it saw to `X-Forwarded-For` and doesn't remove what a client sent, so only the last entry can be trusted, which is what 1 hop takes. Render doesn't document whether more of its own proxies sit in front; `proxyCheck` in `GET /api/admin/status` shows it (security review L1): its `ip` must be your own public IP. If it's a Render or Cloudflare address instead, every client shares one budget and one lock, and the hop count must go up. Everyone behind one network address shares a counter, so 10 typos at school lock the admin pages there for 15 minutes.
 - **Memory:** the counts are kept in memory, and a restart clears them.
 
 ### Events: `GET /api/admin/events`
@@ -274,6 +275,7 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 - **`lockouts`** lists the IPs with wrong admin secrets in the current 15 minutes. `lockedUntil` is there only when the IP is locked.
 - **`requests`** covers the last 1000 requests. `errors` counts 5xx replies. Routes are the request path with IDs shown as `:id`, slowest `p95` first.
 - **`extensionSignIn`** is `EXTENSION_SIGNIN`: `"optional"` or `"required"`.
+- **`proxyCheck`** `{ trustProxyHops, ip, forwardedFor }`: the caller's own request as the server saw it, to check `trust proxy` (see Admin secret). `ip` must be the caller's public IP.
 - **`unsignedWrites`** counts the extension's writes made without signing in, over the last 7 days (today included). It's `null` if the database couldn't be read.
   - `source`: `Chrome extension`, `Firefox extension`, or `no Origin (Chrome|Firefox|other browser)`.
   - `who`: the `X-Updated-By` name the old extension sent (`""` if none). It shows who still has to update. `byWho` has one row per name and `source`, so a name that used two browsers has two rows.
