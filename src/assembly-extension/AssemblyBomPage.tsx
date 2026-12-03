@@ -91,6 +91,7 @@ import {
   isLockedRow,
   isStandardRow,
   needsCatalogNumber,
+  countMissingCatalogNumbers,
   retrackRow,
   stampOf,
 } from "./rowRules";
@@ -692,7 +693,7 @@ export default function AssemblyBomPage() {
   /** Publish's "Show them": only the made items without a catalog number (the problems button clears it). */
   const [showMissingNumbers, setMissingNumbersOnly] = useState(false);
   /** Made items without a catalog number (each item once): Publish waits for them. */
-  const missingCatalogNumbers = useMemo(() => distinctRows(rows).filter(needsCatalogNumber).length, [rows]);
+  const missingCatalogNumbers = useMemo(() => countMissingCatalogNumbers(rows), [rows]);
   // Once the last one is filled in, everything shows again.
   const missingNumbersOnly = showMissingNumbers && missingCatalogNumbers > 0;
   const searchFilter = useMemo(() => {
