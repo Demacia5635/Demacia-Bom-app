@@ -2,18 +2,28 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchFromApi } from "../../../util/ApiService";
 import { trackSaveEnd, trackSaveStart } from "../../../util/saveTracker";
 import type { WorkOrderModel } from "../../../util/Models";
+import { isWorkOrderDeletedError } from "../../../util/workOrderDeletion";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
 import { applyCncGroups, combinedLinks, isCncCandidate, suggestCncGroups, toCncGroups, type CncGroup } from "./cncGroups";
 
 /**
  * The work order's CNC jobs: parts cut in one run, sharing one Links cell
  * (cncGroups.ts). Keeps the groups, the parts picked for a merge, and saves
- * merges, removals and Links edits; `onError` shows a failed save.
+ * merges, removals and Links edits; `onError` shows a failed save, and
+ * `onDeleted` is told when the order was deleted meanwhile (409
+ * WORK_ORDER_DELETED: the page turns read-only and says so).
  */
-export function useCncGroups(workOrderID: string | undefined, rows: WorkOrderTableRow[], onError: (message: string) => void) {
+export function useCncGroups(
+  workOrderID: string | undefined,
+  rows: WorkOrderTableRow[],
+  onError: (message: string) => void,
+  onDeleted: () => void = () => undefined,
+) {
   const onErrorRef = useRef(onError);
+  const onDeletedRef = useRef(onDeleted);
   useEffect(() => {
     onErrorRef.current = onError;
+    onDeletedRef.current = onDeleted;
   });
 
   const [cncGroups, setCncGroups] = useState<CncGroup[]>([]);
@@ -70,6 +80,10 @@ export function useCncGroups(workOrderID: string | undefined, rows: WorkOrderTab
           return true;
       } catch (err: any) {
           console.error("Failed to save the CNC group:", err);
+          if (isWorkOrderDeletedError(err)) {
+              onDeletedRef.current();
+              return false;
+          }
           onErrorRef.current(`Couldn't save the CNC merge: ${err?.message || err}`);
           // Someone changed the groups meanwhile: show theirs instead of ours.
           if (err?.statusCode === 409) {

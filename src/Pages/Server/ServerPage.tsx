@@ -11,7 +11,7 @@ import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { useDocumentTitle } from "../../components/useDocumentTitle";
 import ErrorBanner from "../../components/ErrorBanner";
 import { adminFetch } from "../../util/adminUnlock";
-import { formatUptime, jobCounts, maskIp } from "./serverFormat";
+import { formatUptime, jobCounts, maskIp, proxyCheckLine, type ProxyCheck } from "./serverFormat";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { extensionSignInView, type ExtensionSignInStatus } from "./extensionSignIn";
 import { timeAgo } from "../Activity/activityData";
@@ -48,6 +48,8 @@ export interface ServerStatus extends ExtensionSignInStatus {
   organizeJobs?: OrganizeJob[];
   lockouts?: { ip: string; wrongTries: number; lastAt?: string; lockedUntil?: string }[];
   requests?: { since?: string; total?: number; window?: number; routes?: RouteTiming[] };
+  /** This request as the server saw it (newer servers; security review L1). */
+  proxyCheck?: ProxyCheck;
 }
 
 function when(iso?: string): string {
@@ -190,6 +192,13 @@ export default function ServerPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+              {/* Lock-outs count per IP: the admin's own address here confirms the server sees real
+                  client addresses (a Render or Cloudflare one means trust proxy is wrong). Older server: none. */}
+              {proxyCheckLine(status.proxyCheck) && (
+                <p className={`text-xs ${theme.textMuted}`} title={status.proxyCheck?.forwardedFor ? `X-Forwarded-For: ${status.proxyCheck.forwardedFor}` : undefined}>
+                  {proxyCheckLine(status.proxyCheck)}
+                </p>
               )}
             </section>
 
