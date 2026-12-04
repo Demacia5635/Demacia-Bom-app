@@ -65,9 +65,19 @@ describe("parseOnshapeBomTable", () => {
 });
 
 describe("bomFieldColumns", () => {
-  it("finds the engineer column by its property ID", () => {
-    const cols = bomFieldColumns(table([], [{ name: "Engineer", propertyName: "eng", visible: true, propertyId: "57f3fb8efa3416c06701d619" }]));
-    expect(cols.get("engineer")).toBe("eng");
+  it("finds a custom column (comments) by its property ID", () => {
+    const cols = bomFieldColumns(table([], [{ name: "Notes", propertyName: "c1", visible: true, propertyId: "66154a7f56997c7041994212" }]));
+    expect(cols.get("comments")).toBe("c1");
     expect(cols.has("price")).toBe(false);
+  });
+
+  it("never reads the Engineer column: the engineer comes from the database only", () => {
+    const headers = [
+      { name: "Engineer", propertyName: "eng", visible: true, propertyId: "57f3fb8efa3416c06701d619" },
+      { name: "Engineer", propertyName: "engineer", visible: true, propertyId: "x" },
+    ];
+    expect([...bomFieldColumns(table([], headers)).keys()]).toEqual([]);
+    const [row] = parseOnshapeBomTable(table([{ item: "1", name: "Plate", eng: "Someone", itemSource: source("P") }], headers));
+    expect(row.onshapeFields).toEqual({});
   });
 });

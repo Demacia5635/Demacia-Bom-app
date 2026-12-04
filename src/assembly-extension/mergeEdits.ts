@@ -69,7 +69,8 @@ export function mergeEdits(oldRows: AssemblyBomRow[], freshRows: AssemblyBomRow[
     for (const [field, { mine, was }] of fields) {
       const onshape = nowLoaded[field];
       if (sameValue(field, onshape, mine)) continue; // Onshape has it already
-      if (!sameValue(field, onshape, was)) conflicts.push({ rowId, item, field, kind: "changed", mine, onshape });
+      // The engineer comes from the database, not Onshape: never an "Onshape changed it".
+      if (field !== "engineer" && !sameValue(field, onshape, was)) conflicts.push({ rowId, item, field, kind: "changed", mine, onshape });
       patch[field] = mine;
       kept++;
     }
