@@ -14,7 +14,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 
 ## How the logs are kept
 
-- Entries are written on the `upd-logs` branch, in the next version's file (marked **Unreleased**), and merged into `MASTER`. On push, the "Unreleased" line gets the date.
+- Entries are written on the `logs` branch, in the next version's file (marked **Unreleased**), and merged into `dev`; the release is one commit on `MASTER`. On push, the "Unreleased" line gets the date.
 
 | Version | Pushed | Highlights |
 |---|---|---|
