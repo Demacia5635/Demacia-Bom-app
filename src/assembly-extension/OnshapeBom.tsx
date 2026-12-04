@@ -102,21 +102,20 @@ export interface OnshapeBomTable {
 /**
  * Row fields that only some BOM templates have as a column. When the
  * document's BOM has the column, its value comes from Onshape; otherwise the
- * page falls back to the database.
+ * page falls back to the database. Not the engineer: it comes from the
+ * database only, and is changed only in the BOM (the user's rule, 2026-12-04).
  */
 export type OptionalBomField =
   | "description"
   | "partNumber"
   | "material"
   | "vendor"
-  | "engineer"
   | "price"
   | "comments"
   | "mass";
 
 /** Onshape property IDs of the custom/standard properties without a fixed propertyName. */
 const OPTIONAL_FIELD_PROPERTY_IDS: Partial<Record<OptionalBomField, string>> = {
-  engineer: "57f3fb8efa3416c06701d619",
   price: "6617a03ef812b159a51a8786",
   comments: "66154a7f56997c7041994212",
 };

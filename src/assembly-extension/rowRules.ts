@@ -54,8 +54,11 @@ export function materialEditedParts(before: AssemblyBomRow[], after: AssemblyBom
   return after.filter((r) => !r.isAssembly && was.has(r.id) && !sameValue("material", was.get(r.id), r.material));
 }
 
-/** Edited cells that are also written back to Onshape (the rest live only in the database). */
-export const DATABASE_ONLY_FIELDS = new Set(["material", "wantStl", "wantParasolid", "markedStandard"]);
+/**
+ * Edited cells that are NOT written back to Onshape (they live only in the
+ * database). The engineer is set only in the BOM (the user's rule, 2026-12-04).
+ */
+export const DATABASE_ONLY_FIELDS = new Set(["material", "engineer", "wantStl", "wantParasolid", "markedStandard"]);
 
 /** Checkbox cells: compared as true/false. */
 const BOOLEAN_FIELDS = new Set(["wantStl", "wantParasolid", "markedStandard"]);

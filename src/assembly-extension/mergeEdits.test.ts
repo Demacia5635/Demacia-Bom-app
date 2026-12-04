@@ -54,6 +54,13 @@ describe("mergeEdits (Refresh BOM keeps the user's edits)", () => {
     expect(taken[0].catalogNumber).toBe("9901-0008");
   });
 
+  it("an engineer edit is kept but never listed as \"Onshape changed it\"", () => {
+    const before = [edit(loaded("a", { engineer: "Dana" }), { engineer: "Noa" })];
+    const { rows, conflicts } = mergeEdits(before, [loaded("a", { engineer: "Avi" })]);
+    expect(rows[0].engineer).toBe("Noa");
+    expect(conflicts).toEqual([]);
+  });
+
   it("lists edits of items no longer in the assembly", () => {
     const before = [edit(loaded("gone"), { comments: "check this" })];
     const { rows, conflicts } = mergeEdits(before, [loaded("other")]);

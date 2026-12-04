@@ -77,6 +77,23 @@ describe("publish in two phases", () => {
     expect(api.deleteDriveFile).not.toHaveBeenCalled();
   });
 
+  it("the engineer is saved to the database but never written to Onshape", async () => {
+    const row = retrackRow({ ...part(), engineer: "Dana" });
+    const prepared = await prepareRow(row, progress, context([row]));
+    await prepared.commit(progress);
+    expect(api.updateOnshapePartMetadata).toHaveBeenCalledWith(expect.anything(), "JHD", { name: "Plate v2" });
+    expect(api.upsertPartById).toHaveBeenCalledWith("p", expect.objectContaining({ engineer: "Dana" }));
+  });
+
+  it("an item not in the database yet gets the Default engineer (the Onshape user's name)", async () => {
+    const row = withChangeTracking(testRow({ id: "n", source: "onshape-only", name: "New plate", engineer: "" }), null);
+    const ctx = { ...context([row]), defaultEngineer: "Eyal Edward Bar" };
+    const prepared = await prepareRow(row, progress, ctx);
+    await prepared.commit(progress);
+    expect(api.upsertPartById).toHaveBeenCalledWith("n", expect.objectContaining({ engineer: "Eyal Edward Bar" }));
+    expect(api.updateOnshapePartMetadata).not.toHaveBeenCalled();
+  });
+
   it("stopping before an item starts uploads nothing", async () => {
     const row = part();
     await expect(prepareRow(row, progress, context([row], true))).rejects.toSatisfy(isPublishStopped);
