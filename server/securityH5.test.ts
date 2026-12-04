@@ -4,7 +4,11 @@
  * more wait their turn, and only a long queue is refused).
  */
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Loading the whole app (mongoose, googleapis...) can take well over the
+// default 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 let server: Server;
 let api = "";
@@ -39,7 +43,8 @@ const upload = (name: string, mime: string, bytes: number) => fetch(`${api}/${na
     body: new Uint8Array(bytes),
 });
 const blockUploads = () => { gate = new Promise((resolve) => { openGate = resolve; }); };
-const until = async (check: () => boolean) => { for (let i = 0; i < 200 && !check(); i++) await new Promise((r) => setTimeout(r, 10)); };
+/** Waits for the uploads to reach the gate, however slow the machine is. */
+const until = (check: () => boolean) => vi.waitFor(() => { if (!check()) throw new Error("not yet"); }, { timeout: 30_000, interval: 5 });
 
 describe("size by type", () => {
     it("refuses an image over 5 MB", async () => {

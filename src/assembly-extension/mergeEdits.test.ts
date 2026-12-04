@@ -33,6 +33,34 @@ describe("mergeEdits (Refresh BOM keeps the user's edits)", () => {
     expect(taken[0].modified).not.toContain("name");
   });
 
+  it("the final row (renamed in the panel, number cleared) gets the load's fill (R2)", () => {
+    const part = loaded("p9", { name: "Part 9", catalogNumber: "9901-0001" });
+    const before = [edit(part, { name: "9901-0006 beer", catalogNumber: "" })];
+    const { rows } = mergeEdits(before, [loaded("p9", { name: "Part 9", catalogNumber: "9901-0001" })]);
+    expect(rows[0].name).toBe("9901-0006 beer");
+    expect(rows[0].catalogNumber).toBe("9901-0006");
+    expect(rows[0].modified).toEqual(expect.arrayContaining(["name", "catalogNumber"]));
+    // A kept number is never overwritten.
+    const kept = mergeEdits([edit(part, { name: "9901-0006 beer" })], [loaded("p9", { name: "Part 9", catalogNumber: "9901-0001" })]);
+    expect(kept.rows[0].catalogNumber).toBe("9901-0001");
+  });
+
+  it("Take Onshape's name fills an empty number like a rename", () => {
+    const before = [edit(loaded("a", { name: "Plate", catalogNumber: "" }), { name: "Plate v2" })];
+    const { rows, conflicts } = mergeEdits(before, [loaded("a", { name: "9901-0008 Plate", catalogNumber: "" })]);
+    expect(rows[0].catalogNumber).toBe("");
+    const taken = takeOnshape(rows, conflicts[0]);
+    expect(taken[0].name).toBe("9901-0008 Plate");
+    expect(taken[0].catalogNumber).toBe("9901-0008");
+  });
+
+  it("an engineer edit is kept but never listed as \"Onshape changed it\"", () => {
+    const before = [edit(loaded("a", { engineer: "Dana" }), { engineer: "Noa" })];
+    const { rows, conflicts } = mergeEdits(before, [loaded("a", { engineer: "Avi" })]);
+    expect(rows[0].engineer).toBe("Noa");
+    expect(conflicts).toEqual([]);
+  });
+
   it("lists edits of items no longer in the assembly", () => {
     const before = [edit(loaded("gone"), { comments: "check this" })];
     const { rows, conflicts } = mergeEdits(before, [loaded("other")]);

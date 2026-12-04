@@ -2,10 +2,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // telemetry.ts listens for the page closing when it loads: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-const { errorCodeOf, flush, recordOnshapeCall, reportOperation, setTelemetryAccess, withOperation } = await import("./telemetry");
+const { errorCodeOf, flush, flushBeforeSignOut, recordOnshapeCall, reportOperation, setTelemetryAccess, setTelemetrySession, withOperation } =
+  await import("./telemetry");
 // A member of Demacia's Onshape team (teamCheck.ts): usage is sent.
 setTelemetryAccess("member");
-const { ApiRequestError } = await import("../util/ApiService");
+const { ApiRequestError, setAuthHooks } = await import("../util/ApiService");
+// The panel's Google session (googleAuth.ts): signed in as a@ unless a test changes it.
+let token: string | null = "token-a";
+setAuthHooks({ getToken: () => token, onSignInRequired: () => {} });
+setTelemetrySession("a@team");
+
+/** Every POST: its events, headers and keepalive. The reply's status is `replyStatus`. */
+const requests: { events: Record<string, unknown>[]; headers: Record<string, string>; keepalive: boolean }[] = [];
+let replyStatus = 200;
+vi.stubGlobal("fetch", async (_url: string, init: { body: string; headers: Record<string, string>; keepalive: boolean }) => {
+  requests.push({ events: JSON.parse(init.body).events, headers: init.headers, keepalive: init.keepalive });
+  return { ok: replyStatus < 400, status: replyStatus };
+});
 
 describe("errorCodeOf", () => {
   it("uses the server's own code, else the HTTP status", () => {
@@ -25,12 +38,10 @@ describe("errorCodeOf", () => {
 
 describe("withOperation events", () => {
   const sent: Record<string, unknown>[] = [];
-  vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
-    sent.push(...JSON.parse(init.body).events);
-    return { ok: true, status: 200 };
-  });
+  const collect = () => sent.push(...requests.splice(0).flatMap((r) => r.events));
   afterEach(() => {
     sent.length = 0;
+    requests.length = 0;
   });
 
   it("records a failure the operation reported without throwing", async () => {
@@ -40,6 +51,7 @@ describe("withOperation events", () => {
       return null;
     });
     await flush();
+    collect();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ action: "Publish BOM", ok: false, errorCode: "NEWER_PUBLISHED", error: "Not published: …", items: 12, browser: "chrome" });
   });
@@ -51,6 +63,7 @@ describe("withOperation events", () => {
       return true;
     });
     await flush();
+    collect();
     expect(sent[0]).toMatchObject({ ok: true, items: 5, problems: 1 });
     expect(sent[0]).not.toHaveProperty("errorCode");
   });
@@ -62,6 +75,7 @@ describe("withOperation events", () => {
       })
     ).rejects.toThrow("boom");
     await flush();
+    collect();
     expect(sent[0]).toMatchObject({ action: "Refresh BOM", ok: false, error: "boom", errorCode: "HTTP_502" });
   });
 
@@ -72,7 +86,75 @@ describe("withOperation events", () => {
       return true;
     });
     await flush();
+    collect();
     expect(sent).toHaveLength(0);
     setTelemetryAccess("member");
+  });
+});
+
+describe("usage is sent only with the panel's Google session", () => {
+  const record = () =>
+    withOperation("Refresh BOM", async () => {
+      recordOnshapeCall("GET", "/api/assemblies/d/x/w/y/e/z/bom");
+      return true;
+    });
+  afterEach(() => {
+    vi.useRealTimers();
+    requests.length = 0;
+    replyStatus = 200;
+    token = "token-a";
+    setTelemetrySession("a@team");
+    requests.length = 0;
+  });
+
+  it("signed out: no request and no retry timer; the next sign-in sends it signed", async () => {
+    vi.useFakeTimers();
+    token = null;
+    setTelemetrySession(null);
+    await record();
+    await flush();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(requests).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+    token = "token-a";
+    setTelemetrySession("a@team");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].headers.Authorization).toBe("Bearer token-a");
+  });
+
+  it("a different account signing in drops what the previous one left", async () => {
+    token = null;
+    setTelemetrySession(null); // the server signed a@ out: kept
+    await record();
+    token = "token-b";
+    setTelemetrySession("b@team");
+    await flush();
+    expect(requests).toHaveLength(0);
+  });
+
+  it("Sign out sends the queue once with the still-valid session, then nothing is left", async () => {
+    await record();
+    flushBeforeSignOut();
+    token = null;
+    setTelemetrySession(null);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ keepalive: true, headers: { Authorization: "Bearer token-a" } });
+    token = "token-a";
+    setTelemetrySession("a@team");
+    await flush();
+    expect(requests).toHaveLength(1);
+  });
+
+  it("a 401 reply isn't retried on a timer", async () => {
+    vi.useFakeTimers();
+    await flush(); // nothing waiting from earlier tests
+    replyStatus = 401;
+    await record(); // schedules the timed send
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(requests).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(requests).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

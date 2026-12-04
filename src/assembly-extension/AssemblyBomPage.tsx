@@ -76,6 +76,7 @@ import ShortcutsHelp from "./ShortcutsHelp";
 import { isTyping, SEARCH_INPUT_ID, SHORTCUTS } from "./shortcuts";
 import {
   catalogNumberInName,
+  fillCatalogNumberAfterEdit,
   changedFields,
   EDITABLE_FIELDS,
   editableValues,
@@ -91,6 +92,7 @@ import {
   isLockedRow,
   isStandardRow,
   needsCatalogNumber,
+  countMissingCatalogNumbers,
   retrackRow,
   stampOf,
 } from "./rowRules";
@@ -599,6 +601,8 @@ export default function AssemblyBomPage() {
         }
         // (Table writes an edit to every row with this id, i.e. every use of the
         // item; each sub-assembly is listed once here.)
+        // A name that starts with a catalog number fills an empty one (same undo step).
+        if (editedKeys.some((k) => (k === "name" || k === "catalogNumber") && !refused.includes(k))) row = fillCatalogNumberAfterEdit(prev, row);
         if (row.isAssembly && !!row.markedStandard !== !!prev.markedStandard) {
           const list = row.markedStandard ? markedNow : unmarkedNow;
           if (!list.some((r) => r.id === row.id)) list.push(row);
@@ -692,7 +696,7 @@ export default function AssemblyBomPage() {
   /** Publish's "Show them": only the made items without a catalog number (the problems button clears it). */
   const [showMissingNumbers, setMissingNumbersOnly] = useState(false);
   /** Made items without a catalog number (each item once): Publish waits for them. */
-  const missingCatalogNumbers = useMemo(() => distinctRows(rows).filter(needsCatalogNumber).length, [rows]);
+  const missingCatalogNumbers = useMemo(() => countMissingCatalogNumbers(rows), [rows]);
   // Once the last one is filled in, everything shows again.
   const missingNumbersOnly = showMissingNumbers && missingCatalogNumbers > 0;
   const searchFilter = useMemo(() => {

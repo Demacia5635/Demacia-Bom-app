@@ -5,7 +5,11 @@
  * download, and one caller's 429 doesn't reach the others sharing it.
  */
 import type { Server } from "node:http";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Loading the whole app (mongoose, googleapis...) can take well over the
+// default 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 const MB = 1024 * 1024;
 const STL_FOLDER = "stl_folder_id_12345678";
@@ -20,6 +24,8 @@ let service: any;
 let limiter: typeof import("./services/downloadLimiter");
 let openGate: () => void = () => {};
 let gate: Promise<void> = Promise.resolve();
+/** Requests that reached the route's download check (just before the shared load). */
+let metaChecks = 0;
 /** Drive's metadata; SHARED_STL has none, so it's charged once downloaded. */
 const meta: Record<string, { mimeType: string; size: string }> = {
     [BURST_STL]: { mimeType: "model/stl", size: String(400 * MB) },
@@ -36,6 +42,8 @@ beforeAll(async () => {
     limiter = await import("./services/downloadLimiter");
     service = (await import("./services/driveClient")).drive as any;
     service.drive = { files: { get: async ({ fileId }: { fileId: string }) => ({ data: { parents: [STL_FOLDER], ...meta[fileId] } }) } };
+    const realMeta = service.cachedFileMeta.bind(service);
+    service.cachedFileMeta = (id: string) => { metaChecks++; return realMeta(id); };
     service.getFileContent = async (id: string) => {
         await gate;
         downloads++;
@@ -50,13 +58,26 @@ afterAll(() => server?.close());
 
 const get = (id: string, host = "127.0.0.1") => fetch(`http://${host}:${port}/api/drive/file/id/${id}`);
 const hold = () => { gate = new Promise((resolve) => { openGate = resolve; }); };
+/**
+ * Waits until `count` more requests reached the route (each then joins the
+ * shared load in the same tick), however slow the machine is; no fixed sleep.
+ */
+async function arrived(count: number, since: number) {
+    await vi.waitFor(() => expect(metaChecks - since).toBe(count), { timeout: 30_000, interval: 5 });
+    await new Promise((resolve) => setImmediate(resolve));
+}
 
 describe("STL / Parasolid downloads per IP", () => {
+    // Freeze Date only (timers and sockets stay real): a slow machine mustn't
+    // refill the bucket while the test runs.
+    beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); });
+    afterAll(() => { vi.useRealTimers(); });
     it("charge every caller of a burst that shares one Drive download", async () => {
         await service.isInTeamFolders(BURST_STL); // Drive told us the type and size.
         hold();
+        const since = metaChecks;
         const replies = [get(BURST_STL), get(BURST_STL), get(BURST_STL)];
-        await new Promise((r) => setTimeout(r, 50));
+        await arrived(3, since);
         openGate();
         const statuses = (await Promise.all(replies)).map((r) => r.status).sort();
         // 1 GB a day: two 400 MB downloads, not three, though Drive was asked once.
@@ -73,10 +94,11 @@ describe("STL / Parasolid downloads per IP", () => {
     });
     it("a limited caller's 429 doesn't reach another caller sharing the download", async () => {
         hold();
+        const since = metaChecks;
         // 127.0.0.1 has about 200 MB left; ::1 has its full 1 GB.
         const limited = get(SHARED_STL, "127.0.0.1");
         const fresh = get(SHARED_STL, "[::1]");
-        await new Promise((r) => setTimeout(r, 50));
+        await arrived(2, since);
         openGate();
         expect((await limited).status).toBe(429);
         expect((await fresh).status).toBe(200);

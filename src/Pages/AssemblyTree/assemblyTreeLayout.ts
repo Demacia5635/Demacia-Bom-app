@@ -16,14 +16,27 @@ import { bomOf, isBoughtAssembly, type BomTree } from "../../util/bomTree";
 import { isPurchasedPart } from "../../util/Models";
 import { recordImageSrc } from "../../util/recordImage";
 
+/**
+ * An assembly box is sized to what it holds: its two text lines (catalog
+ * number, name; fixed line heights in assemblyTree.css) and its image, with
+ * padding inside the border (the root's border is 2 px, so 2 px is kept on
+ * every box). BOX_W is the narrowest a box gets.
+ */
 export const BOX_W = 184;
-export const BOX_H = 46;
-/** Height of a box showing its image (right of its text). */
-export const BOX_H_IMAGE = 52;
 export const BOX_IMAGE = 40;
 /** Between a box's text and its image. */
 export const BOX_IMAGE_GAP = 8;
 export const BOX_PAD_X = 10;
+export const BOX_PAD_Y = 7;
+/** The widest box border (the root's). */
+export const BOX_BORDER = 2;
+/** Line heights of a box's catalog number and name (assemblyTree.css). */
+export const BOX_LINE_NUMBER = 18;
+export const BOX_LINE_NAME = 15;
+const BOX_TEXT_H = BOX_LINE_NUMBER + BOX_LINE_NAME;
+export const BOX_H = BOX_TEXT_H + 2 * (BOX_PAD_Y + BOX_BORDER);
+/** Height of a box showing its image (right of its text). */
+export const BOX_H_IMAGE = Math.max(BOX_TEXT_H, BOX_IMAGE) + 2 * (BOX_PAD_Y + BOX_BORDER);
 /** The widest a part's text gets when long names are off (then cut, with a tooltip). */
 export const PART_W = 200;
 export const PART_ROW = 22;
@@ -243,7 +256,7 @@ export function layoutTreeInput(rootInput: TreeInput, options: LayoutOptions = {
     const q = quantityText(quantity);
     const numberW = measure(catalogNumber || name, "boxNumber") + (q ? measure(` ${q}`, "boxNumber") : 0);
     const nameW = catalogNumber && name ? measure(name, "boxName") : 0;
-    return Math.max(BOX_W, Math.ceil(2 * BOX_PAD_X + imageW + Math.max(numberW, nameW) + 6)); // + rounding slack
+    return Math.max(BOX_W, Math.ceil(2 * (BOX_PAD_X + BOX_BORDER) + imageW + Math.max(numberW, nameW) + 4)); // + rounding slack
   };
 
   const partTextWidth = (p: { catalogNumber: string; name: string; quantity: number }) => {

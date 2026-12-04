@@ -54,8 +54,11 @@ export function materialEditedParts(before: AssemblyBomRow[], after: AssemblyBom
   return after.filter((r) => !r.isAssembly && was.has(r.id) && !sameValue("material", was.get(r.id), r.material));
 }
 
-/** Edited cells that are also written back to Onshape (the rest live only in the database). */
-export const DATABASE_ONLY_FIELDS = new Set(["material", "wantStl", "wantParasolid", "markedStandard"]);
+/**
+ * Edited cells that are NOT written back to Onshape (they live only in the
+ * database). The engineer is set only in the BOM (the user's rule, 2026-12-04).
+ */
+export const DATABASE_ONLY_FIELDS = new Set(["material", "engineer", "wantStl", "wantParasolid", "markedStandard"]);
 
 /** Checkbox cells: compared as true/false. */
 const BOOLEAN_FIELDS = new Set(["wantStl", "wantParasolid", "markedStandard"]);
@@ -201,6 +204,18 @@ export function needsCatalogNumber(row: AssemblyBomRow): boolean {
   return !isLockedRow(row) && String(row.catalogNumber ?? "").trim() === "";
 }
 
+/** How many made items (each once, wherever it's used) still need a catalog number: what Publish waits for. */
+export function countMissingCatalogNumbers(rows: AssemblyBomRow[]): number {
+  const seen = new Set<string>();
+  let missing = 0;
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    if (needsCatalogNumber(row)) missing++;
+  }
+  return missing;
+}
+
 /** Editable cells of `row` that differ from `against` (none for Standard Content, which isn't editable). */
 export function changedFields(row: AssemblyBomRow, against: FieldValues | undefined): string[] {
   if (!against || isExternalRow(row)) return [];
@@ -218,16 +233,26 @@ export function stampOf(updatedAt: unknown): string {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
-/** A name that is itself a catalog number (e.g. a part named 2714-1103). */
+/**
+ * A catalog number at the start of a name (the user's rule, 2026-12-03): the
+ * whole name ("2714-1103"), or followed by a space, "-", "_" or "("
+ * ("2714-1103 Drivetrain", "2714-1103_v2", "2714-1103 (old)"). Not a number
+ * inside a name ("Spacer for 2714-1103") or with letters stuck to it
+ * ("2714-1103A").
+ */
+const NUMBER_AT_START = /^(\d{4}-\d{4})(?=$|[\s\-_(])/;
 export function catalogNumberInName(name: string): string | null {
-  const trimmed = name.trim();
-  return CATALOG_NUMBER_FORMAT.test(trimmed) ? trimmed : null;
+  const match = NUMBER_AT_START.exec(name.trim());
+  return match && CATALOG_NUMBER_FORMAT.test(match[1]) ? match[1] : null;
 }
 
 /**
- * On load: an item without a catalog number whose name is one gets the name as
- * its catalog number. It's an edit (marked, and written to Onshape's Part
- * number on Publish BOM). Locked items are left alone.
+ * An item without a catalog number whose name starts with one gets it as its
+ * catalog number. It's an edit (marked, and written to Onshape's Part number
+ * on Publish BOM). Never overwrites a number; locked items are left alone.
+ * Runs on load (on the final row, after kept edits are put back) and on a
+ * panel edit of the name or the number (fillCatalogNumberAfterEdit): emptying
+ * the number of a numbered name fills it again (the user's rule, 2026-12-04).
  */
 export function fillCatalogNumberFromName(row: AssemblyBomRow): AssemblyBomRow {
   if (isLockedRow(row) || String(row.catalogNumber ?? "").trim()) return row;
@@ -235,6 +260,16 @@ export function fillCatalogNumberFromName(row: AssemblyBomRow): AssemblyBomRow {
   if (!fromName) return row;
   const filled = { ...row, catalogNumber: fromName };
   return { ...filled, modified: changedFields(filled, filled.baseline ?? filled.loaded) };
+}
+
+/**
+ * A panel edit (typing, paste, Revert, Take Onshape's) of the name or the
+ * catalog number: a name that starts with a number fills an empty catalog
+ * number in the same edit, so one undo reverts both. Other edits don't.
+ */
+export function fillCatalogNumberAfterEdit(before: AssemblyBomRow, after: AssemblyBomRow): AssemblyBomRow {
+  const touched = !sameValue("name", before.name, after.name) || !sameValue("catalogNumber", before.catalogNumber, after.catalogNumber);
+  return touched ? fillCatalogNumberFromName(after) : after;
 }
 
 /** Sets baseline/loaded/modified on a freshly loaded row. `saved` = its database values, if saved. */

@@ -122,7 +122,8 @@ export async function resolveBomNode(
     catalogNumber: pick("partNumber", dbBom?.catalogNumber, onshapeBom.partNumber || ""),
     revision: "-",
     description: onshapeBom.description || pick("description", dbBom?.description),
-    engineer: markedStandard ? STANDARD_PART_ENGINEER : pick("engineer", dbBom?.engineer),
+    // The database's, never Onshape's Engineer property (the user's rule, 2026-12-04).
+    engineer: markedStandard ? STANDARD_PART_ENGINEER : dbBom?.engineer || "",
     material: "-",
     mass: 0,
     price: 0,
@@ -228,7 +229,8 @@ export async function resolvePartRow(
     // Set by the server on each save that changes the part (not Onshape's Revision property).
     revision: revisionLabel(dbPart, hasNoRevision({ isStandardContent: standard, vendor })),
     description: pickText("description", dbPart?.description),
-    engineer: standard ? STANDARD_PART_ENGINEER : pickText("engineer", dbPart?.engineer),
+    // The database's, never Onshape's Engineer property (the user's rule, 2026-12-04).
+    engineer: standard ? STANDARD_PART_ENGINEER : dbPart?.engineer || "",
     material,
     mass: pickNumber("mass", dbPart?.mass),
     // The saved size (checked against the current model after the load).

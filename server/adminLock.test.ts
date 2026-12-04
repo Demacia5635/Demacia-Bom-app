@@ -5,6 +5,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+// Loading the server's modules (mongoose...) can take well over the default
+// 10 s hook limit on a busy machine (several test runs at once).
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
+
 const RIGHT = "r".repeat(40);
 let checkAdmin: typeof import("./auth").checkAdmin;
 
