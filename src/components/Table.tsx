@@ -460,7 +460,7 @@ export function Table<T extends RowData>({ data, columnsData, newRowFunction, se
                                     onDrop={() => handleDrop(index)}
                                     onDragEnd={resetDragState}
                                     onContextMenu={(e) => handleContextMenu(e, col.key)}
-                                    className={`table-th ${stickyHeader ? 'th-sticky' : ''} ${frozenClass(index)} ${draggedIdx === index ? 'dragging-active' : ''} ${getDropIndicatorClass(index)}`}
+                                    className={`table-th ${col.type === 'image' ? 'th-image' : ''} ${stickyHeader ? 'th-sticky' : ''} ${frozenClass(index)} ${draggedIdx === index ? 'dragging-active' : ''} ${getDropIndicatorClass(index)}`}
                                     style={frozenStyle(index)}
                                 >
                                     <div className="th-content-wrapper">
