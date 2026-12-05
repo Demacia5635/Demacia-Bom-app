@@ -12,7 +12,7 @@ import PartPortal from "../parts/searchParts/PartPortal";
 import SubAssemblySummary from "../bom/SubAssemblySummary";
 import { partDisplayName } from "../../util/partDisplayName";
 import { readShowSize, writeShowSize } from "../../../shared/util/parts/partSize";
-import { toCncGroups } from "./cnc/cncGroups";
+import { isCncCandidate, toCncGroups } from "./cnc/cncGroups";
 import ImageLightbox from "../../../shared/components/ImageLightbox";
 import RecordDialog from "../../components/RecordDialog";
 import { useRowContextMenu } from "../../../shared/table/hooks/useRowContextMenu";
@@ -314,6 +314,22 @@ export default function WorkOrderDetailsPage() {
 
     const handleTableContextMenuCapture = (e: MouseEvent<HTMLDivElement>) => openContextMenu(e, rowFromElement);
 
+    // The table's selected rows (cells, ranges, whole rows), so the right-click
+    // menu can select all of them for a CNC merge at once.
+    // Kept as one string of ids: the page re-renders only when the set of rows changes.
+    const [selectedRowIds, setSelectedRowIds] = useState("");
+    /**
+     * The selected parts that could be cut on the CNC (isCncCandidate: bought,
+     * lathed and printed parts in the range are left out), when the
+     * right-clicked row is one of several selected rows.
+     */
+    const selectedPartIDsFor = (row: WorkOrderTableRow): string[] => {
+        const ids = new Set(selectedRowIds ? selectedRowIds.split(",") : []);
+        if (ids.size < 2 || !ids.has(row.id)) return [];
+        const sel = displayRows.filter((r) => ids.has(r.id));
+        return [...new Set(sel.filter(isCncCandidate).map((r) => r.partID).filter((p): p is string => !!p))];
+    };
+
     const handleShowPartData = async (row: WorkOrderTableRow) => {
         closeContextMenu();
         const partId = rowPartMapRef.current.get(row.id) || row.partID;
@@ -542,6 +558,7 @@ export default function WorkOrderDetailsPage() {
                         rowFilter={rowFilter}
                         // Standard parts (Standard Content or marked standard): a faint row tint.
                         rowTone={(row) => (row.isStandardContent || row.markedStandard ? "standard" : undefined)}
+                        onSelectionChange={(sel) => setSelectedRowIds(sel.map((r) => r.id).join(","))}
                     />
                     )}
 
@@ -561,8 +578,21 @@ export default function WorkOrderDetailsPage() {
                                 const partID = contextMenu.row.partID!;
                                 const selected = mergeSelection.includes(partID);
                                 const inGroup = cncGroups.some((g) => g.partIDs.includes(partID));
+                                const many = selectedPartIDsFor(contextMenu.row);
+                                const allPicked = many.length > 0 && many.every((p) => mergeSelection.includes(p));
                                 return (
                                     <>
+                                        {many.length > 1 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setMergeSelection((list) => (allPicked ? list.filter((p) => !many.includes(p)) : [...new Set([...list, ...many])]));
+                                                    closeContextMenu();
+                                                }}
+                                            >
+                                                {allPicked ? `Unselect the ${many.length} selected parts for CNC merge` : `Select the ${many.length} selected parts for CNC merge`}
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => {
