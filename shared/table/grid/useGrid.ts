@@ -52,6 +52,9 @@ export interface GridSelectionInfo {
   cells: { rowId: string; key: string }[];
 }
 
+/** Where the editor moves after committing; `all` (Ctrl+Enter) writes into every selected cell instead. */
+export interface EditMove { dRow: number; dCol: number; all?: boolean }
+
 export interface EditingCell extends CellPos {
   /** "enter": started by typing (arrows commit and move); "edit": F2 / double-click (arrows move the caret). */
   mode: "enter" | "edit";
@@ -169,21 +172,36 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
     (cells: { pos: CellPos; text: string | undefined }[]) => {
       const changes: CellChange[] = [];
       let refused: CellPos | null = null;
+      let refusedCount = 0;
+      let locked = 0;
+      let tried = 0;
       for (const { pos, text } of cells) {
-        if (text === undefined || !canEdit(pos.row, pos.col)) continue;
+        if (text === undefined) continue;
+        tried++;
+        if (!canEdit(pos.row, pos.col)) { locked++; continue; }
         const row = rows[pos.row];
         const col = columns[pos.col];
         const value = valueFromText(col, text, row);
         if (value === undefined) {
           refused ??= pos;
+          refusedCount++;
           continue;
         }
         changes.push({ rowId: row.id, key: col.key, value });
       }
-      commitChanges(changes);
-      if (refused) onNote(refused, "Some values didn't fit their column and were left as they were.");
+      commitChanges(changes); // one undo step for the whole write
+      const at = active ?? refused ?? cells[0]?.pos;
+      if (tried > 1 && at) {
+        // A bulk write (paste, fill, Ctrl+Enter, "Set … for N selected"): say what happened.
+        const skipped = [locked && `${locked} locked`, refusedCount && `${refusedCount} not in ${refusedCount === 1 ? "its" : "their"} list`].filter(Boolean).join(", ");
+        const set = tried - locked - refusedCount; // cells that now hold the value (some may have had it already)
+        onNote(at, skipped ? `Set ${set}, skipped ${locked + refusedCount} (${skipped}).` : `Set ${set}.`);
+      } else if (refused) {
+        onNote(refused, "Some values didn't fit their column and were left as they were.");
+      }
+      return { set: tried - locked - refusedCount, locked, refused: refusedCount };
     },
-    [rows, columns, canEdit, commitChanges, onNote]
+    [rows, columns, canEdit, commitChanges, onNote, active]
   );
 
   /** The editor's text, committed into one cell. False: refused (the editor stays open). */
@@ -451,25 +469,59 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
         commitChanges([{ rowId: row.id, key: col.key, value: !valueOf(row, col.key) }]);
         return;
       }
-      selectCell(pos);
+      // Editing the active cell keeps the selection (Ctrl+Enter then fills all of it); another cell is selected first.
+      if (!active || active.row !== pos.row || active.col !== pos.col) selectCell(pos);
       const start = text ?? cellText(col, valueOf(row, col.key));
       editorText.current = start;
       setEditing({ ...pos, mode, text: start });
     },
-    [canEdit, columns, rows, commitChanges, onNote, selectCell]
+    [canEdit, columns, rows, commitChanges, onNote, selectCell, active]
+  );
+
+  /** Writes one text into every selected cell (or the active one): Ctrl+Enter. */
+  const fillSelectionWith = useCallback(
+    (text: string) => {
+      const cells = cellsOf(ranges).filter((p) => rows[p.row] && columns[p.col]);
+      if (cells.length === 0 && active) cells.push(active);
+      return writeTexts(cells.map((pos) => ({ pos, text })));
+    },
+    [ranges, rows, columns, active, writeTexts]
+  );
+
+  /**
+   * Sets one column to a value on every selected row ("Set Status for N
+   * selected"): checked per row, locked cells skipped, one undo step.
+   */
+  const setColumnOnSelection = useCallback(
+    (key: string, text: string) => {
+      const col = columns.findIndex((c) => c.key === key);
+      if (col < 0) return { set: 0, locked: 0, refused: 0 };
+      const rowIdx = [...new Set(cellsOf(ranges).map((p) => p.row))].filter((r) => rows[r]);
+      if (rowIdx.length === 0 && active) rowIdx.push(active.row);
+      return writeTexts(rowIdx.map((row) => ({ pos: { row, col }, text })));
+    },
+    [columns, ranges, rows, active, writeTexts]
   );
 
   /** The editor closed: `move` is where the active cell goes (Enter: down, Tab: right...). */
   const finishEditing = useCallback(
-    (commit: boolean, move?: { dRow: number; dCol: number }) => {
+    (commit: boolean, move?: EditMove) => {
       if (!editing) return;
       const pos = { row: editing.row, col: editing.col };
+      if (commit && move?.all) {
+        // Ctrl+Enter, like Excel: the typed value goes into every selected cell.
+        const text = editorText.current;
+        setEditing(null);
+        focusGrid();
+        fillSelectionWith(text);
+        return;
+      }
       if (commit && !commitEdit(pos, editorText.current)) return; // refused: keep editing
       setEditing(null);
       focusGrid();
       if (move) selectCell({ row: pos.row + move.dRow, col: pos.col + move.dCol }, { scroll: true });
     },
-    [editing, commitEdit, focusGrid, selectCell]
+    [editing, commitEdit, focusGrid, selectCell, fillSelectionWith]
   );
 
   // ---- keyboard ------------------------------------------------------------
@@ -494,6 +546,14 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
       if (historyOn && ctrl && !e.altKey && (key.toLowerCase() === "z" || key.toLowerCase() === "y")) {
         consume();
         runHistory(key.toLowerCase() === "y" || e.shiftKey ? "redo" : "undo");
+        return;
+      }
+      if (ctrl && key === "Enter" && active) {
+        // Ctrl+Enter on a selection: the active cell's value into every selected cell.
+        consume();
+        const row = rows[active.row];
+        const col = columns[active.col];
+        if (row && col) fillSelectionWith(cellText(col, valueOf(row, col.key)));
         return;
       }
       if (!active) {
@@ -577,7 +637,7 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
         startEditing(active, "enter", key);
       }
     },
-    [editing, active, anchor, ranges, rows, columns, lastRow, lastCol, historyOn, selectAll, runHistory, rangeEnd, clampPos, selectCell, scrollToCell, startEditing, writeTexts] // eslint-disable-line react-hooks/exhaustive-deps
+    [editing, active, anchor, ranges, rows, columns, lastRow, lastCol, historyOn, selectAll, runHistory, rangeEnd, clampPos, selectCell, scrollToCell, startEditing, writeTexts, fillSelectionWith] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   // ---- clipboard (while the grid has the focus) ---------------------------
@@ -677,6 +737,8 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
 
   const current = ranges[ranges.length - 1] ?? null;
   return {
+    setColumnOnSelection,
+    fillSelectionWith,
     active,
     editing,
     ranges,

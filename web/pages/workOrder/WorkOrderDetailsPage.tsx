@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useParams } from "react-router-dom";
 import { fetchFromApi } from "../../../shared/util/api/ApiService";
-import Table from "../../../shared/table/Table";
+import Table, { type TableApi } from "../../../shared/table/Table";
 import WorkOrderColumns from "./table/WorkOrderColumns";
 import { readOnlyColumns } from "./table/readOnlyColumns";
 import type WorkOrderTableRow from "./table/WorkOrderTableRow";
@@ -27,6 +27,7 @@ import { partListText } from "./export/copyPartList";
 import RecordCardList, { CardViewToggle } from "../../components/RecordCardList";
 import { usePhoneCards } from "../../hooks/usePhoneCards";
 import WorkOrderCardChips from "./table/WorkOrderCardChips";
+import BulkSetMenu from "./table/BulkSetMenu";
 import { DriveMenuItem } from "../../components/DriveFileMenu";
 import { driveFileOfCell } from "../shared/partColumns";
 import { formatIsraelTime, useWorkOrderRows } from "./table/useWorkOrderRows";
@@ -316,6 +317,13 @@ export default function WorkOrderDetailsPage() {
 
     // The table's selected rows (cells, ranges, whole rows), so the right-click
     // menu can select all of them for a CNC merge at once.
+    // The table's API: its right-click menu sets a column on all selected rows.
+    const tableApiRef = useRef<TableApi | null>(null);
+    /** How many rows are selected, when the right-clicked row is one of several. */
+    const selectedCountFor = (row: WorkOrderTableRow): number => {
+        const ids = selectedRowIds ? selectedRowIds.split(",") : [];
+        return ids.length > 1 && ids.includes(row.id) ? ids.length : 0;
+    };
     // Kept as one string of ids: the page re-renders only when the set of rows changes.
     const [selectedRowIds, setSelectedRowIds] = useState("");
     /**
@@ -559,6 +567,7 @@ export default function WorkOrderDetailsPage() {
                         // Standard parts (Standard Content or marked standard): a faint row tint.
                         rowTone={(row) => (row.isStandardContent || row.markedStandard ? "standard" : undefined)}
                         onSelectionChange={(sel) => setSelectedRowIds(sel.map((r) => r.id).join(","))}
+                        apiRef={tableApiRef}
                     />
                     )}
 
@@ -574,6 +583,15 @@ export default function WorkOrderDetailsPage() {
                             >
                                 Show Part Data
                             </button>
+                            {!hidden && selectedCountFor(contextMenu.row) > 1 && (
+                                <BulkSetMenu
+                                    count={selectedCountFor(contextMenu.row)}
+                                    onSet={(key, value) => {
+                                        closeContextMenu();
+                                        tableApiRef.current?.setColumnOnSelection(key, value);
+                                    }}
+                                />
+                            )}
                             {contextMenu.row.partID && !hidden && (() => {
                                 const partID = contextMenu.row.partID!;
                                 const selected = mergeSelection.includes(partID);

@@ -16,6 +16,16 @@ import StatusBar from "./grid/StatusBar";
 
 export type { CellChange, GridSelectionInfo };
 
+/** What a page can ask of its Table (the apiRef prop), e.g. from its right-click menu. */
+export interface TableApi {
+    /**
+     * Sets one column to a value on every selected row ("Set Status for N
+     * selected"): checked per row (its own list), locked cells skipped, a
+     * "Set 7, skipped 2 (locked)" note, one Ctrl+Z step. Returns the counts.
+     */
+    setColumnOnSelection: (key: string, text: string) => { set: number; locked: number; refused: number };
+}
+
 /** What a cell edit writes into its row. */
 export type CellValue = string | number | boolean;
 
@@ -107,6 +117,8 @@ interface TableParam<T extends RowData> {
      * data-keep-cell-selection so pressing it keeps the selection).
      */
     onSelectionChange?: (rows: T[], selection: GridSelectionInfo) => void;
+    /** Filled with the Table's API (TableApi) while it's mounted. */
+    apiRef?: React.RefObject<TableApi | null>;
     /**
      * Value edits (typing, paste, fill, Delete, undo / redo, a tick), one call
      * per user action, each row id + column once. Given, edits go only here
@@ -138,7 +150,7 @@ const ROW_NUM_WIDTH = 44;
 
 const valueOf = (row: RowData, key: string): unknown => (row as unknown as Record<string, unknown>)[key];
 
-export function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, minLastColWidth = 120, defaultColWidth = 120, removeTopRow = false, initialSort, stickyHeader = false, frozenColumns = 0, rowFilter, hideRow, onSelectionChange, onCellsChange, isCellEditable, rowTone, history = true, statusBar = true, storageKey }: TableParam<T>) {
+export function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, minLastColWidth = 120, defaultColWidth = 120, removeTopRow = false, initialSort, stickyHeader = false, frozenColumns = 0, rowFilter, hideRow, onSelectionChange, onCellsChange, isCellEditable, rowTone, history = true, statusBar = true, storageKey, apiRef }: TableParam<T>) {
     // The remembered layout, read once (table/tableLayout.ts).
     const [savedLayout] = useState(() => readTableLayout(storageKey));
     const [hiddenColumns, setHiddenColumns] = useState<ReadonlySet<string>>(() => new Set(savedLayout.hidden ?? []));
@@ -344,6 +356,12 @@ export function Table<T extends RowData>({ data, columnsData, newRowFunction, se
         onSelectionChange,
         onNote: showNote,
     });
+    const setColumnOnSelection = grid.setColumnOnSelection;
+    useEffect(() => {
+        if (!apiRef) return;
+        apiRef.current = { setColumnOnSelection };
+        return () => { apiRef.current = null; };
+    }, [apiRef, setColumnOnSelection]);
 
     // Opening the path to rows (a problem badge, "show next"), then selecting the first.
     const pendingReveal = useRef<string[] | null>(null);

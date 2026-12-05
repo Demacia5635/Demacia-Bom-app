@@ -2,7 +2,7 @@ import type { CSSProperties, MouseEvent } from "react";
 import { AuthenticatedImage } from "../components/AuthenticatedImage";
 import type { ColumnConfig, RowData } from "./Table";
 import CellEditor from "./grid/CellEditor";
-import type { EditingCell } from "./grid/useGrid";
+import type { EditingCell, EditMove } from "./grid/useGrid";
 import { TREE_INDENT } from "./tableLayout";
 import type { RenderRow } from "./visibleRows";
 
@@ -44,7 +44,7 @@ interface TableCellProps<T extends RowData> {
     onDoubleClick: (rowIndex: number, colIndex: number) => void;
     onFillHandleMouseDown: (e: MouseEvent) => void;
     onEditorText: (text: string) => void;
-    onFinishEdit: (commit: boolean, move?: { dRow: number; dCol: number }) => void;
+    onFinishEdit: (commit: boolean, move?: EditMove) => void;
     onToggleBoolean: (rowIndex: number, colIndex: number) => void;
     onReveal: (rowIds: string[]) => void;
 }
