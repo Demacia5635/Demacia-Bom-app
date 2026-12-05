@@ -44,7 +44,7 @@ function keyOf(onshapeID: Partial<OnshapeID> | null | undefined): string {
 }
 
 /** The other made part that holds this catalogKey, if any (several only before the merge). */
-export async function catalogHolder(catalogKey: string, exceptId: string): Promise<Record<string, any> | null> {
+async function catalogHolder(catalogKey: string, exceptId: string): Promise<Record<string, any> | null> {
   const found = await Part.find(catalogKeyQuery([catalogKey]), {
     id: 1, name: 1, catalogNumber: 1, isStandardContent: 1, markedStandard: 1, vendor: 1, updatedAt: 1,
   }).lean<Record<string, any>[]>();

@@ -13,8 +13,8 @@
 import type { Request } from "express";
 import { limitKey } from "../../middleware/auth";
 
-export const DOWNLOAD_FILES = { capacity: 1000, perSecond: 1000 / 86_400 };
-export const DOWNLOAD_BYTES = { capacity: 1024 ** 3, perSecond: 1024 ** 3 / 86_400 };
+const DOWNLOAD_FILES = { capacity: 1000, perSecond: 1000 / 86_400 };
+const DOWNLOAD_BYTES = { capacity: 1024 ** 3, perSecond: 1024 ** 3 / 86_400 };
 const MAX_IPS = 5000;
 
 interface Bucket { files: number; bytes: number; at: number }

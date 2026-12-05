@@ -12,12 +12,12 @@ import { SESSION_SECRET } from "../../config";
 import { allowedAccount } from "./allowedEmails";
 
 /** How long a sign-in lasts (the user's choice). */
-export const SESSION_DAYS = 30;
+const SESSION_DAYS = 30;
 
 /** Which app signed in: shown in the audit log, kept when the token is renewed. */
 export type SessionClient = "website" | "extension";
 
-export interface SessionUser {
+interface SessionUser {
     email: string;
     name: string;
     role: "member" | "admin";

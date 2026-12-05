@@ -9,7 +9,7 @@ import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
 import { isConnected } from "../db/connection";
 
-export type ServerState = "starting" | "ready" | "stopping";
+type ServerState = "starting" | "ready" | "stopping";
 
 let stopping = false;
 let everConnected = false;

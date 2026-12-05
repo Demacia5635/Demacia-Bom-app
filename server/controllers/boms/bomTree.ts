@@ -7,7 +7,7 @@ import Bom from "../../models/Bom";
 
 export type BomRecord = Record<string, any>;
 
-export interface LoadedBoms {
+interface LoadedBoms {
     /** Every BOM found, by id, roots included, in the order they were found. */
     boms: Map<string, BomRecord>;
     /** IDs the roots or their BOMs refer to that aren't saved. */

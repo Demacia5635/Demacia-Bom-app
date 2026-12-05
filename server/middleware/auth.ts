@@ -37,7 +37,7 @@ const OVERALL = "*";
  * Not the first X-Forwarded-For entry, which the client can set itself
  * (security review L1).
  */
-export function clientIP(req: Request): string {
+function clientIP(req: Request): string {
   return req.ip || req.socket?.remoteAddress || "unknown";
 }
 

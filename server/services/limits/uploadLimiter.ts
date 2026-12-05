@@ -22,15 +22,15 @@ import { limitKey } from "../../middleware/auth";
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const CAD_MAX_BYTES = 20 * 1024 * 1024;
 const BYTES = { capacity: 2 * 1024 ** 3, perSecond: (2 * 1024 ** 3) / 86_400 };
-export const PER_IP_ACTIVE = 3;
-export const GLOBAL_ACTIVE = 8;
+const PER_IP_ACTIVE = 3;
+const GLOBAL_ACTIVE = 8;
 export const MAX_WAITING_PER_IP = 30;
-export const MAX_WAIT_MS = 120_000;
+const MAX_WAIT_MS = 120_000;
 const MAX_IPS = 5000;
 
 /** Thumbnails; anything else allowed through checkUploadType is STL or Parasolid. */
 export const isImageUpload = (fileName: string) => /\.(png|jpe?g|webp)$/i.test(fileName);
-export const maxBytesOf = (fileName: string) => (isImageUpload(fileName) ? IMAGE_MAX_BYTES : CAD_MAX_BYTES);
+const maxBytesOf = (fileName: string) => (isImageUpload(fileName) ? IMAGE_MAX_BYTES : CAD_MAX_BYTES);
 
 interface Bucket { bytes: number; at: number }
 const buckets = new Map<string, Bucket>();

@@ -36,7 +36,7 @@ export function isExtensionOrigin(origin: string | undefined): boolean {
 }
 
 /** What a request needs, by method and path (inside /api). */
-export function accessOf(method: string, path: string): Access {
+function accessOf(method: string, path: string): Access {
     const p = path.replace(/\/+$/, "") || "/";
     // Admin routes check the admin session or secret themselves.
     if (p.startsWith("/admin") || p.startsWith("/drive/organize") || p.startsWith("/db/part/orphans")

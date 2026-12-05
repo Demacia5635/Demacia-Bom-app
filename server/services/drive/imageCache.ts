@@ -10,7 +10,7 @@
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ITEM = 3 * 1024 * 1024;
 
-export interface CachedFile { data: Buffer; mimeType: string }
+interface CachedFile { data: Buffer; mimeType: string }
 
 const cache = new Map<string, CachedFile>();
 const loading = new Map<string, Promise<CachedFile>>();

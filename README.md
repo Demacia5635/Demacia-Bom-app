@@ -156,7 +156,7 @@ Every route, with its body and replies, is in [server/API.md](server/API.md). In
 ## Repository layout
 
 ```
-server/             Express API: routes/, controllers/, models/ (Mongoose), services/driveService.ts
+server/             Express API: routes/, controllers/, models/ (Mongoose), services/drive/driveService.ts
 src/                Website (React 19, React Router, Tailwind 4)
   Pages/            BOM list and details, part search, work orders, telemetry
   extension/        Extension background script, Onshape page button, the Chrome shell and its bridge

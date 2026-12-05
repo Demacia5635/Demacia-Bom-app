@@ -33,7 +33,7 @@ export function folderForUpload(fileName: string, mimeType: string): string {
   return IMAGE_FOLDER_ID;
 }
 
-export interface DriveFile {
+interface DriveFile {
   id: string;
   name: string;
   mimeType: string;
@@ -45,7 +45,7 @@ export interface DriveFile {
   parents?: string[];
 }
 
-export interface UploadFileParams {
+interface UploadFileParams {
   fileName: string;
   mimeType: string;
   buffer: Buffer;

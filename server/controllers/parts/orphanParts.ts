@@ -45,7 +45,7 @@ export function usedPartIDs(boms: Rec[]): Set<string> {
 }
 
 /** All BOMs (the fields the orphan rule and the file counts need) and the part IDs in use. */
-export async function loadUsage() {
+async function loadUsage() {
     const boms = await Bom.find({}, { id: 1, name: 1, parts: 1, markedStandard: 1, ...Object.fromEntries(FILE_FIELDS.map((f) => [f, 1])) }).lean<Rec[]>();
     return { boms, used: usedPartIDs(boms) };
 }
@@ -66,14 +66,14 @@ export async function partInUse(id: string, allowUnmarkedLeftover = false): Prom
 }
 
 /** fileId -> how many records (parts and BOMs) point at it. */
-export function fileReferenceCounts(records: Rec[]): Map<string, number> {
+function fileReferenceCounts(records: Rec[]): Map<string, number> {
     const counts = new Map<string, number>();
     for (const record of records) for (const id of driveFilesOf(record)) counts.set(id, (counts.get(id) ?? 0) + 1);
     return counts;
 }
 
 /** A part's Drive files that no other part or BOM points at (the ones a delete trashes). */
-export const ownFilesOf = (part: Rec, counts: Map<string, number>) => driveFilesOf(part).filter((id) => (counts.get(id) ?? 0) <= 1);
+const ownFilesOf = (part: Rec, counts: Map<string, number>) => driveFilesOf(part).filter((id) => (counts.get(id) ?? 0) <= 1);
 
 const createdTime = (part: Rec) => (part.createdAt ? new Date(part.createdAt).getTime() : 0) || 0;
 
@@ -99,7 +99,7 @@ export async function getOrphanParts(req: Request, res: Response, next: NextFunc
 /** Most parts one delete request takes. */
 const MAX_DELETE = 200;
 
-export interface PartDeleteResult {
+interface PartDeleteResult {
     deleted: { id: string; name?: string; catalogNumber?: string; filesTrashed: string[] }[];
     refused: { id: string; reason: string }[];
 }

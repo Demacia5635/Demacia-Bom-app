@@ -13,7 +13,7 @@ import { createSession, type SessionClient } from "../../services/auth/session";
 // signature with its published keys (cached), and the audience, issuer and expiry.
 const verifier = new google.auth.OAuth2();
 
-export const signInConfigured = () => GOOGLE_SIGNIN_CLIENT_IDS.length > 0 && !!SESSION_SECRET;
+const signInConfigured = () => GOOGLE_SIGNIN_CLIENT_IDS.length > 0 && !!SESSION_SECRET;
 
 /** A nonce as the extension makes it: 16-128 URL-safe characters. */
 const NONCE = /^[A-Za-z0-9_-]{16,128}$/;

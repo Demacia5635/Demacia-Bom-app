@@ -26,7 +26,7 @@ type Rec = Record<string, any>;
  * which changes only with the part's own geometry. Each is compared only when
  * both the stored and the incoming value exist, as exact text (trimmed).
  */
-export const COUNTED_FIELDS = ["geometryHash"] as const;
+const COUNTED_FIELDS = ["geometryHash"] as const;
 
 /** How the revision event names each counted field. */
 export const FIELD_LABELS: Record<(typeof COUNTED_FIELDS)[number], string> = { geometryHash: "geometry" };

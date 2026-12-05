@@ -18,7 +18,7 @@ import { updatedByOf } from "../shared/upsert";
 import { loadOrderLines, summariesOf } from "./workOrderSummary";
 
 /** How long an accepted deletion can still be restored. */
-export const PURGE_DAYS = 30;
+const PURGE_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 type Rec = Record<string, any>;

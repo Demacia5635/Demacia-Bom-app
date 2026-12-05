@@ -27,7 +27,7 @@ export const PUBLISH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 /** The folder inside each type folder that holds the staging folders. */
 export const STAGING_FOLDER = "_staging";
 /** A staging folder older than this is abandoned. */
-export const SWEEP_AGE_MS = 6 * 60 * 60 * 1000;
+const SWEEP_AGE_MS = 6 * 60 * 60 * 1000;
 const SWEEP_EVERY_MS = 60 * 60 * 1000;
 /** Drive requests at once while moving or trashing a publish's files. */
 const PARALLEL = 4;
@@ -101,7 +101,7 @@ async function eachLimited<T>(items: T[], work: (item: T) => Promise<void>): Pro
     }));
 }
 
-export interface ClearResult { moved: number; trashed: number; kept: number; failed: number; folders: number }
+interface ClearResult { moved: number; trashed: number; kept: number; failed: number; folders: number }
 
 /**
  * Empties staging folders: "finish" moves every file to its type folder;
@@ -167,7 +167,7 @@ export async function abortStaging(publishId: string, meta: { who: string; via: 
 }
 
 /** Abandoned staging folders (older than SWEEP_AGE_MS) are cleared like an abort. */
-export async function sweepStaging(now = Date.now()): Promise<ClearResult & { publishes: string[] }> {
+async function sweepStaging(now = Date.now()): Promise<ClearResult & { publishes: string[] }> {
     const old: StagingFolder[] = [];
     for (const typeFolderId of typeFolders()) {
         const root = await stagingRoot(typeFolderId, false);

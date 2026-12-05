@@ -17,13 +17,13 @@
 import type { NextFunction, Request, Response } from "express";
 import { limitKey } from "../../middleware/auth";
 
-export const READS = { capacity: 1200, perSecond: 20 };
-export const HEAVY_READ_COST = 20;
+const READS = { capacity: 1200, perSecond: 20 };
+const HEAVY_READ_COST = 20;
 const MAX_IPS = 5000;
 /** Read-only POSTs (batch lookups by indexed id): 1 each. */
 const READ_POSTS = new Set(["/bom/ids", "/part/ids"]);
 /** POST /part/resolve: 1, plus 1 per this many items. */
-export const RESOLVE_ITEMS_PER_READ = 25;
+const RESOLVE_ITEMS_PER_READ = 25;
 
 const buckets = new Map<string, { reads: number; at: number }>();
 

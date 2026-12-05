@@ -6,8 +6,8 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
 /** Onshape document, workspace / version / microversion and element IDs. */
-export const ONSHAPE_ID = /^[0-9a-f]{24}$/;
-export const WVM_TYPE = /^[wvm]$/;
+const ONSHAPE_ID = /^[0-9a-f]{24}$/;
+const WVM_TYPE = /^[wvm]$/;
 /**
  * A part ID or BOM table ID: short, letters, digits and _ . : + = - /, no
  * spaces, "$" or control characters. Onshape part IDs use "+" and "/" (e.g.
