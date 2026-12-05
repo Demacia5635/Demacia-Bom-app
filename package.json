@@ -19,11 +19,14 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.tests.json --noEmit && tsc -p tests/server --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "server": "npm --prefix server start"
+    "server": "npm --prefix server start",
+    "build:server": "node server/build.mjs",
+    "start:server": "node --enable-source-maps dist-server/server.js"
   },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
+    "esbuild": "~0.28.2",
     "express": "^5.2.1",
     "googleapis": "^182.0.0",
     "mongoose": "^9.9.4",
