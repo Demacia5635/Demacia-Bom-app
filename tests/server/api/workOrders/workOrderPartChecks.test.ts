@@ -254,6 +254,29 @@ describe("POST /id/:id (creating a work order)", () => {
         expect(lines[0]).toMatchObject({ statusCode: 0, manufacturingMethod: "CNC" });
         expect(lines[2]).toMatchObject({ statusCode: "Untracked", manufacturingMethod: "Purchased" });
     });
+    it("stores only partID and the editable fields; dates, updatedBy and the snapshot are the server's (N4)", async () => {
+        parts[0].revision = 4;
+        const before = Date.now();
+        const r = await create("wo-n4", formBody("wo-n4", [{
+            ...formLine("p1", false, "CNC"),
+            comments: "deburr",
+            updatedBy: "Someone else",
+            createdAt: "2001-01-01T00:00:00.000Z",
+            updatedAt: "2001-01-01T00:00:00.000Z",
+            quantityTotal: 999,
+            revisionAtCreation: 1,
+            quantityAtCreation: 50,
+            deletion: { state: "deleted" },
+        }]));
+        expect(r.status).toBe(201);
+        const [line] = order("wo-n4")!.parts;
+        expect(Object.keys(line).sort()).toEqual([
+            "comments", "createdAt", "manufacturingMethod", "partID", "productionGCOwner", "productionMakingOwner",
+            "quantityAtCreation", "revisionAtCreation", "statusCode", "updatedAt", "updatedBy",
+        ]);
+        expect(line).toMatchObject({ partID: "p1", statusCode: 0, manufacturingMethod: "CNC", comments: "deburr", updatedBy: "Member", revisionAtCreation: 4, quantityAtCreation: 1 });
+        for (const date of [line.createdAt, line.updatedAt]) expect(new Date(date).getTime()).toBeGreaterThanOrEqual(before);
+    });
     it("drops a method that isn't on the list (old part data) instead of refusing: 201", async () => {
         const r = await create("wo-old", formBody("wo-old", [formLine("p1", false, "Laser cut"), formLine("p2", false, "CNC")]));
         expect(r.status).toBe(201);

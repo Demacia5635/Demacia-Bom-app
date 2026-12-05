@@ -122,12 +122,14 @@ async function newOrderLines(parts: unknown, bomID: unknown): Promise<{ entries:
       return { error: `Each line needs a partID of 1-${MAX_PART_ID_LENGTH} characters` };
     if (Object.hasOwn(line, "manufacturingMethod") && !(typeof line.manufacturingMethod === "string" && (line.manufacturingMethod === "" || PART_FIELD_CHOICES.manufacturingMethod.has(line.manufacturingMethod))))
       delete line.manufacturingMethod;
-    const checked: Record<string, unknown> = {};
-    for (const field of EDITABLE_PART_FIELDS) if (Object.hasOwn(line, field)) checked[field] = line[field];
-    if (checked.statusCode === 0) delete checked.statusCode;
-    const invalid = partChangeError(checked, undefined);
+    // Only partID and the editable fields are kept (N4): the dates, updatedBy
+    // and the creation snapshot are the server's, set by the caller.
+    const kept: Record<string, unknown> = { partID };
+    for (const field of EDITABLE_PART_FIELDS) if (Object.hasOwn(line, field)) kept[field] = line[field];
+    const { statusCode, ...rest } = kept;
+    const invalid = partChangeError(statusCode === 0 ? rest : kept, undefined);
     if (invalid) return { error: `Line ${partID}: ${invalid.message}` };
-    entries.push(line);
+    entries.push(kept);
   }
   const inBom = await bomLineIDs(bomID);
   const unknown = entries.map((p) => p.partID as string).filter((p) => !inBom.has(p));
@@ -159,11 +161,10 @@ export async function upsertWorkOrderByID(
       if ("error" in lines) return res.status(400).json({ message: lines.error, fields: ["parts"] });
       // A new work order also records each part's revision and quantity now (#/stale).
       const snapshot = await creationSnapshot(fields.bomID as string, lines.entries.map((p) => p.partID as string));
+      const now = new Date();
+      const by = updatedByOf(req);
       update.$setOnInsert = {
-        parts: lines.entries.map((p) => {
-          const { revisionAtCreation: _r, quantityAtCreation: _q, ...rest } = p;
-          return { ...rest, ...(snapshot.get(p.partID as string) ?? {}) };
-        }),
+        parts: lines.entries.map((p) => ({ ...p, ...by, createdAt: now, updatedAt: now, ...(snapshot.get(p.partID as string) ?? {}) })),
       };
     }
 
