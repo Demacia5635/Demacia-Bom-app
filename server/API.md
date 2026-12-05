@@ -32,7 +32,7 @@ The website signs in with Google (Google Identity Services), and the extension w
 
 ### Who may call what
 
-Every `/api` route needs `x-client-secret` (and an allowed origin), as before. On top of that (`server/access.ts`):
+Every `/api` route needs `x-client-secret` (and an allowed origin), as before. On top of that (`server/middleware/access.ts`):
 
 | Access | Routes | Without a session |
 |---|---|---|
@@ -81,7 +81,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 
 **A part is its catalog number** (the user's rule, 2026-12-05: "if it has the same catalog number, it's the same part; the Onshape ID is a bonus"). A part's `id` never changes, so BOM and work-order links to it hold. Its Onshape key (`onshapeID`, `onshapeURL`) is an attribute that each publish updates. When Onshape gives a part a new ID, the panel finds the record by its catalog number and saves it, so the record follows the part.
 - Only **made parts** count: Standard Content, marked-standard parts and parts with a `vendor` often share vendor numbers or placeholders, so they keep their Onshape key as identity.
-- Numbers are compared trimmed and in upper case. Placeholders (`N/A`, `NA`, `TBD`, `TBA`, `none`, `-`, `_`, `?`, `x`, repeated) count as none. The rule is in `server/catalogNumbers.ts`, a copy of the panel's (`src/panel/bom/rows/sameParts.ts`), and a test keeps the two equal.
+- Numbers are compared trimmed and in upper case. Placeholders (`N/A`, `NA`, `TBD`, `TBA`, `none`, `-`, `_`, `?`, `x`, repeated) count as none. The rule is in `server/lib/catalogNumbers.ts`, a copy of the panel's (`src/panel/bom/rows/sameParts.ts`), and a test keeps the two equal.
 - The server stores the compared number as `catalogKey` on each made part with one (a body can't set it). `scripts/mergeCatalogDuplicates.ts` merges the records saved twice before this rule and then builds a unique index on it.
 - `POST /db/part/id/:id` answers `409 { code: "CATALOG_NUMBER_TAKEN", fields: ["catalogNumber"], conflictsWith: { id, name, catalogNumber } }`, saving nothing, when a **new** record, or one **renumbered**, would take a number another made part holds. Saving the record that already has the number is never refused, whichever Onshape key it comes with (the panel's "combine" saves two Onshape parts as one record).
 - When a save moves a part to a different Onshape key, a `part.relink` event records it.

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 const RIGHT = "r".repeat(40);
-let checkAdmin: typeof import("../../../../server/auth").checkAdmin;
+let checkAdmin: typeof import("../../../../server/middleware/auth").checkAdmin;
 
 beforeAll(async () => {
     vi.useFakeTimers();
@@ -18,7 +18,7 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_SECRET = RIGHT;
     ((await import("../../../../server/models/Event")).default as any).create = async () => ({});
-    ({ checkAdmin } = await import("../../../../server/auth"));
+    ({ checkAdmin } = await import("../../../../server/middleware/auth"));
 });
 afterAll(() => vi.useRealTimers());
 

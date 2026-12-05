@@ -4,7 +4,7 @@
  * number belongs to.
  */
 import { describe, expect, it } from "vitest";
-import { catalogKeyOf, catalogKeyQuery, normalizeCatalogNumber, preferredOf } from "../../../../server/catalogNumbers";
+import { catalogKeyOf, catalogKeyQuery, normalizeCatalogNumber, preferredOf } from "../../../../server/lib/catalogNumbers";
 import { normalizeCatalogNumber as panelRule } from "../../../../src/panel/bom/rows/sameParts";
 
 const CASES = [

@@ -6,7 +6,7 @@
  */
 import type { Request, Response } from "express";
 import AuditEntry from "../models/AuditEntry";
-import { isExtensionOrigin } from "../access";
+import { isExtensionOrigin } from "../middleware/access";
 import { updatedByOf } from "../controllers/upsert";
 
 type Rec = Record<string, any>;

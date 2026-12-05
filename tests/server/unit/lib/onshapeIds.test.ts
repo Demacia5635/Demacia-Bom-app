@@ -4,7 +4,7 @@
  * could act as an operator or break out of a plain string.
  */
 import { describe, expect, it } from "vitest";
-import { ENTITY_ID, RECORD_ID, validBodyOnshapeID } from "../../../../server/onshapeIds";
+import { ENTITY_ID, RECORD_ID, validBodyOnshapeID } from "../../../../server/lib/onshapeIds";
 
 const D = "0123456789abcdef01234567", W = "89abcdef0123456789abcdef", E = "fedcba9876543210fedcba98";
 const record = (entity: string) => `${D}_w_${W}_${E}_${entity}`;
