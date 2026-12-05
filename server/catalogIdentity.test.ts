@@ -99,10 +99,12 @@ describe("a new record", () => {
         expect(body.conflictsWith).toMatchObject({ id: OLD, catalogNumber: "2714-1102" });
         expect(record(NEW)).toBeUndefined();
     });
-    it("finds the holder by its raw number when it was saved before catalogKey existed", async () => {
-        delete store[0].catalogKey;
+    it("finds the holder by catalogKey only (every made part has one since the merge)", async () => {
         store[0].catalogNumber = " 2714-1102";
         expect((await save(NEW, { catalogNumber: "2714-1102" })).status).toBe(409);
+        // A record without catalogKey (a database the merge script never ran on) isn't found by text.
+        delete store[0].catalogKey;
+        expect((await save(OTHER, { catalogNumber: "2714-1102" })).status).toBe(201);
     });
     it("may share a number with a bought part (and gets no catalogKey if bought itself)", async () => {
         store[0] = { ...store[0], isStandardContent: true, catalogKey: undefined };
@@ -133,7 +135,7 @@ describe("the record that has the number", () => {
     });
     it("is saved even while an old duplicate exists (before the merge, so before the unique index)", async () => {
         uniqueIndex = false;
-        store.push({ id: NEW, catalogNumber: "2714-1102", updatedAt: "2026-12-03" });
+        store.push({ id: NEW, catalogNumber: "2714-1102", catalogKey: "2714-1102", updatedAt: "2026-12-03" });
         expect((await save(OLD, { catalogNumber: "2714-1102" })).status).toBe(200);
         expect((await save(NEW, { catalogNumber: "2714-1102" })).status).toBe(200);
     });
