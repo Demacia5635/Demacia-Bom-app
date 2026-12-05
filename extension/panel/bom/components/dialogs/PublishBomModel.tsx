@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ProgressBar from "../header/ProgressBar";
 import { timeLeftSuffix } from "../../publish/publishTree";
+import { SHORTCUTS } from "../../hooks/shortcuts";
 
 export interface PublishBomFormValues {
   name: string;
@@ -149,7 +150,7 @@ export default function PublishBomModal({
     missingCatalogNumbers === 0 &&
     (!needsAck || acknowledged);
 
-  /** Esc closes the dialog (not while publishing); Ctrl+Enter publishes. */
+  /** Esc closes the dialog (not while publishing); Ctrl+Shift+Enter (the shortcut that opened it) or Ctrl+Enter publishes. */
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape" && !submitting) {
       e.preventDefault();
@@ -378,7 +379,7 @@ export default function PublishBomModal({
             <button type="button" className="publish-btn-secondary" onClick={onCancel} disabled={submitting} title="Close (Esc)">
               Cancel
             </button>
-            <button type="submit" className="publish-btn-primary" disabled={!canSubmit || submitting} title="Publish (Ctrl+Enter)">
+            <button type="submit" className="publish-btn-primary" disabled={!canSubmit || submitting} title={`Publish (${SHORTCUTS.publish})`}>
               {submitting ? "Publishing..." : combines ? "Combine and publish" : "Publish"}
             </button>
           </div>
