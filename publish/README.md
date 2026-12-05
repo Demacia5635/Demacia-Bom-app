@@ -6,7 +6,7 @@ One folder per extension version that was built and handed out: `publish/<versio
 - `demacia-bom-extension-<browser>-<version>.zip` are the zips (`npm run package:extension` writes them here). They are git-ignored, because they contain the client secret: share them only inside the team.
 - The version comes from `package.json`. Bump it before building a new zip, or the old one is overwritten.
 
-Website changes are logged in `src/upd. logs/`, server changes in `server/upd. logs/`.
+Website changes are logged in `src/website/changelog/`, server changes in `server/changelog/`.
 
 ## How versions are made
 
