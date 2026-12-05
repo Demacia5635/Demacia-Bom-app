@@ -1,24 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Table from "../../components/Table";
 import { setUpdatedBy, type ApiError } from "../../util/ApiService";
-import type { BomModel, PartModel } from "../../util/Models";
+import type { BomModel } from "../../util/Models";
 import { useOnshapeClient, useOnshapeContext } from "../onshape/onshapeHostShim";
 import "../styles/bomPage.css";
 import { type OnshapeKey, getPublishedElsewhere, getAllRecords, getOnshapeThumbnailSrc } from "./api/bomApi";
-import { catalogKey, findSameNumberGroups, isGrouped, normalizeCatalogNumber, quotedList } from "./rows/sameParts";
-import { combineSameNumber, membersOf, pickRecordRow } from "./rows/copyRows";
+import { findSameNumberGroups } from "./rows/sameParts";
+import { combineSameNumber } from "./rows/copyRows";
 import SameNumberNotice from "./components/table/SameNumberNotice";
 import { usePanelThemeSetting } from "../app/theme";
 import { beginImageVersionCheck, cancelImageVersionCheck, setImageVersions } from "../onshape/imageCache";
 import type AssemblyBomRow from "./models/assemblyBomRow";
 import type { OnshapeBomTable } from "./load/onshapeBom";
 import buildAssemblyBomColumns from "./components/table/assemblyBomColumns";
-import { distinctRows } from "./publish/publishPlan";
 import PublishBomModal, {
   type PublishBomFormValues,
-  type PublishChange,
-  type PublishCheck,
-  type PublishPreview,
   type PublishProgress,
 } from "./components/dialogs/PublishBomModel";
 import { describeAge, readTreeCache, treeCacheKey, writeTreeCache, writeTreeCacheSoon } from "./load/treeCache";
@@ -55,17 +51,12 @@ import {
   takeSavedEngineer,
   changedFields,
   EDITABLE_FIELDS,
-  describeFieldValue,
-  hasNoRevision,
   MATERIAL_IN_ONSHAPE_NOTE,
   materialEditedParts,
-  revisionChange,
-  FIELD_LABELS,
   fileRuleForMaterial,
   isExternalRow,
   isHiddenByStandardToggle,
   isLockedRow,
-  isStandardRow,
   needsCatalogNumber,
   countMissingCatalogNumbers,
   retrackRow,
@@ -75,10 +66,9 @@ import {
   createCachedSources,
   createLimiter,
   LOAD_CANCELLED,
-  type Limiter,
 } from "./load/requestPool";
 import { computeImageVersions, computeModelVersions, partFilesVersion, type ModelVersions } from "./load/modelVersions";
-import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./load/partSize";
+import { isSavedSizeStale } from "./load/partSize";
 import { usePersistentToggle } from "./hooks/usePersistentToggle";
 import AssemblyTreeView from "../../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./rows/panelTree";
@@ -86,11 +76,13 @@ import { editedCatalogNumbers, mergeEdits, publishConflicts, takeOnshape, type E
 import EditConflictsModal from "./components/dialogs/EditConflictsModal";
 import PublishCheckingModal from "./components/dialogs/PublishCheckingModal";
 import { showToast } from "../toasts/toastStore";
-import { documentMicroversionReader, readGeometryHash } from "./load/geometryHash";
 import { usePanelServerDown } from "../server/panelServerStatus";
 import { setPanelActivity } from "../app/panelActivity";
 import { getOnshapeUserName, resolveWvm, rootBomSummary, type LoadedTree } from "./load/onshapeSession";
 import { runPublish } from "./publish/runPublish";
+import { usePartSizes } from "./hooks/usePartSizes";
+import { usePublishShapes } from "./hooks/usePublishShapes";
+import { buildPublishPreview, listPublishChanges, listPublishChecks, type SavedRecords } from "./publish/publishSummary";
 
 
 export default function BomPage() {
@@ -448,59 +440,7 @@ export default function BomPage() {
   /** Sub-assemblies whose insides are being loaded after their standard mark was removed. */
   const [subtreeLoads, setSubtreeLoads] = useState(0);
 
-  /**
-   * While "Show size" is on, reads the size of every made part that has none
-   * yet, at most SIZE_CONCURRENCY at a time. Results are put into the rows
-   * shown at that moment (by row ID), a few at a time. A failed read leaves ""
-   * (blank cell); Publish BOM tries again and never saves "".
-   */
-  const sizeLimitRef = useRef<Limiter | null>(null);
-  const sizeRequestedRef = useRef(new Set<string>());
-  /** A load or publish replaces the rows: sizes arriving then are dropped (and read again after). */
-  const sizeBusyRef = useRef(false);
-  useLayoutEffect(() => {
-    sizeBusyRef.current = loading || publishing;
-  });
-  /** Bumped when "Show size" is unticked or the panel closes: reads from before are dropped. */
-  const sizeRunRef = useRef(0);
-  useEffect(() => {
-    if (!showSize) return;
-    const requested = sizeRequestedRef.current;
-    return () => {
-      sizeRunRef.current += 1;
-      requested.clear();
-    };
-  }, [showSize]);
-  useEffect(() => {
-    if (!showSize || loading || publishing) return;
-    const limit = (sizeLimitRef.current ??= createLimiter(SIZE_CONCURRENCY));
-    const requested = sizeRequestedRef.current;
-    const run = sizeRunRef.current;
-    const cancelled = () => sizeRunRef.current !== run;
-    const pending = new Map<string, string>();
-    let flushTimer: ReturnType<typeof setTimeout> | undefined;
-    const flush = () => {
-      flushTimer = undefined;
-      if (pending.size === 0 || sizeBusyRef.current || cancelled()) return pending.clear();
-      const done = new Map(pending);
-      pending.clear();
-      saveRows(currentTreeRef.current.rows.map((r) => (done.has(r.id) && r.size === undefined ? { ...r, size: done.get(r.id)! } : r)));
-    };
-    for (const row of rows) {
-      if (!needsSize(row) || row.size !== undefined) continue;
-      const requestKey = `${row.id}|${row.configuration ?? ""}`;
-      if (requested.has(requestKey)) continue;
-      requested.add(requestKey);
-      limit(() => readPartSize(row, cancelled))
-        .catch(() => "")
-        .then((size) => {
-          if (cancelled()) return; // unticked or closed meanwhile
-          requested.delete(requestKey);
-          pending.set(row.id, size);
-          flushTimer ??= setTimeout(flush, 300);
-        });
-    }
-  }, [showSize, rows, loading, publishing, saveRows]);
+  usePartSizes({ showSize, rows, loading, publishing, saveRows, currentRows });
 
   /**
    * Table edits stay in this browser until Publish BOM: cells that differ
@@ -678,104 +618,13 @@ export default function BomPage() {
    * Same item rules as handlePublish (a part used in several places once;
    * Standard Content gets no STL / Parasolid).
    */
-  const publishPreview = useMemo((): PublishPreview | null => {
-    if (!publishOpen) return null;
-    const items = distinctRows(rows);
-    const preview: PublishPreview = {
-      items: 1 + items.length,
-      newItems: (rootIsPublished ? 0 : 1) + items.filter((r) => r.source !== "db").length,
-      editedCells: rows.reduce((n, r) => n + (r.modified?.length ?? 0), 0),
-      stl: 0,
-      parasolid: 0,
-      newFiles: 0,
-      filesToDelete: 0,
-    };
-    for (const r of items) {
-      if (r.isAssembly) continue;
-      const wantStl = !isStandardRow(r) && !!r.wantStl;
-      const wantParasolid = !isStandardRow(r) && !!r.wantParasolid;
-      if (wantStl) preview.stl++;
-      if (wantParasolid) preview.parasolid++;
-      if (wantStl && !r.saved?.stlLink) preview.newFiles++;
-      if (wantParasolid && !r.saved?.parasolidLink) preview.newFiles++;
-      if (!wantStl && r.saved?.stlLink) preview.filesToDelete++;
-      if (!wantParasolid && r.saved?.parasolidLink) preview.filesToDelete++;
-    }
-    return preview;
-  }, [publishOpen, rows, rootIsPublished]);
+  const publishPreview = useMemo(() => (publishOpen ? buildPublishPreview(rows, rootIsPublished) : null), [publishOpen, rows, rootIsPublished]);
 
-  /**
-   * Parts' shapes read when the Publish dialog opens, for their Revision lines
-   * (the revision goes up only when the shape changes): only parts with a
-   * saved fingerprint whose Part Studio changed since their files were saved.
-   * null while reading. Publish reads them again itself.
-   */
-  const [publishShapes, setPublishShapes] = useState<Map<string, string> | null>(null);
-  /** How far the shapes check is (for the checking box): null until it knows how many. */
-  const [shapesProgress, setShapesProgress] = useState<{ done: number; total: number } | null>(null);
-  useEffect(() => {
-    if (!publishReady) return;
-    let cancelled = false;
-    void (async () => {
-      await Promise.resolve(); // not synchronously in the effect
-      if (!cancelled) setShapesProgress(null);
-      const rowsNow = distinctRows(currentTreeRef.current.rows).filter(
-        (r) => !r.isAssembly && r.source === "db" && !hasNoRevision(r) && !!r.saved?.geometryHash
-      );
-      const shapes = new Map<string, string>();
-      if (rowsNow.length > 0) {
-        const limit = createLimiter(REFRESH_CONCURRENCY, () => cancelled);
-        const versions = await computeModelVersions(rowsNow, limit).catch((): ModelVersions => ({ byRow: new Map(), tree: null }));
-        const changed = rowsNow.filter((r) => {
-          const version = partFilesVersion(r, versions);
-          return !version || r.saved?.filesModelVersion !== version;
-        });
-        const at = documentMicroversionReader();
-        let done = 0;
-        if (!cancelled) setShapesProgress({ done, total: changed.length });
-        await Promise.all(
-          changed.map((r) =>
-            limit(() => readGeometryHash(r, at))
-              .then((hash) => {
-                if (hash) shapes.set(r.id, hash);
-              })
-              .catch(() => {}) // unknown: no Revision line
-              .finally(() => {
-                done++;
-                if (!cancelled) setShapesProgress({ done, total: changed.length });
-              })
-          )
-        );
-      }
-      if (!cancelled) setPublishShapes(shapes);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [publishReady]);
+  /** Parts' shapes read when the Publish dialog opens (usePublishShapes.ts). */
+  const { publishShapes, setPublishShapes, shapesProgress } = usePublishShapes(publishReady, currentRows);
 
   /** Every edited cell of the items Publish will save, for the dialog's "Changes" list. */
-  const publishChanges = useMemo((): PublishChange[] => {
-    if (!publishOpen) return [];
-    const list: PublishChange[] = [];
-    for (const r of distinctRows(rows)) {
-      const was = (r.baseline ?? r.loaded ?? {}) as Record<string, unknown>;
-      const now = r as unknown as Record<string, unknown>;
-      for (const field of r.modified ?? []) {
-        list.push({
-          item: String(r.name ?? ""),
-          field: FIELD_LABELS[field] ?? field,
-          from: describeFieldValue(field, was[field]),
-          to: describeFieldValue(field, now[field]),
-          ...(field === "material" && !r.isAssembly ? { note: MATERIAL_IN_ONSHAPE_NOTE } : {}),
-        });
-      }
-      // The part's revision: up only when its shape changed (read when the dialog opened).
-      const revision = revisionChange(r, publishShapes?.get(r.id));
-      if (revision) list.push({ item: String(r.name ?? ""), field: "Revision", ...revision });
-    }
-    return list;
-  }, [publishOpen, rows, publishShapes]);
+  const publishChanges = useMemo(() => (publishOpen ? listPublishChanges(rows, publishShapes) : []), [publishOpen, rows, publishShapes]);
 
   /** "Hide standard parts" / "Hide standard assemblies" (remembered in this browser). */
   const [hideStandardParts, setHideStandardParts] = usePersistentToggle("hideStandardParts");
@@ -924,7 +773,7 @@ export default function BomPage() {
    * opens: catalog numbers already used outside this tree. A failure is shown
    * as a note and doesn't hold Publish up.
    */
-  const [savedRecords, setSavedRecords] = useState<{ parts: PartModel[]; boms: BomModel[] } | "failed" | null>(null);
+  const [savedRecords, setSavedRecords] = useState<SavedRecords | "failed" | null>(null);
   useEffect(() => {
     if (!publishReady) return;
     let cancelled = false;
@@ -942,45 +791,10 @@ export default function BomPage() {
   if (publishOpen && publishChecksDone) setPublishStage("dialog");
 
   /** What the Publish dialog asks about: catalog numbers shared in this tree, and ones already used in the database. */
-  const publishChecks = useMemo((): PublishCheck[] => {
-    if (!publishOpen) return [];
-    const checks: PublishCheck[] = [];
-    for (const g of sameNumberGroups) {
-      const names = quotedList([...new Set(g.items.map((i) => String(i.name ?? "").trim()))]);
-      if (g.kind === "copies") {
-        checks.push({ kind: "combine", text: `${g.catalogNumber}: the ${g.items.length} parts named ${names} will be combined into one part.` });
-      } else if (g.combinable) {
-        const kept = pickRecordRow(g.items.flatMap(membersOf)).name;
-        checks.push({ kind: "combine", text: `${g.catalogNumber} is used by ${names}, with different names. Unless you fix it in Onshape first, they will be combined into one part named "${kept}".` });
-      } else {
-        checks.push({ kind: "warning", text: `${g.catalogNumber} is used by ${names}, including an assembly. Fix it in Onshape; they will be published as they are.` });
-      }
-    }
-    if (savedRecords === "failed") {
-      checks.push({ kind: "note", text: "Couldn't check the database for catalog numbers already in use; publishing without that check." });
-    } else if (savedRecords) {
-      // Catalog numbers of this tree, and the records that are this tree's own.
-      const numbersHere = new Map<string, string>();
-      for (const r of rows) if (isGrouped(r)) numbersHere.set(catalogKey(r), String(r.catalogNumber ?? "").trim());
-      const ownIds = new Set(rows.flatMap((r) => membersOf(r).map(recordIdOf)));
-      if (rootBomDB?.id) ownIds.add(rootBomDB.id);
-      const usedBy = new Map<string, string[]>();
-      const records = [...savedRecords.parts, ...savedRecords.boms] as Array<PartModel & { markedStandard?: boolean }>;
-      for (const rec of records) {
-        if (!rec?.id || ownIds.has(rec.id) || rec.isStandardContent || rec.markedStandard) continue;
-        const key = normalizeCatalogNumber(rec.catalogNumber);
-        if (!numbersHere.has(key)) continue;
-        const name = String(rec.name ?? rec.id).trim();
-        const names = usedBy.get(key) ?? [];
-        if (!names.includes(name)) names.push(name);
-        usedBy.set(key, names);
-      }
-      for (const [key, names] of usedBy) {
-        checks.push({ kind: "warning", text: `${numbersHere.get(key)} is already used in the database by ${quotedList(names)}, outside this assembly.` });
-      }
-    }
-    return checks;
-  }, [publishOpen, sameNumberGroups, savedRecords, rows, rootBomDB]);
+  const publishChecks = useMemo(
+    () => (publishOpen ? listPublishChecks(sameNumberGroups, savedRecords, rows, rootBomDB) : []),
+    [publishOpen, sameNumberGroups, savedRecords, rows, rootBomDB]
+  );
 
   /** Publish from the dialog: the parts it said it would combine are combined first, then everything is published. */
   const handlePublishWithChecks = useCallback(
@@ -1064,7 +878,7 @@ export default function BomPage() {
         setPublishStage("final");
       }
     },
-    [recordEdit, saveRows]
+    [recordEdit, saveRows, setPublishShapes]
   );
   const handleRefresh = useCallback(() => {
     const editedItems = currentTreeRef.current.rows.filter((r) => changedFields(r, r.loaded).length > 0);
@@ -1113,7 +927,7 @@ export default function BomPage() {
         setPublishStage("final");
       }
     });
-  }, [checkServer, refreshKeepingEdits]);
+  }, [checkServer, refreshKeepingEdits, setPublishShapes]);
 
   /** Cancel while Publish checks: nothing opens; a refresh that finishes later just stays. */
   const cancelPublishChecks = useCallback(() => {
