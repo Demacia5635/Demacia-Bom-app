@@ -17,7 +17,7 @@ import ErrorBanner from "../../../components/ErrorBanner";
 import { adminFetch } from "../../../auth/adminUnlock";
 import { KIND_LABELS, matchesEvent, mergeNewest, partIdsOf, readableMessage, recordLink, timeAgo, type ActivityEvent, type EventsReply, type PartLabel } from "./activityData";
 import { fieldLabel } from "../../info/changeLog/changeLogData";
-import { fetchPartsByIds } from "../../../../src/util/records";
+import { fetchPartsByIds } from "../../../../shared/util/api/records";
 
 const PAGE = 100;
 const REFRESH_MS = 30_000;

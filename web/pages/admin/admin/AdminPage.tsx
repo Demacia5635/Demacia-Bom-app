@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
-import { ApiRequestError } from "../../../../src/util/ApiService";
+import { ApiRequestError } from "../../../../shared/util/api/ApiService";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import { lockAdmin, unlockAdmin, useAdminUnlocked } from "../../../auth/adminUnlock";

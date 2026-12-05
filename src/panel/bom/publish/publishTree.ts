@@ -10,7 +10,7 @@
  *    children before parents (publishPlan.ts), the top assembly last, then
  *    moves the staged files to their folders and trashes the replaced ones.
  */
-import { fetchFromApi } from "../../../util/ApiService";
+import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import {
   deleteDriveFile,

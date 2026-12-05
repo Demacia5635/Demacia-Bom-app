@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { AuthenticatedImage } from "../../src/components/AuthenticatedImage";
-import ImageLightbox from "../../src/components/ImageLightbox";
+import { AuthenticatedImage } from "../../shared/components/AuthenticatedImage";
+import ImageLightbox from "../../shared/components/ImageLightbox";
 import { useThemeClasses } from "../hooks/useThemeClasses";
 
 interface RecordHeaderCardProps {

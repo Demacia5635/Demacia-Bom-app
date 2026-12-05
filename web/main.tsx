@@ -2,8 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/index.css';
 import App from './App';
-import { installRequestTracking } from '../src/util/slowRequests';
-import SlowRequestNotice from '../src/util/SlowRequestNotice';
+import { installRequestTracking } from '../shared/util/api/slowRequests';
+import SlowRequestNotice from '../shared/components/SlowRequestNotice';
 import { confirmSession } from './auth/auth';
 // The "being updated" screen hears every request (util/serverStatus.ts).
 import { handleSiteUpdated } from './util/serverStatus';

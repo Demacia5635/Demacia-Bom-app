@@ -138,7 +138,7 @@ A part that no BOM lists is reported once, as `NOT_IN_ANY_ASSEMBLY`, and isn't c
 
 | Code | Severity | What |
 |---|---|---|
-| `CATALOG_NUMBER_INVALID` | warning | Breaks the numbering rules (`src/util/catalogNumbers.ts`, as in the extension and "Create work order"), checked on each top-level assembly's tree. Bought items are exempt. The message is the rule's own text. |
+| `CATALOG_NUMBER_INVALID` | warning | Breaks the numbering rules (`shared/util/parts/catalogNumbers.ts`, as in the extension and "Create work order"), checked on each top-level assembly's tree. Bought items are exempt. The message is the rule's own text. |
 | `CATALOG_NUMBER_DUPLICATE` | warning | Several assemblies have the same catalog number (republishing them is refused). |
 | `ASSEMBLY_NAME_DUPLICATE` | warning | Assemblies with no catalog number and the same name under one parent. |
 | `ASSEMBLY_IN_TWO_WORKSPACES` | warning | The same Onshape assembly saved from several workspaces or versions (with short IDs in the message). |

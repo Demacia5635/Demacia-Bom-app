@@ -1,7 +1,7 @@
-import { ApiRequestError, fetchFromApi } from "../../../src/util/ApiService";
+import { ApiRequestError, fetchFromApi } from "../../../shared/util/api/ApiService";
 import { adminFetch } from "../../auth/adminUnlock";
 import type { WorkOrderSummary } from "../../pages/workOrders/workOrderSummary";
-import type { WorkOrderDeletion } from "../../../src/util/Models";
+import type { WorkOrderDeletion } from "../../../shared/util/misc/models";
 
 export type { WorkOrderDeletion };
 

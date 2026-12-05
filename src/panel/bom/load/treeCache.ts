@@ -9,7 +9,7 @@
  * trees are kept.
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
-import type { BomModel } from "../../../util/Models";
+import type { BomModel } from "../../../../shared/util/misc/models";
 import type { OnshapeKey } from "../api/bomApi";
 import { keyString } from "../models/onshapeKeys";
 

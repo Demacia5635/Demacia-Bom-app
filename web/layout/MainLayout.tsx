@@ -7,7 +7,7 @@ import ServerUpdatingScreen from "./ServerUpdatingScreen";
 import DriveFileMenu from "../components/DriveFileMenu";
 import { useUnsavedEditsGuard } from "../hooks/useUnsavedEditsGuard";
 import { useThemeSync } from "../hooks/useThemeSync";
-import '../../src/css/table.css';
+import '../../shared/table/styles/table.css';
 
 export default function MainLayout() {
     const [isDrawerOpen, setDrawerOpen] = useState<boolean>(false);

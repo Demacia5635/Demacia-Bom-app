@@ -11,7 +11,7 @@
  * Moved out of BomPage.tsx unchanged: the page hands it its refs and setters.
  */
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import type { BomModel } from "../../../util/Models";
+import type { BomModel } from "../../../../shared/util/misc/models";
 import {
   abortStaging,
   finishStaging,

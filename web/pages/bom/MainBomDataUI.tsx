@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { type BomModel, type WorkOrderModel } from "../../../src/util/Models";
-import { fetchFromApi } from "../../../src/util/ApiService";
+import { type BomModel, type WorkOrderModel } from "../../../shared/util/misc/models";
+import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { EXISTING_ORDER_BODY, existingOrderQuestion, liveOrdersOf } from "./workOrderForm/existingWorkOrders";
 import { createPortal } from "react-dom";
 import { WorkOrderForm } from "./workOrderForm/WorkOrderForm";
-import { recordImageSrc } from "../../../src/util/recordImage";
+import { recordImageSrc } from "../../../shared/util/parts/recordImage";
 import RecordHeaderCard from "../../components/RecordHeaderCard";
 import { CatalogNumber } from "../../components/CopyButton";
 import HeaderTotals from "../../components/HeaderTotals";
 import { useSession } from "../../auth/auth";
-import { safeOnshapeUrl } from "../../../src/util/openExternal";
+import { safeOnshapeUrl } from "../../../shared/util/misc/openExternal";
 
 const PUBLISHED = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",

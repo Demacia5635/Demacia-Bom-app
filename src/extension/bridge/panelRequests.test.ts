@@ -80,7 +80,7 @@ const onshape = await import("../../panel/onshape/onshapeDirect");
 const { readGeometryHash } = await import("../../panel/bom/load/geometryHash");
 const { isDemaciaTeamMember } = await import("../../panel/signIn/teamCheck");
 const { readTabKind } = await import("../../panel/app/tabType");
-const { fetchOnshapeImage } = await import("../../util/images");
+const { fetchOnshapeImage } = await import("../../../shared/util/parts/images");
 
 const key = { documentID: D, wvmType: "w", wvmID: W, elementID: E };
 /** Part IDs as Onshape gives them, including one with a slash. */

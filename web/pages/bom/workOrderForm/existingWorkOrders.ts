@@ -1,4 +1,4 @@
-import type { WorkOrderModel } from "../../../../src/util/Models";
+import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 
 /** The BOM's live work orders, newest first (the list route already leaves out hidden ones). */
 export function liveOrdersOf(list: WorkOrderModel[] | null | undefined, bomId: string): WorkOrderModel[] {

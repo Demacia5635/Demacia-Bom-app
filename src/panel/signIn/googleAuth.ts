@@ -6,7 +6,7 @@
  * (ApiService's auth hooks), and a "sign in again" answer from the server
  * signs the panel out, back to the sign-in screen.
  */
-import { setAuthHooks } from "../../util/ApiService";
+import { setAuthHooks } from "../../../shared/util/api/ApiService";
 import { BridgeRequestError, bridgeRequest, isHostedPanel, onBridgeSession } from "../../extension/bridge/client";
 import * as local from "../../extension/googleSession";
 import { flushBeforeSignOut, setTelemetrySession } from "../telemetry/telemetry";

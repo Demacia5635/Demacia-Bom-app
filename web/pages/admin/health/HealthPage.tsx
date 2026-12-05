@@ -7,11 +7,11 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchFromApi, type ApiError } from "../../../../src/util/ApiService";
+import { fetchFromApi, type ApiError } from "../../../../shared/util/api/ApiService";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import ErrorBanner, { ApiErrorText } from "../../../components/ErrorBanner";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
-import { openOnshape, safeOnshapeUrl } from "../../../../src/util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../../../shared/util/misc/openExternal";
 import { healthSections, type HealthProblem, type HealthRecord, type HealthRecordRef, type HealthReply, type HealthSection } from "./healthGroups";
 import { AlertTriangle, XCircle } from "lucide-react";
 

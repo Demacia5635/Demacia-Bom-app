@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchFromApi, type ApiError } from "../../../../src/util/ApiService";
-import { loadBomTree, workOrderLines } from "../../../../src/util/bomTree";
-import type { PartModel, WorkOrderModel } from "../../../../src/util/Models";
+import { fetchFromApi, type ApiError } from "../../../../shared/util/api/ApiService";
+import { loadBomTree, workOrderLines } from "../../../../shared/util/bom/bomTree";
+import type { PartModel, WorkOrderModel } from "../../../../shared/util/misc/models";
 import { partDisplayName } from "../../../util/partDisplayName";
-import { recordImageSrc } from "../../../../src/util/recordImage";
-import { fetchPartsByIds } from "../../../../src/util/records";
+import { recordImageSrc } from "../../../../shared/util/parts/recordImage";
+import { fetchPartsByIds } from "../../../../shared/util/api/records";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
 import { isPurchasedRow } from "../filters/useWorkOrderFilters";
 import { boughtStatus } from "./workOrderOptions";
@@ -101,7 +101,7 @@ export function useWorkOrderRows(workOrderID: string | undefined, onLoaded: (wor
     let cancelled = false;
 
     async function getPartsData(): Promise<WorkOrderTableRow[]> {
-        // The live BOM (util/bomTree.ts, as when the work order was made): its
+        // The live BOM (shared/util/bom/bomTree.ts, as when the work order was made): its
         // parts with their totals, a bought sub-assembly as one purchased row.
         const tree = await loadBomTree(workOrderData!.bomID!, (root) => {
             if (!cancelled && root) setBomName({ workOrderID: workOrderID!, name: root.name || "", catalogNumber: root.catalogNumber || "" });

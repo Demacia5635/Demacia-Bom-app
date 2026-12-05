@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { printPartsPdf } from "../../../util/export/exportPartsPdf";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
-import { showToast } from "../../../../src/util/toast";
+import { showToast } from "../../../../shared/util/misc/toast";
 
 interface PdfExportOptions {
   /** The row a table <tr> shows. */

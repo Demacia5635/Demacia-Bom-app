@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import ErrorBanner from "../../../components/ErrorBanner";
-import { showToast } from "../../../../src/util/toast";
+import { showToast } from "../../../../shared/util/misc/toast";
 import { timeAgo } from "../activity/activityData";
 import { summaryLine } from "../../workOrders/workOrderSummary";
 import { notifyDeletesChanged } from "../../../util/workOrders/pendingDeletes";

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchFromApi } from "../../../../src/util/ApiService";
+import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import { trackSaveEnd, trackSaveStart } from "../../../util/saveTracker";
-import type { WorkOrderModel } from "../../../../src/util/Models";
+import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 import { isWorkOrderDeletedError } from "../../../util/workOrders/workOrderDeletion";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
 import { applyCncGroups, combinedLinks, isCncCandidate, suggestCncGroups, toCncGroups, type CncGroup } from "./cncGroups";

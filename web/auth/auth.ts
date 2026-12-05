@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiRequestError, fetchFromApi, setAuthHooks } from "../../src/util/ApiService";
+import { ApiRequestError, fetchFromApi, setAuthHooks } from "../../shared/util/api/ApiService";
 
 /**
  * Website sign-in with a team Google account. The Google ID token (from the

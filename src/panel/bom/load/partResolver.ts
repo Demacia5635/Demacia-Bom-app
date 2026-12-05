@@ -11,7 +11,7 @@
  * key, one per part. So does a batch the server refuses (400, e.g. one bad
  * key): one part's lookup fails, not the whole batch's.
  */
-import type { PartModel } from "../../../util/Models";
+import type { PartModel } from "../../../../shared/util/misc/models";
 
 /** The server's most items per resolve request. */
 export const RESOLVE_BATCH = 500;

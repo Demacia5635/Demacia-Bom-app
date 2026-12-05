@@ -11,7 +11,7 @@
  * Records published before a mark existed may only have some of these, so
  * any one of them counts.
  */
-import { isPurchasedPart, type BomModel, type PartModel } from "../../src/util/Models";
+import { isPurchasedPart, type BomModel, type PartModel } from "../../shared/util/misc/models";
 
 /** Engineer the extension writes for standard items. */
 const STANDARD_PART_ENGINEER = "Standard Part";

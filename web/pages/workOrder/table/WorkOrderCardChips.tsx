@@ -3,7 +3,7 @@ import { valueColour } from "./workOrderOptions";
 import { useThemeSync } from "../../../hooks/useThemeSync";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
 
-/** Chip colours for the table's value colours (css/table.css colours table cells only). */
+/** Chip colours for the table's value colours (shared/table/styles/table.css colours table cells only). */
 const TONES: Record<string, [light: string, dark: string]> = {
   "status-bg-orange": ["bg-orange-100 text-orange-800 border-orange-300", "bg-orange-500/30 text-orange-200 border-orange-500/60"],
   "status-bg-blue": ["bg-blue-100 text-blue-800 border-blue-300", "bg-blue-500/30 text-blue-200 border-blue-500/60"],

@@ -12,7 +12,7 @@ import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { adminFetch } from "../../../auth/adminUnlock";
-import { driveFileAttrs, driveViewUrl } from "../../../../src/util/driveLinks";
+import { driveFileAttrs, driveViewUrl } from "../../../../shared/util/parts/driveLinks";
 import DeleteDialog from "../../../components/bulkDelete/DeleteDialog";
 import { BulkDeleteBar, BulkDeleteButton } from "../../../components/bulkDelete/BulkDeleteBar";
 import { useBulkSelection } from "../../../components/bulkDelete/useBulkSelection";

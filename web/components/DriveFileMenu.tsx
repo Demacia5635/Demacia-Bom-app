@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { openInDrive } from "../../src/util/driveLinks";
-import { closeMenuOnOutsideEvents } from "../../src/components/useRowContextMenu";
+import { openInDrive } from "../../shared/util/parts/driveLinks";
+import { closeMenuOnOutsideEvents } from "../../shared/table/hooks/useRowContextMenu";
 
 interface DriveMenuState {
   x: number;

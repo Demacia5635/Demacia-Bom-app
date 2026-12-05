@@ -4,7 +4,7 @@
  *
  * The checks are the ones that stop a publish or a work order elsewhere, so
  * they reuse those rules instead of new ones:
- * - catalog numbers: src/util/catalogNumbers.ts (checkCatalogTree), the
+ * - catalog numbers: shared/util/parts/catalogNumbers.ts (checkCatalogTree), the
  *   extension's and website's own rules, on each top-level assembly's tree as
  *   util/bomTree.ts catalogTree builds it (bought items exempt);
  * - clashes that block republishing: controllers/boms/bomNameClash.ts;
@@ -21,7 +21,7 @@
 import type { NextFunction, Request, Response } from "express";
 import Bom from "../../models/Bom";
 import Part from "../../models/Part";
-import { checkCatalogTree, type CatalogNode } from "../../../src/util/catalogNumbers";
+import { checkCatalogTree, type CatalogNode } from "../../../shared/util/parts/catalogNumbers";
 import { bomClashes } from "../boms/bomNameClash";
 import { topLevelBoms } from "../../services/drive/driveFolderPlan";
 import { usedPartIDs } from "../parts/orphanParts";

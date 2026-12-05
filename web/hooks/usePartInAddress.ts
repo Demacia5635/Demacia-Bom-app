@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { fetchFromApi } from "../../src/util/ApiService";
-import type { PartModel } from "../../src/util/Models";
-import { showToast } from "../../src/util/toast";
+import { fetchFromApi } from "../../shared/util/api/ApiService";
+import type { PartModel } from "../../shared/util/misc/models";
+import { showToast } from "../../shared/util/misc/toast";
 
 /**
  * Keeps a page's open Part Portal in the address (?part=<record id>), so it

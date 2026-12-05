@@ -2,7 +2,7 @@
  * The page's Onshape session: the open element's key, the signed-in user's
  * name, and what a loaded tree is (moved out of BomPage.tsx unchanged).
  */
-import type { BomModel } from "../../../util/Models";
+import type { BomModel } from "../../../../shared/util/misc/models";
 import { onshapeJson } from "../../onshape/onshapeDirect";
 import type { useOnshapeContext } from "../../onshape/onshapeHostShim";
 import type AssemblyBomRow from "../models/assemblyBomRow";

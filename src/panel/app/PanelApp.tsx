@@ -16,7 +16,7 @@ import TelemetryConsentPrompt from "../telemetry/TelemetryConsentPrompt";
 import PanelServerBanner from "../server/PanelServerBanner";
 import PanelUpdateBar from "./PanelUpdateBar";
 import { Toasts } from "../toasts/toast";
-import { setOnshapeImageCache, setOnshapeImageListener } from "../../util/ApiService";
+import { setOnshapeImageCache, setOnshapeImageListener } from "../../../shared/util/api/ApiService";
 import { recordOnshapeCall } from "../telemetry/telemetry";
 import { getCachedImage, putCachedImage } from "../onshape/imageCache";
 import { PanelThemeContext, usePanelTheme } from "./theme";

@@ -1,4 +1,4 @@
-import { fetchFromApi } from "../../../src/util/ApiService";
+import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import { progressOfSummary, type Progress } from "../../util/workOrders/workOrderProgress";
 
 /**

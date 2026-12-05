@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { WorkOrderModel } from "../../../../../src/util/Models";
+import type { WorkOrderModel } from "../../../../../shared/util/misc/models";
 import { existingOrderQuestion, liveOrdersOf } from "../../../../../web/pages/bom/workOrderForm/existingWorkOrders";
 
 const wo = (id: string, over: Partial<WorkOrderModel> = {}): WorkOrderModel =>

@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { fetchFromApi } from "../../../src/util/ApiService";
-import { AuthenticatedImage } from "../../../src/components/AuthenticatedImage";
+import { fetchFromApi } from "../../../shared/util/api/ApiService";
+import { AuthenticatedImage } from "../../../shared/components/AuthenticatedImage";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import type { BomSummary } from "./BomsPage";
-import type { BomModel } from "../../../src/util/Models";
-import { recordImageSrc } from "../../../src/util/recordImage";
-import { fetchBomsByIds } from "../../../src/util/records";
-import ImageLightbox from "../../../src/components/ImageLightbox";
+import type { BomModel } from "../../../shared/util/misc/models";
+import { recordImageSrc } from "../../../shared/util/parts/recordImage";
+import { fetchBomsByIds } from "../../../shared/util/api/records";
+import ImageLightbox from "../../../shared/components/ImageLightbox";
 import { bomPath } from "../../util/bomTrail";
 
 interface BomRowProps {

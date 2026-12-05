@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError } from "../../../../src/util/ApiService";
+import { ApiRequestError } from "../../../../shared/util/api/ApiService";
 import { acceptDelete, acceptedToast, deleteWorkOrder, deletedLine, deletionBanner, deletionDate, denyDelete, isWorkOrderDeletedError, loadDeletes } from "../../../../web/util/workOrders/workOrderDeletion";
 
 describe("deletionBanner", () => {

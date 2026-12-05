@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import type { BomModel } from "../../../../util/Models";
+import type { BomModel } from "../../../../../shared/util/misc/models";
 
 /**
  * Covers the whole panel when this assembly was already published from

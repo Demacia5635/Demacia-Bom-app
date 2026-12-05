@@ -1,7 +1,7 @@
 import { useState, useEffect, type ReactNode } from "react";
-import type { WorkOrderModel, BomModel } from "../../../src/util/Models";
-import { fetchFromApi } from "../../../src/util/ApiService";
-import { recordImageSrc } from "../../../src/util/recordImage";
+import type { WorkOrderModel, BomModel } from "../../../shared/util/misc/models";
+import { fetchFromApi } from "../../../shared/util/api/ApiService";
+import { recordImageSrc } from "../../../shared/util/parts/recordImage";
 import RecordHeaderCard from "../../components/RecordHeaderCard";
 import { CatalogNumber } from "../../components/CopyButton";
 import HeaderTotals from "../../components/HeaderTotals";

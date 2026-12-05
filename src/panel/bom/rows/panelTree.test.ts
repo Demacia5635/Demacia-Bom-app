@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutTreeInput } from "../../../Pages/AssemblyTree/assemblyTreeLayout";
+import { layoutTreeInput } from "../../../../shared/tree/assemblyTreeLayout";
 import { treeInputFromRows } from "./panelTree";
 import { testRow } from "./testRows";
 

@@ -3,8 +3,8 @@
  * time (createLimiter), each asked once per load (createCachedSources), and
  * stopped when the load is replaced or the panel closes (LOAD_CANCELLED).
  */
-import type { ApiError } from "../../../util/ApiService";
-import type { BomModel, PartModel } from "../../../util/Models";
+import type { ApiError } from "../../../../shared/util/api/ApiService";
+import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import { getBomByOnshapeKey, getOnshapeBom, getPartByOnshapeKey, resolvePartRecords, type OnshapeKey } from "../api/bomApi";
 import type { OnshapeBomTable } from "./onshapeBom";
 import { keyString, recordId } from "../models/onshapeKeys";

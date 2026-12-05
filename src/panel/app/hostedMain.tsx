@@ -11,12 +11,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../styles/panel.css";
-import "../../css/table.css";
+import "../../../shared/table/styles/table.css";
 import "../styles/panelLight.css";
 import { applyTheme, readThemePreference } from "./theme";
 import HostedPanel from "./HostedPanel";
-import { installRequestTracking } from "../../util/slowRequests";
-import SlowRequestNotice from "../../util/SlowRequestNotice";
+import { installRequestTracking } from "../../../shared/util/api/slowRequests";
+import SlowRequestNotice from "../../../shared/components/SlowRequestNotice";
 import { installPanelServerStatus } from "../server/panelServerStatus";
 
 applyTheme(readThemePreference());

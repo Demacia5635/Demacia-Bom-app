@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { currentToasts, dismissToast, subscribeToasts } from "../../src/util/toast";
+import { currentToasts, dismissToast, subscribeToasts } from "../../shared/util/misc/toast";
 
 const KIND_CLASS = {
   error: "bg-red-700 text-white",
@@ -7,7 +7,7 @@ const KIND_CLASS = {
   info: "bg-zinc-800 text-zinc-100",
 } as const;
 
-/** The toasts (util/toast.ts), stacked at the bottom right; a click closes one. */
+/** The toasts (shared/util/misc/toast.ts), stacked at the bottom right; a click closes one. */
 export default function Toasts() {
   const toasts = useSyncExternalStore(subscribeToasts, currentToasts);
   if (toasts.length === 0) return null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiRequestError } from "../../../util/ApiService";
+import { ApiRequestError } from "../../../../shared/util/api/ApiService";
 import { describePublishError, explainPublishError } from "./publishErrors";
 
 const withCode = (message: string, status: number, code: string) => new ApiRequestError(message, status, { code });

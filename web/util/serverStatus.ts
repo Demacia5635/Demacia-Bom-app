@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { setServerHooks } from "../../src/util/ApiService";
-import { downKind, probeServer as probe, type ServerDown } from "../../src/util/serverDown";
+import { setServerHooks } from "../../shared/util/api/ApiService";
+import { downKind, probeServer as probe, type ServerDown } from "../../shared/util/api/serverDown";
 
 /**
  * The website's "being updated" screen: while the server is redeploying,
@@ -10,8 +10,8 @@ import { downKind, probeServer as probe, type ServerDown } from "../../src/util/
  * Also the GitHub Pages swap after a website deploy (a missing page file):
  * reload once, or show "The website was just updated" if that just happened.
  */
-// The rules (shared with the extension panel's banner): util/serverDown.ts.
-export { downFromState, downKind, type ServerDown } from "../../src/util/serverDown";
+// The rules (shared with the extension panel's banner): shared/util/api/serverDown.ts.
+export { downFromState, downKind, type ServerDown } from "../../shared/util/api/serverDown";
 
 /** Shown only after 1.5 s, so a blip of under a second never flashes it. */
 const SHOW_DELAY_MS = 1500;

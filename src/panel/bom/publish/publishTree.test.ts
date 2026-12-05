@@ -13,7 +13,7 @@ const api = {
 vi.mock("../api/bomApi", () => api);
 vi.mock("../load/geometryHash", () => ({ readGeometryHash: async () => "abc", documentMicroversionReader: () => async () => ({ wvmType: "m", wvmID: "mv" }) }));
 vi.mock("../load/partSize", () => ({ readPartSize: async () => "10 × 10 × 10 mm", needsSize: () => true, isSavedSizeStale: () => false }));
-vi.mock("../../../util/ApiService", () => ({ fetchFromApi: vi.fn() }));
+vi.mock("../../../../shared/util/api/ApiService", () => ({ fetchFromApi: vi.fn() }));
 
 // Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};

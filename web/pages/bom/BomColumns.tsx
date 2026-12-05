@@ -1,7 +1,7 @@
-import type { ColumnConfig } from "../../../src/components/Table";
+import type { ColumnConfig } from "../../../shared/table/Table";
 import { cadLinkColumn, fileDownloadColumns } from "../shared/partColumns";
-import type BomTableRow from "../../../src/Pages/Subpages/Bom/BomTableRow";
-import { isReadOnlyBomRow } from "../../../src/Pages/Subpages/Bom/BomTableRow";
+import type BomTableRow from "../../../shared/util/misc/bomTableRow";
+import { isReadOnlyBomRow } from "../../../shared/util/misc/bomTableRow";
 import { onshapeLinkFor } from "../../util/onshapeLink";
 
 const BomColumns: ColumnConfig<BomTableRow>[] = [

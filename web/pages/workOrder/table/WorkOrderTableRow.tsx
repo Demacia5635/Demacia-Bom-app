@@ -1,4 +1,4 @@
-import type { RowData } from "../../../../src/components/Table";
+import type { RowData } from "../../../../shared/table/Table";
 
 export default interface WorkOrderTableRow extends RowData {
     avatar: string;
@@ -8,7 +8,7 @@ export default interface WorkOrderTableRow extends RowData {
     /** As shown (revisionLabel): the part's revision, "—" for standard parts. */
     revision?: string;
     name: string;
-    /** Bounding box from Onshape, e.g. "25 × 8 × 8 mm" (util/partSize); "" when unknown. */
+    /** Bounding box from Onshape, e.g. "25 × 8 × 8 mm" (shared/util/parts/partSize); "" when unknown. */
     size?: string;
     quantityTotal: number;
     statusCode: string;

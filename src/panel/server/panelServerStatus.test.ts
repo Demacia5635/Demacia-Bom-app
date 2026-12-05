@@ -4,8 +4,8 @@ type Hooks = { onAnswer: () => void; onTrouble: (kind: string, retryAfter?: numb
 let hooks: Hooks | null = null;
 const probe = vi.fn();
 
-vi.mock("../../util/ApiService", () => ({ setServerHooks: (h: Hooks) => (hooks = h) }));
-vi.mock("../../util/serverDown", async (original) => ({ ...(await original<object>()), probeServer: () => probe() }));
+vi.mock("../../../shared/util/api/ApiService", () => ({ setServerHooks: (h: Hooks) => (hooks = h) }));
+vi.mock("../../../shared/util/api/serverDown", async (original) => ({ ...(await original<object>()), probeServer: () => probe() }));
 
 async function load() {
   vi.resetModules();

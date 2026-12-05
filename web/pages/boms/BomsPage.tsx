@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { fetchFromApi, type ApiError } from "../../../src/util/ApiService";
+import { fetchFromApi, type ApiError } from "../../../shared/util/api/ApiService";
 import { useThemeSync } from "../../hooks/useThemeSync";
 import BomTable from "./BomTable";
-import type { BomModel, PartModel } from "../../../src/util/Models";
+import type { BomModel, PartModel } from "../../../shared/util/misc/models";
 import { isMadeRecord, splitStandard } from "../../util/standardItems";
 import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
 import { useThemeClasses } from "../../hooks/useThemeClasses";

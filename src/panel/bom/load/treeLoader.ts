@@ -3,7 +3,7 @@
  * sub-assembly and part as a row, with its database record when it has one
  * (Onshape first, the database for what Onshape doesn't have).
  */
-import type { BomModel, PartModel } from "../../../util/Models";
+import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { getOnshapeThumbnailSrc, type OnshapeKey } from "../api/bomApi";
 import { parseOnshapeBomTable, type OnshapeBomTable, type OptionalBomField, type ParsedOnshapeBomRow } from "./onshapeBom";

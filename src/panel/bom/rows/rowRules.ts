@@ -4,7 +4,7 @@
  * vendor) or locked, and the material -> files defaults.
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
-import { CATALOG_NUMBER_FORMAT } from "../../../util/catalogNumbers";
+import { CATALOG_NUMBER_FORMAT } from "../../../../shared/util/parts/catalogNumbers";
 
 /** Cells the user may edit (saved to the database on Publish BOM). */
 export const EDITABLE_FIELDS = [

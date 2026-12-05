@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AuthenticatedImage } from "../../src/components/AuthenticatedImage";
+import { AuthenticatedImage } from "../../shared/components/AuthenticatedImage";
 import { useThemeClasses } from "../hooks/useThemeClasses";
 
 export interface RecordCardItem {

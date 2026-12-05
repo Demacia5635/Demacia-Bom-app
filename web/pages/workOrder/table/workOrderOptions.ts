@@ -27,7 +27,7 @@ export function madeStatus(statusCode: string): string {
 
 /**
  * Colour of each status / method / priority value (classes styled in
- * css/table.css). Values not listed stay uncoloured.
+ * shared/table/styles/table.css). Values not listed stay uncoloured.
  */
 const VALUE_COLOURS: Record<string, string> = {
     'In Planning': 'status-bg-orange',

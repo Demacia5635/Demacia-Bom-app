@@ -3,9 +3,9 @@
  * =============================================================================
  */
 
-import { authHeader, fetchFromApi, updatedByHeader, type ApiError } from "../../../util/ApiService";
+import { authHeader, fetchFromApi, updatedByHeader, type ApiError } from "../../../../shared/util/api/ApiService";
 import { apiUrl } from "../../../util/backendHost";
-import type { BomModel, PartModel } from "../../../util/Models";
+import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import type { OnshapeBomTable } from "../load/onshapeBom";
 import * as onshapeDirect from "../../onshape/onshapeDirect";
 import type { ResolveItem, ResolveReply } from "../load/partResolver";

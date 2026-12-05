@@ -1,4 +1,4 @@
-import { showToast } from "../../src/util/toast";
+import { showToast } from "../../shared/util/misc/toast";
 
 /** Copies `text` and confirms it with a short toast (`what` names it: "catalog number", "link"). */
 export async function copyToClipboard(text: string, what: string): Promise<void> {

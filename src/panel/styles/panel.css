@@ -1,9 +1,10 @@
 /*
  * The extension build's Vite root is extension/, so Tailwind's automatic
- * source detection would only scan there. Point it at src/ so classes used
- * by the panel and the shared components (Table, BomPage...) are generated.
+ * source detection would only scan there. Point it at src/ (the panel) and
+ * shared/ (Table, the tree...) so the classes they use are generated.
  */
 @import "tailwindcss" source("../../");
+@source "../../../shared";
 
 /* The panel is dark-only, like the web app's default theme and bomPage.css. */
 :root {

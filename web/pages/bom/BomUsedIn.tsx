@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchFromApi } from "../../../src/util/ApiService";
+import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import { bomPath } from "../../util/bomTrail";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { AssemblyThumb } from "./BomBreadcrumbs";

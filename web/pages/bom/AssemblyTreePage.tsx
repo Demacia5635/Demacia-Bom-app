@@ -9,10 +9,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import ErrorBanner from "../../components/ErrorBanner";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle";
-import { loadBomTree, type BomTree } from "../../../src/util/bomTree";
+import { loadBomTree, type BomTree } from "../../../shared/util/bom/bomTree";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
-import { treeInputFromBomTree } from "../../../src/Pages/AssemblyTree/assemblyTreeLayout";
-import AssemblyTreeView from "../../../src/Pages/AssemblyTree/AssemblyTreeView";
+import { treeInputFromBomTree } from "../../../shared/tree/assemblyTreeLayout";
+import AssemblyTreeView from "../../../shared/tree/AssemblyTreeView";
 
 /** A BOM page's address (HashRouter). */
 const bomHref = (id: string) => `#/bom/${encodeURIComponent(id)}`;
