@@ -28,7 +28,7 @@ import { usedPartIDs } from "../parts/orphanParts";
 
 type Rec = Record<string, any>;
 
-export const HEALTH_CODES = {
+const HEALTH_CODES = {
     CATALOG_NUMBER_INVALID: { title: "Catalog number breaks the numbering rules", severity: "warning" },
     CATALOG_NUMBER_DUPLICATE: { title: "Catalog number used by several assemblies", severity: "warning" },
     ASSEMBLY_NAME_DUPLICATE: { title: "Same-name assemblies without a catalog number", severity: "warning" },
@@ -42,7 +42,7 @@ export const HEALTH_CODES = {
     MISSING_PARASOLID: { title: "Missing Parasolid file", severity: "warning" },
     NOT_IN_ANY_ASSEMBLY: { title: "Part not in any assembly", severity: "warning" },
 } as const;
-export type HealthCode = keyof typeof HEALTH_CODES;
+type HealthCode = keyof typeof HEALTH_CODES;
 
 interface HealthRecord {
     kind: "part" | "bom";
@@ -52,7 +52,7 @@ interface HealthRecord {
     onshapeURL?: string;
     parents: { id: string; name?: string; catalogNumber?: string }[];
 }
-export interface HealthProblem {
+interface HealthProblem {
     code: HealthCode;
     severity: "error" | "warning";
     message: string;
@@ -71,7 +71,7 @@ const hasImage = (record: Rec) => !!(text(record.avatarID) || text(record.driveF
 const shortID = (id: string) => id.slice(0, 6);
 
 /** Every problem, from all the BOMs and parts. */
-export function findProblems(boms: Rec[], parts: Rec[]): HealthProblem[] {
+function findProblems(boms: Rec[], parts: Rec[]): HealthProblem[] {
     const bomsByID = new Map(boms.map((bom) => [bom.id, bom]));
     const partsByID = new Map(parts.map((part) => [part.id, part]));
 

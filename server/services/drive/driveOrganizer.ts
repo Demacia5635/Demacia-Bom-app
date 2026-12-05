@@ -25,7 +25,7 @@ const MAX_LISTED = 5000;
 /** Jobs remembered for GET /organize (in memory: a restart forgets them). */
 const MAX_JOBS = 10;
 
-export interface OrganizeMove {
+interface OrganizeMove {
     fileId: string;
     record: Placement["record"];
     field: Placement["field"];
@@ -33,7 +33,7 @@ export interface OrganizeMove {
     to: string;
 }
 
-export interface OrganizeJob {
+interface OrganizeJob {
     id: string;
     dryRun: boolean;
     trigger: "manual" | "publish";

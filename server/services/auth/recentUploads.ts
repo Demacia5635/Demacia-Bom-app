@@ -14,12 +14,12 @@ import { drive } from "../drive/driveClient";
 import { FILE_FIELDS } from "../drive/driveFolderPlan";
 
 /** How long after its upload a file counts as fresh. */
-export const FRESH_MS = 6 * 60 * 60 * 1000;
+const FRESH_MS = 6 * 60 * 60 * 1000;
 const MAX_REMEMBERED = 20_000;
 const DRIVE_ID = /^[A-Za-z0-9_-]{10,100}$/;
 
 /** Fields a save without a session may clear (the old extension's unticked STL / Parasolid). */
-export const UNSIGNED_CLEARABLE: readonly string[] = ["stlLink", "parasolidLink"];
+const UNSIGNED_CLEARABLE: readonly string[] = ["stlLink", "parasolidLink"];
 
 /** fileId -> when this server uploaded it. */
 const uploads = new Map<string, number>();
@@ -71,7 +71,7 @@ export function forgetMovedOff(fileId: string): void {
  * Uploaded within FRESH_MS: remembered by this server, or (after a restart)
  * created that recently according to Drive, inside the team folders.
  */
-export async function isFreshUpload(fileId: string, now = Date.now()): Promise<boolean> {
+async function isFreshUpload(fileId: string, now = Date.now()): Promise<boolean> {
     const at = uploads.get(fileId);
     if (at !== undefined) return now - at <= FRESH_MS;
     try {

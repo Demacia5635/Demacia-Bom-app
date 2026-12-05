@@ -24,7 +24,7 @@ import { catalogKeyOf, catalogKeyQuery, normalizeCatalogNumber, preferredOf } fr
 type Rec = Record<string, any>;
 type MatchedBy = "catalogNumber" | "id" | "onshapeID";
 
-export const MAX_RESOLVE_ITEMS = 500;
+const MAX_RESOLVE_ITEMS = 500;
 const MAX_CATALOG_NUMBER = 200;
 
 interface Item { key: string; catalogKey: string }

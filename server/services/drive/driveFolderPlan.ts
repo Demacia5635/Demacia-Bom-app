@@ -16,7 +16,7 @@
  * This only plans (reading records); services/drive/driveOrganizer.ts moves files.
  */
 
-export const STANDARD_PARTS_FOLDER = "Standard parts";
+const STANDARD_PARTS_FOLDER = "Standard parts";
 
 type BomRecord = Record<string, any>;
 type PartRecord = Record<string, any>;
@@ -38,7 +38,7 @@ export interface Placement {
     topID: string;
 }
 
-export interface FolderPlan {
+interface FolderPlan {
     /** fileId -> where it belongs (the first record that reached it wins). */
     placements: Map<string, Placement>;
     /** Files of records no assembly reaches: left where they are. */
@@ -50,7 +50,7 @@ export interface FolderPlan {
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
 /** The folder name of an assembly: its catalog number, else its name, else its ID. */
-export function folderNameOf(bom: BomRecord): string {
+function folderNameOf(bom: BomRecord): string {
     return text(bom.catalogNumber) || text(bom.name) || String(bom.id);
 }
 

@@ -15,7 +15,7 @@
  */
 import Event from "../../models/Event";
 
-export interface EventInput {
+interface EventInput {
     kind: string;
     who?: string;
     record?: { kind: "part" | "bom" | "workOrder"; id: string; name?: string };

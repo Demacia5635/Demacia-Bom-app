@@ -17,7 +17,7 @@ type BomRecord = Record<string, any>;
 const label = (bom: BomRecord) => `${bom.name || bom.id} (${bom.id})`;
 
 /** Where an assembly is in Onshape. */
-export interface OnshapeKey {
+interface OnshapeKey {
     documentID: string;
     wvmType: string;
     wvmID: string;
@@ -25,7 +25,7 @@ export interface OnshapeKey {
 }
 
 /** A refused save: the 409 reply's body. */
-export interface BomClash {
+interface BomClash {
     code: "CATALOG_NUMBER_TAKEN" | "ASSEMBLY_NAME_TAKEN" | "ASSEMBLY_PUBLISHED_ELSEWHERE";
     message: string;
     fields: string[];
@@ -40,7 +40,7 @@ const trimmed = (value: unknown) => (typeof value === "string" ? value.trim() : 
 const COMPOUND_ID = /^([0-9a-f]{24})_([wvm])_([0-9a-f]{24})_([0-9a-f]{24})_/;
 
 /** A BOM record's Onshape key: its onshapeID, or read from its ID. */
-export function onshapeKeyOf(record: BomRecord | null | undefined, id = record?.id): OnshapeKey | null {
+function onshapeKeyOf(record: BomRecord | null | undefined, id = record?.id): OnshapeKey | null {
     // Only well-formed IDs (24 hex digits, w|v|m): never operators or regex text.
     const stored = record?.onshapeID;
     if (isOnshapeKey(stored)) {
@@ -57,7 +57,7 @@ const onshapeURLOf = (record: BomRecord, key: OnshapeKey) =>
  * A BOM of the same Onshape assembly (document + element) saved from a
  * different workspace or version than `key`, if any (the oldest one).
  */
-export async function findPublishedElsewhere(key: OnshapeKey): Promise<{ record: BomRecord; key: OnshapeKey } | null> {
+async function findPublishedElsewhere(key: OnshapeKey): Promise<{ record: BomRecord; key: OnshapeKey } | null> {
     if (!isOnshapeKey(key)) return null;
     const prefix = new RegExp(`^${escapeRegex(key.documentID)}_[wvm]_[0-9a-f]{24}_${escapeRegex(key.elementID)}_`);
     const candidates = await Bom.find(

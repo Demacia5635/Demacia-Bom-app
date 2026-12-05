@@ -231,7 +231,7 @@ export async function upsertBomByID(
     }
 }
 
-export async function deleteBomByID(
+async function deleteBomByID(
     req: Request<{ id: string }>,
     res: Response,
     next: NextFunction

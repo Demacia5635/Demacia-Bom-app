@@ -8,7 +8,7 @@ import UnsignedWrite from "../../models/UnsignedWrite";
 import { isConnected } from "../../db/connection";
 
 const FLUSH_EVERY_MS = 30_000;
-export const SHOWN_DAYS = 7;
+const SHOWN_DAYS = 7;
 
 /** Where an unsigned write came from: the extension's Origin, or none, and the browser. */
 export function sourceOf(origin: string | undefined, userAgent: string | undefined): string {

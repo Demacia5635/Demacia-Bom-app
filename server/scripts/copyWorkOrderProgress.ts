@@ -47,7 +47,7 @@ export function progressOf(line: Rec | undefined): number | null {
     return line.Priority === "Finished" ? 4 : rank;
 }
 
-export interface ProgressChange {
+interface ProgressChange {
     partID: string;
     sourcePartID: string;
     name?: string;
@@ -57,7 +57,7 @@ export interface ProgressChange {
     /** The fields written: statusCode, Priority, quantityMade. */
     set: Rec;
 }
-export interface ProgressPlan {
+interface ProgressPlan {
     changes: ProgressChange[];
     skipped: { partID: string; name?: string; reason: string }[];
 }

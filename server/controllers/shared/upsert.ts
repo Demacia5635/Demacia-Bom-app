@@ -87,7 +87,7 @@ export function isDuplicateKeyError(err: unknown): boolean {
  * of the same id at the same moment can both try to insert; the loser fails
  * with E11000, and on retry it finds the record and updates it.
  */
-export async function upsertWithRetry<T>(run: () => Promise<T>): Promise<T> {
+async function upsertWithRetry<T>(run: () => Promise<T>): Promise<T> {
     try {
         return await run();
     } catch (err) {

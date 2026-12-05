@@ -40,7 +40,7 @@ const isBoughtAssembly = (bom: BomRecord | undefined) => !!bom?.markedStandard |
  * multiplied through sub-assemblies; a bought sub-assembly is one line by its
  * BOM id. Throws the website's messages for a cycle or a missing assembly.
  */
-export function workOrderLines(rootID: string, boms: Map<string, BomRecord>) {
+function workOrderLines(rootID: string, boms: Map<string, BomRecord>) {
     const totals = new Map<string, number>();
     const bought = new Map<string, BomRecord>();
     const add = (id: string, quantity: number) => totals.set(id, (totals.get(id) || 0) + quantity);
@@ -64,7 +64,7 @@ export function workOrderLines(rootID: string, boms: Map<string, BomRecord>) {
     return { totals, bought };
 }
 
-export interface WorkOrderSummary {
+interface WorkOrderSummary {
     id: string;
     name?: string;
     owner?: string;
@@ -102,14 +102,14 @@ export interface WorkOrderSummary {
  * (parts.find) and as every line edit writes it (the positional parts.$
  * update changes the first match).
  */
-export function storedLines(wo: Record_): Map<string, Record_> {
+function storedLines(wo: Record_): Map<string, Record_> {
     const lines = new Map<string, Record_>();
     for (const line of wo.parts ?? []) if (line?.partID && !lines.has(line.partID)) lines.set(line.partID, line);
     return lines;
 }
 
 /** One line of a work order, classified as the work-order page does. */
-export interface OrderLine {
+interface OrderLine {
     partID: string;
     /** Total quantity through the live BOM. */
     quantity: number;
@@ -132,7 +132,7 @@ export interface OrderLine {
     partUpdatedAt?: Date;
 }
 
-export interface OrderLines {
+interface OrderLines {
     wo: Record_;
     lines?: OrderLine[];
     /** Why the lines couldn't be built (the page would show the same error). */
@@ -208,14 +208,14 @@ export async function loadOrderLines(filter: Record<string, unknown> = LIVE_ORDE
 }
 
 /** A bought line's status on the page: finished, untracked or to buy. */
-export function boughtStatus(line: OrderLine): "finished" | "untracked" | "toBuy" {
+function boughtStatus(line: OrderLine): "finished" | "untracked" | "toBuy" {
     if (line.status === "Finished Manufacturing" || line.status === "Finished" || line.priority === "Finished") return "finished";
     if (line.status === "Untracked") return "untracked";
     return "toBuy";
 }
 
 /** The counts of one work order (GET /summary's numbers). */
-export function countLines(lines: OrderLine[]) {
+function countLines(lines: OrderLine[]) {
     const counts = { lines: 0, trackedParts: 0, madeParts: 0, finishedParts: 0, madeQty: 0, finishedQty: 0, totalQty: 0 };
     const byStatus: Record<string, number> = {};
     const bought = { lines: 0, toBuy: 0, finished: 0, untracked: 0 };
@@ -250,7 +250,7 @@ export function countLines(lines: OrderLine[]) {
  *   its status is "Finished Manufacturing" or "Finished" or its priority
  *   "Finished".
  */
-export function progressOf(lines: OrderLine[]) {
+function progressOf(lines: OrderLine[]) {
     let total = 0;
     let finished = 0;
     for (const line of lines) {

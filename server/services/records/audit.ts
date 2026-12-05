@@ -10,7 +10,7 @@ import { isExtensionOrigin } from "../../middleware/access";
 import { updatedByOf } from "../../controllers/shared/upsert";
 
 type Rec = Record<string, any>;
-export interface Change { field: string; before: unknown; after: unknown }
+interface Change { field: string; before: unknown; after: unknown }
 
 /** Never diffed: the server's own bookkeeping. */
 const IGNORED = new Set(["_id", "__v", "updatedAt", "createdAt", "updatedBy", "filesModelVersion", "catalogKey"]);
@@ -105,7 +105,7 @@ export function viaOf(req: Request, res: Response): string {
     return "script";
 }
 
-export interface AuditInput {
+interface AuditInput {
     action: string;
     collection: "part" | "bom" | "workOrder" | "driveFile" | "system";
     recordId?: string;

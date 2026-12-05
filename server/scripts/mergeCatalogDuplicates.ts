@@ -42,7 +42,7 @@ const time = (record: Rec) => new Date(record.updatedAt ?? 0).getTime() || 0;
 const newestFirst = (a: Rec, b: Rec) => time(b) - time(a) || String(a.id).localeCompare(String(b.id));
 const keyOf = (o: Rec | undefined) => (o?.documentID ? `${o.documentID}_${o.wvmType}_${o.wvmID}_${o.elementID}_${o.partID}` : "");
 
-export interface RecordSummary {
+interface RecordSummary {
     id: string;
     name?: string;
     updatedAt?: string;
@@ -50,7 +50,7 @@ export interface RecordSummary {
     /** Work orders: their names, "(deleted)" after deleted ones. */
     usedBy: { boms: string[]; workOrders: string[] };
 }
-export interface MergeGroup {
+interface MergeGroup {
     catalogKey: string;
     keep: RecordSummary;
     remove: RecordSummary[];
@@ -64,7 +64,7 @@ export interface MergeGroup {
     /** Set when the user must decide (the plan's choice is applied only with --accept-decisions). */
     decision?: string;
 }
-export interface MergePlan {
+interface MergePlan {
     groups: MergeGroup[];
     /**
      * Each BOM / work order to rewrite, ONCE, with every group's renames: a
