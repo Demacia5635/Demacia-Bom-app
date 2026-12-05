@@ -24,7 +24,7 @@ import {
 } from "./BomApi";
 import { membersOf } from "./copyRows";
 import { partFilesVersion, type ModelVersions } from "./modelVersions";
-import { keyOf, keyString } from "./onshapeKeys";
+import { keyOf, keyString, recordIdOf } from "./onshapeKeys";
 import { documentMicroversionReader, readGeometryHash } from "./geometryHash";
 import { isSavedSizeStale, needsSize, readPartSize } from "./partSize";
 import { describePublishError } from "./publishErrors";
@@ -368,10 +368,11 @@ async function preparePart(
 
   return async (commitProgress) => {
     commitProgress.step("Saving to the database");
-    const savedPart = await upsertPartById(row.id, {
+    // The record found by catalog number (recordIdOf): its Onshape key moves to this part.
+    const savedPart = await upsertPartById(recordIdOf(row), {
       ...(size ? { size } : {}),
       ...(geometryHash ? { geometryHash } : {}),
-      id: row.id,
+      id: recordIdOf(row),
       name: row.name,
       description: row.description,
       catalogNumber: row.catalogNumber,

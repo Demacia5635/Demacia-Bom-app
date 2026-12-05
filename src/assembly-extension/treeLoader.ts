@@ -10,6 +10,7 @@ import { parseOnshapeBomTable, type OnshapeBomTable, type OptionalBomField, type
 import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, itemKey, keyOf, keyString, recordId } from "./onshapeKeys";
 import { createCachedSources, createLimiter, directSources, recordLookup, type TreeSources } from "./requestPool";
 import {
+  catalogNumberInName,
   initialFileChoice,
   fillCatalogNumberFromName,
   stampOf,
@@ -44,6 +45,11 @@ export interface ExpandContext {
   out: AssemblyBomRow[];
   /** Called for each item as the walk reaches it (progress). */
   onItem?: (name: string) => void;
+  /**
+   * Catalog numbers edited in the panel, by row id (a refresh keeping edits):
+   * the part's record is looked up by the number it will be published with.
+   */
+  lookupNumbers?: ReadonlyMap<string, string>;
 }
 
 export interface ResolvedNode {
@@ -60,12 +66,24 @@ export interface ResolvedNode {
  * from a vendor) are skipped. A failure is dropped from the cache, so the
  * walk asks again and reports it if it fails again.
  */
+/**
+ * The catalog number a part's record is looked up by (a made part IS its
+ * catalog number): Onshape's Part number, else a number at the start of its
+ * name. None for bought items (Standard Content, vendor parts): they're found
+ * by their Onshape key.
+ */
+export function lookupCatalogNumber(item: ParsedOnshapeBomRow): string | undefined {
+  if (item.itemSource.isStandardContent || item.vendor) return undefined;
+  const partNumber = String(("partNumber" in item.onshapeFields ? item.onshapeFields.partNumber : item.partNumber) ?? "").trim();
+  return partNumber || catalogNumberInName(item.name) || undefined;
+}
+
 export async function prefetchTree(bom: OnshapeBomTable, src: TreeSources, seen = new Set<string>()): Promise<void> {
   await Promise.all(
     parseOnshapeBomTable(bom).map(async (item) => {
       const key = itemKey(item);
       if (!item.isSubassembly) {
-        await src.dbPart(key, item.itemSource.partId || "").catch(() => {});
+        await src.dbPart(key, item.itemSource.partId || "", lookupCatalogNumber(item)).catch(() => {});
         return;
       }
       if (seen.has(keyString(key))) return;
@@ -168,13 +186,19 @@ export async function resolvePartRow(
   parsedItem: ParsedOnshapeBomRow,
   parentRowId: string | null,
   /** Where Onshape/database data comes from (a per-load prefetching cache, or direct). */
-  src: TreeSources = directSources
+  src: TreeSources = directSources,
+  /** Catalog numbers edited in the panel, by row id (ExpandContext.lookupNumbers). */
+  lookupNumbers?: ReadonlyMap<string, string>
 ): Promise<AssemblyBomRow> {
   const key = itemKey(parsedItem);
   const partID = parsedItem.itemSource.partId || "";
-
-  const { record: dbPart, problem: lookupProblem } = await recordLookup<PartModel>(src.dbPart(key, partID));
   const rowId = recordId(key, partID);
+
+  const number = lookupNumbers?.get(rowId) ?? lookupCatalogNumber(parsedItem);
+  const { record: dbPart, problem: lookupProblem } = await recordLookup<PartModel>(src.dbPart(key, partID, number));
+  // Found by catalog number under another Onshape key: Publish saves to that record.
+  const savedUnder = dbPart?.onshapeID?.partID ? recordId(dbPart.onshapeID, dbPart.onshapeID.partID) : undefined;
+  const linked = dbPart?.id && dbPart.id !== rowId ? { recordId: dbPart.id } : {};
 
   const isPublished = Boolean(dbPart);
   const onshapeUrl = buildOnshapeElementURL(server, key);
@@ -212,6 +236,8 @@ export async function resolvePartRow(
 
   return fillCatalogNumberFromName(withChangeTracking({
     id: rowId,
+    ...linked,
+    ...(savedUnder ? { recordKey: savedUnder } : {}),
     parentId: parentRowId,
     isExpanded: false,
     ...(lookupProblem ? { lookupProblem } : {}),
@@ -290,7 +316,7 @@ export async function expandTree(node: ResolvedNode, isRoot: boolean, ctx: Expan
       ctx.visited.add(subKeyId);
       if (!subNode.row.markedStandard) await expandTree(subNode, false, ctx, new Set([...ancestors, subKeyId]));
     } else {
-      ctx.out.push(await resolvePartRow(ctx.server, item, childParentId, ctx.src));
+      ctx.out.push(await resolvePartRow(ctx.server, item, childParentId, ctx.src, ctx.lookupNumbers));
     }
   }
 }

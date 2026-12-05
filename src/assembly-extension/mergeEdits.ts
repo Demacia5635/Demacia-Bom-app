@@ -135,3 +135,13 @@ export function takeOnshape(rows: AssemblyBomRow[], conflict: EditConflict): Ass
     r.id === conflict.rowId ? fillCatalogNumberAfterEdit(r, retrackRow({ ...r, [conflict.field]: conflict.onshape } as AssemblyBomRow)) : r
   );
 }
+
+/** Catalog numbers edited (or filled) in the panel, by row id: a refresh looks parts up by them. */
+export function editedCatalogNumbers(rows: AssemblyBomRow[]): Map<string, string> {
+  const numbers = new Map<string, string>();
+  for (const row of rows) {
+    if (row.isAssembly || numbers.has(row.id)) continue;
+    if (changedFields(row, row.loaded).includes("catalogNumber")) numbers.set(row.id, String(row.catalogNumber ?? "").trim());
+  }
+  return numbers;
+}

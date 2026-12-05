@@ -34,6 +34,15 @@ export default interface AssemblyBomRow extends BomTableRow {
    * (isFilledFromName); a user edit of the cell drops it.
    */
   catalogNumberFromName?: string;
+  /**
+   * A part's database record id, when it isn't this row's id (the Onshape
+   * key): the record was found by catalog number, saved under another key
+   * (the part was rebuilt or moved in Onshape). Publish saves to it, and its
+   * Onshape key moves to this one. Use recordIdOf(row).
+   */
+  recordId?: string;
+  /** The Onshape key (as a record id) that record is saved under now. */
+  recordKey?: string;
   /** Editable values as saved in the database, or as loaded when the item isn't saved yet. */
   baseline?: Record<string, string | number>;
   /** Editable values as loaded by the last Refresh BOM; cells changed from these are written to Onshape. */
