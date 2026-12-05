@@ -535,8 +535,12 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
   const onGridKeyDown = useCallback(
     (e: ReactKeyboardEvent) => {
       if (editing || isField(e.target)) return; // the editor (or a field) has the keys
+      // A dialog over the page (Part Portal…) has the keys, even if focus stayed here.
+      if (document.querySelector('[aria-modal="true"]')) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const key = e.key;
+      // Ctrl+Shift+Enter belongs to the page (the panel's Publish BOM): passed on untouched.
+      if (ctrl && e.shiftKey && key === "Enter") return;
       const consume = () => {
         e.preventDefault();
         e.stopPropagation();
