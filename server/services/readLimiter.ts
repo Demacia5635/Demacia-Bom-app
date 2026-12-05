@@ -20,7 +20,7 @@ export const READS = { capacity: 1200, perSecond: 20 };
 export const HEAVY_READ_COST = 20;
 const MAX_IPS = 5000;
 /** Read-only POSTs (batch lookups). */
-const READ_POSTS = new Set(["/bom/ids", "/part/ids"]);
+const READ_POSTS = new Set(["/bom/ids", "/part/ids", "/part/resolve"]);
 
 const buckets = new Map<string, { reads: number; at: number }>();
 

@@ -16,6 +16,7 @@ import Part from "../models/Part";
 import { updatedByOf } from "./upsert";
 import { recordEvent, whoOf } from "../services/events";
 import { recordAudit } from "../services/audit";
+import { isStandardPart } from "../catalogNumbers";
 
 type Rec = Record<string, any>;
 
@@ -32,9 +33,8 @@ export const FIELD_LABELS: Record<(typeof COUNTED_FIELDS)[number], string> = { g
 
 const present = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
 
-/** Bought, not made: no revision. */
-export const isStandardPart = (part: Rec | null | undefined) =>
-    !!part?.isStandardContent || !!part?.markedStandard || (typeof part?.vendor === "string" && part.vendor.trim() !== "");
+/** Bought, not made: no revision (catalogNumbers.ts). */
+export { isStandardPart };
 
 /** The counted fields the incoming save changes (both values present and different). */
 export function changedFields(stored: Rec, incoming: Rec): (typeof COUNTED_FIELDS)[number][] {

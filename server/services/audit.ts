@@ -13,7 +13,7 @@ type Rec = Record<string, any>;
 export interface Change { field: string; before: unknown; after: unknown }
 
 /** Never diffed: the server's own bookkeeping. */
-const IGNORED = new Set(["_id", "__v", "updatedAt", "createdAt", "updatedBy", "filesModelVersion"]);
+const IGNORED = new Set(["_id", "__v", "updatedAt", "createdAt", "updatedBy", "filesModelVersion", "catalogKey"]);
 /** Drive file IDs: a re-export changes them for a whole Part Studio, so they're one line without the IDs. */
 const FILE_FIELDS: Record<string, string> = { avatarID: "image", driveFileId: "image", stlLink: "stl", parasolidLink: "parasolid" };
 const MAX_TEXT = 300;

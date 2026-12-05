@@ -1,0 +1,112 @@
+/**
+ * POST /db/part/resolve: which saved part each Onshape part is. By catalog
+ * number (made parts), then by record id, then by the Onshape part a record is
+ * linked to now. Read-only and open.
+ */
+import type { Server } from "node:http";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
+
+const D = "0123456789abcdef01234567", W = "89abcdef0123456789abcdef", E = "fedcba9876543210fedcba98";
+const V = "aaaaaaaaaaaaaaaaaaaaaaaa";
+const keyID = (partID: string, wvm = `w_${W}`) => `${D}_${wvm}_${E}_${partID}`;
+const onshapeID = (partID: string) => ({ documentID: D, wvmType: "w", wvmID: W, elementID: E, partID });
+
+type Rec = Record<string, any>;
+const store: Rec[] = [
+    // Re-keyed by Onshape RcID -> RbID, already re-linked, number cleared since.
+    { id: keyID("RcID"), name: "Plate", onshapeID: onshapeID("RbID"), updatedAt: "2026-12-04" },
+    { id: keyID("RQGD"), name: "Pulley", catalogNumber: "2714-2007", catalogKey: "2714-2007", onshapeID: onshapeID("RQGD"), updatedAt: "2026-12-01" },
+    // Saved twice before the merge, no catalogKey yet: the newer one wins.
+    { id: keyID("RyCD"), name: "Part 13", catalogNumber: "2710-3004", onshapeID: onshapeID("RyCD"), updatedAt: "2026-12-02" },
+    { id: keyID("R0CD"), name: "Part 13", catalogNumber: " 2710-3004", onshapeID: onshapeID("R0CD"), updatedAt: "2026-12-03" },
+    // Bought: its number doesn't identify it.
+    { id: keyID("RWCH"), name: "Kraken", catalogNumber: "WCP-0941", isStandardContent: true, updatedAt: "2026-11-15" },
+];
+let server: Server;
+let api = "";
+
+function matches(doc: Rec, query: Rec): boolean {
+    return Object.entries(query).every(([field, cond]) => {
+        if (field === "$or") return (cond as Rec[]).some((q) => matches(doc, q));
+        const value = field.split(".").reduce((v: any, k) => v?.[k], doc);
+        if (cond && typeof cond === "object" && "$in" in cond) {
+            return cond.$in.some((c: unknown) => (c instanceof RegExp ? typeof value === "string" && c.test(value) : c === value));
+        }
+        return value === cond;
+    });
+}
+
+beforeAll(async () => {
+    process.env.CLIENT_SECRET = "test-client-secret";
+    process.env.SESSION_SECRET = "s".repeat(40);
+    const Part = (await import("./models/Part")).default as any;
+    Part.find = (q: Rec) => ({ lean: async () => structuredClone(store.filter((d) => matches(d, q))) });
+    const mongoose = (await import("mongoose")).default;
+    const app = (await import("./app")).default;
+    Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
+    server = app.listen(0);
+    await new Promise((resolve) => server.once("listening", resolve));
+    api = `http://127.0.0.1:${(server.address() as any).port}/api/db/part/resolve`;
+});
+afterAll(() => server?.close());
+
+/** No session, no Origin: the route is open. */
+const resolve = (body: unknown) => fetch(api, {
+    method: "POST",
+    headers: { "x-client-secret": "test-client-secret", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+});
+const results = async (items: Rec[]) => {
+    const r = await resolve({ items });
+    expect(r.status).toBe(200);
+    return (await r.json()).results as { record: Rec | null; matchedBy: string | null }[];
+};
+
+describe("POST /db/part/resolve", () => {
+    it("finds a re-keyed part by its catalog number, whatever its new key", async () => {
+        const [hit] = await results([{ key: keyID("RNEW"), catalogNumber: "2714-2007 " }]);
+        expect(hit).toMatchObject({ matchedBy: "catalogNumber", record: { id: keyID("RQGD") } });
+    });
+    it("prefers the number over the key", async () => {
+        const [hit] = await results([{ key: keyID("RcID"), catalogNumber: "2714-2007" }]);
+        expect(hit.record?.id).toBe(keyID("RQGD"));
+    });
+    it("returns the newest of records saved twice before the merge (no catalogKey yet)", async () => {
+        const [hit] = await results([{ key: keyID("RNEW"), catalogNumber: "2710-3004" }]);
+        expect(hit.record?.id).toBe(keyID("R0CD"));
+    });
+    it("doesn't identify bought parts by their number", async () => {
+        const [byNumber, byKey] = await results([
+            { key: keyID("RNEW"), catalogNumber: "WCP-0941" },
+            { key: keyID("RWCH"), catalogNumber: "WCP-0941" },
+        ]);
+        expect(byNumber).toEqual({ record: null, matchedBy: null });
+        expect(byKey).toMatchObject({ matchedBy: "id", record: { id: keyID("RWCH") } });
+    });
+    it("falls back to the id, and a placeholder number counts as none", async () => {
+        const [hit] = await results([{ key: keyID("RQGD"), catalogNumber: "N/A" }]);
+        expect(hit).toMatchObject({ matchedBy: "id", record: { id: keyID("RQGD") } });
+    });
+    it("then to the Onshape part a record is linked to now (any workspace or version)", async () => {
+        const [hit] = await results([{ key: keyID("RbID", `v_${V}`) }]);
+        expect(hit).toMatchObject({ matchedBy: "onshapeID", record: { id: keyID("RcID") } });
+    });
+    it("answers null for a part never saved, keeping the order", async () => {
+        const list = await results([{ key: keyID("RZZZ") }, { key: keyID("RQGD") }, { key: keyID("RYYY"), catalogNumber: "9999-0001" }]);
+        expect(list.map((r) => r.record?.id ?? null)).toEqual([null, keyID("RQGD"), null]);
+    });
+    it("answers an empty list for no items", async () => {
+        expect(await results([])).toEqual([]);
+    });
+    it.each([
+        ["no items list", {}],
+        ["a key that isn't an Onshape key", { items: [{ key: "x" }] }],
+        ["an operator as key", { items: [{ key: { $gt: "" } }] }],
+        ["a catalog number that isn't text", { items: [{ key: keyID("RQGD"), catalogNumber: { $ne: 1 } }] }],
+        ["more than 500 items", { items: Array.from({ length: 501 }, () => ({ key: keyID("RQGD") })) }],
+    ])("refuses %s (400)", async (_, body) => {
+        expect((await resolve(body)).status).toBe(400);
+    });
+});

@@ -19,6 +19,12 @@ const partSchema = new mongoose.Schema(
 
     name: { type: String },
     catalogNumber: { type: String },
+    // The part's identity (catalogNumbers.ts): its normalized catalog number,
+    // set by the server on every save of a made part with one; unset on bought
+    // parts and parts without one. Unique once the old duplicates are merged:
+    // scripts/mergeCatalogDuplicates.ts builds that index (not autoIndex, so a
+    // duplicate can't fail the server's start).
+    catalogKey: { type: String },
     // Set only by the server (controllers/partRevision.ts); none on standard parts.
     revision: { type: Number },
     description: { type: String },
@@ -67,6 +73,17 @@ const partSchema = new mongoose.Schema(
   },
   {timestamps: true },
 );
+
+// The Onshape key is an attribute (the record keeps its id when Onshape gives
+// the part a new ID): POST /resolve finds a part by its current key too.
+partSchema.index({ "onshapeID.documentID": 1, "onshapeID.elementID": 1, "onshapeID.partID": 1 });
+
+/** The unique index on catalogKey (made parts with a number), built by scripts/mergeCatalogDuplicates.ts. */
+export const CATALOG_KEY_INDEX = {
+    name: "catalogKey_unique",
+    key: { catalogKey: 1 },
+    options: { name: "catalogKey_unique", unique: true, partialFilterExpression: { catalogKey: { $type: "string" } } },
+} as const;
 
 const Part = mongoose.model("Part", partSchema);
 
