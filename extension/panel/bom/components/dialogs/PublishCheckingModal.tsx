@@ -10,6 +10,7 @@ import { Check, LoaderCircle } from "lucide-react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import ProgressBar from "../header/ProgressBar";
+import { useReturnFocus } from "../../hooks/useReturnFocus";
 
 export interface CheckingStep {
   text: string;
@@ -22,6 +23,7 @@ export interface CheckingStep {
 }
 
 export default function PublishCheckingModal({ steps, onCancel }: { steps: CheckingStep[]; onCancel: () => void }) {
+  useReturnFocus();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
