@@ -64,6 +64,20 @@ function workOrderLines(rootID: string, boms: Map<string, BomRecord>) {
     return { totals, bought };
 }
 
+/**
+ * The line IDs of one work order's live BOM (workOrderLines: parts, and
+ * bought sub-assemblies by their BOM id), or an empty set when its BOM can't
+ * be walked (missing or a cycle: the work-order page shows no lines then).
+ */
+export async function bomLineIDs(bomID: string): Promise<Set<string>> {
+    const { boms } = await loadBoms([bomID], MAX_DEPTH, MAX_BOMS);
+    try {
+        return new Set(workOrderLines(bomID, boms).totals.keys());
+    } catch {
+        return new Set();
+    }
+}
+
 interface WorkOrderSummary {
     id: string;
     name?: string;

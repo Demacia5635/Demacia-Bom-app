@@ -1,11 +1,5 @@
-/** The choices in the work order's Manufacturing method and Priority columns (and filters). */
-export const MANUFACTURING_METHODS = ['Manual', 'Milled', 'Lathed', 'CNC', 'Printed', 'Externally produced', 'Purchased'];
-export const PRIORITIES = ['High', 'Medium', 'Low', 'Untracked', 'Finished'];
-
-/** Status choices for a part the team makes. */
-export const MADE_STATUSES = ['CATNUM Written', 'In Planning', 'Manufacturing approved', 'In manufacturing', 'Finished Manufacturing', 'Untracked'];
-/** Status choices for a bought item (isPurchasedRow); a new work order starts them at "Untracked". */
-export const BOUGHT_STATUSES = ['Untracked', 'To buy', 'Finished'];
+/** The choices in the work order's Manufacturing method, Priority and status columns (and filters); the server accepts only these. */
+export { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, PRIORITIES } from '../../../../shared/util/workOrders/workOrderOptions';
 
 /**
  * A bought item's status as shown: stored values from before bought items
