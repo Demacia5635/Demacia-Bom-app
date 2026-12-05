@@ -1,0 +1,94 @@
+/*
+ * Light theme of the side panel (theme.ts sets body.light-theme-active).
+ * The shared Table's light styles and colours come from shared/table/styles/table.css (its
+ * light rules); this file covers the panel itself: its background, a lighter
+ * Table border, the dark Tailwind classes the panel's components use, and
+ * the dark-only parts of styles/bomPage.css. Unlayered, so these
+ * beat Tailwind's utilities. Dark mode is untouched.
+ */
+
+body.light-theme-active {
+  background-color: #fafafa;
+}
+
+/* PanelApp's <main> (bg-zinc-950 text-zinc-100). */
+body.light-theme-active main.bg-zinc-950 {
+  background-color: #fafafa;
+  color: #18181b;
+}
+
+/* The Table's light colours come from table.css (.table-theme-vars); the
+   panel only uses a lighter border than the website's. */
+body.light-theme-active .assembly-bom-page {
+  --border-color: #cbd5e1;
+}
+
+/* ---- Tailwind colour classes used by the panel's components ------------- */
+
+body.light-theme-active .text-zinc-100 { color: #18181b; }
+body.light-theme-active .text-zinc-400,
+body.light-theme-active .text-zinc-500 { color: #52525b; }
+body.light-theme-active .text-amber-400 { color: #b45309; }
+body.light-theme-active .text-red-200 { color: #991b1b; }
+body.light-theme-active .border-zinc-800 { border-color: #e4e4e7; }
+body.light-theme-active .bg-zinc-800 { background-color: #f4f4f5; }
+body.light-theme-active .bg-zinc-900\/60 { background-color: #ffffff; }
+body.light-theme-active .bg-red-900\/50 { background-color: #fef2f2; }
+body.light-theme-active .border-red-500 { border-color: #fca5a5; }
+
+/* ---- styles/bomPage.css ------------------------------------------- */
+
+/* Its Tailwind dark: border follows the OS, not this setting. */
+body.light-theme-active .assembly-bom-header { border-color: #e4e4e7; }
+body.light-theme-active .assembly-bom-title { color: #18181b; }
+body.light-theme-active .assembly-bom-subtitle,
+body.light-theme-active .bom-toolbar-note,
+body.light-theme-active .publish-modal-header p,
+body.light-theme-active .publish-progress-step,
+body.light-theme-active .publish-preview-note { color: #52525b; }
+body.light-theme-active .assembly-bom-unpublished-hint,
+body.light-theme-active .publish-progress-failed { color: #b45309; }
+
+body.light-theme-active .publish-modal-overlay { background: rgba(24, 24, 27, 0.35); }
+body.light-theme-active .publish-modal {
+  background: #ffffff;
+  border-color: #e4e4e7;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+}
+body.light-theme-active .publish-modal-header h2 { color: #18181b; }
+body.light-theme-active .publish-field span { color: #3f3f46; }
+body.light-theme-active .publish-field textarea,
+body.light-theme-active .publish-progress {
+  background: #ffffff;
+  border-color: #d4d4d8;
+  color: #18181b;
+}
+body.light-theme-active .publish-progress-track { background: #e4e4e7; }
+body.light-theme-active .publish-btn-secondary {
+  border-color: #d4d4d8;
+  color: #3f3f46;
+}
+body.light-theme-active .publish-btn-secondary:hover:not(:disabled) { background: #f4f4f5; }
+
+/* Catalog numbers used by several items (notice above the table, Publish dialog checks). */
+body.light-theme-active .same-number-notice { color: #78350f; background-color: #fffbeb; border-color: #f59e0b; }
+body.light-theme-active .same-number-notice li.same-number-conflict { color: #b91c1c; }
+body.light-theme-active .publish-checks { border-color: #f59e0b; }
+body.light-theme-active .publish-check-combine { color: #92400e; }
+body.light-theme-active .publish-check-warning { color: #b91c1c; }
+body.light-theme-active .publish-check-note { color: #52525b; }
+body.light-theme-active .publish-check-missing,
+body.light-theme-active .publish-field-required { color: #b91c1c; }
+body.light-theme-active .publish-check-link { color: #1d4ed8; }
+
+/* The "N rows selected" bar (SelectionEditBar). */
+body.light-theme-active .assembly-bom-selection-bar {
+  background-color: #ffffff;
+  border-color: #93c5fd;
+}
+
+/* The server banner (panel.css). */
+body.light-theme-active .panel-server-banner { background: #fffbeb; border-color: #f59e0b; }
+body.light-theme-active .panel-server-banner-title { color: #18181b; }
+body.light-theme-active .panel-server-banner-warning { color: #b45309; }
+body.light-theme-active .panel-server-banner-muted { color: #52525b; }

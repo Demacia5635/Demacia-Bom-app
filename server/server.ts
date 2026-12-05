@@ -2,10 +2,10 @@ import dns from 'node:dns';
 import type { Server } from 'node:http';
 import mongoose from 'mongoose';
 import { ADMIN_EMAIL, ADMIN_SECRET, EXTENSION_SIGNIN, TRUST_PROXY_HOPS, GOOGLE_SIGNIN_CLIENT_IDS, PORT, SERVER_VERSION, SESSION_SECRET, allowedOrigins, google } from './config';
-import { allowedCount } from './services/allowedEmails';
+import { allowedCount } from './services/auth/allowedEmails';
 import app from './app';
 import { markStopping } from './services/lifecycle';
-import { startStagingSweep } from './services/publishStaging';
+import { startStagingSweep } from './services/drive/publishStaging';
 import { connect } from './db/connection';
 import { TELEMETRY_TTL_SECONDS } from './models/TelemetryEvent';
 
@@ -76,7 +76,7 @@ async function startServer(): Promise<void> {
       }
     });
     await connect();
-    // Abandoned publishes' staged files (services/publishStaging.ts).
+    // Abandoned publishes' staged files (services/drive/publishStaging.ts).
     startStagingSweep();
   } catch (error) {
     // Shut down while still connecting: that's not a failed start.

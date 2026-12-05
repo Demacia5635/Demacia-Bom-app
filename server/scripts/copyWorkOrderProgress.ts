@@ -22,7 +22,7 @@
  * Each changed line gets an audit entry and a workOrder.part event, like an
  * edit on the website, by "admin script".
  */
-import { statusName } from "../controllers/workOrderSummary";
+import { statusName } from "../controllers/workOrders/workOrderSummary";
 import { planMerge } from "./mergeCatalogDuplicates";
 
 type Rec = Record<string, any>;
@@ -47,7 +47,7 @@ export function progressOf(line: Rec | undefined): number | null {
     return line.Priority === "Finished" ? 4 : rank;
 }
 
-export interface ProgressChange {
+interface ProgressChange {
     partID: string;
     sourcePartID: string;
     name?: string;
@@ -57,7 +57,7 @@ export interface ProgressChange {
     /** The fields written: statusCode, Priority, quantityMade. */
     set: Rec;
 }
-export interface ProgressPlan {
+interface ProgressPlan {
     changes: ProgressChange[];
     skipped: { partID: string; name?: string; reason: string }[];
 }
@@ -155,7 +155,7 @@ async function main() {
             return;
         }
         if (renamed.size) throw new Error("Run scripts/mergeCatalogDuplicates.ts --apply first: the source still points at records it removes.");
-        const { diffRecords } = await import("../services/audit");
+        const { diffRecords } = await import("../services/records/audit");
         const { default: AuditEntry } = await import("../models/AuditEntry");
         const { default: Event } = await import("../models/Event");
         const who = "admin script";

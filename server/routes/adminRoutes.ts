@@ -1,12 +1,12 @@
 // Admin routes for the website's admin pages: every one needs x-admin-secret
 // (checkAdmin: 404 when it's wrong, 429 when locked) on top of the client secret.
 import express from 'express';
-import { adminCheck, checkAdmin } from '../auth';
-import { getAudit, getEvents, getRevisions, getServerStatus } from '../controllers/adminController';
-import { getProduction, getStale } from '../controllers/workOrderSummary';
-import { deleteUnusedFiles, getFilesOverview } from '../controllers/driveFiles';
-import { repairFinished } from '../controllers/workOrderRepair';
-import { acceptDelete, denyDelete, listDeletes } from '../controllers/workOrderDeletes';
+import { adminCheck, checkAdmin } from '../middleware/auth';
+import { getAudit, getEvents, getRevisions, getServerStatus } from '../controllers/admin/adminController';
+import { getProduction, getStale } from '../controllers/workOrders/workOrderSummary';
+import { deleteUnusedFiles, getFilesOverview } from '../controllers/drive/driveFiles';
+import { repairFinished } from '../controllers/workOrders/workOrderRepair';
+import { acceptDelete, denyDelete, listDeletes } from '../controllers/workOrders/workOrderDeletes';
 
 const router = express.Router();
 router.use(checkAdmin);

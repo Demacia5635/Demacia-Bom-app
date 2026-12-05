@@ -32,7 +32,7 @@ The website signs in with Google (Google Identity Services), and the extension w
 
 ### Who may call what
 
-Every `/api` route needs `x-client-secret` (and an allowed origin), as before. On top of that (`server/access.ts`):
+Every `/api` route needs `x-client-secret` (and an allowed origin), as before. On top of that (`server/middleware/access.ts`):
 
 | Access | Routes | Without a session |
 |---|---|---|
@@ -81,11 +81,11 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 
 **A part is its catalog number** (the user's rule, 2026-12-05: "if it has the same catalog number, it's the same part; the Onshape ID is a bonus"). A part's `id` never changes, so BOM and work-order links to it hold. Its Onshape key (`onshapeID`, `onshapeURL`) is an attribute that each publish updates. When Onshape gives a part a new ID, the panel finds the record by its catalog number and saves it, so the record follows the part.
 - Only **made parts** count: Standard Content, marked-standard parts and parts with a `vendor` often share vendor numbers or placeholders, so they keep their Onshape key as identity.
-- Numbers are compared trimmed and in upper case. Placeholders (`N/A`, `NA`, `TBD`, `TBA`, `none`, `-`, `_`, `?`, `x`, repeated) count as none. The rule is in `server/catalogNumbers.ts`, a copy of the panel's (`src/assembly-extension/sameParts.ts`), and a test keeps the two equal.
+- Numbers are compared trimmed and in upper case. Placeholders (`N/A`, `NA`, `TBD`, `TBA`, `none`, `-`, `_`, `?`, `x`, repeated) count as none. The rule is in `server/lib/catalogNumbers.ts`, a copy of the panel's (`extension/panel/bom/rows/sameParts.ts`), and a test keeps the two equal.
 - The server stores the compared number as `catalogKey` on each made part with one (a body can't set it). `scripts/mergeCatalogDuplicates.ts` merges the records saved twice before this rule and then builds a unique index on it.
 - `POST /db/part/id/:id` answers `409 { code: "CATALOG_NUMBER_TAKEN", fields: ["catalogNumber"], conflictsWith: { id, name, catalogNumber } }`, saving nothing, when a **new** record, or one **renumbered**, would take a number another made part holds. Saving the record that already has the number is never refused, whichever Onshape key it comes with (the panel's "combine" saves two Onshape parts as one record).
 - When a save moves a part to a different Onshape key, a `part.relink` event records it.
-- **`POST /db/part/resolve`** (open, read-only, read cost 1 like `/ids`): which saved part each Onshape part is. Body `{ items: [{ key: "documentID_wvmType_wvmID_elementID_partID", catalogNumber?: "2714-1102" }] }`, at most 500 items. Reply `{ results: [{ record, matchedBy }] }` in the same order. Each item is matched by its catalog number (the made part that holds it; the newest one while old duplicates aren't merged), else by its key as a record `id`, else by its key's document, element and part ID against each record's `onshapeID` (a re-linked part whose number was cleared since). `matchedBy` is `"catalogNumber"`, `"id"`, `"onshapeID"` or `null` (with `record: null`: not saved). A bad key, a non-text number or over 500 items answers `400`.
+- **`POST /db/part/resolve`** (open, read-only; without a session it costs 1 read plus 1 per 25 items, so 21 for 500): which saved part each Onshape part is. Body `{ items: [{ key: "documentID_wvmType_wvmID_elementID_partID", catalogNumber?: "2714-1102" }] }`, at most 500 items. Reply `{ results: [{ record, matchedBy }] }` in the same order. Each item is matched by its catalog number (the made part whose `catalogKey` it is, found through the unique index), else by its key as a record `id`, else by its key's document, element and part ID against each record's `onshapeID` (a re-linked part whose number was cleared since). `matchedBy` is `"catalogNumber"`, `"id"`, `"onshapeID"` or `null` (with `record: null`: not saved). A bad key, a non-text number or over 500 items answers `400`.
 
 ## Health
 
@@ -138,7 +138,7 @@ A part that no BOM lists is reported once, as `NOT_IN_ANY_ASSEMBLY`, and isn't c
 
 | Code | Severity | What |
 |---|---|---|
-| `CATALOG_NUMBER_INVALID` | warning | Breaks the numbering rules (`src/util/catalogNumbers.ts`, as in the extension and "Create work order"), checked on each top-level assembly's tree. Bought items are exempt. The message is the rule's own text. |
+| `CATALOG_NUMBER_INVALID` | warning | Breaks the numbering rules (`shared/util/parts/catalogNumbers.ts`, as in the extension and "Create work order"), checked on each top-level assembly's tree. Bought items are exempt. The message is the rule's own text. |
 | `CATALOG_NUMBER_DUPLICATE` | warning | Several assemblies have the same catalog number (republishing them is refused). |
 | `ASSEMBLY_NAME_DUPLICATE` | warning | Assemblies with no catalog number and the same name under one parent. |
 | `ASSEMBLY_IN_TWO_WORKSPACES` | warning | The same Onshape assembly saved from several workspaces or versions (with short IDs in the message). |
@@ -319,7 +319,7 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 - **Standard parts** (Standard Content, marked standard, or with a vendor) have **no** `revision`; the field is absent. A part that stops being standard starts again at `1`.
 - **A part saved before revisions existed** counts as `1` (`2` if that save changed it). A one-time run sets every other made part to `1`.
 
-The rules live in `server/controllers/partRevision.ts` (`COUNTED_FIELDS`).
+The rules live in `server/controllers/parts/partRevision.ts` (`COUNTED_FIELDS`).
 
 **The one-time start** is an admin route, `POST /api/db/part/revisions/init` with body `{ "dryRun": true }` or `{}`. It needs `x-admin-secret` as well, like the Drive sort, and answers `404` without it. It gives every made part without a whole-number revision `1`, overwriting old manual values, and removes the revision from standard parts. Parts that already have a number keep it, so running it again changes nothing.
 
@@ -480,7 +480,7 @@ A publish can be stopped until it starts saving records. The extension makes a `
 
 ### Sorted folders
 
-Inside each type folder (Images, STL, Parasolid), the files are sorted into one folder per assembly, nested like the BOM tree, for example `Images/2714-0000/2714-1000/2714-1100`. The rules (`server/services/driveFolderPlan.ts`):
+Inside each type folder (Images, STL, Parasolid), the files are sorted into one folder per assembly, nested like the BOM tree, for example `Images/2714-0000/2714-1000/2714-1100`. The rules (`server/services/drive/driveFolderPlan.ts`):
 
 - **Folder name:** the assembly's catalog number, or its name if it has none. Saving a BOM whose folder name would clash is refused (see the BOM routes).
 - **An assembly's own image** goes in its own folder.

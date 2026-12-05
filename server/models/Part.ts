@@ -25,7 +25,7 @@ const partSchema = new mongoose.Schema(
     // scripts/mergeCatalogDuplicates.ts builds that index (not autoIndex, so a
     // duplicate can't fail the server's start).
     catalogKey: { type: String },
-    // Set only by the server (controllers/partRevision.ts); none on standard parts.
+    // Set only by the server (controllers/parts/partRevision.ts); none on standard parts.
     revision: { type: Number },
     description: { type: String },
     engineer: { type: String },
@@ -65,7 +65,7 @@ const partSchema = new mongoose.Schema(
     filesModelVersion: { type: String },
     // Hash of the part's mass properties (volume, centroid, inertia) from the
     // extension: changes only when this part's geometry does, not on renames.
-    // Bumps the revision (controllers/partRevision.ts). Absent on older saves.
+    // Bumps the revision (controllers/parts/partRevision.ts). Absent on older saves.
     geometryHash: { type: String },
 
     driveFileId: { type: String },

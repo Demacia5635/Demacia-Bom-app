@@ -49,3 +49,9 @@ teamemails.csv
 
 # Local security review notes (Claude coordinator)
 SECURITY_REVIEW.md
+
+# Local notes (plans, reviews, team list, routes): never committed
+local/
+
+# The compiled server (npm run build:server)
+dist-server

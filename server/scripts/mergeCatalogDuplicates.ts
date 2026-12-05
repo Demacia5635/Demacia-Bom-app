@@ -25,7 +25,7 @@
  *   npx tsx scripts/mergeCatalogDuplicates.ts --apply [--accept-decisions] [--apply-files]
  * The dry run connects with autoIndex and autoCreate off and only reads.
  */
-import { catalogKeyOf } from "../catalogNumbers";
+import { catalogKeyOf } from "../lib/catalogNumbers";
 
 type Rec = Record<string, any>;
 
@@ -42,7 +42,7 @@ const time = (record: Rec) => new Date(record.updatedAt ?? 0).getTime() || 0;
 const newestFirst = (a: Rec, b: Rec) => time(b) - time(a) || String(a.id).localeCompare(String(b.id));
 const keyOf = (o: Rec | undefined) => (o?.documentID ? `${o.documentID}_${o.wvmType}_${o.wvmID}_${o.elementID}_${o.partID}` : "");
 
-export interface RecordSummary {
+interface RecordSummary {
     id: string;
     name?: string;
     updatedAt?: string;
@@ -50,21 +50,31 @@ export interface RecordSummary {
     /** Work orders: their names, "(deleted)" after deleted ones. */
     usedBy: { boms: string[]; workOrders: string[] };
 }
-export interface MergeGroup {
+interface MergeGroup {
     catalogKey: string;
     keep: RecordSummary;
     remove: RecordSummary[];
     /** Fields set on the kept record (it had none), and which record each comes from. */
     fill: { field: string; value: unknown; from: string }[];
-    bomRewrites: { id: string; name?: string; from: string[]; parts: Rec[] }[];
-    workOrderRewrites: { id: string; name?: string; deleted: boolean; from: string[]; parts: Rec[]; cncGroups: Rec[] }[];
+    /** The BOMs and work orders linking to this group's removed records (what the plan's rewrites change for it). */
+    bomRewrites: { id: string; name?: string; from: string[] }[];
+    workOrderRewrites: { id: string; name?: string; deleted: boolean; from: string[] }[];
     /** Files of the removed records nothing else uses. */
     filesToTrash: { fileId: string; field: string; from: string }[];
     /** Set when the user must decide (the plan's choice is applied only with --accept-decisions). */
     decision?: string;
 }
-export interface MergePlan {
+interface MergePlan {
     groups: MergeGroup[];
+    /**
+     * Each BOM / work order to rewrite, ONCE, with every group's renames: a
+     * document linking to records of several groups gets one write (written
+     * per group, each would undo the one before; 2026-12-05).
+     */
+    rewrites: {
+        boms: { id: string; parts: Rec[] }[];
+        workOrders: { id: string; parts: Rec[]; cncGroups: Rec[] }[];
+    };
     /** Parts whose catalogKey is set or changed / removed after the merge. */
     catalogKeys: { set: { id: string; catalogKey: string }[]; unset: string[] };
 }
@@ -95,6 +105,8 @@ export function planMerge(input: { parts: Rec[]; boms: Rec[]; workOrders: Rec[] 
         if (key) byKey.set(key, [...(byKey.get(key) ?? []), part]);
     }
     const removedIds = new Set<string>();
+    /** Every removed id -> the id kept in its place. */
+    const keptFor = new Map<string, string>();
     const groups: MergeGroup[] = [];
     for (const [catalogKey, records] of [...byKey].sort(([a], [b]) => a.localeCompare(b))) {
         if (records.length < 2) continue;
@@ -102,7 +114,7 @@ export function planMerge(input: { parts: Rec[]; boms: Rec[]; workOrders: Rec[] 
         const usedOnes = sorted.filter(used);
         const keep = usedOnes[0] ?? sorted[0];
         const others = sorted.filter((p) => p !== keep);
-        others.forEach((p) => removedIds.add(p.id));
+        others.forEach((p) => { removedIds.add(p.id); keptFor.set(p.id, keep.id); });
         const otherIds = new Set(others.map((p) => p.id));
         const decisions: string[] = [];
         if (usedOnes.length > 1) decisions.push(`${usedOnes.length} of these records are used; the newest is kept and the others' links move to it`);
@@ -116,16 +128,8 @@ export function planMerge(input: { parts: Rec[]; boms: Rec[]; workOrders: Rec[] 
 
         const bomRewrites: MergeGroup["bomRewrites"] = [];
         for (const bom of boms) {
-            const items: Rec[] = bom.parts ?? [];
-            if (!items.some((i) => otherIds.has(i.partID))) continue;
-            const merged: Rec[] = [];
-            for (const item of items) {
-                const partID = otherIds.has(item.partID) ? keep.id : item.partID;
-                const same = merged.find((m) => m.partID === partID);
-                if (same) same.quantity = (same.quantity ?? 1) + (item.quantity ?? 1);
-                else merged.push({ ...item, partID });
-            }
-            bomRewrites.push({ id: bom.id, name: bom.catalogNumber || bom.name, from: items.filter((i) => otherIds.has(i.partID)).map((i) => i.partID), parts: merged });
+            const from = (bom.parts ?? []).map((i: Rec) => i.partID).filter((id: string) => otherIds.has(id));
+            if (from.length) bomRewrites.push({ id: bom.id, name: bom.catalogNumber || bom.name, from });
         }
 
         const workOrderRewrites: MergeGroup["workOrderRewrites"] = [];
@@ -139,14 +143,38 @@ export function planMerge(input: { parts: Rec[]; boms: Rec[]; workOrders: Rec[] 
             workOrderRewrites.push({
                 id: order.id, name: order.name, deleted: !!order.deletion,
                 from: [...new Set([...lines.map((l) => l.partID), ...cnc.flatMap((g) => g.partIDs ?? [])].filter((id) => otherIds.has(id)))],
-                parts: lines.map((l) => (otherIds.has(l.partID) ? { ...l, partID: keep.id } : l)),
-                cncGroups: cnc.map((g) => ({ ...g, partIDs: [...new Set((g.partIDs ?? []).map((id: string) => (otherIds.has(id) ? keep.id : id)))] })),
             });
         }
 
         groups.push({
             catalogKey, keep: summary(keep), remove: others.map(summary), fill, bomRewrites, workOrderRewrites,
             filesToTrash: [], ...(decisions.length ? { decision: decisions.join("; ") } : {}),
+        });
+    }
+
+    // The rewrites: each document once, with all the renames.
+    const rename = (id: string) => keptFor.get(id) ?? id;
+    const rewrites: MergePlan["rewrites"] = { boms: [], workOrders: [] };
+    for (const bom of boms) {
+        const items: Rec[] = bom.parts ?? [];
+        if (!items.some((i) => keptFor.has(i.partID))) continue;
+        const merged: Rec[] = [];
+        for (const item of items) {
+            const partID = rename(item.partID);
+            const same = merged.find((m) => m.partID === partID);
+            if (same) same.quantity = (same.quantity ?? 1) + (item.quantity ?? 1);
+            else merged.push({ ...item, partID });
+        }
+        rewrites.boms.push({ id: bom.id, parts: merged });
+    }
+    for (const order of workOrders) {
+        const lines: Rec[] = order.parts ?? [];
+        const cnc: Rec[] = order.cncGroups ?? [];
+        if (!lines.some((l) => keptFor.has(l.partID)) && !cnc.some((g) => (g.partIDs ?? []).some((id: string) => keptFor.has(id)))) continue;
+        rewrites.workOrders.push({
+            id: order.id,
+            parts: lines.map((l) => (keptFor.has(l.partID) ? { ...l, partID: rename(l.partID) } : l)),
+            cncGroups: cnc.map((g) => ({ ...g, partIDs: [...new Set((g.partIDs ?? []).map(rename))] })),
         });
     }
 
@@ -175,7 +203,7 @@ export function planMerge(input: { parts: Rec[]; boms: Rec[]; workOrders: Rec[] 
         if (key && part.catalogKey !== key) set.push({ id: part.id, catalogKey: key });
         if (!key && part.catalogKey !== undefined) unset.push(part.id);
     }
-    return { groups, catalogKeys: { set, unset } };
+    return { groups, rewrites, catalogKeys: { set, unset } };
 }
 
 /** The plan as text for a person. */
@@ -192,9 +220,9 @@ export function describePlan(plan: MergePlan): string {
         for (const w of g.workOrderRewrites) lines.push(`  order   ${w.name ?? w.id}${w.deleted ? " (deleted)" : ""} [${w.id}]: links ${w.from.join(", ")} -> kept id`);
         for (const f of g.filesToTrash) lines.push(`  trash   ${f.field} ${f.fileId} (of ${f.from})`);
     }
-    const rewrites = plan.groups.reduce((n, g) => n + g.bomRewrites.length + g.workOrderRewrites.length, 0);
+    const rewrites = plan.rewrites.boms.length + plan.rewrites.workOrders.length;
     const files = plan.groups.reduce((n, g) => n + g.filesToTrash.length, 0);
-    lines.push("", `Totals: ${plan.groups.reduce((n, g) => n + g.remove.length, 0)} records removed, ${rewrites} BOM / work-order rewrites, `
+    lines.push("", `Totals: ${plan.groups.reduce((n, g) => n + g.remove.length, 0)} records removed, ${rewrites} BOM(s) / work order(s) rewritten (once each), `
         + `${files} Drive file(s) to trash (with --apply-files), catalogKey set on ${plan.catalogKeys.set.length} part(s), removed from ${plan.catalogKeys.unset.length}.`);
     const open = plan.groups.filter((g) => g.decision).length;
     lines.push(open ? `${open} group(s) need a decision: --apply refuses without --accept-decisions.` : "No group needs a decision.");
@@ -220,9 +248,9 @@ export interface ApplyDeps {
 export async function applyPlan(plan: MergePlan, parts: Rec[], deps: ApplyDeps, options: { acceptDecisions?: boolean; trashFiles?: boolean } = {}) {
     const open = plan.groups.filter((g) => g.decision);
     if (open.length && !options.acceptDecisions) throw new Error(`${open.length} group(s) need a decision (${open.map((g) => g.catalogKey).join(", ")}); run with --accept-decisions after the user agrees.`);
+    for (const bom of plan.rewrites.boms) await deps.Bom.updateOne({ id: bom.id }, { $set: { parts: bom.parts } });
+    for (const order of plan.rewrites.workOrders) await deps.WorkOrder.updateOne({ id: order.id }, { $set: { parts: order.parts, cncGroups: order.cncGroups } });
     for (const group of plan.groups) {
-        for (const bom of group.bomRewrites) await deps.Bom.updateOne({ id: bom.id }, { $set: { parts: bom.parts } });
-        for (const order of group.workOrderRewrites) await deps.WorkOrder.updateOne({ id: order.id }, { $set: { parts: order.parts, cncGroups: order.cncGroups } });
         if (group.fill.length) await deps.Part.updateOne({ id: group.keep.id }, { $set: Object.fromEntries(group.fill.map((f) => [f.field, f.value])) });
         for (const removed of group.remove) {
             const record = parts.find((p) => p.id === removed.id) ?? null;
@@ -273,9 +301,9 @@ async function main() {
             console.log("Dry run: nothing was written. Run with --apply to merge.");
             return;
         }
-        const { diffRecords } = await import("../services/audit");
+        const { diffRecords } = await import("../services/records/audit");
         const { default: AuditEntry } = await import("../models/AuditEntry");
-        const { drive } = await import("../services/driveClient");
+        const { drive } = await import("../services/drive/driveClient");
         const result = await applyPlan(plan, parts, {
             Part: Part as any, Bom: Bom as any, WorkOrder: WorkOrder as any,
             // Like a delete's entry: every field of the removed record (before), and mergedInto (after).

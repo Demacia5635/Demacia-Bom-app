@@ -1,0 +1,13 @@
+{
+  // Type-check the server's tests (vitest runs them from the repo root):
+  // `tsc -p tests/server`. The server's settings, plus what the one panel
+  // module they import needs (unit/lib/catalogNumbers.test.ts checks the
+  // server's catalog-number rule against the panel's sameParts.ts).
+  "extends": "../../server/tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": []
+}

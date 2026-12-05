@@ -1,6 +1,6 @@
 {
   "name": "bom-app-server",
-  "version": "6.5.0",
+  "version": "6.5.1",
   "description": "a server for the bom app",
   "main": "server.ts",
   "scripts": {
@@ -17,16 +17,10 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "googleapis": "^180.0.0",
-    "mongodb": "^7.6.0",
     "mongoose": "^9.9.4",
     "morgan": "^1.12.0"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/morgan": "^1.9.10",
-    "@types/node": "^26.4.1",
-    "tsx": "^4.23.13",
     "typescript": "^7.0.2"
   }
 }

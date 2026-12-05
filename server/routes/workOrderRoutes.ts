@@ -1,7 +1,7 @@
 import express from 'express';
-import * as workOrderController from '../controllers/workOrderController';
-import { getWorkOrderSummary } from '../controllers/workOrderSummary';
-import { deleteWorkOrderByID, refuseHiddenOrder } from '../controllers/workOrderDeletes';
+import * as workOrderController from '../controllers/workOrders/workOrderController';
+import { getWorkOrderSummary } from '../controllers/workOrders/workOrderSummary';
+import { deleteWorkOrderByID, refuseHiddenOrder } from '../controllers/workOrders/workOrderDeletes';
 
 const router = express.Router();
 

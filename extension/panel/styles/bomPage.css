@@ -1,0 +1,649 @@
+/**
+ * bomPage.css
+ * =============================================================================
+ * Small, focused stylesheet for BomPage.tsx and PublishBomModal.tsx.
+ * Written to sit comfortably alongside a dark, zinc-toned Tailwind UI (the
+ * rest of the app uses zinc-9xx backgrounds / zinc-200 text / blue-600
+ * accents) without requiring Tailwind config changes - plain CSS custom
+ * properties instead, so it drops in regardless of how Tailwind is set up.
+ */
+
+.assembly-bom-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.assembly-bom-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #e4e4e7;
+  letter-spacing: -0.01em;
+}
+
+.assembly-bom-subtitle {
+  margin-top: 4px;
+  color: #a1a1aa;
+  font-size: 0.925rem;
+  max-width: 60ch;
+}
+
+.assembly-bom-unpublished-hint {
+  margin-top: 8px;
+  color: #fbbf24;
+  font-size: 0.85rem;
+}
+
+.assembly-bom-top-problem {
+  color: #f87171;
+  max-width: 70ch;
+}
+
+body.light-theme-active .assembly-bom-top-problem {
+  color: #b91c1c;
+}
+
+/* ---- Server status next to the title (ServerStatusBadge) ---------------
+ * An icon and a word per state, so it reads without colour (colour-blind
+ * users); the colour is only an extra cue. */
+
+.assembly-bom-server-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 8px 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.assembly-bom-server-status.is-checking { color: #a1a1aa; }
+.assembly-bom-server-status.is-slow { color: #f59e0b; }
+.assembly-bom-server-status.is-ok { color: #22c55e; }
+.assembly-bom-server-status.is-down { color: #f87171; }
+
+body.light-theme-active .assembly-bom-server-status.is-checking { color: #52525b; }
+body.light-theme-active .assembly-bom-server-status.is-slow { color: #b45309; }
+body.light-theme-active .assembly-bom-server-status.is-ok { color: #15803d; }
+body.light-theme-active .assembly-bom-server-status.is-down { color: #b91c1c; }
+
+/* ---- Table cells: a mark as well as the colour (colour-blind users) ------
+ * Edited, not published yet: a pencil in the top-right corner. A value
+ * that would stop a work order: a warning sign in the bottom-right corner
+ * (hover for why). Both: both signs. (::before: the Table's ::after draws
+ * the cell borders.) */
+
+.assembly-bom-page .table-td.cell-modified::before,
+.assembly-bom-page .table-td.cell-problem::before {
+  position: absolute;
+  right: 2px;
+  z-index: 11;
+  font-size: 9px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.assembly-bom-page .table-td.cell-modified::before {
+  content: "\270E"; /* ✎ */
+  top: 2px;
+  color: #f59e0b;
+}
+
+.assembly-bom-page .table-td.cell-problem::before {
+  content: "\26A0"; /* ⚠ */
+  bottom: 4px;
+  color: #f87171;
+}
+
+.assembly-bom-page .table-td.cell-modified.cell-problem::before {
+  content: "\270E\26A0"; /* ✎⚠ */
+  top: 2px;
+  bottom: auto;
+}
+
+body.light-theme-active .assembly-bom-page .table-td.cell-modified::before { color: #b45309; }
+body.light-theme-active .assembly-bom-page .table-td.cell-problem::before { color: #b91c1c; }
+
+/* ---- Toolbar above the table (expand/collapse, search, problems) -------- */
+
+.bom-toolbar-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #3f3f46;
+  background: transparent;
+  color: #d4d4d8;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.bom-toolbar-btn:hover:not(:disabled) {
+  background: #27272a;
+}
+
+.bom-toolbar-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bom-problems-btn {
+  border-color: #ef4444;
+  color: #f87171;
+}
+
+.bom-problems-btn-active,
+.bom-problems-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.28);
+}
+
+body.light-theme-active .bom-problems-btn {
+  border-color: #dc2626;
+  color: #b91c1c;
+}
+
+body.light-theme-active .bom-problems-btn-active,
+body.light-theme-active .bom-problems-btn:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.bom-toolbar-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  color: #d4d4d8;
+  cursor: pointer;
+  user-select: none;
+}
+
+body.light-theme-active .bom-toolbar-toggle {
+  color: #3f3f46;
+}
+
+.bom-toolbar-note {
+  font-size: 0.75rem;
+  color: #a1a1aa;
+}
+
+.bom-search {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+.bom-search input {
+  width: 100%;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #3f3f46;
+  background: #09090b;
+  color: #e4e4e7;
+  font-size: 0.8rem;
+}
+
+.bom-search input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+body.light-theme-active .bom-search input {
+  border-color: #d4d4d8;
+  background: #ffffff;
+  color: #18181b;
+}
+
+body.light-theme-active .bom-toolbar-btn {
+  border-color: #d4d4d8;
+  color: #3f3f46;
+}
+
+body.light-theme-active .bom-toolbar-btn:hover:not(:disabled) {
+  background: #f4f4f5;
+}
+
+/* ---- Table / Tree switch (above the toolbar) ---------------------------- */
+
+.bom-view-switch {
+  display: inline-flex;
+  margin-bottom: 8px;
+}
+
+.bom-view-switch .bom-toolbar-btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.bom-view-switch .bom-toolbar-btn:last-child {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left-width: 0;
+}
+
+.bom-view-switch .bom-view-switch-active,
+.bom-view-switch .bom-view-switch-active:hover:not(:disabled) {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+
+body.light-theme-active .bom-view-switch .bom-view-switch-active {
+  background: #1e40af;
+  border-color: #1e40af;
+  color: #fff;
+}
+
+/* ---- Publish modal ---------------------------------------------------- */
+
+.publish-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(9, 9, 11, 0.72);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 24px;
+}
+
+.publish-modal {
+  width: 100%;
+  max-width: 480px;
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  padding: 28px;
+  animation: publish-modal-in 140ms ease-out;
+}
+
+@keyframes publish-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.publish-modal-header h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #e4e4e7;
+}
+
+.publish-modal-header p {
+  margin-top: 6px;
+  color: #a1a1aa;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.publish-modal-form {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.publish-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.publish-field span {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #d4d4d8;
+}
+
+.publish-field input,
+.publish-field textarea {
+  background: #09090b;
+  border: 1px solid #27272a;
+  border-radius: 8px;
+  padding: 9px 11px;
+  color: #e4e4e7;
+  font-size: 0.9rem;
+  font-family: inherit;
+  resize: vertical;
+  transition: border-color 120ms ease;
+}
+
+.publish-field input:focus,
+.publish-field textarea:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.publish-field input:disabled,
+.publish-field textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Progress shown while Publish / Update BOM runs. */
+.publish-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #27272a;
+  border-radius: 8px;
+  background: #09090b;
+  font-size: 0.8rem;
+  color: #d4d4d8;
+}
+
+.publish-progress-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.publish-progress-failed {
+  color: #fbbf24;
+}
+
+.publish-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #27272a;
+  overflow: hidden;
+}
+
+.publish-progress-bar {
+  height: 100%;
+  background: #3b82f6;
+  transition: width 200ms ease;
+}
+
+.publish-progress-step {
+  color: #a1a1aa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.publish-preview-note {
+  color: #a1a1aa;
+  font-size: 0.75rem;
+}
+
+.publish-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.publish-btn-primary,
+.publish-btn-secondary {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, opacity 120ms ease;
+  border: 1px solid transparent;
+}
+
+.publish-btn-primary {
+  background: #2563eb;
+  color: white;
+}
+
+.publish-btn-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.publish-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.publish-btn-secondary {
+  background: transparent;
+  border-color: #3f3f46;
+  color: #d4d4d8;
+}
+
+.publish-btn-secondary:hover:not(:disabled) {
+  background: #27272a;
+}
+
+.publish-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---- Catalog numbers used by several items (SameNumberNotice) ----------- */
+
+.same-number-notice {
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background-color: rgba(251, 191, 36, 0.08);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: #fde68a;
+}
+
+.same-number-notice-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.same-number-notice ul {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.same-number-notice li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.same-number-notice li.same-number-conflict {
+  color: #fca5a5;
+}
+
+/* ---- Publish dialog: catalog-number checks ------------------------------ */
+
+.publish-checks {
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+}
+
+.publish-checks-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.publish-checks ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+
+.publish-check-combine {
+  color: #fde68a;
+}
+
+.publish-check-warning {
+  color: #fca5a5;
+}
+
+.publish-check-note {
+  color: #a1a1aa;
+}
+
+/* "Checking Onshape for changes" (PublishCheckingModal): one line per step. */
+.publish-checking-step + .publish-checking-step {
+  margin-top: 6px;
+}
+.publish-checking-done {
+  opacity: 0.7;
+}
+.publish-checking-waiting {
+  opacity: 0.45;
+}
+.publish-checking-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+/* Made items without a catalog number: Publish waits for them. */
+.publish-check-missing {
+  color: #fca5a5;
+}
+.publish-check-missing::marker { content: "⚠  "; } /* ⚠ */
+.publish-check-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #93c5fd;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.publish-field-required {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #fca5a5;
+}
+
+/* A symbol per kind as well as the colour (colour-blind users). */
+.publish-check-combine::marker { content: "\21C4  "; } /* ⇄ will be combined */
+.publish-check-warning::marker { content: "\26A0  "; } /* ⚠ fix it */
+.publish-check-note::marker { content: "\24D8  "; } /* ⓘ for information */
+
+.publish-checks-ack {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The table's "Revert" column (an edited row back to its saved values): "↺ Revert", only on edited rows. */
+.assembly-bom-page td[data-col-key="revert"] button {
+  background: transparent;
+  color: inherit;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  border: 1px solid currentColor;
+}
+.assembly-bom-page td[data-col-key="revert"] button:hover:not(:disabled) {
+  background: rgba(59, 130, 246, 0.25);
+}
+.assembly-bom-page td[data-col-key="revert"] button:disabled {
+  visibility: hidden;
+}
+
+/* A Changes line's note (e.g. "Also change the material in Onshape..."): icon + text. */
+.publish-change-note {
+  margin-left: 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fbbf24;
+}
+
+body.light-theme-active .publish-change-note {
+  color: #b45309;
+}
+
+/* The problems control: "⚠ N" on top, « | » below, in one red-bordered box. */
+.bom-problems-group {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  border: 1px solid #ef4444;
+  border-radius: 6px;
+  color: #f87171;
+  font-size: 0.75rem;
+  overflow: hidden;
+}
+
+.bom-problems-group button {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  line-height: 1.3;
+}
+
+.bom-problems-count {
+  padding: 2px 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bom-problems-nav {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+.bom-problems-nav button {
+  flex: 1;
+  padding: 0 6px;
+  font-size: 0.8rem;
+}
+
+.bom-problems-divider {
+  width: 1px;
+  background: rgba(239, 68, 68, 0.5);
+}
+
+.bom-problems-group button:hover {
+  background: rgba(239, 68, 68, 0.28);
+}
+
+.bom-problems-group.bom-problems-btn-active .bom-problems-count {
+  background: rgba(239, 68, 68, 0.28);
+}
+
+body.light-theme-active .bom-problems-group {
+  border-color: #dc2626;
+  color: #b91c1c;
+}
+
+body.light-theme-active .bom-problems-group button:hover,
+body.light-theme-active .bom-problems-group.bom-problems-btn-active .bom-problems-count {
+  background: #fee2e2;
+}
+
+/* Publishing: the phase, and "■ Stop publishing" while nothing is saved yet. */
+.publish-stop-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.publish-stop-btn {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}
