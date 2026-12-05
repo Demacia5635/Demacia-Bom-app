@@ -341,7 +341,8 @@ export default function WorkOrderDetailsPage() {
 
 
     return (
-        <div className={`p-4 sm:p-8 min-h-screen transition-colors duration-200 ${theme.page}`}>
+        // One slim header and the table under it: the page fits the window and only the table scrolls.
+        <div className={`p-3 sm:p-4 transition-colors duration-200 ${theme.page}`}>
 
             {workOrderData && (
                 <WorkOrderDataUI
@@ -352,7 +353,7 @@ export default function WorkOrderDetailsPage() {
                 />
             )}
             {/* Under the title card: the note on the left, "Show size" on the right. */}
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 -mt-3 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-3">
                 {/* Rows and quantities are built from the live BOM, not a snapshot (B9). Not on phones: the parts come first there. */}
                 {!phone.narrow && (
                     <p className={`text-xs ${theme.textMuted}`}>
@@ -539,6 +540,8 @@ export default function WorkOrderDetailsPage() {
                         stickyHeader
                         frozenColumns={2}
                         rowFilter={rowFilter}
+                        // Standard parts (Standard Content or marked standard): a faint row tint.
+                        rowTone={(row) => (row.isStandardContent || row.markedStandard ? "standard" : undefined)}
                     />
                     )}
 

@@ -385,19 +385,24 @@ export default function BomDetailsPage() {
 
 
   return (
-    <div className={`p-4 sm:p-8 min-h-screen transition-colors duration-200 ${theme.page}`}>
+    // One slim header and the table under it: the page fits the window and only the table scrolls.
+    <div className={`p-3 sm:p-4 transition-colors duration-200 ${theme.page}`}>
 
-      {mainBomData && <BomBreadcrumbs trail={trail} current={mainBomData} />}
       {mainBomData && (
-        <MainBomDataUI bom={mainBomData} totals={treeTotals} />
+        <MainBomDataUI
+          bom={mainBomData}
+          totals={treeTotals}
+          above={<BomBreadcrumbs trail={trail} current={mainBomData} />}
+          // Where it's used (QW3) and its work orders (QW4), each a link.
+          below={bomId && (
+            <>
+              <BomUsedIn bomId={bomId} />
+              {session && <BomWorkOrders bomId={bomId} />}
+            </>
+          )}
+        />
       )}
-      {/* Where it's used (QW3) and its work orders (QW4), each a link. */}
-      {bomId && mainBomData && (
-        <div className="mt-4">
-          <BomUsedIn bomId={bomId} />
-          {session && <BomWorkOrders bomId={bomId} />}
-        </div>
-      )}
+      <div className="mb-3" />
       {Object.keys(saveErrors).length > 0 && (
         <ErrorBanner title="Changes not saved" className="mb-6 p-4 rounded-lg">
           {Object.entries(saveErrors).map(([id, message]) => <p key={id}>{message}</p>)}
@@ -500,6 +505,8 @@ export default function BomDetailsPage() {
             setData={handleTableDataChange}
             newRowFunction={undefined}
             storageKey="bom-page"
+            // Standard parts (Standard Content or marked standard): a faint row tint.
+            rowTone={(row) => (row.isStandardContent || row.markedStandard ? "standard" : undefined)}
             initialSort={{ key: "catalogNumber", direction: "asc" }}
             // Like Excel's freeze panes: header row + avatar and name stay visible.
             stickyHeader

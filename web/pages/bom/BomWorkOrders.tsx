@@ -36,19 +36,19 @@ export default function BomWorkOrders({ bomId }: { bomId: string }) {
 
   if (!workOrders) return null;
   return (
-    <section aria-label="Work orders for this assembly" className={`print:hidden mb-4 rounded-xl border px-4 py-3 text-sm ${theme.card}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <section aria-label="Work orders for this assembly" className="print:hidden">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h2 className={`text-xs font-semibold uppercase tracking-wide ${theme.textLabel}`}>
-          Work orders for this assembly ({workOrders.length})
+          Work orders ({workOrders.length})
         </h2>
         {workOrders.length === 0 && (
-          <span className={`text-xs ${theme.textMuted}`}>None yet. "Create Work Order" above makes one.</span>
+          <span className={theme.textMuted}>None yet. "Create Work Order" makes one.</span>
         )}
         {workOrders.map((wo) => (
           <Link
             key={wo.id}
             to={`/workOrder/${encodeURIComponent(wo.id)}`}
-            className={`inline-flex items-baseline gap-1.5 rounded-full border px-3 py-1 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
+            className={`inline-flex items-baseline gap-1.5 rounded-full border px-2.5 py-0.5 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
           >
             <span className="font-medium">{wo.name || "Unnamed work order"}</span>
             {(wo.workOrderOwner || wo.createdAt) && (

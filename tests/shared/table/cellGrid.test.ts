@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnConfig, RowData } from "../../../shared/table/Table";
-import { cellText, formatClipboardGrid, parseClipboardGrid, rangeOf, rangeSize, valueFromText } from "../../../shared/table/cellGrid";
+import { cellText, cellsOf, clearedText, fillSourceOf, fillTarget, formatClipboardGrid, inAnyRange, parseClipboardGrid, rangeOf, rangeSize, selectionStats, valueFromText } from "../../../shared/table/cellGrid";
 
 type Row = RowData & { kind?: string };
 const col = (c: Partial<ColumnConfig<Row>> & Pick<ColumnConfig<Row>, "type">): ColumnConfig<Row> =>
@@ -67,5 +67,42 @@ describe("valueFromText", () => {
     expect(valueFromText(col({ type: "string" }), " keep spaces ")).toBe(" keep spaces ");
     expect(valueFromText(col({ type: "button" }), "x")).toBeUndefined();
     expect(valueFromText(col({ type: "image" }), "x")).toBeUndefined();
+  });
+});
+
+describe("Excel-like grid helpers", () => {
+  it("lists the cells of overlapping ranges once", () => {
+    const cells = cellsOf([{ top: 0, left: 0, bottom: 1, right: 1 }, { top: 1, left: 1, bottom: 1, right: 2 }]);
+    expect(cells).toHaveLength(5);
+    expect(inAnyRange([{ top: 0, left: 0, bottom: 1, right: 1 }], 1, 1)).toBe(true);
+  });
+
+  it("counts non-empty cells and sums only numbers in number columns (Excel's status bar)", () => {
+    const s = selectionStats([
+      { value: 12, numeric: true },
+      { value: "3.5", numeric: true },
+      { value: "", numeric: true },
+      { value: "Noa", numeric: false },
+      { value: "7", numeric: false },
+    ]);
+    expect(s).toEqual({ count: 4, numbers: 2, sum: 15.5, average: 7.75 });
+    expect(selectionStats([{ value: "x", numeric: false }]).average).toBeNull();
+  });
+
+  it("fills down or right from the selection's corner, repeating the source", () => {
+    const src = { top: 2, left: 1, bottom: 3, right: 1 };
+    expect(fillTarget(src, { row: 3, col: 1 })).toBeNull();
+    const down = fillTarget(src, { row: 6, col: 2 })!;
+    expect(down).toEqual({ range: { top: 4, bottom: 6, left: 1, right: 1 }, down: true });
+    expect(fillSourceOf(src, true, { row: 4, col: 1 })).toEqual({ row: 2, col: 1 });
+    expect(fillSourceOf(src, true, { row: 5, col: 1 })).toEqual({ row: 3, col: 1 });
+    expect(fillTarget(src, { row: 3, col: 4 })).toEqual({ range: { top: 2, bottom: 3, left: 2, right: 4 }, down: false });
+  });
+
+  it("clears text and numbers, unticks, and leaves lists alone (Delete)", () => {
+    expect(clearedText({ key: "a", label: "A", type: "string" })).toBe("");
+    expect(clearedText({ key: "a", label: "A", type: "number" })).toBe("");
+    expect(clearedText({ key: "a", label: "A", type: "boolean" })).toBe("FALSE");
+    expect(clearedText({ key: "a", label: "A", type: "select", options: ["x"] })).toBeUndefined();
   });
 });

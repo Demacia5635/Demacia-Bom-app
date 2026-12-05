@@ -22,11 +22,12 @@ function formatPublished(iso: string | undefined): string {
   return d && !Number.isNaN(d.getTime()) ? PUBLISHED.format(d) : "";
 }
 
-const ACTION_BUTTON = "px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-md w-full lg:w-auto text-center";
+const ACTION_BUTTON = "px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-sm whitespace-nowrap text-center";
 
 /** The BOM page's header: the assembly, "Create Work Order" and its Onshape link. */
 /** `totals`: distinct parts and the total quantity for one assembly (when the tree has loaded). */
-const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantity: number } }> = ({ bom, totals }) => {
+/** The BOM page's header, one slim row; `above` (the breadcrumb) over the title, `below` (Used in, work orders) under it. */
+const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantity: number }; above?: React.ReactNode; below?: React.ReactNode }> = ({ bom, totals, above, below }) => {
   const [isCreatingWO, setCreatingWO] = useState(false);
   // Signed out: no work orders (only looking at the BOM).
   const session = useSession();
@@ -60,6 +61,9 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
   return (
     <div>
       <RecordHeaderCard
+        compact
+        above={above}
+        below={below}
         imageSrc={recordImageSrc(bom)}
         imageAlt={bom.name || "BOM Thumbnail"}
         title={bom.name || "Unnamed Assembly"}
@@ -88,6 +92,7 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
         }
         middle={totals && (
           <HeaderTotals
+            inline
             items={[
               { value: totals.parts, label: totals.parts === 1 ? "part" : "parts", title: "Distinct parts in the whole assembly (a bought sub-assembly counts as one)" },
               { value: totals.quantity, label: "total quantity", title: "Pieces of all parts for one assembly" },

@@ -37,15 +37,15 @@ export default function BomUsedIn({ bomId }: { bomId: string }) {
 
   if (!parents) return null;
   return (
-    <section aria-label="Used in" className={`print:hidden mb-4 rounded-xl border px-4 py-3 text-sm ${theme.card}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <section aria-label="Used in" className="print:hidden">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h2 className={`text-xs font-semibold uppercase tracking-wide ${theme.textLabel}`}>Used in ({parents.length})</h2>
-        {parents.length === 0 && <span className={`text-xs ${theme.textMuted}`}>No other assembly uses this one.</span>}
+        {parents.length === 0 && <span className={theme.textMuted}>No other assembly uses this one.</span>}
         {parents.map((p) => (
           <Link
             key={p.id}
             to={bomPath(p.id)}
-            className={`inline-flex items-center gap-2 rounded-full border pl-1 pr-3 py-1 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border pl-0.5 pr-2.5 py-0.5 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
           >
             <AssemblyThumb record={p} />
             <span className="font-medium">{p.name || p.id}</span>

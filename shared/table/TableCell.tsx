@@ -1,9 +1,16 @@
-import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
+import type { CSSProperties, MouseEvent } from "react";
 import { AuthenticatedImage } from "../components/AuthenticatedImage";
-import type { CellValue, ColumnConfig, RowData } from "./Table";
-import DraftInput from "./DraftInput";
+import type { ColumnConfig, RowData } from "./Table";
+import CellEditor from "./grid/CellEditor";
+import type { EditingCell } from "./grid/useGrid";
 import { TREE_INDENT } from "./tableLayout";
 import type { RenderRow } from "./visibleRows";
+
+/** What a collapsed assembly hides: problem parts and unsaved edits anywhere under it. */
+export interface HiddenBelow {
+    problems: { id: string; name: string; text: string }[];
+    edits: number;
+}
 
 interface TableCellProps<T extends RowData> {
     row: RenderRow<T>;
@@ -13,6 +20,8 @@ interface TableCellProps<T extends RowData> {
     /** Rows this cell spans (merged cells, mergeKey). */
     span: number;
     isRowParent: boolean;
+    /** Children under this row (shown next to an assembly's name). */
+    childCount: number;
     /** This column shows the tree: the row's indent and its expand toggle (treeColumnIndex). */
     treeColumn: boolean;
     /** A row filter is on: expanding and collapsing is off. */
@@ -20,158 +29,199 @@ interface TableCellProps<T extends RowData> {
     /** Frozen-column and drop-indicator classes. */
     className: string;
     style: CSSProperties | undefined;
+    active: boolean;
+    selected: boolean;
+    fillPreview: boolean;
+    fillHandle: boolean;
+    editing: EditingCell | null;
+    locked: boolean;
+    hidden?: HiddenBelow;
     onToggleExpand: (rowId: string, e: MouseEvent) => void;
-    onCellChange: (rowId: string, col: ColumnConfig<T>, value: CellValue) => void;
-    /** A number cell's edit ended; false rejects the text. */
-    onNumberCommit: (rowId: string, col: ColumnConfig<T>, text: string) => boolean;
-    onCellKeyDown: (e: KeyboardEvent, rowIndex: number, colIndex: number) => void;
     onShowProblem: (cell: HTMLElement, text: string) => void;
     onHideProblem: () => void;
-    /** Inside the Excel-style selection (Table's cellSelection; never set without it). */
-    selected?: boolean;
-    onSelectMouseDown?: (e: MouseEvent, rowIndex: number, colIndex: number) => void;
-    onSelectMouseEnter?: (rowIndex: number, colIndex: number) => void;
-    onSelectFocus?: (rowIndex: number, colIndex: number) => void;
+    onMouseDown: (e: MouseEvent, rowIndex: number, colIndex: number) => void;
+    onMouseEnter: (rowIndex: number, colIndex: number) => void;
+    onDoubleClick: (rowIndex: number, colIndex: number) => void;
+    onFillHandleMouseDown: (e: MouseEvent) => void;
+    onEditorText: (text: string) => void;
+    onFinishEdit: (commit: boolean, move?: { dRow: number; dCol: number }) => void;
+    onToggleBoolean: (rowIndex: number, colIndex: number) => void;
+    onReveal: (rowIds: string[]) => void;
 }
 
+const WarnIcon = () => (
+    <svg className="cell-warn-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 1.5 15 14H1L8 1.5Z" fill="currentColor" />
+        <path d="M8 6v3.5M8 11.6v.4" stroke="var(--tbl-warn-ink, #fff)" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+);
+
+const Chevron = ({ open }: { open: boolean }) => (
+    <svg className={`expand-chevron${open ? " open" : ""}`} viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
+
+const isEmpty = (v: unknown) => v === null || v === undefined || v === "";
+
 /**
- * One cell of a Table row: the first column's expand toggle and indent, and
- * the column's editor by type (select, button, image, checkbox, number or
- * text). Problem cells show their tooltip on hover / focus.
+ * One cell of a Table row, drawn as text (Excel-like: no always-on inputs);
+ * its editor opens only while it's being edited. Buttons, ticks and pictures
+ * work straight away. The tree column also holds the row's indent, its
+ * expand arrow, an assembly's child count and, when it's collapsed, badges
+ * for problems and unsaved edits under it.
  */
 export default function TableCell<T extends RowData>({
-    row, col, rowIndex, colIndex, span, isRowParent, treeColumn, filtering, className, style,
-    onToggleExpand, onCellChange, onNumberCommit, onCellKeyDown, onShowProblem, onHideProblem,
-    selected = false, onSelectMouseDown, onSelectMouseEnter, onSelectFocus,
+    row, col, rowIndex, colIndex, span, isRowParent, childCount, treeColumn, filtering, className, style,
+    active, selected, fillPreview, fillHandle, editing, locked, hidden,
+    onToggleExpand, onShowProblem, onHideProblem, onMouseDown, onMouseEnter, onDoubleClick, onFillHandleMouseDown,
+    onEditorText, onFinishEdit, onToggleBoolean, onReveal,
 }: TableCellProps<T>) {
-    const isCellDisabled = col.isDisabled ? col.isDisabled(row) : false;
     const value = (row as unknown as Record<string, unknown>)[col.key];
-    const displayValue = value as string | number;
     const cellProblem = col.problem?.(row);
+    const modified = col.isModified?.(row) ?? false;
+    const placeholder = col.placeholder?.(row);
+
+    const text = (() => {
+        if (col.type === "number" && col.blankZero && (value === 0 || value === "0" || value == null || value === "")) return "";
+        return isEmpty(value) ? "" : String(value);
+    })();
+
+    const content = (() => {
+        if (editing) {
+            const kind = col.type === "select" ? "select" : col.type === "number" ? "number" : "text";
+            return (
+                <CellEditor
+                    kind={kind}
+                    initial={editing.text}
+                    mode={editing.mode}
+                    options={col.rowOptions?.(row) ?? col.options}
+                    onText={onEditorText}
+                    onFinish={onFinishEdit}
+                />
+            );
+        }
+        switch (col.type) {
+            case "image":
+                return (
+                    <span className="cell-thumb">
+                        <AuthenticatedImage src={value as string} alt={col.label || "Image"} className="w-full h-full object-cover" />
+                    </span>
+                );
+            case "button":
+                return (
+                    <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); col.onButtonClick?.(row); }}
+                        disabled={col.isDisabled?.(row) ?? false}
+                        title={col.buttonTitle}
+                        className="cell-btn"
+                    >
+                        {col.buttonText || "Action"}
+                    </button>
+                );
+            case "boolean":
+                return (
+                    <input
+                        type="checkbox"
+                        checked={!!value}
+                        onChange={() => onToggleBoolean(rowIndex, colIndex)}
+                        className="cell-checkbox"
+                        disabled={locked}
+                        tabIndex={-1}
+                        aria-label={col.label}
+                    />
+                );
+            case "select": {
+                if (!text) return cellProblem ? <span className="cell-missing"><WarnIcon />Missing</span> : <span className="cell-empty">{placeholder ?? "—"}</span>;
+                const tone = col.valueClass?.(value as string | number);
+                return (
+                    <span className={tone ? `cell-pill ${tone}` : "cell-text"}>
+                        {cellProblem && <WarnIcon />}{text}
+                    </span>
+                );
+            }
+            default:
+                if (!text) return cellProblem ? <span className="cell-missing"><WarnIcon />Missing</span> : <span className="cell-empty">{placeholder ?? "—"}</span>;
+                return <span className="cell-text">{cellProblem && <WarnIcon />}{text}</span>;
+        }
+    })();
+
+    const classes = [
+        "table-td",
+        `type-${col.type}`,
+        className,
+        locked && col.type !== "button" && col.type !== "image" ? "cell-disabled" : "",
+        modified ? "cell-modified" : "",
+        cellProblem ? "cell-problem" : "",
+        selected ? "cell-selected" : "",
+        active ? "cell-active" : "",
+        editing ? "cell-editing" : "",
+        fillPreview ? "cell-fill-preview" : "",
+    ].filter(Boolean).join(" ");
 
     return (
         <td
             data-col-key={col.key}
+            data-r={rowIndex}
+            data-c={colIndex}
+            role="gridcell"
+            aria-selected={selected || active}
+            aria-readonly={locked || undefined}
             // The full text on hover, for a long value the cell cuts short (a problem note shows its own).
-            title={cellProblem ? undefined : col.cellTitle?.(row) ?? ((col.type === "string" || col.type === "select") && displayValue !== "" && displayValue != null ? String(displayValue) : undefined)}
+            title={cellProblem || editing ? undefined : col.cellTitle?.(row) ?? ((col.type === "string" || col.type === "select") && text ? text : undefined)}
             rowSpan={span > 1 ? span : undefined}
             style={style}
-            onMouseDown={onSelectMouseDown ? (e) => onSelectMouseDown(e, rowIndex, colIndex) : undefined}
-            onMouseEnter={cellProblem || onSelectMouseEnter ? (e) => {
+            onMouseDown={(e) => onMouseDown(e, rowIndex, colIndex)}
+            onMouseEnter={(e) => {
                 if (cellProblem) onShowProblem(e.currentTarget, cellProblem);
-                onSelectMouseEnter?.(rowIndex, colIndex);
-            } : undefined}
+                onMouseEnter(rowIndex, colIndex);
+            }}
             onMouseLeave={cellProblem ? () => onHideProblem() : undefined}
-            onFocus={cellProblem || onSelectFocus ? (e) => {
-                if (cellProblem) onShowProblem(e.currentTarget, cellProblem);
-                onSelectFocus?.(rowIndex, colIndex);
-            } : undefined}
-            onBlur={cellProblem ? () => onHideProblem() : undefined}
-            className={`table-td ${className} ${isCellDisabled ? 'cell-disabled' : ''} ${col.isModified?.(row) ? 'cell-modified' : ''} ${cellProblem ? 'cell-problem' : ''}${selected ? ' cell-selected' : ''}`}>
+            onDoubleClick={() => onDoubleClick(rowIndex, colIndex)}
+            className={classes}>
             <div
-                className={`td-content-wrapper${col.type === 'image' ? ' justify-center' : ''}`}
+                className={`td-content-wrapper${col.type === "image" || col.type === "button" || col.type === "boolean" ? " justify-center" : ""}`}
                 style={treeColumn ? { paddingLeft: `${row.level * TREE_INDENT}px` } : {}}>
+                {treeColumn && Array.from({ length: row.level }, (_, d) => (
+                    <span key={d} className="tree-guide" style={{ left: `${d * TREE_INDENT + 18}px` }} aria-hidden="true" />
+                ))}
                 {treeColumn && isRowParent && (
                     <button
                         className="expand-toggle"
                         onClick={(e) => onToggleExpand(row.id, e)}
                         disabled={filtering}
-                        aria-label={row.open ? 'Collapse' : 'Expand'}
+                        aria-label={row.open ? "Collapse" : "Expand"}
                         aria-expanded={row.open}
-                        title={filtering ? 'Clear the search to expand or collapse' : undefined}
+                        title={filtering ? "Clear the search to expand or collapse" : undefined}
                     >
-                        {row.open ? '▼' : '▶'}
+                        <Chevron open={row.open} />
                     </button>
                 )}
                 {treeColumn && !isRowParent && <span className="expand-placeholder" />}
-
-                {col.type === 'select' ? (
-                    <select
-                        data-row={rowIndex}
-                        data-col={colIndex}
-                        // Always controlled: an empty value shows the placeholder.
-                        value={displayValue ?? ''}
-                        onChange={(e) => onCellChange(row.id, col, e.target.value)}
-                        onKeyDown={(e) => onCellKeyDown(e, rowIndex, colIndex)}
-                        onClick={(e) => e.stopPropagation()}
-                        className={`cell-input cell-select ${col.valueClass?.(displayValue) ?? ''}`}
-                        disabled={isCellDisabled}
-                    >
-                        <option value="" disabled>Select...</option>
-                        {(col.rowOptions?.(row) ?? col.options)?.map((option) => (
-                            <option key={option} value={option}>{option}</option>
-                        ))}
-                    </select>
-                ) : col.type === 'button' ? (
+                {content}
+                {treeColumn && isRowParent && !editing && <span className="tree-count" title={`${childCount} items under it`}>{childCount}</span>}
+                {treeColumn && hidden && hidden.problems.length > 0 && !editing && (
                     <button
                         type="button"
-                        onClick={(e) => {
+                        className="tree-badge warn"
+                        onClick={(e) => { e.stopPropagation(); onHideProblem(); onReveal(hidden.problems.map((p) => p.id)); }}
+                        onMouseEnter={(e) => {
                             e.stopPropagation();
-                            col.onButtonClick?.(row);
+                            const n = hidden.problems.length;
+                            onShowProblem(e.currentTarget, `${n === 1 ? "1 part" : `${n} parts`} inside need${n === 1 ? "s" : ""} fixing:\n${hidden.problems.map((p) => `• ${p.name}: ${p.text}`).join("\n")}\nClick to show ${n === 1 ? "it" : "them"}.`);
                         }}
-                        disabled={isCellDisabled}
-                        title={col.buttonTitle}
-                        className="mx-auto px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+                        onMouseLeave={onHideProblem}
+                        aria-label={`${hidden.problems.length} problems inside`}
                     >
-                        {col.buttonText || "Action"}
+                        <WarnIcon />{hidden.problems.length}
                     </button>
-                ) : col.type === 'image' ? (
-                    (() => (
-                        <div className="w-8 h-8 rounded overflow-hidden bg-zinc-950 border border-zinc-800 flex items-center justify-center shrink-0 my-1">
-                            <AuthenticatedImage
-                                src={value as string}
-                                alt={col.label || "Image"}
-                                className="w-full h-full object-cover" />
-                        </div>
-                    ))()
-
-                ) : col.type === 'boolean' ? (
-                    <input
-                        type="checkbox"
-                        checked={!!value}
-                        onChange={(e) => onCellChange(row.id, col, e.target.checked)}
-                        className="cell-checkbox"
-                        disabled={isCellDisabled}
-                    />
-                ) : col.type === 'number' ? (
-                    <DraftInput
-                        data-row={rowIndex}
-                        data-col={colIndex}
-                        type="text"
-                        inputMode={col.key === 'quantity' || col.key === 'revision' ? 'numeric' : 'decimal'}
-                        // 0 = not set (blankZero): shown empty, with the placeholder.
-                        value={col.blankZero && (displayValue === 0 || displayValue === '0' || displayValue == null) ? '' : displayValue}
-                        placeholder={col.placeholder?.(row)}
-                        onCommit={(text) => onNumberCommit(row.id, col, text)}
-                        onFocus={(e) => e.target.select()}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                e.currentTarget.blur();
-                            } else {
-                                onCellKeyDown(e, rowIndex, colIndex);
-                            }
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                        className="cell-input"
-                        disabled={isCellDisabled}
-                    />
-                ) : (
-                    <DraftInput
-                        data-row={rowIndex}
-                        data-col={colIndex}
-                        type="text"
-                        value={displayValue}
-                        onCommit={(text) => onCellChange(row.id, col, text)}
-                        placeholder={col.placeholder?.(row)}
-                        onFocus={(e) => e.target.select()}
-                        onKeyDown={(e) => onCellKeyDown(e, rowIndex, colIndex)}
-                        onClick={(e) => e.stopPropagation()}
-                        className="cell-input"
-                        disabled={isCellDisabled}
-                    />
+                )}
+                {treeColumn && hidden && hidden.edits > 0 && !editing && (
+                    <span className="tree-badge edit" title={`${hidden.edits} unsaved edit${hidden.edits === 1 ? "" : "s"} inside`}>✎ {hidden.edits}</span>
                 )}
             </div>
+            {fillHandle && <span className="fill-handle" onMouseDown={onFillHandleMouseDown} title="Drag to fill" aria-hidden="true" />}
         </td>
     );
 }
-

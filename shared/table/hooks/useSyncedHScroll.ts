@@ -17,20 +17,22 @@ export function useSyncedHScroll() {
     const bottomScroll = bottomScrollRef.current;
     if (!wrapper || !bottomScroll) return;
 
-    const handleWrapperScroll = () => {
-      if (bottomScroll.scrollLeft !== wrapper.scrollLeft) {
-        bottomScroll.scrollLeft = wrapper.scrollLeft;
-      }
+    // One follows the other, never both at once: the side that's being echoed
+    // ignores its echo, and values within 1 px count as equal (zoomed pages
+    // have fractional scroll positions), so they can't bounce back and forth.
+    let echo: { el: HTMLElement; at: number } | null = null;
+    const follow = (from: HTMLElement, to: HTMLElement) => {
+      const isEcho = echo !== null && echo.el === from && Math.abs(from.scrollLeft - echo.at) < 1;
+      echo = null;
+      if (isEcho || Math.abs(to.scrollLeft - from.scrollLeft) < 1) return;
+      to.scrollLeft = from.scrollLeft;
+      echo = { el: to, at: to.scrollLeft };
     };
+    const handleWrapperScroll = () => follow(wrapper, bottomScroll);
+    const handleBottomScroll = () => follow(bottomScroll, wrapper);
 
-    const handleBottomScroll = () => {
-      if (wrapper.scrollLeft !== bottomScroll.scrollLeft) {
-        wrapper.scrollLeft = bottomScroll.scrollLeft;
-      }
-    };
-
-    wrapper.addEventListener('scroll', handleWrapperScroll);
-    bottomScroll.addEventListener('scroll', handleBottomScroll);
+    wrapper.addEventListener('scroll', handleWrapperScroll, { passive: true });
+    bottomScroll.addEventListener('scroll', handleBottomScroll, { passive: true });
 
     return () => {
       wrapper.removeEventListener('scroll', handleWrapperScroll);
