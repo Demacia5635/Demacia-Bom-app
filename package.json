@@ -24,11 +24,12 @@
     "start:server": "node --enable-source-maps dist-server/server.js"
   },
   "dependencies": {
+    "@googleapis/drive": "^27.1.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "esbuild": "~0.28.2",
     "express": "^5.2.1",
-    "googleapis": "^182.0.0",
+    "google-auth-library": "11.3.0",
     "mongoose": "^9.9.4",
     "morgan": "^1.12.1",
     "tsx": "^4.23.13"
