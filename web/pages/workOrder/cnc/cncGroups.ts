@@ -27,8 +27,55 @@ export function partThickness(size: string | undefined): number | null {
   return sides.length === 3 ? Math.min(...sides) : null;
 }
 
+/** A part's three sides in mm ("25 × 8 × 6 mm" -> [25, 8, 6]), or null when its size isn't known. */
+export function partSides(size: string | undefined): number[] | null {
+  const text = (size ?? "").trim();
+  if (text && !/mm$/i.test(text)) return null; // only millimetres are compared
+  const sides = text.match(/\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  return sides.length === 3 ? sides : null;
+}
+
+/** Two sides count as the same within this (3 and 3.0001 match; 3 and 3.1 don't). */
+export const SIDE_TOLERANCE_MM = 0.05;
+
+const hasSide = (sides: number[], mm: number) => sides.some((s) => Math.abs(s - mm) <= SIDE_TOLERANCE_MM);
+
+/** Shown on a part that can't be checked for a CNC merge. */
+export const SIZE_UNKNOWN_HINT = "Size unknown: publish the BOM again from the extension to save it";
+
+/**
+ * The CNC merge rule: parts can be cut in one run only when they all share
+ * at least one dimension, on any axis (3 × 50 × 150, 50 × 3 × 200 and
+ * 500 × 200 × 3 all have a 3). Returns the shared side in mm (the largest
+ * when several are shared), or null: none in common, or a size unknown.
+ */
+export function sharedSide(rows: Pick<WorkOrderTableRow, "size">[]): number | null {
+  const all = rows.map((r) => partSides(r.size));
+  if (all.length === 0 || all.some((s) => s === null)) return null;
+  const [first, ...rest] = all as number[][];
+  const common = first.filter((mm) => rest.every((sides) => hasSide(sides, mm)));
+  return common.length ? Math.max(...common) : null;
+}
+
+/**
+ * The biggest set of these rows that share a dimension (with that side), for
+ * a selected range that mixes sizes: the others are left out. Rows without a
+ * known size are never in it. Ties go to the larger side.
+ */
+export function largestSharingGroup<R extends Pick<WorkOrderTableRow, "size">>(rows: R[]): { side: number; rows: R[] } | null {
+  const sized = rows.map((r) => ({ r, sides: partSides(r.size) })).filter((x): x is { r: R; sides: number[] } => x.sides !== null);
+  let best: { side: number; rows: R[] } | null = null;
+  for (const { sides } of sized) {
+    for (const mm of sides) {
+      const members = sized.filter((x) => hasSide(x.sides, mm)).map((x) => x.r);
+      if (!best || members.length > best.rows.length || (members.length === best.rows.length && mm > best.side)) best = { side: mm, rows: members };
+    }
+  }
+  return best && best.rows.length >= 2 ? best : null;
+}
+
 /** "6 mm", "6.4 mm" */
-function mmText(mm: number): string {
+export function mmText(mm: number): string {
   return `${Math.round(mm * 10) / 10} mm`;
 }
 
