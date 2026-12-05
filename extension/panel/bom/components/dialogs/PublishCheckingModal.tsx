@@ -35,7 +35,7 @@ export default function PublishCheckingModal({ steps, onCancel }: { steps: Check
 
   return createPortal(
     <div className="publish-modal-overlay" onClick={onCancel}>
-      <div className="publish-modal publish-checking-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="publish-modal publish-checking-modal" role="dialog" aria-modal="true" aria-label="Checking Onshape for changes" onClick={(e) => e.stopPropagation()}>
         <div className="publish-modal-header">
           <h2>Checking Onshape for changes</h2>
         </div>

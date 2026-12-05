@@ -715,9 +715,9 @@ export default function BomPage() {
     setPanelActivity({ unpublishedEdits, busy });
   }, [unpublishedEdits, busy]);
   useEffect(() => () => setPanelActivity({ unpublishedEdits: 0, busy: false }), []);
-  /** Opens the Publish dialog (the header button and Ctrl+Enter). */
+  /** Opens the Publish dialog (the header button and Ctrl+Shift+Enter). */
   const openPublish = useCallback(() => {
-    if (serverDownRef.current) return; // the button is off meanwhile (Ctrl+Enter too)
+    if (serverDownRef.current) return; // the button is off meanwhile (Ctrl+Shift+Enter too)
     checkServer(); // shown in the header while the dialog is open
     setPublishError(null);
     setSavedRecords(null); // checked again for this dialog

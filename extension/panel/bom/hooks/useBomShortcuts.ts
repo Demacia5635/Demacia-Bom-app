@@ -3,7 +3,8 @@ import { isTyping, SEARCH_INPUT_ID } from "./shortcuts";
 
 /**
  * The page's keyboard shortcuts (shortcuts.ts): Ctrl+F search, Alt+R
- * refresh, Ctrl+Enter publish, Ctrl+Z / Ctrl+Y undo and redo, ? help.
+ * refresh, Ctrl+Shift+Enter publish (Ctrl+Enter is the table's fill, as in
+ * Excel), Ctrl+Z / Ctrl+Y undo and redo, ? help.
  * Off while `paused` (a dialog is open: it handles its own keys).
  * Moved out of BomPage.tsx unchanged.
  */
@@ -39,7 +40,7 @@ useEffect(() => {
     } else if (e.altKey && !ctrl && (e.code === "KeyR" || e.key.toLowerCase() === "r")) {
       e.preventDefault();
       if (!busy) handleRefresh();
-    } else if (ctrl && e.key === "Enter") {
+    } else if (ctrl && e.shiftKey && !e.altKey && e.key === "Enter") {
       e.preventDefault();
       if (!busy && hasRows) openPublish();
     } else if (ctrl && !e.altKey && !isTyping(e.target) && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
