@@ -41,7 +41,7 @@ jobs:
 
       - name: Build the website
         env:
-          # The build stops without it (vite.config.js); a placeholder is
+          # The build stops without it (vite.config.ts); a placeholder is
           # enough to check that it builds when the secret isn't available.
           VITE_CLIENT_URL: ${{ secrets.VITE_CLIENT_URL || 'https://example.invalid' }}
         run: npm run build
