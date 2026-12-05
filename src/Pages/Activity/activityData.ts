@@ -22,6 +22,7 @@ export const KIND_LABELS: Record<string, string> = {
   "bom.publish": "Publishes",
   "part.create": "New parts",
   "part.revision": "Revisions",
+  "part.relink": "Re-links",
   "part.delete": "Part deletes",
   "workOrder.create": "New work orders",
   "workOrder.save": "Work order edits",

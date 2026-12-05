@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesEvent, mergeNewest, partLabel, readableMessage, recordLink, timeAgo, type ActivityEvent } from "./activityData";
+import { KIND_LABELS, matchesEvent, mergeNewest, partLabel, readableMessage, recordLink, timeAgo, type ActivityEvent } from "./activityData";
 
 const ev = (id: string, over: Partial<ActivityEvent> = {}): ActivityEvent => ({ id, at: "2026-11-24T10:00:00Z", kind: "part.revision", message: `m${id}`, ...over });
 
@@ -67,5 +67,20 @@ describe("readableMessage", () => {
     expect(partLabel("p1", { name: "Bracket" })).toBe("Bracket");
     expect(partLabel("p1", { catalogNumber: "2714-1111", name: "2714-1111" })).toBe("2714-1111");
     expect(partLabel("p1", undefined)).toBe("p1");
+  });
+});
+
+describe("part.relink", () => {
+  const relink = ev("r1", {
+    kind: "part.relink", who: "Noa Levi",
+    record: { kind: "part", id: "d1_w_w1_e1_OLD", name: "Gripper plate" },
+    message: "Noa Levi re-linked Gripper plate to its new Onshape part ID",
+    details: { from: "d1_w_w1_e1_OLD", to: "d1_w_w1_e1_NEW" },
+  });
+
+  it("has a filter label, shows the server's line and links the part (its record keeps its id)", () => {
+    expect(KIND_LABELS["part.relink"]).toBe("Re-links");
+    expect(readableMessage(relink, new Map(), (f) => f)).toBe("Noa Levi re-linked Gripper plate to its new Onshape part ID");
+    expect(recordLink(relink.record)).toBe("/partSearch?part=d1_w_w1_e1_OLD");
   });
 });
