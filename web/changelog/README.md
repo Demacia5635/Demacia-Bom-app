@@ -1,6 +1,6 @@
 # Website update logs
 
-One file per website version: `v<version>.md`, listing what that deploy changed on the website. The extension's logs are in `publish/<version>/`, the server's in `server/upd. logs/`.
+One file per website version: `v<version>.md`, listing what that deploy changed on the website. The extension's logs are in `publish/<version>/`, the server's in `server/changelog/`.
 
 ## Version numbers
 

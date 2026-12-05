@@ -1,6 +1,6 @@
 # Server update logs
 
-One file per version: `v<version>.md`, listing what changed in the server (`server/`). The extension's logs are in `publish/<version>/`, the website's in `src/website/changelog/`.
+One file per version: `v<version>.md`, listing what changed in the server (`server/`). The extension's logs are in `publish/<version>/`, the website's in `web/changelog/`.
 
 - The server is deployed on Render **by hand**. A push to `MASTER` doesn't redeploy it. After redeploying, open `https://demacia-bom-app-n2ag.onrender.com/api` and check that it answers `{"status":"online"}`.
 - Render installs only the root `package.json`, so the server's packages must stay there.
