@@ -1,26 +1,26 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { applyTheme, DEFAULT_THEME, isThemeId, themeInfo, type ThemeId } from '../../shared/theme/themes';
 
 /**
- * The website's light / dark theme: one shared value (the browser's saved
+ * The website's colour theme: one shared value (the browser's saved
  * preference) instead of a copy per component. index.html sets the body
  * classes before React loads, so a light-theme user sees no dark flash; this
  * module keeps them in step after that (also with other tabs).
+ *
+ * The stored value is the theme id (shared/theme/themes.ts). "light" and
+ * "dark" were the only values before the picker, and are still those
+ * themes' ids, so saved choices carry over.
  */
 const STORAGE_KEY = 'theme-preference';
 const CHANGE_EVENT = 'theme-changed';
 
-function readIsLight(): boolean {
+function readTheme(): ThemeId {
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'light';
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return isThemeId(saved) ? saved : DEFAULT_THEME;
   } catch {
-    return false; // storage blocked: the default, dark
+    return DEFAULT_THEME; // storage blocked: the default
   }
-}
-
-/** Both theme stylesheets are bundled (MainLayout) and scoped by these body classes. */
-function applyThemeClasses(isLight: boolean): void {
-  document.body.classList.toggle('light-theme-active', isLight);
-  document.body.classList.toggle('dark-theme-active', !isLight);
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -32,26 +32,28 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-// Once for the page: the body classes follow the preference, including a
-// change made in another tab.
+// Once for the page: the body follows the preference, including a change
+// made in another tab.
 if (typeof window !== 'undefined') {
-  applyThemeClasses(readIsLight());
-  subscribe(() => applyThemeClasses(readIsLight()));
+  applyTheme(readTheme());
+  subscribe(() => applyTheme(readTheme()));
 }
 
 export function useThemeSync() {
-  const isLight = useSyncExternalStore(subscribe, readIsLight, () => false);
+  const theme = useSyncExternalStore(subscribe, readTheme, () => DEFAULT_THEME);
 
-  const toggleTheme = useCallback(() => {
-    const next = !readIsLight();
+  const setTheme = useCallback((next: ThemeId) => {
     try {
-      localStorage.setItem(STORAGE_KEY, next ? 'light' : 'dark');
+      localStorage.setItem(STORAGE_KEY, next);
     } catch {
       /* not remembered: still switch for this page */
     }
-    applyThemeClasses(next);
+    applyTheme(next);
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
   }, []);
 
-  return { isLight, toggleTheme };
+  /** Whether the theme is built on the light look (what the light/dark class choices follow). */
+  const isLight = themeInfo(theme).base === 'light';
+
+  return { theme, setTheme, isLight };
 }

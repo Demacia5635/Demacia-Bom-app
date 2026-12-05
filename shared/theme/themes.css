@@ -1,0 +1,109 @@
+/* Extra colour themes (shared/theme/themes.ts). Each re-points Tailwind's
+   neutral palettes (zinc and gray, the only neutrals the website and the panel
+   use) and white, for the whole page. Accent (blue) and status colours
+   (orange / green / red) are left alone, so pills keep their meaning.
+   Dark and Light have no rules here: they are the original looks. */
+
+body[data-theme="midnight"] {
+  --color-white: #ffffff;
+  --color-zinc-50: #f0f4fa;
+  --color-zinc-100: #e1e8f3;
+  --color-zinc-200: #c5d1e4;
+  --color-zinc-300: #9fb0cc;
+  --color-zinc-400: #8396b6;
+  --color-zinc-500: #5d7194;
+  --color-zinc-600: #445676;
+  --color-zinc-700: #2f3e5b;
+  --color-zinc-800: #1c2840;
+  --color-zinc-900: #121b2e;
+  --color-zinc-950: #0a1120;
+  --color-gray-50: #f0f4fa;
+  --color-gray-100: #e1e8f3;
+  --color-gray-200: #c5d1e4;
+  --color-gray-300: #9fb0cc;
+  --color-gray-400: #8396b6;
+  --color-gray-500: #5d7194;
+  --color-gray-600: #445676;
+  --color-gray-700: #2f3e5b;
+  --color-gray-800: #1c2840;
+  --color-gray-900: #121b2e;
+  --color-gray-950: #0a1120;
+}
+
+body[data-theme="dim"] {
+  --color-white: #ffffff;
+  --color-zinc-50: #f5f6f7;
+  --color-zinc-100: #e8eaed;
+  --color-zinc-200: #d2d6db;
+  --color-zinc-300: #b3b9c1;
+  --color-zinc-400: #9aa2ad;
+  --color-zinc-500: #7a838e;
+  --color-zinc-600: #5f6772;
+  --color-zinc-700: #4a515b;
+  --color-zinc-800: #3a4049;
+  --color-zinc-900: #2e333b;
+  --color-zinc-950: #252930;
+  --color-gray-50: #f5f6f7;
+  --color-gray-100: #e8eaed;
+  --color-gray-200: #d2d6db;
+  --color-gray-300: #b3b9c1;
+  --color-gray-400: #9aa2ad;
+  --color-gray-500: #7a838e;
+  --color-gray-600: #5f6772;
+  --color-gray-700: #4a515b;
+  --color-gray-800: #3a4049;
+  --color-gray-900: #2e333b;
+  --color-gray-950: #252930;
+}
+
+body[data-theme="violet"] {
+  --color-white: #ffffff;
+  --color-zinc-50: #f8f3fe;
+  --color-zinc-100: #eee5fb;
+  --color-zinc-200: #dccbf4;
+  --color-zinc-300: #c0a6e8;
+  --color-zinc-400: #a689d8;
+  --color-zinc-500: #7a55b3;
+  --color-zinc-600: #5d3a91;
+  --color-zinc-700: #45296e;
+  --color-zinc-800: #321d52;
+  --color-zinc-900: #221338;
+  --color-zinc-950: #160c26;
+  --color-gray-50: #f8f3fe;
+  --color-gray-100: #eee5fb;
+  --color-gray-200: #dccbf4;
+  --color-gray-300: #c0a6e8;
+  --color-gray-400: #a689d8;
+  --color-gray-500: #7a55b3;
+  --color-gray-600: #5d3a91;
+  --color-gray-700: #45296e;
+  --color-gray-800: #321d52;
+  --color-gray-900: #221338;
+  --color-gray-950: #160c26;
+}
+
+body[data-theme="ocean"] {
+  --color-white: #ffffff;
+  --color-zinc-50: #f2f7fd;
+  --color-zinc-100: #e3edfa;
+  --color-zinc-200: #cadcf4;
+  --color-zinc-300: #a3c3ea;
+  --color-zinc-400: #7fa9df;
+  --color-zinc-500: #4277c2;
+  --color-zinc-600: #2a5ea8;
+  --color-zinc-700: #1b4785;
+  --color-zinc-800: #123566;
+  --color-zinc-900: #0c2547;
+  --color-zinc-950: #071a33;
+  --color-gray-50: #f2f7fd;
+  --color-gray-100: #e3edfa;
+  --color-gray-200: #cadcf4;
+  --color-gray-300: #a3c3ea;
+  --color-gray-400: #7fa9df;
+  --color-gray-500: #4277c2;
+  --color-gray-600: #2a5ea8;
+  --color-gray-700: #1b4785;
+  --color-gray-800: #123566;
+  --color-gray-900: #0c2547;
+  --color-gray-950: #071a33;
+}

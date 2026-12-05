@@ -11,8 +11,12 @@
          flash while the app loads (util/misc/useThemeSync.ts keeps it in step). -->
     <script>
       try {
-        var light = localStorage.getItem("theme-preference") === "light";
+        // Theme ids from shared/theme/themes.ts: the light-based ones, and the extra ones (data-theme).
+        var theme = localStorage.getItem("theme-preference");
+        var light = theme === "light";
         document.body.className = light ? "light-theme-active" : "dark-theme-active";
+        if (theme === "dim" || theme === "ocean" || theme === "violet" || theme === "midnight") document.body.dataset.theme = theme;
+        document.documentElement.style.colorScheme = light ? "light" : "dark";
       } catch (e) {
         document.body.className = "dark-theme-active";
       }

@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import { useThemeSync } from "../hooks/useThemeSync";
 import AccountButton from "./AccountButton";
 import { extensionVersionLabel, useExtensionVersions } from "../util/versions/extensionVersions";
+import ThemePicker from "../../shared/theme/ThemePicker";
 
 // The running build's version (vite.config.ts). Not defined in the extension's
 // build, which doesn't use this bar.
 const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 
 export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSidebar?: boolean }> = ({ onOpenDrawer, title = "Bom App", isSidebar = true }) => {
-    const { isLight, toggleTheme } = useThemeSync();
+    const { isLight, theme, setTheme } = useThemeSync();
     const extensionLabel = extensionVersionLabel(useExtensionVersions());
 
     const headerBg = isLight 
@@ -60,14 +61,11 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
             <div className="flex items-center justify-end gap-1 sm:gap-2 min-w-0">
                 {/* Sign in with Google / the signed-in person (util/auth.ts). */}
                 <AccountButton />
-                <button
-                    type="button"
-                    onClick={toggleTheme}
-                    aria-label="Toggle Theme"
-                    className={`p-2 sm:p-1.5 rounded-md text-sm transition-colors ${buttonHover}`}
-                >
-                    {isLight ? "🌙" : "☀️"}
-                </button>
+                <ThemePicker
+                    value={theme}
+                    onChange={setTheme}
+                    buttonClassName={`p-2 sm:p-1.5 rounded-md transition-colors ${buttonHover}`}
+                />
             </div>
         </header>
     );
