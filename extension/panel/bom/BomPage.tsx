@@ -47,8 +47,10 @@ import {
   needsCatalogNumber,
   countMissingCatalogNumbers,
   retrackRow,
+  isStandardRow,
 } from "./rows/rowRules";
 import { findWorkOrderProblems, TOP_ASSEMBLY_ID } from "./problems/workOrderProblems";
+import { selectGridCell } from "./problems/problemNavigation";
 import { usePersistentToggle } from "./hooks/usePersistentToggle";
 import AssemblyTreeView from "../../../shared/tree/AssemblyTreeView";
 import { treeInputFromRows } from "./rows/panelTree";
@@ -411,7 +413,7 @@ export default function BomPage() {
       (!missingNumbersOnly || needsCatalogNumber(row)) &&
       (!q || [row.name, row.catalogNumber, row.description].some((v) => String(v ?? "").toLowerCase().includes(q)));
   }, [search, problemsOnly, problemCount, workOrderProblems, missingNumbersOnly]);
-  /** Publish's "Show them": closes the dialog, shows only those items and puts the cursor in the first one's catalog number. */
+  /** Publish's "Show them": closes the dialog, shows only those items and selects the first one's catalog number. */
   const showMissingCatalogNumbers = useCallback(() => {
     setPublishOpen(false);
     setProblemsOnly(false);
@@ -424,7 +426,8 @@ export default function BomPage() {
           page.querySelector<HTMLElement>('td[data-col-key="catalogNumber"]');
         if (!cell) return;
         cell.scrollIntoView({ block: "center", inline: "nearest" });
-        cell.querySelector<HTMLElement>("input:not(:disabled)")?.focus({ preventScroll: true });
+        // Selected in the grid, as a click would: typing then fills in the number.
+        selectGridCell(cell);
       })
     );
   }, []);
@@ -978,9 +981,12 @@ export default function BomPage() {
             frozenColumns={2}
             rowFilter={searchFilter}
             hideRow={hideRow}
-            // Excel-style: select cells, Ctrl+C / Ctrl+V / Ctrl+D, and the bar above for several rows.
-            cellSelection
+            // Excel-style grid (always on): select cells, Ctrl+C / Ctrl+V / Ctrl+D, and the bar above for several rows.
             onSelectionChange={setSelectedRows}
+            // Ctrl+Z / Ctrl+Y are the page's own undo (useBomShortcuts), which also covers edits outside the table.
+            history={false}
+            // Bought items (Standard Content, vendor parts, items marked standard) get a tinted row.
+            rowTone={(row) => (isStandardRow(row as AssemblyBomRow) ? "standard" : undefined)}
           />
           </div>
           {rowMenu && (
