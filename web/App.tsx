@@ -41,7 +41,7 @@ function WorkOrderRoute() {
   return <WorkOrderDetailsPage key={workOrderID} />;
 }
 
-// The assembly BOM itself lives in the Chrome extension (src/extension);
+// The assembly BOM itself lives in the Chrome extension (extension/; the panel is extension/panel);
 // the website shows what has been published to the database.
 export default function App() {
   return (
