@@ -18,18 +18,19 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import { firefoxPermissions } from './extension/common/build/firefoxPermissions.ts';
+import { firefoxPermissions } from '../extension/common/build/firefoxPermissions.ts';
 import {
   buildTargetProblem,
   DEV_MODE,
   PRODUCTION_BACKEND_ORIGIN,
   PRODUCTION_PANEL_URL,
   PRODUCTION_WEBSITE_URL,
-} from './extension/common/build/buildTargets.ts';
+} from '../extension/common/build/buildTargets.ts';
 
 export type ExtensionTarget = 'chrome' | 'firefox';
 
-const ROOT = dirname(fileURLToPath(import.meta.url));
+/** The repo (this file is in build/). */
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EXT_DIR = resolve(ROOT, 'extension');
 /** Each browser's pages live in its own folder, which is the build's root (output paths are relative to it). */
 const TARGET_DIR = { chrome: resolve(EXT_DIR, 'chrome'), firefox: resolve(EXT_DIR, 'firefox') };

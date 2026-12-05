@@ -118,7 +118,7 @@ npm run watch:extension            # Chrome, rebuilt on every change
 
 Then open an assembly in Onshape and click the Demacia logo button in Onshape's right-hand sidebar or the extension's toolbar icon.
 
-`extension/common/manifest.json` is the Chrome manifest; the Firefox one is generated from it at build time (`vite.extension.config.ts`). The manifest's `key` keeps the Chrome extension ID fixed at `ijejpoheiljnajdnanepbkhiegidelkl`, which the server must allow in `ALLOWED_ORIGINS`.
+`extension/common/manifest.json` is the Chrome manifest; the Firefox one is generated from it at build time (`build/vite.extension.config.ts`). The manifest's `key` keeps the Chrome extension ID fixed at `ijejpoheiljnajdnanepbkhiegidelkl`, which the server must allow in `ALLOWED_ORIGINS`.
 
 ## Sharing the extension
 

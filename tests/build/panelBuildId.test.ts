@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { panelBuildId } from "../../vite.panel.config";
+import { panelBuildId } from "../../build/vite.panel.config";
 
 describe("panelBuildId (the hosted panel's build, in version.json and the bundle)", () => {
   it("is the commit's first 12 characters and the UTC build time", () => {

@@ -18,5 +18,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "vite.extension.config.ts", "vite.extension.firefox.config.ts", "vite.panel.config.ts"]
+  "include": ["vite.config.ts", "vitest.config.ts", "build/vite.extension.config.ts", "build/vite.extension.firefox.config.ts", "build/vite.panel.config.ts"]
 }

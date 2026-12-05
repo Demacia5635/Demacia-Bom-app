@@ -24,10 +24,16 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
-const ROOT = dirname(fileURLToPath(import.meta.url));
+/** The repo (this file is in build/). */
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PROTOCOL_FILE = resolve(ROOT, 'extension/common/bridge/protocol.json');
-/** The hosted panel's page: panel/index.html under it keeps the output path dist/panel/index.html. */
-const HOSTED_DIR = resolve(ROOT, 'extension/chrome/hosted');
+/**
+ * The build's root: the hosted panel's page is extension/panel/index.html, so it keeps
+ * its path (dist/panel/index.html, the dev server's /panel/) and loads ./app/... in both.
+ */
+const EXTENSION_DIR = resolve(ROOT, 'extension');
+/** Files served next to the page: public/panel/shell-config.json -> /panel/shell-config.json. */
+const HOSTED_PUBLIC_DIR = resolve(ROOT, 'extension/chrome/hosted/public');
 
 /** The website's version (the panel ships with it). */
 const siteVersion = (): string => JSON.parse(readFileSync(resolve(ROOT, 'site-version.json'), 'utf8')).version;
@@ -126,13 +132,13 @@ export default defineConfig(({ command, mode }) => {
   const serverOrigin = env.VITE_CLIENT_URL ? new URL(env.VITE_CLIENT_URL).origin : 'http://localhost:5050';
 
   return {
-    // extension/chrome/hosted is the root, so its panel/index.html keeps its path: dist/panel/index.html, served at .../Demacia-Bom-app/panel/
+    // extension/ is the root, so panel/index.html keeps its path: dist/panel/index.html, served at .../Demacia-Bom-app/panel/
     // (the dev server: http://localhost:5173/panel/).
-    root: HOSTED_DIR,
+    root: EXTENSION_DIR,
     envDir: ROOT,
     base: command === 'build' ? '/Demacia-Bom-app/' : '/',
     // extension/chrome/hosted/public/panel/shell-config.json -> dist/panel/shell-config.json.
-    publicDir: resolve(HOSTED_DIR, 'public'),
+    publicDir: HOSTED_PUBLIC_DIR,
     plugins: [react(), tailwindcss(), hostedPanelPlugin(serverOrigin), devVersionJsonPlugin()],
     define: {
       'import.meta.env.VITE_PANEL_HOSTED': JSON.stringify('1'),
@@ -150,7 +156,7 @@ export default defineConfig(({ command, mode }) => {
       emptyOutDir: false,
       assetsDir: 'panel/assets',
       modulePreload: { polyfill: false },
-      rollupOptions: { input: { panel: resolve(HOSTED_DIR, 'panel/index.html') } },
+      rollupOptions: { input: { panel: resolve(EXTENSION_DIR, 'panel/index.html') } },
     },
   };
 });
