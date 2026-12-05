@@ -3,7 +3,7 @@ import type AssemblyBomRow from "./AssemblyBomRow";
 import { openExternal } from "../util/openExternal";
 // Not editable: Standard Content (bolts, nuts...) and vendor parts, which come
 // from outside, and parts marked standard here (bought, locked like screws).
-import { isLockedRow } from "./rowRules";
+import { FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "./rowRules";
 
 /** Why a cell's value would stop a work order, if it would. */
 export type CellProblem = (row: AssemblyBomRow, key: string) => string | undefined;
@@ -56,7 +56,11 @@ export default function buildAssemblyBomColumns(
     // Parts named only by catalog number (spacers...) can be told apart by size.
     ...(showSize ? [{ key: "size", label: "Size", type: "string", isDisabled: () => true } satisfies ColumnConfig] : []),
     editable("description", "Description", "string"),
-    editable("catalogNumber", "Catalog No.", "string"),
+    {
+      ...editable("catalogNumber", "Catalog No.", "string"),
+      // Filled from the name (not typed): said on hover, so it isn't taken for the user's own edit.
+      cellTitle: (row: AssemblyBomRow) => (isFilledFromName(row) ? FILLED_FROM_NAME_NOTE : undefined),
+    },
     // Set by the server when a publish changes the part's data: read-only here.
     { key: "revision", label: "Revision", type: "string", isDisabled: () => true },
     {

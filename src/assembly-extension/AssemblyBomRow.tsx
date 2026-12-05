@@ -28,6 +28,12 @@ export default interface AssemblyBomRow extends BomTableRow {
    * until Publish BOM, which writes them to Onshape and the database.
    */
   modified?: string[];
+  /**
+   * The catalog number the name filled in (fillCatalogNumberFromName). While
+   * the cell still holds it as an unpublished change, it says so on hover
+   * (isFilledFromName); a user edit of the cell drops it.
+   */
+  catalogNumberFromName?: string;
   /** Editable values as saved in the database, or as loaded when the item isn't saved yet. */
   baseline?: Record<string, string | number>;
   /** Editable values as loaded by the last Refresh BOM; cells changed from these are written to Onshape. */

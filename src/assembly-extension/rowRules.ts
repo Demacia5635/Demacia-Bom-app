@@ -258,8 +258,20 @@ export function fillCatalogNumberFromName(row: AssemblyBomRow): AssemblyBomRow {
   if (isLockedRow(row) || String(row.catalogNumber ?? "").trim()) return row;
   const fromName = catalogNumberInName(String(row.name ?? ""));
   if (!fromName) return row;
-  const filled = { ...row, catalogNumber: fromName };
+  const filled = { ...row, catalogNumber: fromName, catalogNumberFromName: fromName };
   return { ...filled, modified: changedFields(filled, filled.baseline ?? filled.loaded) };
+}
+
+/** The Catalog No. cell's tooltip while it holds a number the name filled in (the user's wording, 2026-12-05). */
+export const FILLED_FROM_NAME_NOTE = "Filled from the name; saved when you publish.";
+
+/** The catalog number is still the one the name filled in, not published yet. */
+export function isFilledFromName(row: AssemblyBomRow): boolean {
+  return (
+    !!row.catalogNumberFromName &&
+    sameValue("catalogNumber", row.catalogNumber, row.catalogNumberFromName) &&
+    !!row.modified?.includes("catalogNumber")
+  );
 }
 
 /**
@@ -268,8 +280,14 @@ export function fillCatalogNumberFromName(row: AssemblyBomRow): AssemblyBomRow {
  * number in the same edit, so one undo reverts both. Other edits don't.
  */
 export function fillCatalogNumberAfterEdit(before: AssemblyBomRow, after: AssemblyBomRow): AssemblyBomRow {
-  const touched = !sameValue("name", before.name, after.name) || !sameValue("catalogNumber", before.catalogNumber, after.catalogNumber);
-  return touched ? fillCatalogNumberFromName(after) : after;
+  const numberEdited = !sameValue("catalogNumber", before.catalogNumber, after.catalogNumber);
+  if (!numberEdited && sameValue("name", before.name, after.name)) return after;
+  // The user set the number: it isn't the name's any more (unless the fill puts it back).
+  if (numberEdited && after.catalogNumberFromName !== undefined) {
+    const { catalogNumberFromName: _dropped, ...rest } = after;
+    after = rest as AssemblyBomRow;
+  }
+  return fillCatalogNumberFromName(after);
 }
 
 /** Sets baseline/loaded/modified on a freshly loaded row. `saved` = its database values, if saved. */
