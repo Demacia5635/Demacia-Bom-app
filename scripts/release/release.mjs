@@ -17,13 +17,13 @@
  *   2. Bumps the version:
  *        extension -> package.json + package-lock.json (its root version)
  *        website   -> site-version.json
- *        server    -> server/package.json + server/package-lock.json
+ *        server    -> server/package.json (version only: the server's packages are the root's)
  *   3. Checks: npm run typecheck, npm test, npm run lint (errors only), then
  *        extension -> npm run package:extension (both builds, zipped into publish/<version>/)
  *        website   -> npm run build (needs VITE_CLIENT_URL)
- *        server    -> npm --prefix server ci (only when server/node_modules is missing),
- *                     npm --prefix server run build (the server's own type check),
- *                     and importing the app once (tsx app.ts: no server started, no database)
+ *        server    -> tsc -p server (the server's own type check), npm run build:server
+ *                     (what Render runs), and importing the app once (tsx app.ts in
+ *                     server/: no server started, no database)
  *      Any failure puts the version files back and stops.
  *   4. Commits the version files: "Extension 5.0.1" / "Website 2.1.4" / "Server 5.0.1".
  *   5. Prints what's left (push / deploy / sign, and dating the log).
@@ -54,7 +54,6 @@ const TARGETS = {
     title: "Server",
     files: [
       { path: "server/package.json", kind: "package" },
-      { path: "server/package-lock.json", kind: "lock" },
     ],
   },
 };
@@ -265,13 +264,12 @@ if (noChecks) {
   } else if (target === "website") {
     if (!run("npm run build")) undo("The website build failed (is VITE_CLIENT_URL set in .env.local?).");
   } else {
-    // The server has its own packages (typescript, @types, tsx): installed once.
-    if (!existsSync(join(ROOT, "server", "node_modules")) && !run("npm --prefix server ci")) {
-      undo("Installing the server's packages failed.");
-    }
-    if (!run("npm --prefix server run build")) undo("The server type check failed.");
+    // The server uses the root install (typescript, tsx, esbuild): no install of its own.
+    if (!run("npx tsc -p server --noEmit")) undo("The server type check failed.");
+    if (!run("npm run build:server")) undo("Building the server (dist-server/) failed.");
     // Imports the app without starting it (no port, no database): catches import and config errors.
-    if (!run("npx tsx app.ts", { CLIENT_SECRET: "release-check" }, "server")) {
+    // Runs in server/ so server/.env is read, as `npm run server` does; tsx resolves from the root.
+    if (!run("node --import tsx app.ts", { CLIENT_SECRET: "release-check" }, "server")) {
       undo("The server app failed to load (import or config error).");
     }
   }

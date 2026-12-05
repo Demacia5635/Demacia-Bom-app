@@ -14,6 +14,8 @@ One file per version: `v<version>.md`, listing what changed in the server (`serv
 | Version | Pushed | Highlights |
 |---|---|---|
 | [next](vNEXT.md) | Unreleased | |
+| [6.5.2](v6.5.2.md) | 2026-12-05 | Drive-only Google libraries (faster wake-ups), version-only server/package.json |
+| [6.5.1](v6.5.1.md) | 2026-12-05 | Faster deploys (compiled start, server-only install), Sec L13, merge-script fix, files reorganized |
 | [6.5.0](v6.5.0.md) | 2026-12-05 | One made part per catalog number, resolve route, 2710-3000 cleanup scripts, steadier tests |
 | [6.4.1](v6.4.1.md) | 2026-12-03 | Hotfix: real client IPs behind Render's proxies |
 | [6.4.0](v6.4.0.md) | 2026-12-03 | Security round, work-order deletes |

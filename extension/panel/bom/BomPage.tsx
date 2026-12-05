@@ -47,8 +47,10 @@ import {
   needsCatalogNumber,
   countMissingCatalogNumbers,
   retrackRow,
+  isStandardRow,
 } from "./rows/rowRules";
 import { findWorkOrderProblems, TOP_ASSEMBLY_ID } from "./problems/workOrderProblems";
+import { selectGridCell } from "./problems/problemNavigation";
 import { usePersistentToggle } from "./hooks/usePersistentToggle";
 import AssemblyTreeView from "../../../shared/tree/AssemblyTreeView";
 import { treeInputFromRows } from "./rows/panelTree";
@@ -411,7 +413,7 @@ export default function BomPage() {
       (!missingNumbersOnly || needsCatalogNumber(row)) &&
       (!q || [row.name, row.catalogNumber, row.description].some((v) => String(v ?? "").toLowerCase().includes(q)));
   }, [search, problemsOnly, problemCount, workOrderProblems, missingNumbersOnly]);
-  /** Publish's "Show them": closes the dialog, shows only those items and puts the cursor in the first one's catalog number. */
+  /** Publish's "Show them": closes the dialog, shows only those items and selects the first one's catalog number. */
   const showMissingCatalogNumbers = useCallback(() => {
     setPublishOpen(false);
     setProblemsOnly(false);
@@ -424,7 +426,8 @@ export default function BomPage() {
           page.querySelector<HTMLElement>('td[data-col-key="catalogNumber"]');
         if (!cell) return;
         cell.scrollIntoView({ block: "center", inline: "nearest" });
-        cell.querySelector<HTMLElement>("input:not(:disabled)")?.focus({ preventScroll: true });
+        // Selected in the grid, as a click would: typing then fills in the number.
+        selectGridCell(cell);
       })
     );
   }, []);
@@ -712,9 +715,9 @@ export default function BomPage() {
     setPanelActivity({ unpublishedEdits, busy });
   }, [unpublishedEdits, busy]);
   useEffect(() => () => setPanelActivity({ unpublishedEdits: 0, busy: false }), []);
-  /** Opens the Publish dialog (the header button and Ctrl+Enter). */
+  /** Opens the Publish dialog (the header button and Ctrl+Shift+Enter). */
   const openPublish = useCallback(() => {
-    if (serverDownRef.current) return; // the button is off meanwhile (Ctrl+Enter too)
+    if (serverDownRef.current) return; // the button is off meanwhile (Ctrl+Shift+Enter too)
     checkServer(); // shown in the header while the dialog is open
     setPublishError(null);
     setSavedRecords(null); // checked again for this dialog
@@ -870,7 +873,7 @@ export default function BomPage() {
                   {publishProgress.done} / {publishProgress.total}
                 </span>
               </div>
-              <ProgressBar done={publishProgress.done} total={publishProgress.total} />
+              <ProgressBar done={publishProgress.done} total={publishProgress.total} fraction={publishProgress.fill} />
               <div className="mt-1">
                 {publishPhase === "upload" ? (
                   <button type="button" className="bom-toolbar-btn" onClick={() => setConfirmStop(true)}>
@@ -978,9 +981,12 @@ export default function BomPage() {
             frozenColumns={2}
             rowFilter={searchFilter}
             hideRow={hideRow}
-            // Excel-style: select cells, Ctrl+C / Ctrl+V / Ctrl+D, and the bar above for several rows.
-            cellSelection
+            // Excel-style grid (always on): select cells, Ctrl+C / Ctrl+V / Ctrl+D, and the bar above for several rows.
             onSelectionChange={setSelectedRows}
+            // Ctrl+Z / Ctrl+Y are the page's own undo (useBomShortcuts), which also covers edits outside the table.
+            history={false}
+            // Bought items (Standard Content, vendor parts, items marked standard) get a tinted row.
+            rowTone={(row) => (isStandardRow(row as AssemblyBomRow) ? "standard" : undefined)}
           />
           </div>
           {rowMenu && (

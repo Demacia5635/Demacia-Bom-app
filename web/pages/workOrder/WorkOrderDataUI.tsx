@@ -36,7 +36,8 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, de
 
     return (
         <RecordHeaderCard
-            className="mb-6"
+            compact
+            className="mb-3"
             // The parent BOM's image; the work order's own until the BOM has loaded.
             imageSrc={recordImageSrc(bomData) || recordImageSrc(workOrder)}
             imageAlt={workOrder.name || "Work Order Thumbnail"}
@@ -50,6 +51,7 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, de
             ]}
             middle={totals && (
                 <HeaderTotals
+                    inline
                     items={[
                         { value: totals.parts, label: totals.parts === 1 ? "part" : "parts" },
                         { value: totals.quantity, label: "pieces" },
@@ -62,12 +64,12 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, de
                 />
             )}
             actions={(workOrder.bomID || deleteButton) && (
-                <div className="flex w-full lg:w-auto items-stretch gap-2">
+                <div className="flex items-center gap-2">
                     {workOrder.bomID && (
                         // Back to the assembly this work order was made from (QW4).
                         <Link
                             to={`/bom/${encodeURIComponent(workOrder.bomID)}`}
-                            className="flex-1 lg:flex-none px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-md text-center"
+                            className="inline-flex h-8 items-center justify-center px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-sm whitespace-nowrap"
                         >
                             Open BOM
                         </Link>

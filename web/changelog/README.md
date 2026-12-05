@@ -19,6 +19,9 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 | Version | Pushed | Highlights |
 |---|---|---|
 | [next](vNEXT.md) | Unreleased | What's new in the extension (with extension 6.0.0) |
+| [3.7.0](v3.7.0.md) | 2026-12-05 | Six colour themes |
+| [3.6.0](v3.6.0.md) | 2026-12-05 | Excel-style table, bulk edits and CNC merge rules on work orders, extension notes |
+| [3.5.1](v3.5.1.md) | 2026-12-05 | Work-order "already has one" dialog, files reorganized |
 | [3.5.0](v3.5.0.md) | 2026-12-05 | Parts found by catalog number (panel), pictures always visible, safe CSV export, Re-links in Activity |
 | [3.4.0](v3.4.0.md) | 2026-12-04 | Work-order exports back, Delete at the top, tree boxes fit; panel fixes (catalog numbers, engineer, usage statistics) |
 | [3.3.0](v3.3.0.md) | 2026-12-03 | Security round, work-order deletes |

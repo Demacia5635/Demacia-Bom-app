@@ -17,12 +17,55 @@ interface RecordHeaderCardProps {
   actions?: ReactNode;
   comments?: string;
   className?: string;
+  /**
+   * One slim row (the page fits the window, only its table scrolls): a small
+   * picture, `above` (e.g. the breadcrumb) over the title, the facts on one
+   * line, `middle`, the actions; `below` (e.g. "Used in" chips) on a short
+   * second line when given. The description and comments show on hover.
+   */
+  compact?: boolean;
+  above?: ReactNode;
+  below?: ReactNode;
 }
 
 /** The card at the top of a BOM or work-order page: image, title, facts, actions and comments. */
-export default function RecordHeaderCard({ imageSrc, imageAlt, title, description, facts, middle, actions, comments, className = "" }: RecordHeaderCardProps) {
+export default function RecordHeaderCard({ imageSrc, imageAlt, title, description, facts, middle, actions, comments, className = "", compact = false, above, below }: RecordHeaderCardProps) {
   const theme = useThemeClasses();
   const [enlargedImageSrc, setEnlargedImageSrc] = useState<string | null>(null);
+
+  if (compact) {
+    return (
+      <div className={`${theme.cardWithText} border rounded-xl px-3 sm:px-4 py-2 shadow-md transition-colors duration-200 ${className}`}>
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-2 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              onClick={() => setEnlargedImageSrc(imageSrc || "FAILED")}
+              className={`w-10 h-10 shrink-0 ${theme.imageBox} border rounded-lg overflow-hidden flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity`}
+              title="Click to enlarge image"
+            >
+              {imageSrc ? <AuthenticatedImage src={imageSrc} alt={imageAlt} className="w-full h-full object-cover" /> : <span className={`${theme.textMuted} text-[9px] font-mono`}>NO IMG</span>}
+            </div>
+            <div className="min-w-0">
+              {above}
+              <h1 className={`text-lg leading-tight font-bold tracking-tight truncate ${theme.textHeading}`} title={[title, description].filter(Boolean).join(" — ")}>{title}</h1>
+            </div>
+          </div>
+          <div className={`hidden md:flex items-center gap-x-5 text-xs ${theme.textMuted} min-w-0 overflow-hidden lg:border-l ${theme.border} lg:pl-4 lg:self-stretch`}>
+            {facts.map((fact) => (
+              <p key={fact.label} className="whitespace-nowrap">
+                {fact.label}: <span className={`${theme.textValue} font-medium`}>{fact.value}</span>
+              </p>
+            ))}
+          </div>
+          <span className="flex-1" />
+          {middle && <div className="shrink-0">{middle}</div>}
+          {actions && <div className="flex items-center gap-2 shrink-0" title={comments || undefined}>{actions}</div>}
+        </div>
+        {below && <div className={`mt-2 pt-2 border-t ${theme.border} flex flex-wrap items-center gap-x-4 gap-y-1 text-xs`}>{below}</div>}
+        <ImageLightbox src={enlargedImageSrc} onClose={() => setEnlargedImageSrc(null)} />
+      </div>
+    );
+  }
 
 
   return (

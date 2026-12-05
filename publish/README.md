@@ -15,7 +15,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
-| [next](next/vNEXT.md) | Not built yet | — |
+| [6.0.0](6.0.0/v6.0.0.md) | 2026-12-05 (Chrome and Firefox) | The Chrome shell + the panel hosted on the website, Google sign-in, parts found by catalog number, Excel-style table, themes |
 | [5.1.0](5.1.0/v5.1.0.md) | 2026-11-30 23:43 (Firefox 5.1.0, signed by Mozilla 2026-11-30; Chrome 5.0.0; first build 2026-11-24, never signed) | Team check, Tree mode, shape-only revisions, Refresh keeps edits, stoppable publish, Firefox automatic updates |
 | [5.0.0](<5.0.0 firefox/v5.0.0.md>) | 2026-11-23 23:07 (Firefox; signed by Mozilla 2026-11-24) | Excel-style editing, undo, right-click 💡 fixes, changes list, notifications, shortcuts, branch-publish cover |
 | [4.0.0](4.0.0/v4.0.0.md) | 2026-11-21 18:33 | Same name + catalog number = same part (asks before combining); light mode |

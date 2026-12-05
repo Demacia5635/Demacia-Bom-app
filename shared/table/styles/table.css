@@ -1,1066 +1,658 @@
 /* =========================================
-   Shared Table styles, both themes (the website's MainLayout and the
-   extension panel load this file). Dark rules first, then light: the light
-   rules override them under body.light-theme-active, as when these were
-   DarkMode.css + LightMode.css loaded in that order.
+   Shared Table styles (the website and the extension panel load this file).
 
-   The theme variables (--bg-main, --bg-surface, --text-main, ...) are
-   defined on .table-page-container, as before (no website element has that
-   class, so the website looks exactly as it did), and on .table-theme-vars:
-   an element with that class gets the variables only, without the page
-   layout below (the extension panel's page uses it).
+   Colours come from Tailwind's colour variables (zinc for surfaces, lines and
+   text; blue for the accent), so they follow the page's theme
+   (shared/theme/themes.css re-points zinc for the extra themes). Dark is the
+   default (the panel's dark look has no body class); light under
+   body.light-theme-active. Status colours (pills, edited amber, problem red)
+   stay fixed in every theme.
 ========================================= */
 
-/* =========================================
-   Dark Mode Theme Styles (1px Grid & Selection Indicators)
-========================================= */
-body.dark-theme-active .table-page-container,
-.table-page-container:not(.theme-light),
+body {
+  --tbl-bg: var(--color-zinc-900);
+  --tbl-header-bg: var(--color-zinc-950);
+  --tbl-header-text: var(--color-zinc-300);
+  --tbl-line: var(--color-zinc-800);
+  --tbl-divider: color-mix(in srgb, var(--color-zinc-800) 65%, transparent);
+  --tbl-text: var(--color-zinc-100);
+  --tbl-muted: var(--color-zinc-400);
+  --tbl-empty: var(--color-zinc-500);
+  --tbl-hover: color-mix(in srgb, var(--color-zinc-800) 45%, transparent);
+  --tbl-accent: var(--color-blue-500);
+  --tbl-sel-bg: color-mix(in srgb, var(--color-blue-500) 16%, transparent);
+  --tbl-sel-line: color-mix(in srgb, var(--color-blue-500) 55%, transparent);
+  --tbl-input-bg: var(--color-zinc-950);
+  --tbl-btn-border: var(--color-zinc-500);
+  --tbl-btn-text: var(--color-zinc-100);
+  --tbl-edit: #f59e0b;
+  --tbl-edit-text: #fcd34d;
+  --tbl-edit-bg: rgba(245, 158, 11, 0.14);
+  --tbl-warn: #ef4444;
+  --tbl-warn-text: #fca5a5;
+  --tbl-warn-bg: rgba(239, 68, 68, 0.16);
+  --tbl-warn-ink: #fff;
+  --tbl-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.25), 0 2px 4px -2px rgb(0 0 0 / 0.25);
+  --tbl-menu-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.45);
+}
+
+body.light-theme-active {
+  --tbl-bg: var(--color-white);
+  --tbl-header-bg: var(--color-zinc-100);
+  --tbl-header-text: var(--color-zinc-700);
+  --tbl-line: var(--color-zinc-200);
+  --tbl-divider: color-mix(in srgb, var(--color-zinc-200) 80%, transparent);
+  --tbl-text: var(--color-zinc-900);
+  --tbl-muted: var(--color-zinc-500);
+  --tbl-empty: var(--color-zinc-400);
+  --tbl-hover: var(--color-zinc-50);
+  --tbl-accent: var(--color-blue-600);
+  --tbl-sel-bg: color-mix(in srgb, var(--color-blue-600) 11%, transparent);
+  --tbl-sel-line: color-mix(in srgb, var(--color-blue-600) 50%, transparent);
+  --tbl-input-bg: var(--color-white);
+  --tbl-btn-border: var(--color-zinc-500);
+  --tbl-btn-text: var(--color-zinc-800);
+  --tbl-edit: #b45309;
+  --tbl-edit-text: #92400e;
+  --tbl-edit-bg: rgba(245, 158, 11, 0.16);
+  --tbl-warn: #dc2626;
+  --tbl-warn-text: #b91c1c;
+  --tbl-warn-bg: rgba(239, 68, 68, 0.1);
+  --tbl-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.08), 0 2px 4px -2px rgb(0 0 0 / 0.06);
+  --tbl-menu-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.15);
+}
+
+/* The older shared colour names, still used by the tree diagram
+   (shared/tree/assemblyTree.css) on elements with .table-theme-vars. Built
+   from the same theme colours, so the tree follows the chosen theme too. */
 .table-theme-vars {
-  --bg-main: #0f172a;
-  --bg-surface: #1e293b;
-  --bg-surface-hover: #334155;
-  --bg-surface-disabled: #1a2235;
-  --bg-input-focus: #0f172a;
-  
-  --text-main: #f1f5f9;
-  --text-heading: #f8fafc;
-  --text-muted: #94a3b8;
-  --text-subdued: #64748b;
-  --text-disabled: #475569;
-  
-  /* Blue-ish Gray Border */
-  --border-color: #475569;
-
-  --btn-primary-bg: #3b82f6;
-  --btn-primary-hover: #2563eb;
-  --btn-primary-active: #1d4ed8;
-
-  --btn-secondary-bg: #334155;
-  --btn-secondary-hover: #475569;
-  --btn-secondary-active: #1e293b;
-
-  --shadow-color: rgba(0, 0, 0, 0.4);
-  --context-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+  --bg-main: var(--color-zinc-950);
+  --bg-surface: var(--color-zinc-900);
+  --bg-surface-hover: var(--color-zinc-800);
+  --border-color: var(--color-zinc-800);
+  --btn-primary-bg: var(--color-blue-600);
+  --shadow-color: rgb(0 0 0 / 0.45);
+  --text-heading: var(--color-zinc-50, #fafafa);
+  --text-main: var(--color-zinc-100);
+  --text-muted: var(--color-zinc-400);
+  --text-subdued: var(--color-zinc-500);
+}
+body.light-theme-active .table-theme-vars {
+  --bg-main: var(--color-zinc-100);
+  --bg-surface: var(--color-white);
+  --bg-surface-hover: var(--color-zinc-200);
+  --border-color: var(--color-zinc-200);
+  --shadow-color: rgb(0 0 0 / 0.12);
+  --text-heading: var(--color-zinc-950);
+  --text-main: var(--color-zinc-900);
+  --text-muted: var(--color-zinc-600);
+  --text-subdued: var(--color-zinc-500);
 }
 
-body.dark-theme-active .table-page-container,
-.table-page-container:not(.theme-light) {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  padding: 24px;
-  background-color: var(--bg-main);
-  color: var(--text-main);
-  position: relative;
-  min-height: 100vh;
-  color-scheme: dark;
+/* ---- The card: table, scrollbar and status bar ---- */
+.table-root {
+  border: 1px solid var(--tbl-line);
+  border-radius: 12px;
+  background: var(--tbl-bg);
+  color: var(--tbl-text);
+  box-shadow: var(--tbl-shadow);
+  overflow: hidden;
 }
 
-/* Base Layout & Typography */
-
-/* Controls & Buttons */
 .table-controls {
-  margin-top: 16px;
+  padding: 10px 12px 0;
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 0.875rem;
-  color: var(--text-muted);
 }
-
 .table-controls button {
-  background-color: var(--btn-primary-bg);
-  color: #ffffff;
+  background: var(--tbl-accent);
+  color: #fff;
   border: none;
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 0.875rem;
+  padding: 6px 14px;
+  border-radius: 8px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-.table-controls button:hover {
-  background-color: var(--btn-primary-hover);
-}
-
-.table-controls button:active {
-  background-color: var(--btn-primary-active);
-  transform: translateY(1px);
-}
-
-/* Table Structure & Scrolling */
 .table-wrapper {
-  margin-top: 16px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
   overflow-x: auto;
   overflow-y: hidden;
-  background-color: var(--bg-surface);
   width: 100%;
+  background: var(--tbl-bg);
+  outline: none;
   -webkit-overflow-scrolling: touch;
 }
+.table-wrapper.table-wrapper-sticky { overflow: auto; overscroll-behavior: contain; }
 
 .custom-table {
-  border-collapse: collapse !important;
+  border-collapse: separate;
+  border-spacing: 0;
   width: max-content;
   min-width: 100%;
   table-layout: fixed;
   font-size: 0.875rem;
+  color: var(--tbl-text);
 }
 
-/* Table Headers & Cells (1px Pseudo-Element Grid) */
+/* ---- Cells ---- */
 .table-th,
 .table-td {
-  position: relative !important;
+  position: relative;
   padding: 0;
-  color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background-color 0.15s ease;
+  border-bottom: 1px solid var(--tbl-line);
 }
+/* Faint column lines (a touch of the old grid). */
+.table-th + .table-th,
+.table-td + .table-td { border-left: 1px solid var(--tbl-divider); }
 
-.table-th::after,
-.table-td::after {
-  content: "" !important;
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  border: 1px solid #475569 !important;
-  pointer-events: none !important;
-  z-index: 10 !important;
-}
+.table-td { height: 44px; cursor: cell; user-select: none; }
+/* Standard parts' rows: a teal tint, clear at a glance but weaker than every state below
+   (selection is blue, edited amber, problem red). */
+body { --tbl-standard: rgba(45, 212, 191, 0.10); }
+body.light-theme-active { --tbl-standard: rgba(13, 148, 136, 0.08); }
+/* :where() keeps it weaker (in specificity too) than hover, selection, edited and problem. */
+:where(.table-tr.row-standard) > .table-td { background-color: var(--tbl-standard); }
+:where(.table-tr.row-standard) > .table-td.cell-frozen { background-image: linear-gradient(var(--tbl-standard), var(--tbl-standard)); }
+.table-tr:hover > .table-td { background-color: var(--tbl-hover); }
+.table-tr.row-parent .cell-text { font-weight: 600; }
+.table-tr:last-child > .table-td { border-bottom-color: transparent; }
 
-/* Hover indication for individual cells and rows */
-.table-td:hover {
-  background-color: var(--bg-surface-hover) !important;
-}
-
-/* Active/Selected Cell Indication (triggers when an input/select inside the cell is clicked/focused) */
-.table-td:has(.cell-input:focus),
-.table-td:has(.cell-select:focus) {
-  background-color: var(--bg-surface-hover) !important;
-  box-shadow: inset 0 0 0 2px #3b82f6;
-  z-index: 15;
-}
-
-.table-th {
-  background-color: var(--bg-surface);
-  padding: 12px 16px;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-align: left;
-  user-select: none;
-}
-
-.th-content-wrapper {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.th-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.th-sort-btn {
+.td-content-wrapper {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
-  background: none;
-  border: none;
-  padding: 2px 4px;
-  margin: -2px -4px;
-  font: inherit;
-  font-weight: 600;
-  color: inherit;
-  cursor: pointer;
-  border-radius: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  box-sizing: border-box;
   min-width: 0;
-  flex: 1 1 auto;
+}
+.td-content-wrapper.justify-center { justify-content: center; }
+.table-td.type-number .td-content-wrapper { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+
+.cell-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cell-empty { color: var(--tbl-empty); }
+.table-td[data-col-key="catalogNumber"] .cell-text,
+.table-td[data-col-key="catalogNumber"] .cell-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+/* Pictures: a rounded thumbnail. */
+.cell-thumb {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 6px;
   overflow: hidden;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  border: 1px solid var(--tbl-line);
+  background: var(--color-zinc-950);
+}
+body.light-theme-active .cell-thumb { background: var(--color-zinc-100); }
+
+/* Links / STL / Parasolid: outlined buttons that read as clickable in every theme. */
+.cell-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1.5px solid var(--tbl-btn-border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tbl-btn-text);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+}
+.cell-btn:hover:not(:disabled) {
+  border-color: var(--tbl-accent);
+  background: var(--tbl-sel-bg);
+  color: var(--tbl-text);
+}
+.cell-btn:focus-visible { outline: 2px solid var(--tbl-accent); outline-offset: 2px; }
+.cell-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Ticks. */
+.cell-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--tbl-accent);
+  cursor: pointer;
+}
+.cell-checkbox:disabled { cursor: default; opacity: 0.5; }
+
+/* Status / priority values: pills, colour by meaning (fixed in every theme). */
+.cell-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 22px;
+}
+.cell-pill.status-bg-orange { background: rgba(249, 115, 22, 0.16); color: #fdba74; border-color: rgba(249, 115, 22, 0.45); }
+.cell-pill.status-bg-blue   { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border-color: rgba(59, 130, 246, 0.45); }
+.cell-pill.status-bg-green  { background: rgba(34, 197, 94, 0.14); color: #86efac; border-color: rgba(34, 197, 94, 0.4); }
+.cell-pill.status-bg-red    { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+body.light-theme-active .cell-pill.status-bg-orange { background: #fff7ed; color: #9a3412; border-color: #fdba74; }
+body.light-theme-active .cell-pill.status-bg-blue   { background: #eff6ff; color: #1e40af; border-color: #93c5fd; }
+body.light-theme-active .cell-pill.status-bg-green  { background: #f0fdf4; color: #166534; border-color: #86efac; }
+body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+
+/* An active list cell shows its ▾ (Alt+Down or a double-click opens it). */
+.table-td.cell-active.type-select:not(.cell-disabled):not(.cell-editing) .td-content-wrapper::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--tbl-muted);
+  font-size: 0.75rem;
 }
 
-.th-sort-btn:hover {
-  background-color: var(--bg-surface-hover);
-  color: var(--text-main);
+/* ---- Selection (Excel-like) ---- */
+.table-td.cell-selected { background-color: var(--tbl-sel-bg) !important; }
+.table-td.cell-active { box-shadow: inset 0 0 0 2px var(--tbl-accent); z-index: 5; }
+.table-td.cell-fill-preview { box-shadow: inset 0 0 0 1px var(--tbl-accent); background-image: linear-gradient(var(--tbl-sel-bg), var(--tbl-sel-bg)); }
+.fill-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  height: 7px;
+  background: var(--tbl-accent);
+  border: 1px solid var(--tbl-bg);
+  cursor: crosshair;
+  z-index: 6;
 }
 
-.sort-indicator {
-  font-size: 0.7rem;
-  color: var(--text-subdued);
-  flex-shrink: 0;
+/* The editor, open while a cell is being edited. */
+.table-td.cell-editing { box-shadow: inset 0 0 0 2px var(--tbl-accent); background: var(--tbl-input-bg) !important; cursor: text; }
+.cell-input {
+  width: 100%;
+  height: 100%;
+  margin: 0 -12px;
+  padding: 0 12px;
+  box-sizing: content-box;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--tbl-text);
+  font: inherit;
+  user-select: text;
+}
+.cell-input.cell-number { text-align: right; }
+.cell-select {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.cell-select option { background-color: var(--tbl-bg); color: var(--tbl-text); }
+
+/* ---- Edited, not saved yet: amber tint, bar and the ✎ pen ---- */
+.table-td.cell-modified {
+  background-color: var(--tbl-edit-bg);
+  box-shadow: inset 3px 0 0 var(--tbl-edit);
+}
+.table-td.cell-modified .cell-text,
+.table-td.cell-modified .cell-input { color: var(--tbl-edit-text); }
+.table-td.cell-modified::before {
+  content: "\270E";
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--tbl-edit);
+  pointer-events: none;
+  z-index: 2;
+}
+.table-td.cell-modified.cell-active { box-shadow: inset 3px 0 0 var(--tbl-edit), inset 0 0 0 2px var(--tbl-accent); }
+
+/* ---- A value that needs fixing: red tint, underline, warning icon ---- */
+.table-td.cell-problem { background-color: var(--tbl-warn-bg); }
+.table-td.cell-problem .cell-text {
+  text-decoration: underline dashed var(--tbl-warn);
+  text-underline-offset: 3px;
+}
+.cell-warn-icon { width: 14px; height: 14px; flex: none; margin-right: 4px; vertical-align: -2px; color: var(--tbl-warn); }
+.cell-missing { display: inline-flex; align-items: center; color: var(--tbl-warn-text); font-style: italic; }
+
+/* Why a cell is a problem, or a short note (a refused value), on hover. */
+.cell-problem-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 380px;
+  padding: 6px 10px;
+  border: 1px solid var(--tbl-warn);
+  border-radius: 8px;
+  background-color: var(--tbl-bg);
+  color: var(--tbl-text);
+  box-shadow: var(--tbl-menu-shadow);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-line;
+  pointer-events: none;
 }
 
-.th-sort-btn.sort-active .sort-indicator,
-.th-sort-btn:hover .sort-indicator {
-  color: #3b82f6;
+/* ---- The tree ---- */
+.expand-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--tbl-muted);
+  cursor: pointer;
 }
+.expand-toggle:hover:not(:disabled) { background: var(--tbl-hover); color: var(--tbl-text); }
+.expand-toggle:disabled { opacity: 0.4; cursor: default; }
+.expand-chevron { width: 14px; height: 14px; transition: transform 0.15s; }
+.expand-chevron.open { transform: rotate(90deg); }
+.expand-placeholder { display: inline-block; width: 22px; flex: none; }
+.tree-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--tbl-line); pointer-events: none; }
+.tree-count {
+  flex: none;
+  padding: 0 7px;
+  border: 1px solid var(--tbl-line);
+  border-radius: 999px;
+  color: var(--tbl-muted);
+  font-size: 11px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.tree-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 7px 0 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.tree-badge .cell-warn-icon { width: 12px; height: 12px; margin-right: 2px; color: currentColor; }
+.tree-badge.warn { cursor: pointer; color: var(--tbl-warn-text); background: var(--tbl-warn-bg); border-color: color-mix(in srgb, var(--tbl-warn) 50%, transparent); }
+.tree-badge.warn:hover { background: color-mix(in srgb, var(--tbl-warn) 26%, transparent); }
+.tree-badge.edit { color: var(--tbl-edit-text); background: var(--tbl-edit-bg); border-color: color-mix(in srgb, var(--tbl-edit) 45%, transparent); }
 
+/* ---- Header: the site's uppercase titles, centred ---- */
+.table-th {
+  height: 42px;
+  background-color: var(--tbl-header-bg);
+  color: var(--tbl-header-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  user-select: none;
+}
+.table-th.th-in-selection { background-image: linear-gradient(var(--tbl-sel-bg), var(--tbl-sel-bg)); color: var(--tbl-text); }
+
+/* Equal sides around the title, so the ▾ never pushes it off centre. */
+.th-content-wrapper {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  align-items: center;
+  height: 100%;
+  padding: 0 4px;
+}
+.th-side { display: flex; align-items: center; min-width: 0; }
+.th-side-right { justify-content: flex-end; gap: 0; }
+/* With a sort arrow beside the ▾, the arrow sits over the title's padding. */
+.th-side-right .sort-indicator { margin-right: 1px; }
+.th-title {
+  min-width: 0;
+  height: 100%;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: center;
+  cursor: s-resize; /* Excel's "select the column" arrow */
+}
+.th-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sort-indicator { color: var(--tbl-accent); font-size: 0.75rem; font-weight: 700; letter-spacing: 0; }
+.th-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--tbl-muted);
+  cursor: pointer;
+  opacity: 0.55;
+}
+.th-filter-btn svg { width: 14px; height: 14px; }
+.table-th:hover .th-filter-btn,
+.th-filter-btn:focus-visible,
+.th-filter-btn.open,
+.th-filter-btn.active { opacity: 1; }
+.th-filter-btn:hover,
+.th-filter-btn.open { background: var(--tbl-hover); border-color: var(--tbl-line); color: var(--tbl-text); }
+.th-filter-btn.active { color: var(--tbl-accent); }
+
+/* The ⋮⋮ handle (drag to move the column) shows on hover. */
 .grid-drag-handle {
-  cursor: grab;
-  color: var(--text-subdued);
-  padding: 4px;
-  font-size: 0.85rem;
+  padding: 2px 3px;
   border-radius: 4px;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
+  color: var(--tbl-muted);
+  font-size: 0.75rem;
+  letter-spacing: -2px;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.12s;
 }
-
-.grid-drag-handle:hover {
-  background-color: var(--bg-surface-hover);
-  color: var(--text-main);
-}
-
-.grid-drag-handle:active {
-  cursor: grabbing;
-}
+.table-th:hover .grid-drag-handle { opacity: 0.8; }
+.grid-drag-handle:hover { background: var(--tbl-hover); color: var(--tbl-text); }
+.grid-drag-handle:active { cursor: grabbing; }
 
 .col-resize-handle {
   position: absolute;
   top: 0;
   right: -2px;
   bottom: 0;
-  width: 5px;
+  width: 6px;
   cursor: col-resize;
-  z-index: 20;
-  transition: background-color 0.15s ease;
+  z-index: 3;
 }
-
 .col-resize-handle:hover,
-.col-resize-handle:active {
-  background-color: #3b82f6;
-}
+.col-resize-handle:active { background-color: var(--tbl-accent); }
 
-.dragging-active {
-  opacity: 0.4;
-  background-color: var(--bg-main);
-}
+.dragging-active { opacity: 0.4; }
+.table-th.drop-indicator-both,
+.table-td.drop-indicator-both { box-shadow: inset 2px 0 0 var(--tbl-accent); }
 
-.table-th.drop-indicator-both::after,
-.table-td.drop-indicator-both::after {
-  border: 1px solid #3b82f6 !important;
-}
+/* A picture column's header just fits its label (56 px on a narrow table). */
+.custom-table .table-th.th-image .th-content-wrapper { grid-template-columns: 0 minmax(0, 1fr) 0; padding: 0 2px; }
+.custom-table .th-image .th-side { visibility: hidden; }
 
-/* Table Row & Inputs */
-.table-tr:hover {
-  background-color: rgba(51, 65, 85, 0.4);
+/* ---- Row numbers (Excel's row headers) ---- */
+.table-td.row-num,
+.table-th.row-num {
+  position: sticky;
+  left: 0;
+  z-index: 13;
+  background-color: var(--tbl-header-bg);
+  color: var(--tbl-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: e-resize; /* Excel's "select the row" arrow */
+  box-shadow: inset -1px 0 0 var(--tbl-line);
 }
+.table-td.row-num-on { color: var(--tbl-accent); font-weight: 700; background-image: linear-gradient(var(--tbl-sel-bg), var(--tbl-sel-bg)); }
+.table-th.row-num-corner { cursor: cell; }
+.table-th.row-num-corner::after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  border-left: 9px solid transparent;
+  border-bottom: 9px solid var(--tbl-muted);
+  opacity: 0.6;
+}
+.table-tr:hover > .table-td.row-num { color: var(--tbl-text); background-color: var(--tbl-header-bg); }
 
-.td-content-wrapper {
+/* ---- Frozen header row and left columns (stickyHeader / frozenColumns) ----
+ * Sticky cells need an opaque background so scrolled cells don't show through. */
+.table-th.th-sticky { position: sticky; top: 0; z-index: 20; }
+.table-th.th-sticky.row-num { z-index: 31; }
+.table-th.cell-frozen,
+.table-td.cell-frozen { position: sticky; z-index: 12; }
+.table-td.cell-frozen { background-color: var(--tbl-bg); }
+.table-th.cell-frozen { background-color: var(--tbl-header-bg); }
+.table-th.th-sticky.cell-frozen { z-index: 30; }
+/* The row hover colour is see-through: on a frozen cell lay it over the opaque
+   background, or scrolled cells show through it. */
+.table-tr:hover > .table-td.cell-frozen { background-color: var(--tbl-bg); background-image: linear-gradient(var(--tbl-hover), var(--tbl-hover)); }
+.table-th.cell-frozen-last,
+.table-td.cell-frozen-last { box-shadow: 6px 0 8px -6px rgb(0 0 0 / 0.5); }
+body.light-theme-active .table-th.cell-frozen-last,
+body.light-theme-active .table-td.cell-frozen-last { box-shadow: 6px 0 8px -6px rgb(0 0 0 / 0.18); }
+/* Frozen cells paint an opaque background: lay the state colours over it. */
+.table-td.cell-frozen.cell-selected { background-image: linear-gradient(var(--tbl-sel-bg), var(--tbl-sel-bg)); background-color: var(--tbl-bg) !important; }
+.table-td.cell-frozen.cell-modified { background-image: linear-gradient(var(--tbl-edit-bg), var(--tbl-edit-bg)); }
+.table-td.cell-frozen.cell-problem { background-image: linear-gradient(var(--tbl-warn-bg), var(--tbl-warn-bg)); }
+.table-td.cell-frozen.cell-active { box-shadow: inset 0 0 0 2px var(--tbl-accent); }
+
+.table-empty { padding: 24px; text-align: center; color: var(--tbl-muted); height: auto; cursor: default; }
+
+/* ---- The synced scrollbar and the status bar ---- */
+.table-hscroll { background: var(--tbl-bg); border-top: 1px solid var(--tbl-line); }
+.table-statusbar {
   display: flex;
   align-items: center;
-  width: 100%;
-  height: 100%;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-top: 1px solid var(--tbl-line);
+  background: var(--tbl-header-bg);
+  color: var(--tbl-muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
+.table-statusbar b { color: var(--tbl-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sb-dot { width: 3px; height: 3px; border-radius: 99px; background: var(--tbl-empty); }
+.sb-grow { flex: 1; }
+.sb-edit { color: var(--tbl-edit); }
+.sb-warn { padding: 0; border: 0; background: none; font: inherit; color: var(--tbl-warn-text); cursor: pointer; }
+.sb-warn:hover { text-decoration: underline; }
+.sb-stats { display: inline-flex; gap: 16px; }
 
-.cell-input {
-  background: transparent;
-  border: none;
-  color: inherit;
-  font: inherit;
-  padding: 12px 16px;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  outline: none;
-  border-radius: 0;
-}
-
-.cell-input:not(:disabled):focus {
-  background-color: var(--bg-input-focus);
-}
-
-.cell-disabled {
-  background-color: var(--bg-surface-disabled);
-}
-
-/* ---- Frozen header row and left columns (Table stickyHeader / frozenColumns) ----
- * position must beat the "relative !important" on .table-th/.table-td, and
- * sticky cells need an opaque background so scrolled cells don't show through. */
-.table-wrapper.table-wrapper-sticky {
-  overflow: auto;
-}
-
-.table-th.th-sticky {
-  position: sticky !important;
-  top: 0;
-  z-index: 20;
-  background-color: var(--bg-surface, #1e293b);
-}
-
-.table-th.cell-frozen,
-.table-td.cell-frozen {
-  position: sticky !important;
-  z-index: 12;
-  background-color: var(--bg-surface, #1e293b);
-}
-
-/* The corner (frozen header cells) stays above both. */
-.table-th.th-sticky.cell-frozen {
-  z-index: 30;
-}
-
-/* Divider between the frozen columns and the rest. */
-.table-th.cell-frozen-last,
-.table-td.cell-frozen-last {
-  box-shadow: 4px 0 6px -2px rgba(0, 0, 0, 0.45);
-}
-
-.table-td.cell-frozen.cell-disabled {
-  background-color: var(--bg-surface-disabled, #1a2235);
-}
-
-.table-td.cell-frozen:hover {
-  background-color: var(--bg-surface-hover, #334155) !important;
-}
-
-/* Yes/No cells (Table type 'boolean'). */
-.cell-checkbox {
-  display: block;
-  margin: 8px auto;
-  width: 16px;
-  height: 16px;
-  accent-color: #3b82f6;
-  cursor: pointer;
-}
-
-.cell-checkbox:disabled {
-  cursor: not-allowed;
-  opacity: 0.35;
-}
-
-/* Edited, not published yet (BOM extension). */
-.cell-modified {
-  background-color: rgba(245, 158, 11, 0.14);
-  box-shadow: inset 3px 0 0 #f59e0b;
-}
-
-.cell-modified .cell-input {
-  color: #fcd34d;
-}
-
-/* A frozen edited cell: amber tint over an opaque background. */
-.table-td.cell-frozen.cell-modified {
-  background: linear-gradient(rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.14)), var(--bg-surface, #1e293b);
-  box-shadow: inset 3px 0 0 #f59e0b;
-}
-
-.table-td.cell-frozen.cell-modified.cell-frozen-last {
-  box-shadow: inset 3px 0 0 #f59e0b, 4px 0 6px -2px rgba(0, 0, 0, 0.45);
-}
-
-/* A value that would stop a work order (bad catalog number, missing material...). */
-.cell-problem {
-  background-color: rgba(239, 68, 68, 0.28);
-  box-shadow: inset 0 -3px 0 #ef4444;
-}
-
-.cell-modified.cell-problem {
-  box-shadow: inset 3px 0 0 #f59e0b, inset 0 -3px 0 #ef4444;
-}
-
-/* Frozen cells paint an opaque background, so lay the red over it. */
-.table-td.cell-frozen.cell-problem {
-  background: linear-gradient(rgba(239, 68, 68, 0.28), rgba(239, 68, 68, 0.28)), var(--bg-surface, #1e293b);
-}
-
-.table-td.cell-frozen.cell-problem.cell-frozen-last {
-  box-shadow: inset 0 -3px 0 #ef4444, 4px 0 6px -2px rgba(0, 0, 0, 0.45);
-}
-
-.table-td.cell-frozen.cell-modified.cell-problem.cell-frozen-last {
-  box-shadow: inset 3px 0 0 #f59e0b, inset 0 -3px 0 #ef4444, 4px 0 6px -2px rgba(0, 0, 0, 0.45);
-}
-
-/* Why a red cell is a problem, shown on hover / focus (Table.tsx). */
-.cell-problem-tip {
+/* ---- The column ▾ menu (sort and filter) ---- */
+.table-header-menu {
   position: fixed;
   z-index: 1000;
-  max-width: 280px;
+  width: 250px;
+  padding: 6px;
+  border: 1px solid var(--tbl-line);
+  border-radius: 10px;
+  background: var(--tbl-bg);
+  color: var(--tbl-text);
+  box-shadow: var(--tbl-menu-shadow);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.table-header-menu > button {
   padding: 6px 10px;
-  border: 1px solid #ef4444;
+  border: 0;
   border-radius: 6px;
-  background-color: var(--bg-surface);
-  color: var(--text-main);
-  box-shadow: var(--context-shadow);
-  font-size: 12px;
-  line-height: 1.4;
-  pointer-events: none;
-}
-
-.cell-input:disabled {
-  color: var(--text-disabled);
-  cursor: not-allowed;
-}
-
-.cell-input[type="number"]::-webkit-outer-spin-button,
-.cell-input[type="number"]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.cell-input[type="number"] {
-  -moz-appearance: textfield;
-}
-
-/* Hierarchy / Subassembly Expander */
-.expand-toggle {
   background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 0.65rem;
-  padding: 4px;
-  margin: 0 4px 0 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-}
-
-.expand-toggle:hover {
-  background-color: var(--bg-surface-hover);
-  color: var(--text-main);
-}
-
-.expand-placeholder {
-  display: inline-block;
-  width: 32px;
-  flex-shrink: 0;
-}
-
-/* Select Inputs & Status Colors */
-.cell-select {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  cursor: pointer;
-  border: none;
-  background-color: transparent;
   color: inherit;
-  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%2394a3b8%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.4-12.8z%22%2F%3E%3C%2Fsvg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px top 50%;
-  background-size: 10px auto;
-  padding: 12px 16px;
-  padding-right: 32px;
-  width: 100%;
-  height: 100%;
-}
-
-.cell-select:disabled {
-  background-image: none;
-}
-
-.cell-select option {
-  background-color: #18181b;
-  color: #f4f4f5;
-}
-
-body.dark-theme-active .table-td:has(.cell-select.status-bg-orange),
-.table-page-container:not(.theme-light) .table-td:has(.cell-select.status-bg-orange) {
-  background-color: rgba(249, 115, 22, 0.5);
-  color: #fed7aa;
-}
-
-body.dark-theme-active .table-td:has(.cell-select.status-bg-blue),
-.table-page-container:not(.theme-light) .table-td:has(.cell-select.status-bg-blue) {
-  background-color: rgba(59, 130, 246, 0.5);
-  color: #bfdbfe;
-}
-
-body.dark-theme-active .table-td:has(.cell-select.status-bg-green),
-.table-page-container:not(.theme-light) .table-td:has(.cell-select.status-bg-green) {
-  background-color: rgba(34, 197, 94, 0.5);
-  color: #bbf7d0;
-}
-
-body.dark-theme-active .table-td:has(.cell-select.status-bg-red),
-.table-page-container:not(.theme-light) .table-td:has(.cell-select.status-bg-red) {
-  background-color: rgba(239, 68, 68, 0.5);
-  color: #fecaca;
-}
-
-/* Context Menus - Dark Mode */
-body.dark-theme-active .context-menu,
-body:not(.light-theme-active) .context-menu {
-  position: fixed !important;
-  background-color: #1e293b !important;
-  border: 1px solid #475569 !important;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
-  border-radius: 6px !important;
-  padding: 4px !important;
-  z-index: 99999 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  min-width: 160px !important;
-}
-
-body.dark-theme-active .context-menu button,
-body:not(.light-theme-active) .context-menu button {
-  background-color: transparent !important;
-  border: none !important;
-  padding: 8px 12px !important;
-  text-align: left !important;
-  font-size: 0.85rem !important;
-  color: #f1f5f9 !important;
-  cursor: pointer !important;
-  width: 100% !important;
-  border-radius: 4px !important;
-}
-
-body.dark-theme-active .context-menu button:hover:not(:disabled),
-body:not(.light-theme-active) .context-menu button:hover:not(:disabled) {
-  background-color: #3b82f6 !important;
-  color: #ffffff !important;
-}
-
-body.dark-theme-active .context-menu button:disabled,
-body:not(.light-theme-active) .context-menu button:disabled {
-  color: #475569 !important;
-  cursor: not-allowed !important;
-}
-/* =========================================
-   Light Mode Theme Styles (1px Grid & Selection Indicators)
-========================================= */
-body.light-theme-active .table-page-container,
-.table-page-container.theme-light,
-body.light-theme-active .table-theme-vars {
-  --bg-main: #eef2f7;
-  --bg-surface: #ffffff;
-  --bg-surface-hover: #e2e8f0;
-  --bg-surface-disabled: #f1f5f9;
-  --bg-input-focus: #ffffff;
-  
-  --text-main: #0b1622;
-  --text-heading: #020617;
-  --text-muted: #1e2d47;
-  --text-subdued: #334155;
-  --text-disabled: #94a3b8;
-  
-  /* Border matching Dark Mode background color (#0f172a) */
-  --border-color: #0f172a;
-
-  --btn-primary-bg: #1e40af;
-  --btn-primary-hover: #1e3a8a;
-  --btn-primary-active: #172554;
-
-  --btn-secondary-bg: #e2e8f0;
-  --btn-secondary-hover: #cbd5e1;
-  --btn-secondary-active: #94a3b8;
-
-  --shadow-color: rgba(0, 0, 0, 0.08);
-  --context-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
-}
-
-body.light-theme-active .table-page-container,
-.table-page-container.theme-light {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  padding: 24px;
-  background-color: var(--bg-main);
-  color: var(--text-main);
-  position: relative;
-  min-height: 100vh;
-  color-scheme: light;
-}
-
-/* Base Layout & Typography */
-
-/* Controls & Buttons */
-body.light-theme-active .table-controls,
-.table-page-container.theme-light .table-controls {
-  margin-top: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.875rem;
-  color: var(--text-muted);
-}
-
-body.light-theme-active .table-controls button,
-.table-page-container.theme-light .table-controls button {
-  background-color: var(--btn-primary-bg);
-  color: #ffffff;
-  border: none;
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-
-body.light-theme-active .table-controls button:hover,
-.table-page-container.theme-light .table-controls button:hover {
-  background-color: var(--btn-primary-hover);
-}
-
-body.light-theme-active .table-controls button:active,
-.table-page-container.theme-light .table-controls button:active {
-  background-color: var(--btn-primary-active);
-  transform: translateY(1px);
-}
-
-/* Table Structure & Scrolling */
-body.light-theme-active .table-wrapper,
-.table-page-container.theme-light .table-wrapper {
-  margin-top: 16px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  background-color: var(--bg-surface);
-  width: 100%;
-}
-
-body.light-theme-active .custom-table,
-.table-page-container.theme-light .custom-table {
-  border-collapse: collapse !important;
-  width: max-content;
-  min-width: 100%;
-  table-layout: fixed;
-  font-size: 0.875rem;
-}
-
-/* Table Headers & Cells (1px Pseudo-Element Grid) */
-body.light-theme-active .table-th,
-body.light-theme-active .table-td,
-.table-page-container.theme-light .table-th,
-.table-page-container.theme-light .table-td {
-  position: relative !important;
-  padding: 0;
-  color: var(--text-main);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background-color 0.15s ease;
-}
-
-body.light-theme-active .table-th::after,
-body.light-theme-active .table-td::after,
-.table-page-container.theme-light .table-th::after,
-.table-page-container.theme-light .table-td::after {
-  content: "" !important;
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  border: 1px solid #0f172a !important;
-  pointer-events: none !important;
-  z-index: 10 !important;
-}
-
-/* Hover indication for individual cells */
-body.light-theme-active .table-td:hover,
-.table-page-container.theme-light .table-td:hover {
-  background-color: var(--bg-surface-hover) !important;
-}
-
-/* Active/Selected Cell Indication (triggers when an input/select inside the cell is clicked/focused) */
-body.light-theme-active .table-td:has(.cell-input:focus),
-body.light-theme-active .table-td:has(.cell-select:focus),
-.table-page-container.theme-light .table-td:has(.cell-input:focus),
-.table-page-container.theme-light .table-td:has(.cell-select:focus) {
-  background-color: var(--bg-surface-hover) !important;
-  box-shadow: inset 0 0 0 2px #1d4ed8;
-  z-index: 15;
-}
-
-body.light-theme-active .table-th,
-.table-page-container.theme-light .table-th {
-  background-color: var(--bg-surface);
-  padding: 12px 16px;
-  font-weight: 600;
-  color: var(--text-muted);
+  font: inherit;
   text-align: left;
-  user-select: none;
-}
-
-body.light-theme-active .th-content-wrapper,
-.table-page-container.theme-light .th-content-wrapper {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-body.light-theme-active .th-text,
-.table-page-container.theme-light .th-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-body.light-theme-active .th-sort-btn,
-.table-page-container.theme-light .th-sort-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: none;
-  border: none;
-  padding: 2px 4px;
-  margin: -2px -4px;
-  font: inherit;
-  font-weight: 600;
-  color: inherit;
   cursor: pointer;
-  border-radius: 4px;
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  transition: background-color 0.15s ease, color 0.15s ease;
 }
-
-body.light-theme-active .th-sort-btn:hover,
-.table-page-container.theme-light .th-sort-btn:hover {
-  background-color: var(--bg-surface-hover);
-  color: var(--text-main);
-}
-
-body.light-theme-active .sort-indicator,
-.table-page-container.theme-light .sort-indicator {
-  font-size: 0.7rem;
-  color: var(--text-subdued);
-  flex-shrink: 0;
-}
-
-body.light-theme-active .th-sort-btn.sort-active .sort-indicator,
-body.light-theme-active .th-sort-btn:hover .sort-indicator,
-.table-page-container.theme-light .th-sort-btn.sort-active .sort-indicator,
-.table-page-container.theme-light .th-sort-btn:hover .sort-indicator {
-  color: #1d4ed8;
-}
-
-body.light-theme-active .grid-drag-handle,
-.table-page-container.theme-light .grid-drag-handle {
-  cursor: grab;
-  color: var(--text-subdued);
-  padding: 4px;
-  font-size: 0.85rem;
-  border-radius: 4px;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-}
-
-body.light-theme-active .grid-drag-handle:hover,
-.table-page-container.theme-light .grid-drag-handle:hover {
-  background-color: var(--bg-surface-hover);
-  color: var(--text-main);
-}
-
-body.light-theme-active .grid-drag-handle:active,
-.table-page-container.theme-light .grid-drag-handle:active {
-  cursor: grabbing;
-}
-
-body.light-theme-active .col-resize-handle,
-.table-page-container.theme-light .col-resize-handle {
-  position: absolute;
-  top: 0;
-  right: -2px;
-  bottom: 0;
-  width: 5px;
-  cursor: col-resize;
-  z-index: 20;
-  transition: background-color 0.15s ease;
-}
-
-body.light-theme-active .col-resize-handle:hover,
-body.light-theme-active .col-resize-handle:active,
-.table-page-container.theme-light .col-resize-handle:hover,
-.table-page-container.theme-light .col-resize-handle:active {
-  background-color: #1d4ed8;
-}
-
-body.light-theme-active .dragging-active,
-.table-page-container.theme-light .dragging-active {
-  opacity: 0.4;
-  background-color: var(--bg-main);
-}
-
-body.light-theme-active .table-th.drop-indicator-both::after,
-body.light-theme-active .table-td.drop-indicator-both::after,
-.table-page-container.theme-light .table-th.drop-indicator-both::after,
-.table-page-container.theme-light .table-td.drop-indicator-both::after {
-  border: 1px solid #1d4ed8 !important;
-}
-
-/* Table Cells & Inputs */
-body.light-theme-active .table-tr:hover,
-.table-page-container.theme-light .table-tr:hover {
-  background-color: rgba(226, 232, 240, 0.6);
-}
-
-body.light-theme-active .cell-input,
-.table-page-container.theme-light .cell-input {
-  background: transparent;
-  border: none;
-  color: inherit;
+.table-header-menu > button:hover:not(:disabled) { background: var(--tbl-hover); }
+.table-header-menu > button.on { color: var(--tbl-accent); font-weight: 600; }
+.table-header-menu > button:disabled { color: var(--tbl-empty); cursor: default; }
+.thm-sep { height: 1px; margin: 4px 2px; background: var(--tbl-line); }
+.thm-search {
+  margin: 4px 2px;
+  padding: 5px 8px;
+  border: 1px solid var(--tbl-line);
+  border-radius: 6px;
+  background: var(--tbl-input-bg);
+  color: var(--tbl-text);
   font: inherit;
-  padding: 12px 16px;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
   outline: none;
-  border-radius: 0;
 }
+.thm-search:focus { border-color: var(--tbl-accent); }
+.thm-list { max-height: 220px; overflow: auto; margin: 0 2px; padding: 4px 6px; border: 1px solid var(--tbl-line); border-radius: 6px; }
+.thm-list label { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thm-list input { accent-color: var(--tbl-accent); }
+.thm-all { font-weight: 600; }
+.thm-none { padding: 6px 0; color: var(--tbl-muted); }
+.thm-actions { display: flex; justify-content: flex-end; gap: 6px; padding: 6px 2px 2px; }
+.thm-actions button { padding: 4px 14px; border: 1px solid var(--tbl-line); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.thm-actions button.primary { background: var(--tbl-accent); border-color: var(--tbl-accent); color: #fff; }
+.thm-actions button:disabled { opacity: 0.5; cursor: default; }
 
-body.light-theme-active .cell-input:not(:disabled):focus,
-.table-page-container.theme-light .cell-input:not(:disabled):focus {
-  background-color: var(--bg-input-focus);
-}
-
-body.light-theme-active .cell-disabled,
-.table-page-container.theme-light .cell-disabled {
-  background-color: var(--bg-surface-disabled);
-}
-
-body.light-theme-active .cell-input:disabled,
-.table-page-container.theme-light .cell-input:disabled {
-  color: var(--text-disabled);
-  cursor: not-allowed;
-}
-
-body.light-theme-active .cell-input[type="number"]::-webkit-outer-spin-button,
-.table-page-container.theme-light .cell-input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-body.light-theme-active .cell-input[type="number"]::-webkit-inner-spin-button,
-.table-page-container.theme-light .cell-input[type="number"]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-body.light-theme-active .cell-input[type="number"],
-.table-page-container.theme-light .cell-input[type="number"] {
-  -moz-appearance: textfield;
-}
-
-/* Hierarchy / Subassembly Expander */
-body.light-theme-active .expand-toggle,
-.table-page-container.theme-light .expand-toggle {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 0.65rem;
-  padding: 4px;
-  margin: 0 4px 0 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  transition: all 0.15s ease;
-  flex-shrink: 0;
-}
-
-body.light-theme-active .expand-toggle:hover,
-.table-page-container.theme-light .expand-toggle:hover {
-  background-color: var(--bg-surface-hover);
-  color: var(--text-main);
-}
-
-body.light-theme-active .expand-placeholder,
-.table-page-container.theme-light .expand-placeholder {
-  display: inline-block;
-  width: 32px;
-  flex-shrink: 0;
-}
-
-/* Select Inputs & Status Colors */
-body.light-theme-active .cell-select,
-.table-page-container.theme-light .cell-select {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  cursor: pointer;
-  border: none;
-  background-color: transparent;
-  color: inherit;
-  background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%231e2d47%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.4-12.8z%22%2F%3E%3C%2Fsvg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px top 50%;
-  background-size: 10px auto;
-  padding: 12px 16px;
-  padding-right: 32px;
-  width: 100%;
-  height: 100%;
-}
-
-body.light-theme-active .cell-select:disabled,
-.table-page-container.theme-light .cell-select:disabled {
-  background-image: none;
-}
-
-body.light-theme-active .cell-select option,
-.table-page-container.theme-light .cell-select option {
-  background-color: #ffffff;
-  color: #0b1622;
-  font-weight: 500;
-}
-
-body.light-theme-active .table-td:has(.cell-select.status-bg-orange),
-.table-page-container.theme-light .table-td:has(.cell-select.status-bg-orange) {
-  background-color: #ffedd5;
-  color: #9a3412;
-  font-weight: 700;
-}
-
-body.light-theme-active .table-td:has(.cell-select.status-bg-blue),
-.table-page-container.theme-light .table-td:has(.cell-select.status-bg-blue) {
-  background-color: #dbeafe;
-  color: #1e40af;
-  font-weight: 700;
-}
-
-body.light-theme-active .table-td:has(.cell-select.status-bg-green),
-.table-page-container.theme-light .table-td:has(.cell-select.status-bg-green) {
-  background-color: #dcfce7;
-  color: #166534;
-  font-weight: 700;
-}
-
-body.light-theme-active .table-td:has(.cell-select.status-bg-red),
-.table-page-container.theme-light .table-td:has(.cell-select.status-bg-red) {
-  background-color: #fee2e2;
-  color: #991b1b;
-  font-weight: 700;
-}
-
-/* Context Menus - Light Mode */
-body.light-theme-active .context-menu,
+/* ---- Context menus (the header's right-click menu, the pages' row menus) ---- */
 .context-menu {
   position: fixed !important;
-  background-color: #ffffff !important;
-  background: #ffffff !important;
-  border: 1px solid #0f172a !important;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15) !important;
-  border-radius: 6px !important;
-  padding: 4px !important;
   z-index: 99999 !important;
   display: flex !important;
   flex-direction: column !important;
   min-width: 160px !important;
+  padding: 4px !important;
+  border: 1px solid var(--tbl-line) !important;
+  border-radius: 8px !important;
+  background-color: var(--tbl-bg) !important;
+  box-shadow: var(--tbl-menu-shadow) !important;
   opacity: 1 !important;
 }
-
-body.light-theme-active .context-menu button,
 .context-menu button {
-  background-color: transparent !important;
-  border: none !important;
-  padding: 8px 12px !important;
-  text-align: left !important;
-  font-size: 0.85rem !important;
-  color: #0b1622 !important;
-  cursor: pointer !important;
   width: 100% !important;
-  border-radius: 4px !important;
+  padding: 7px 12px !important;
+  border: none !important;
+  border-radius: 5px !important;
+  background-color: transparent !important;
+  color: var(--tbl-text) !important;
+  font-size: 0.85rem !important;
+  text-align: left !important;
+  cursor: pointer !important;
 }
-
-body.light-theme-active .context-menu button:hover:not(:disabled),
-.context-menu button:hover:not(:disabled) {
-  background-color: #1e40af !important;
-  color: #ffffff !important;
-}
-
-body.light-theme-active .context-menu button:disabled,
-.context-menu button:disabled {
-  color: #94a3b8 !important;
-  cursor: not-allowed !important;
-}
-/* ---- Frozen header row and left columns (Table stickyHeader / frozenColumns) ----
- * Light-theme versions: the rules above force "position: relative" and hide
- * vertical scrolling with higher specificity, which would undo the freeze. */
-body.light-theme-active .table-wrapper.table-wrapper-sticky,
-.table-page-container.theme-light .table-wrapper.table-wrapper-sticky {
-  overflow: auto;
-}
-
-body.light-theme-active .table-th.th-sticky,
-.table-page-container.theme-light .table-th.th-sticky {
-  position: sticky !important;
-  top: 0;
-  z-index: 20;
-  background-color: var(--bg-surface, #ffffff);
-}
-
-body.light-theme-active .table-th.cell-frozen,
-body.light-theme-active .table-td.cell-frozen,
-.table-page-container.theme-light .table-th.cell-frozen,
-.table-page-container.theme-light .table-td.cell-frozen {
-  position: sticky !important;
-  z-index: 12;
-  background-color: var(--bg-surface, #ffffff);
-}
-
-body.light-theme-active .table-th.th-sticky.cell-frozen,
-.table-page-container.theme-light .table-th.th-sticky.cell-frozen {
-  z-index: 30;
-}
-
-body.light-theme-active .table-th.cell-frozen-last,
-body.light-theme-active .table-td.cell-frozen-last,
-.table-page-container.theme-light .table-th.cell-frozen-last,
-.table-page-container.theme-light .table-td.cell-frozen-last {
-  box-shadow: 4px 0 6px -2px rgba(0, 0, 0, 0.18);
-}
-
-body.light-theme-active .table-td.cell-frozen.cell-disabled,
-.table-page-container.theme-light .table-td.cell-frozen.cell-disabled {
-  background-color: var(--bg-surface-disabled, #f1f5f9);
-}
-
-/* Excel-style selected cells (Table's opt-in cellSelection). */
-.table-td.cell-selected {
-  background-color: rgba(59, 130, 246, 0.18) !important;
-  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.7);
-}
-.table-td.cell-selected .cell-input {
-  background-color: transparent;
-}
-body.light-theme-active .table-td.cell-selected {
-  background-color: rgba(37, 99, 235, 0.14) !important;
-  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.75);
-}
+.context-menu button:hover:not(:disabled) { background-color: var(--tbl-accent) !important; color: #fff !important; }
+.context-menu button:disabled { color: var(--tbl-empty) !important; cursor: not-allowed !important; }
+.context-menu label { color: var(--tbl-text); }
+/* "Set Status for N selected ▸": its list opens in place, indented, scrolling if long. */
+.context-menu .bulk-set-list { max-height: 40vh; overflow-y: auto; margin: 2px 0 4px 10px; padding-left: 4px; border-left: 2px solid var(--tbl-line); }
+.context-menu .bulk-set-list button { padding: 5px 10px !important; }
 
 /* The Drive menu can open over the image viewer (ImageLightbox). */
-.context-menu.drive-file-menu {
-  z-index: 1000000 !important;
-}
-
-/*
- * A picture column's header fits the column (56 px on a narrow table): only
- * its label, no sort arrow or drag handle, little padding. The table is
- * max-content wide, so a wider header would widen the column past its <col>,
- * and the frozen column after it (Name) would cover the picture.
- */
-.custom-table .table-th.th-image {
-  padding: 12px 4px;
-  min-width: 0;
-  overflow: hidden;
-}
-.custom-table .th-image .sort-indicator,
-.custom-table .th-image .grid-drag-handle {
-  display: none;
-}
-.custom-table .th-image .th-content-wrapper {
-  justify-content: center;
-}
+.context-menu.drive-file-menu { z-index: 1000000 !important; }

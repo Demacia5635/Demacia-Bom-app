@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import ProgressBar from "../header/ProgressBar";
 import { timeLeftSuffix } from "../../publish/publishTree";
+import { SHORTCUTS } from "../../hooks/shortcuts";
+import { useReturnFocus } from "../../hooks/useReturnFocus";
 
 export interface PublishBomFormValues {
   name: string;
@@ -16,14 +18,16 @@ export interface PublishBomFormValues {
 
 /** Progress of a running publish, shown in the modal while it saves. */
 export interface PublishProgress {
-  /** Items finished. */
+  /** Items finished (in this phase: the count restarts when the save begins). */
   done: number;
   total: number;
+  /** How full the bar is, 0..1: the whole publish, with partial credit per step (publishFill.ts). */
+  fill?: number;
   /** Items being worked on right now (several run at once), and what each is doing. */
   active: { name: string; step: string }[];
   /** Problems so far (files not saved, edits not written to Onshape, items not saved). */
   failed: number;
-  /** Estimated seconds left (from the items done so far); undefined until 3 are done. */
+  /** Estimated seconds left (from `fill`); undefined until the bar is 5% full. */
   secondsLeft?: number;
 }
 
@@ -125,6 +129,7 @@ export default function PublishBomModal({
   changes = [],
   checkingShapes = false,
 }: PublishBomModalProps) {
+  useReturnFocus();
   const [name, setName] = useState(initialValues.name ?? "");
   const [description, setDescription] = useState(initialValues.description ?? "");
   const [comments, setComments] = useState(initialValues.comments ?? "");
@@ -147,7 +152,7 @@ export default function PublishBomModal({
     missingCatalogNumbers === 0 &&
     (!needsAck || acknowledged);
 
-  /** Esc closes the dialog (not while publishing); Ctrl+Enter publishes. */
+  /** Esc closes the dialog (not while publishing); Ctrl+Shift+Enter (the shortcut that opened it) or Ctrl+Enter publishes. */
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape" && !submitting) {
       e.preventDefault();
@@ -166,7 +171,8 @@ export default function PublishBomModal({
 
   return createPortal(
     <div className="publish-modal-overlay" onClick={submitting ? undefined : onCancel}>
-      <div className="publish-modal" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
+      {/* aria-modal: the table behind ignores keys meanwhile (shared Table). */}
+      <div className="publish-modal" role="dialog" aria-modal="true" aria-label="Publish BOM" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
         <div className="publish-modal-header">
           <h2>Publish BOM</h2>
           <p>
@@ -338,6 +344,7 @@ export default function PublishBomModal({
               <ProgressBar
                 done={progress.done}
                 total={progress.total}
+                fraction={progress.fill}
                 trackClassName="publish-progress-track"
                 barClassName="publish-progress-bar"
               />
@@ -375,7 +382,7 @@ export default function PublishBomModal({
             <button type="button" className="publish-btn-secondary" onClick={onCancel} disabled={submitting} title="Close (Esc)">
               Cancel
             </button>
-            <button type="submit" className="publish-btn-primary" disabled={!canSubmit || submitting} title="Publish (Ctrl+Enter)">
+            <button type="submit" className="publish-btn-primary" disabled={!canSubmit || submitting} title={`Publish (${SHORTCUTS.publish})`}>
               {submitting ? "Publishing..." : combines ? "Combine and publish" : "Publish"}
             </button>
           </div>

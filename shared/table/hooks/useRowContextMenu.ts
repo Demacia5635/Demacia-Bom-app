@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 export interface RowContextMenu<Row> {
   x: number;
@@ -11,18 +11,40 @@ export interface RowContextMenu<Row> {
 /**
  * A page's own right-click menu on Table rows (the BOM and work-order pages):
  * `openFor` goes on the table's onContextMenuCapture; a press outside the menu,
- * Escape, scrolling or resizing closes it (closeMenuOnOutsideEvents). On a merged cell (rowSpan, e.g. a CNC job's Links) the menu
+ * Escape, scrolling or resizing closes it (closeMenuOnOutsideEvents); closed by
+ * one of its items or Escape, the table gets focus back. On a merged cell (rowSpan, e.g. a CNC job's Links) the menu
  * is for the row at the height clicked, not the group's first row.
  */
 export function useRowContextMenu<Row>() {
   const [menu, setMenu] = useState<RowContextMenu<Row> | null>(null);
+  /** The table (its grid) the menu was opened on, to give the keyboard back to. */
+  const returnTo = useRef<HTMLElement | null>(null);
+  /** False when the menu closed by a press elsewhere: that press decides where focus goes. */
+  const giveBack = useRef(true);
 
   // Open, it closes on a press outside it (in the capture phase, so a click a
   // page handles itself can't keep it open), Escape, scrolling and resizing.
   const isOpen = menu !== null;
   useEffect(() => {
     if (!isOpen) return;
-    return closeMenuOnOutsideEvents(() => setMenu(null));
+    giveBack.current = true;
+    const stop = closeMenuOnOutsideEvents((reason) => {
+      giveBack.current = reason === "escape" || reason === "scroll";
+      setMenu(null);
+    });
+    return () => {
+      stop();
+      // Closed by one of its items or Escape: the table gets the keyboard back
+      // (Ctrl+Z, arrows) with its selection, unless the item moved focus on
+      // purpose (a dialog it opened).
+      const el = returnTo.current;
+      if (!giveBack.current || !el) return;
+      requestAnimationFrame(() => {
+        const now = document.activeElement;
+        const dialogOpen = !!document.querySelector('[role="dialog"], [aria-modal="true"], dialog[open]');
+        if (el.isConnected && !dialogOpen && (!now || now === document.body || now.closest(".context-menu"))) el.focus({ preventScroll: true });
+      });
+    };
   }, [isOpen]);
 
   /** `rowOf` finds the row a <tr> shows (by the data-row-id Table puts on it). */
@@ -46,6 +68,7 @@ export function useRowContextMenu<Row>() {
       }
     }
 
+    returnTo.current = target.closest<HTMLElement>('[role="grid"]') ?? (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null);
     const row = rowOf(rowEl);
     const colKey = target.closest("[data-col-key]")?.getAttribute("data-col-key") ?? undefined;
     if (row) setMenu({ x: e.clientX, y: e.clientY, row, colKey });
@@ -60,23 +83,26 @@ export function useRowContextMenu<Row>() {
  * Presses use the capture phase, so a handler that stops a click can't keep
  * the menu open; a press inside the menu is left to its buttons.
  */
-export function closeMenuOnOutsideEvents(close: () => void): () => void {
+export function closeMenuOnOutsideEvents(close: (reason: "press" | "escape" | "scroll" | "resize" | "blur") => void): () => void {
   const onPress = (e: Event) => {
-    if (!(e.target as Element | null)?.closest?.(".context-menu")) close();
+    if (!(e.target as Element | null)?.closest?.(".context-menu")) close("press");
   };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") close();
+    if (e.key === "Escape") close("escape");
   };
+  const onScroll = () => close("scroll");
+  const onResize = () => close("resize");
+  const onBlur = () => close("blur");
   window.addEventListener("pointerdown", onPress, true);
   window.addEventListener("keydown", onKey);
-  window.addEventListener("scroll", close, true);
-  window.addEventListener("resize", close);
-  window.addEventListener("blur", close);
+  window.addEventListener("scroll", onScroll, true);
+  window.addEventListener("resize", onResize);
+  window.addEventListener("blur", onBlur);
   return () => {
     window.removeEventListener("pointerdown", onPress, true);
     window.removeEventListener("keydown", onKey);
-    window.removeEventListener("scroll", close, true);
-    window.removeEventListener("resize", close);
-    window.removeEventListener("blur", close);
+    window.removeEventListener("scroll", onScroll, true);
+    window.removeEventListener("resize", onResize);
+    window.removeEventListener("blur", onBlur);
   };
 }

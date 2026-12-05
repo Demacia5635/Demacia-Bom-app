@@ -10,6 +10,7 @@ import { Check, LoaderCircle } from "lucide-react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import ProgressBar from "../header/ProgressBar";
+import { useReturnFocus } from "../../hooks/useReturnFocus";
 
 export interface CheckingStep {
   text: string;
@@ -22,6 +23,7 @@ export interface CheckingStep {
 }
 
 export default function PublishCheckingModal({ steps, onCancel }: { steps: CheckingStep[]; onCancel: () => void }) {
+  useReturnFocus();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -35,7 +37,7 @@ export default function PublishCheckingModal({ steps, onCancel }: { steps: Check
 
   return createPortal(
     <div className="publish-modal-overlay" onClick={onCancel}>
-      <div className="publish-modal publish-checking-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="publish-modal publish-checking-modal" role="dialog" aria-modal="true" aria-label="Checking Onshape for changes" onClick={(e) => e.stopPropagation()}>
         <div className="publish-modal-header">
           <h2>Checking Onshape for changes</h2>
         </div>

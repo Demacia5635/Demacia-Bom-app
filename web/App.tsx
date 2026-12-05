@@ -13,6 +13,7 @@ const PartsSearchPage = lazy(() => import('./pages/parts/searchParts/SearchParts
 const WorkOrdersPage = lazy(() => import('./pages/workOrders/WorkOrderPage'));
 const TelemetryPage = lazy(() => import('./pages/admin/telemetry/TelemetryPage'));
 const WhatsNewPage = lazy(() => import('./pages/info/whatsNew/WhatsNewPage'));
+const ExtensionNotesPage = lazy(() => import('./pages/info/whatsNew/ExtensionNotesPage'));
 const OrphansPage = lazy(() => import('./pages/admin/orphans/OrphansPage'));
 const HealthPage = lazy(() => import('./pages/admin/health/HealthPage'));
 const AdminPage = lazy(() => import('./pages/admin/admin/AdminPage'));
@@ -77,6 +78,7 @@ export default function App() {
           <Route path="/deletes" element={<AdminGate needsSecret><DeletesPage /></AdminGate>} />
           <Route path="/changes" element={<AdminGate needsSecret><ChangeLogPage /></AdminGate>} />
           <Route path="/whatsnew" element={<WhatsNewPage />} />
+          <Route path="/whatsnew/extension" element={<ExtensionNotesPage />} />
           {/* A mistyped address goes to Home, and the address bar says so. */}
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Route>

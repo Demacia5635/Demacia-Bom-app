@@ -3,13 +3,14 @@ import { Link } from "react-router-dom";
 import { useThemeSync } from "../hooks/useThemeSync";
 import AccountButton from "./AccountButton";
 import { extensionVersionLabel, useExtensionVersions } from "../util/versions/extensionVersions";
+import ThemePicker from "../../shared/theme/ThemePicker";
 
 // The running build's version (vite.config.ts). Not defined in the extension's
 // build, which doesn't use this bar.
 const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 
 export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSidebar?: boolean }> = ({ onOpenDrawer, title = "Bom App", isSidebar = true }) => {
-    const { isLight, toggleTheme } = useThemeSync();
+    const { isLight, theme, setTheme } = useThemeSync();
     const extensionLabel = extensionVersionLabel(useExtensionVersions());
 
     const headerBg = isLight 
@@ -39,26 +40,32 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
             <h1 className={`text-base font-bold tracking-wider flex items-baseline gap-2 whitespace-nowrap ${titleColor}`}>
                 {title}
                 {APP_VERSION && (
-                    // Opens "What's new" (every version's update log).
-                    <Link to="/whatsnew" title="What's new" className={`text-xs font-medium tracking-normal hover:underline hover:text-blue-500 ${versionColor}`}>
-                        v{APP_VERSION}
-                        {/* The extension's version(s), on wider screens (phones: on the What's new page). */}
-                        {extensionLabel && <span className="hidden sm:inline"> · {extensionLabel}</span>}
-                    </Link>
+                    <span className={`text-xs font-medium tracking-normal ${versionColor}`}>
+                        {/* Opens "What's new" (every website version's update log). */}
+                        <Link to="/whatsnew" title="What's new" className="hover:underline hover:text-blue-500">
+                            v{APP_VERSION}
+                        </Link>
+                        {/* The extension's version, on wider screens (phones: on the What's new page): opens its release notes. */}
+                        {extensionLabel && (
+                            <span className="hidden sm:inline">
+                                {" · "}
+                                <Link to="/whatsnew/extension" title="What's new in the extension" className="hover:underline hover:text-blue-500">
+                                    {extensionLabel}
+                                </Link>
+                            </span>
+                        )}
+                    </span>
                 )}
             </h1>
 
             <div className="flex items-center justify-end gap-1 sm:gap-2 min-w-0">
                 {/* Sign in with Google / the signed-in person (util/auth.ts). */}
                 <AccountButton />
-                <button
-                    type="button"
-                    onClick={toggleTheme}
-                    aria-label="Toggle Theme"
-                    className={`p-2 sm:p-1.5 rounded-md text-sm transition-colors ${buttonHover}`}
-                >
-                    {isLight ? "🌙" : "☀️"}
-                </button>
+                <ThemePicker
+                    value={theme}
+                    onChange={setTheme}
+                    buttonClassName={`p-2 sm:p-1.5 rounded-md transition-colors ${buttonHover}`}
+                />
             </div>
         </header>
     );

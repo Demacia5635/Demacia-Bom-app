@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useParams } from "react-router-dom";
 import { fetchFromApi } from "../../../shared/util/api/ApiService";
-import Table from "../../../shared/table/Table";
+import Table, { type TableApi } from "../../../shared/table/Table";
 import WorkOrderColumns from "./table/WorkOrderColumns";
 import { readOnlyColumns } from "./table/readOnlyColumns";
 import type WorkOrderTableRow from "./table/WorkOrderTableRow";
@@ -12,7 +12,7 @@ import PartPortal from "../parts/searchParts/PartPortal";
 import SubAssemblySummary from "../bom/SubAssemblySummary";
 import { partDisplayName } from "../../util/partDisplayName";
 import { readShowSize, writeShowSize } from "../../../shared/util/parts/partSize";
-import { toCncGroups } from "./cnc/cncGroups";
+import { cncMaterial, isCncCandidate, largestSharingGroup, MATERIAL_HINT, mmText, partSides, SIZE_UNKNOWN_HINT, toCncGroups } from "./cnc/cncGroups";
 import ImageLightbox from "../../../shared/components/ImageLightbox";
 import RecordDialog from "../../components/RecordDialog";
 import { useRowContextMenu } from "../../../shared/table/hooks/useRowContextMenu";
@@ -27,6 +27,7 @@ import { partListText } from "./export/copyPartList";
 import RecordCardList, { CardViewToggle } from "../../components/RecordCardList";
 import { usePhoneCards } from "../../hooks/usePhoneCards";
 import WorkOrderCardChips from "./table/WorkOrderCardChips";
+import BulkSetMenu from "./table/BulkSetMenu";
 import { DriveMenuItem } from "../../components/DriveFileMenu";
 import { driveFileOfCell } from "../shared/partColumns";
 import { formatIsraelTime, useWorkOrderRows } from "./table/useWorkOrderRows";
@@ -108,6 +109,7 @@ export default function WorkOrderDetailsPage() {
         cncGroups,
         setCncGroups,
         displayRows,
+        mergeCheck,
         mergeSelection,
         setMergeSelection,
         groupSaving,
@@ -314,6 +316,34 @@ export default function WorkOrderDetailsPage() {
 
     const handleTableContextMenuCapture = (e: MouseEvent<HTMLDivElement>) => openContextMenu(e, rowFromElement);
 
+    // The table's selected rows (cells, ranges, whole rows), so the right-click
+    // menu can select all of them for a CNC merge at once.
+    // The table's API: its right-click menu sets a column on all selected rows.
+    const tableApiRef = useRef<TableApi | null>(null);
+    /** How many rows are selected, when the right-clicked row is one of several. */
+    const selectedCountFor = (row: WorkOrderTableRow): number => {
+        const ids = selectedRowIds ? selectedRowIds.split(",") : [];
+        return ids.length > 1 && ids.includes(row.id) ? ids.length : 0;
+    };
+    // Kept as one string of ids: the page re-renders only when the set of rows changes.
+    const [selectedRowIds, setSelectedRowIds] = useState("");
+    /**
+     * The selected parts to offer for a CNC merge, when the right-clicked row
+     * is one of several selected rows: those that could be cut on the CNC
+     * (isCncCandidate: bought, lathed and printed parts are left out), and of
+     * them the biggest set sharing a side of 10 mm or less (largestSharingGroup; parts of
+     * unknown size are left out too). `leftOut` counts the CNC parts not offered.
+     */
+    const selectedPartsFor = (row: WorkOrderTableRow): { ids: string[]; side: number; leftOut: number } => {
+        const ids = new Set(selectedRowIds ? selectedRowIds.split(",") : []);
+        if (ids.size < 2 || !ids.has(row.id)) return { ids: [], side: 0, leftOut: 0 };
+        const candidates = displayRows.filter((r) => ids.has(r.id) && r.partID && isCncCandidate(r));
+        const group = largestSharingGroup(candidates);
+        if (!group) return { ids: [], side: 0, leftOut: candidates.length };
+        const picked = [...new Set(group.rows.map((r) => r.partID!))];
+        return { ids: picked, side: group.side, leftOut: candidates.length - group.rows.length };
+    };
+
     const handleShowPartData = async (row: WorkOrderTableRow) => {
         closeContextMenu();
         const partId = rowPartMapRef.current.get(row.id) || row.partID;
@@ -340,8 +370,12 @@ export default function WorkOrderDetailsPage() {
     };
 
 
+    // Can the parts picked for a merge (with a job one of them is in) share one CNC run?
+    const mergeCheckResult = mergeCheck(mergeSelection);
+
     return (
-        <div className={`p-4 sm:p-8 min-h-screen transition-colors duration-200 ${theme.page}`}>
+        // One slim header and the table under it: the page fits the window and only the table scrolls.
+        <div className={`p-3 sm:p-4 transition-colors duration-200 ${theme.page}`}>
 
             {workOrderData && (
                 <WorkOrderDataUI
@@ -352,7 +386,7 @@ export default function WorkOrderDetailsPage() {
                 />
             )}
             {/* Under the title card: the note on the left, "Show size" on the right. */}
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 -mt-3 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-3">
                 {/* Rows and quantities are built from the live BOM, not a snapshot (B9). Not on phones: the parts come first there. */}
                 {!phone.narrow && (
                     <p className={`text-xs ${theme.textMuted}`}>
@@ -446,14 +480,14 @@ export default function WorkOrderDetailsPage() {
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <span
                                 className={`font-semibold ${theme.textLabel}`}
-                                title="Parts with the same thickness (smallest side of their size, to 0.1 mm) and material can be cut in one CNC run. Merged parts sit together and share one Links cell (for the G-code)."
+                                title="Parts can be merged into one CNC run only when they're all polycarbonate or all aluminum and share a side of 10 mm or less (a plate's thickness), on any axis (3 × 50 × 150 and 500 × 200 × 3 both have a 3). Suggestions are parts with the same thickness and material. Merged parts sit together and share one Links cell (for the G-code)."
                             >
                                 CNC merge
                             </span>
                             <span className={theme.textLabel}>
                                 {cncGroups.length > 0 ? `${cncGroups.length} merged job${cncGroups.length === 1 ? "" : "s"}. ` : ""}
                                 Right-click a part to select it for a merge by hand, or to remove it from its job.
-                                {unsizedCount > 0 ? ` ${unsizedCount} part${unsizedCount === 1 ? " has" : "s have"} no saved size (publish the BOM again from the extension) and can only be merged by hand.` : ""}
+                                {unsizedCount > 0 ? ` ${unsizedCount} part${unsizedCount === 1 ? " has" : "s have"} no saved size (publish the BOM again from the extension) and can't be merged until it's saved.` : ""}
                             </span>
                         </div>
                         {suggestions.map((sug) => (
@@ -474,10 +508,12 @@ export default function WorkOrderDetailsPage() {
                             <div className="flex flex-wrap items-center gap-2">
                                 <button
                                     type="button"
-                                    disabled={groupSaving || mergeSelection.length + (cncGroups.some((g) => g.partIDs.some((p) => mergeSelection.includes(p))) ? 1 : 0) < 2}
+                                    disabled={groupSaving || !mergeCheckResult.ok}
                                     onClick={() => void mergeParts(mergeSelection)}
                                     className="rounded-lg bg-blue-600 px-2.5 py-0.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
-                                    title="Merge the selected parts into one CNC job (if one of them is already in a job, the others join it)"
+                                    title={"reason" in mergeCheckResult
+                                        ? mergeCheckResult.reason
+                                        : `Merge the selected parts into one CNC job (they all have a ${mmText(mergeCheckResult.side)} side; if one of them is already in a job, the others join it)`}
                                 >
                                     Merge selected ({mergeSelection.length})
                                 </button>
@@ -539,6 +575,10 @@ export default function WorkOrderDetailsPage() {
                         stickyHeader
                         frozenColumns={2}
                         rowFilter={rowFilter}
+                        // Standard parts (Standard Content or marked standard): a faint row tint.
+                        rowTone={(row) => (row.isStandardContent || row.markedStandard ? "standard" : undefined)}
+                        onSelectionChange={(sel) => setSelectedRowIds(sel.map((r) => r.id).join(","))}
+                        apiRef={tableApiRef}
                     />
                     )}
 
@@ -554,14 +594,42 @@ export default function WorkOrderDetailsPage() {
                             >
                                 Show Part Data
                             </button>
+                            {!hidden && selectedCountFor(contextMenu.row) > 1 && (
+                                <BulkSetMenu
+                                    count={selectedCountFor(contextMenu.row)}
+                                    onSet={(key, value) => {
+                                        closeContextMenu();
+                                        tableApiRef.current?.setColumnOnSelection(key, value);
+                                    }}
+                                />
+                            )}
                             {contextMenu.row.partID && !hidden && (() => {
                                 const partID = contextMenu.row.partID!;
                                 const selected = mergeSelection.includes(partID);
                                 const inGroup = cncGroups.some((g) => g.partIDs.includes(partID));
+                                const offer = selectedPartsFor(contextMenu.row);
+                                const many = offer.ids;
+                                const allPicked = many.length > 0 && many.every((p) => mergeSelection.includes(p));
+                                // Why this part can't be picked for a merge, if it can't (it can still be unselected).
+                                const cantPick = !cncMaterial(contextMenu.row.material) ? MATERIAL_HINT : partSides(contextMenu.row.size) === null ? SIZE_UNKNOWN_HINT : null;
                                 return (
                                     <>
+                                        {many.length > 1 && (
+                                            <button
+                                                type="button"
+                                                title={`They all have a ${mmText(offer.side)} side${offer.leftOut ? `; ${offer.leftOut} other selected part${offer.leftOut === 1 ? " is" : "s are"} left out (another material, no common thickness of 10 mm or less, or size unknown)` : ""}`}
+                                                onClick={() => {
+                                                    setMergeSelection((list) => (allPicked ? list.filter((p) => !many.includes(p)) : [...new Set([...list, ...many])]));
+                                                    closeContextMenu();
+                                                }}
+                                            >
+                                                {allPicked ? `Unselect the ${many.length} selected parts for CNC merge` : `Select the ${many.length} selected parts for CNC merge`}
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
+                                            disabled={!selected && !!cantPick}
+                                            title={!selected && cantPick ? cantPick : undefined}
                                             onClick={() => {
                                                 setMergeSelection((list) => toggleIn(list, partID));
                                                 closeContextMenu();

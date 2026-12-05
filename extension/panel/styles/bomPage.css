@@ -19,13 +19,13 @@
 .assembly-bom-title {
   font-size: 1.5rem;
   font-weight: 600;
-  color: #e4e4e7;
+  color: var(--color-zinc-200, #e4e4e7);
   letter-spacing: -0.01em;
 }
 
 .assembly-bom-subtitle {
   margin-top: 4px;
-  color: #a1a1aa;
+  color: var(--color-zinc-400, #a1a1aa);
   font-size: 0.925rem;
   max-width: 60ch;
 }
@@ -66,68 +66,34 @@ body.light-theme-active .assembly-bom-top-problem {
   cursor: pointer;
 }
 
-.assembly-bom-server-status.is-checking { color: #a1a1aa; }
+.assembly-bom-server-status.is-checking { color: var(--color-zinc-400, #a1a1aa); }
 .assembly-bom-server-status.is-slow { color: #f59e0b; }
 .assembly-bom-server-status.is-ok { color: #22c55e; }
 .assembly-bom-server-status.is-down { color: #f87171; }
 
-body.light-theme-active .assembly-bom-server-status.is-checking { color: #52525b; }
+body.light-theme-active .assembly-bom-server-status.is-checking { color: var(--color-zinc-600, #52525b); }
 body.light-theme-active .assembly-bom-server-status.is-slow { color: #b45309; }
 body.light-theme-active .assembly-bom-server-status.is-ok { color: #15803d; }
 body.light-theme-active .assembly-bom-server-status.is-down { color: #b91c1c; }
 
-/* ---- Table cells: a mark as well as the colour (colour-blind users) ------
- * Edited, not published yet: a pencil in the top-right corner. A value
- * that would stop a work order: a warning sign in the bottom-right corner
- * (hover for why). Both: both signs. (::before: the Table's ::after draws
- * the cell borders.) */
-
-.assembly-bom-page .table-td.cell-modified::before,
-.assembly-bom-page .table-td.cell-problem::before {
-  position: absolute;
-  right: 2px;
-  z-index: 11;
-  font-size: 9px;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.assembly-bom-page .table-td.cell-modified::before {
-  content: "\270E"; /* ✎ */
-  top: 2px;
-  color: #f59e0b;
-}
-
-.assembly-bom-page .table-td.cell-problem::before {
-  content: "\26A0"; /* ⚠ */
-  bottom: 4px;
-  color: #f87171;
-}
-
-.assembly-bom-page .table-td.cell-modified.cell-problem::before {
-  content: "\270E\26A0"; /* ✎⚠ */
-  top: 2px;
-  bottom: auto;
-}
-
-body.light-theme-active .assembly-bom-page .table-td.cell-modified::before { color: #b45309; }
-body.light-theme-active .assembly-bom-page .table-td.cell-problem::before { color: #b91c1c; }
+/* ---- Table cells: the edited pen and the problem sign are the shared
+ * Table's own (shared/table/styles/table.css), so they aren't drawn here. */
 
 /* ---- Toolbar above the table (expand/collapse, search, problems) -------- */
 
 .bom-toolbar-btn {
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px solid #3f3f46;
+  border: 1px solid var(--color-zinc-700, #3f3f46);
   background: transparent;
-  color: #d4d4d8;
+  color: var(--color-zinc-300, #d4d4d8);
   font-size: 0.75rem;
   cursor: pointer;
   transition: background-color 120ms ease;
 }
 
 .bom-toolbar-btn:hover:not(:disabled) {
-  background: #27272a;
+  background: var(--color-zinc-800, #27272a);
 }
 
 .bom-toolbar-btn:disabled {
@@ -160,18 +126,18 @@ body.light-theme-active .bom-problems-btn:hover:not(:disabled) {
   align-items: center;
   gap: 5px;
   font-size: 0.75rem;
-  color: #d4d4d8;
+  color: var(--color-zinc-300, #d4d4d8);
   cursor: pointer;
   user-select: none;
 }
 
 body.light-theme-active .bom-toolbar-toggle {
-  color: #3f3f46;
+  color: var(--color-zinc-700, #3f3f46);
 }
 
 .bom-toolbar-note {
   font-size: 0.75rem;
-  color: #a1a1aa;
+  color: var(--color-zinc-400, #a1a1aa);
 }
 
 .bom-search {
@@ -183,9 +149,9 @@ body.light-theme-active .bom-toolbar-toggle {
   width: 100%;
   padding: 5px 10px;
   border-radius: 6px;
-  border: 1px solid #3f3f46;
-  background: #09090b;
-  color: #e4e4e7;
+  border: 1px solid var(--color-zinc-700, #3f3f46);
+  background: var(--color-zinc-950, #09090b);
+  color: var(--color-zinc-200, #e4e4e7);
   font-size: 0.8rem;
 }
 
@@ -195,18 +161,18 @@ body.light-theme-active .bom-toolbar-toggle {
 }
 
 body.light-theme-active .bom-search input {
-  border-color: #d4d4d8;
-  background: #ffffff;
-  color: #18181b;
+  border-color: var(--color-zinc-300, #d4d4d8);
+  background: var(--color-white, #fff);
+  color: var(--color-zinc-900, #18181b);
 }
 
 body.light-theme-active .bom-toolbar-btn {
-  border-color: #d4d4d8;
-  color: #3f3f46;
+  border-color: var(--color-zinc-300, #d4d4d8);
+  color: var(--color-zinc-700, #3f3f46);
 }
 
 body.light-theme-active .bom-toolbar-btn:hover:not(:disabled) {
-  background: #f4f4f5;
+  background: var(--color-zinc-100, #f4f4f5);
 }
 
 /* ---- Table / Tree switch (above the toolbar) ---------------------------- */
@@ -231,13 +197,13 @@ body.light-theme-active .bom-toolbar-btn:hover:not(:disabled) {
 .bom-view-switch .bom-view-switch-active:hover:not(:disabled) {
   background: #2563eb;
   border-color: #2563eb;
-  color: #fff;
+  color: var(--color-white, #fff);
 }
 
 body.light-theme-active .bom-view-switch .bom-view-switch-active {
   background: #1e40af;
   border-color: #1e40af;
-  color: #fff;
+  color: var(--color-white, #fff);
 }
 
 /* ---- Publish modal ---------------------------------------------------- */
@@ -245,7 +211,7 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 .publish-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(9, 9, 11, 0.72);
+  background: color-mix(in srgb, var(--color-zinc-950, #09090b) 72%, transparent);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -257,8 +223,8 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 .publish-modal {
   width: 100%;
   max-width: 480px;
-  background: #18181b;
-  border: 1px solid #27272a;
+  background: var(--color-zinc-900, #18181b);
+  border: 1px solid var(--color-zinc-800, #27272a);
   border-radius: 14px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
   padding: 28px;
@@ -279,12 +245,12 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 .publish-modal-header h2 {
   font-size: 1.15rem;
   font-weight: 600;
-  color: #e4e4e7;
+  color: var(--color-zinc-200, #e4e4e7);
 }
 
 .publish-modal-header p {
   margin-top: 6px;
-  color: #a1a1aa;
+  color: var(--color-zinc-400, #a1a1aa);
   font-size: 0.875rem;
   line-height: 1.4;
 }
@@ -305,16 +271,16 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 .publish-field span {
   font-size: 0.8rem;
   font-weight: 500;
-  color: #d4d4d8;
+  color: var(--color-zinc-300, #d4d4d8);
 }
 
 .publish-field input,
 .publish-field textarea {
-  background: #09090b;
-  border: 1px solid #27272a;
+  background: var(--color-zinc-950, #09090b);
+  border: 1px solid var(--color-zinc-800, #27272a);
   border-radius: 8px;
   padding: 9px 11px;
-  color: #e4e4e7;
+  color: var(--color-zinc-200, #e4e4e7);
   font-size: 0.9rem;
   font-family: inherit;
   resize: vertical;
@@ -339,11 +305,11 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
   flex-direction: column;
   gap: 6px;
   padding: 10px 12px;
-  border: 1px solid #27272a;
+  border: 1px solid var(--color-zinc-800, #27272a);
   border-radius: 8px;
-  background: #09090b;
+  background: var(--color-zinc-950, #09090b);
   font-size: 0.8rem;
-  color: #d4d4d8;
+  color: var(--color-zinc-300, #d4d4d8);
 }
 
 .publish-progress-row {
@@ -359,7 +325,7 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 .publish-progress-track {
   height: 6px;
   border-radius: 999px;
-  background: #27272a;
+  background: var(--color-zinc-800, #27272a);
   overflow: hidden;
 }
 
@@ -370,14 +336,14 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 }
 
 .publish-progress-step {
-  color: #a1a1aa;
+  color: var(--color-zinc-400, #a1a1aa);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .publish-preview-note {
-  color: #a1a1aa;
+  color: var(--color-zinc-400, #a1a1aa);
   font-size: 0.75rem;
 }
 
@@ -415,12 +381,12 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 
 .publish-btn-secondary {
   background: transparent;
-  border-color: #3f3f46;
-  color: #d4d4d8;
+  border-color: var(--color-zinc-700, #3f3f46);
+  color: var(--color-zinc-300, #d4d4d8);
 }
 
 .publish-btn-secondary:hover:not(:disabled) {
-  background: #27272a;
+  background: var(--color-zinc-800, #27272a);
 }
 
 .publish-btn-secondary:disabled {
@@ -490,7 +456,7 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
 }
 
 .publish-check-note {
-  color: #a1a1aa;
+  color: var(--color-zinc-400, #a1a1aa);
 }
 
 /* "Checking Onshape for changes" (PublishCheckingModal): one line per step. */

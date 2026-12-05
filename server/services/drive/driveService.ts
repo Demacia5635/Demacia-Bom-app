@@ -1,6 +1,5 @@
-import { google, drive_v3 } from "googleapis";
-// google-auth-library isn't a declared dependency: take its types from googleapis.
-import type { Auth } from "googleapis";
+import { drive as driveApi, type drive_v3 } from "@googleapis/drive";
+import type { OAuth2Client } from "google-auth-library";
 import { Readable } from "stream";
 import { google as googleConfig } from "../../config";
 
@@ -89,9 +88,9 @@ const MAX_FOLDER_DEPTH = 20;
 export class GoogleDriveService {
   private drive: drive_v3.Drive;
 
-  constructor(oauth2Client: Auth.OAuth2Client) {
+  constructor(oauth2Client: OAuth2Client) {
     // Without a timeout a stuck Drive request would hang the save that waits on it.
-    this.drive = google.drive({ version: "v3", auth: oauth2Client, timeout: DRIVE_TIMEOUT_MS });
+    this.drive = driveApi({ version: "v3", auth: oauth2Client, timeout: DRIVE_TIMEOUT_MS });
   }
 
   /** fileId -> whether it's inside one of the team folders (at any depth). */
@@ -497,7 +496,7 @@ export class GoogleDriveService {
 }
 
 export function createGoogleDriveService(
-  oauth2Client: Auth.OAuth2Client,
+  oauth2Client: OAuth2Client,
 ): GoogleDriveService {
   return new GoogleDriveService(oauth2Client);
 }

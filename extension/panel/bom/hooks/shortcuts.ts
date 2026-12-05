@@ -4,7 +4,8 @@
  */
 export const SHORTCUTS = {
   search: "Ctrl+F",
-  publish: "Ctrl+Enter",
+  // Ctrl+Enter is the table's, as in Excel: the value into every selected cell.
+  publish: "Ctrl+Shift+Enter",
   refresh: "Alt+R",
   closeDialog: "Esc",
   help: "?",
@@ -23,6 +24,7 @@ export const SHORTCUT_HELP: { keys: string; what: string }[] = [
   { keys: "Drag / Shift+click", what: "Select cells (several rows: a bar to set Material, Engineer, STL, Parasolid on all)" },
   { keys: "Ctrl+C / Ctrl+V", what: "Copy / paste selected cells (to and from Excel)" },
   { keys: "Ctrl+D", what: "Fill down from the selection's top row" },
+  { keys: "Ctrl+Enter", what: "Put the value into every selected cell (typed, or the active cell's)" },
   { keys: "Delete", what: "Clear the selected text cells" },
   { keys: SHORTCUTS.undo, what: "Undo the last table edit (outside a cell's text box)" },
   { keys: SHORTCUTS.redo, what: "Redo (also Ctrl+Shift+Z)" },

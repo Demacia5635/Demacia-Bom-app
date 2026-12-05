@@ -1,6 +1,7 @@
 import { useGoogleUser } from "../../../signIn/googleUser";
 import { PANEL_BUILD, PANEL_VERSION } from "../../../app/panelUpdate";
 import type { usePanelThemeSetting } from "../../../app/theme";
+import ThemePicker from "../../../../../shared/theme/ThemePicker";
 import { openExternal } from "../../../../../shared/util/misc/openExternal";
 import { DOWNLOADS_URL, useUpdateAvailable } from "../../load/latestVersion";
 import { describeAge } from "../../load/treeCache";
@@ -11,7 +12,7 @@ import type { ServerStatus } from "../../hooks/useServerStatus";
 
 /**
  * The top of the panel: the assembly's name, description and status notes,
- * the theme switch, and the Refresh BOM / Publish BOM buttons.
+ * the theme picker, and the Refresh BOM / Publish BOM buttons.
  */
 export default function BomHeader({
   displayName,
@@ -157,18 +158,12 @@ export default function BomHeader({
           </button>
         )}
         {theme && (
-          // Same as the website's switch (components/Appbar.tsx).
-          <button
-            type="button"
-            onClick={theme.toggle}
-            aria-label="Toggle Theme"
-            title={theme.isLight ? "Switch to dark mode" : "Switch to light mode"}
-            className={`p-1.5 rounded-md text-sm whitespace-nowrap transition-colors ${
-              theme.isLight ? "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100" : "text-gray-300 hover:text-white hover:bg-gray-800"
-            }`}
-          >
-            {theme.isLight ? "🌙 Dark" : "☀️ Light"}
-          </button>
+          // The website's picker too (shared/theme): a palette button with the theme circles.
+          <ThemePicker
+            value={theme.theme}
+            onChange={theme.choose}
+            buttonClassName="p-1.5 rounded-md text-sm whitespace-nowrap text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors"
+          />
         )}
         <button
           type="button"
