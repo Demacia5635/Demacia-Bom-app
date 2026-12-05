@@ -6,8 +6,10 @@ import { cleanUpdateBody, updatedByOf, upsertByID } from "../shared/upsert";
 import { makeListAll } from "../shared/listAll";
 import { hiddenOrderReply } from "./workOrderDeletes";
 import { recordEvent, whoOf } from "../../services/records/events";
-import { creationSnapshot } from "./workOrderSummary";
+import { bomLineIDs, creationSnapshot } from "./workOrderSummary";
 import { diffRecords, plainRecord, recordAudit } from "../../services/records/audit";
+import { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, PRIORITIES } from "../../../shared/util/workOrders/workOrderOptions";
+import { cncMergeCheck } from "../../../shared/util/workOrders/cncRules";
 
 interface SubPartBody {
   partID: string;
@@ -155,6 +157,37 @@ const EDITABLE_PART_FIELDS = [
   "quantityMade",
 ] as const;
 
+/** The choices the website offers (shared/util/workOrders/workOrderOptions.ts); "" = cleared. */
+const PART_FIELD_CHOICES: Record<string, Set<string>> = {
+  statusCode: new Set([...MADE_STATUSES, ...BOUGHT_STATUSES]),
+  Priority: new Set(PRIORITIES),
+  manufacturingMethod: new Set(MANUFACTURING_METHODS),
+};
+const PART_TEXT_FIELDS = ["productionGCOwner", "productionMakingOwner", "comments", "links", "approxArrivalDate"];
+const MAX_PART_TEXT_LENGTH = 4000;
+
+/**
+ * Why these per-part changes can't be saved (a message and its field), or
+ * null. A value equal to the one stored is always accepted, so an old work
+ * order's status from before the current lists still saves when the website
+ * sends it back unchanged with another edit.
+ */
+function partChangeError(changes: Record<string, unknown>, stored: Record<string, unknown> | undefined) {
+  for (const [field, value] of Object.entries(changes)) {
+    if (stored && Object.hasOwn(stored, field) && stored[field] === value) continue;
+    const choices = PART_FIELD_CHOICES[field];
+    if (choices) {
+      if (typeof value !== "string") return { message: `${field} must be text`, field };
+      if (value !== "" && !choices.has(value)) return { message: `${field} must be one of: ${[...choices].join(", ")}`, field };
+    } else if (PART_TEXT_FIELDS.includes(field)) {
+      if (value !== null && typeof value !== "string") return { message: `${field} must be text`, field };
+      if (typeof value === "string" && value.length > MAX_PART_TEXT_LENGTH)
+        return { message: `${field} may be up to ${MAX_PART_TEXT_LENGTH} characters`, field };
+    }
+  }
+  return null;
+}
+
 /**
  * Updates one part of a work order: body { partID, changes: {field: value} }.
  * Only that part's given fields (and its updatedAt) are written, so people
@@ -182,6 +215,8 @@ export async function updateWorkOrderPart(
 
     // The line before the change, for the audit log.
     const beforeOrder = await WorkOrder.findOne({ id }, { name: 1, parts: { $elemMatch: { partID } } }).lean<Record<string, any>>();
+    const invalid = partChangeError(changes, beforeOrder?.parts?.[0]);
+    if (invalid) return res.status(400).json({ message: invalid.message, fields: [invalid.field] });
     const now = new Date();
     const by = updatedByOf(req);
     const set = Object.fromEntries(Object.entries({ ...changes, ...by }).map(([k, v]) => [`parts.$.${k}`, v]));
@@ -274,6 +309,29 @@ export async function updateCncGroup(
     const groupID = (body.groupID as string | undefined) ?? randomUUID();
     if (body.groupID === undefined && partIDs.length < 2)
       return res.status(400).json({ message: "A new group needs at least 2 parts", fields: ["partIDs"] });
+    if (partIDs.length > 0) {
+      const order = await WorkOrder.findOne({ id }, { bomID: 1, "parts.partID": 1, cncGroups: 1 }).lean<Record<string, any>>();
+      if (!order) return res.status(404).json({ message: `Work order ${id} not found` });
+      // Only parts the work order lists, or lines of its live BOM (added since it was made).
+      const known = new Set<string>((order.parts ?? []).map((p: { partID?: string }) => p.partID));
+      const unknown = partIDs.filter((p) => !known.has(p));
+      if (unknown.length > 0 && typeof order.bomID === "string" && order.bomID) {
+        const lines = await bomLineIDs(order.bomID);
+        unknown.splice(0, unknown.length, ...unknown.filter((p) => !lines.has(p)));
+      }
+      if (unknown.length > 0)
+        return res.status(400).json({ message: `Not in this work order or its BOM: ${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ""}`, fields: ["partIDs"] });
+      // The CNC rule (cncMergeCheck, as the website checks before merging) when
+      // parts join a group. Taking parts out isn't checked, so a group made
+      // before a part's size or material changed can still be shrunk.
+      const current: string[] = (order.cncGroups ?? []).find((g: { id?: string }) => g.id === groupID)?.partIDs ?? [];
+      if (partIDs.length >= 2 && partIDs.some((p) => !current.includes(p))) {
+        const records = await Part.find({ id: { $in: partIDs } }, { id: 1, size: 1, material: 1 }).lean<Record<string, any>[]>();
+        const byID = new Map(records.map((p) => [p.id, p]));
+        const check = cncMergeCheck(partIDs.map((p) => ({ size: byID.get(p)?.size, material: byID.get(p)?.material })));
+        if (!check.ok) return res.status(400).json({ message: check.reason, fields: ["partIDs"] });
+      }
+    }
     const links = body.links as string | undefined;
     const now = new Date();
     const { updatedBy } = updatedByOf(req);

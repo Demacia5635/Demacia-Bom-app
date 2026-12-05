@@ -377,14 +377,21 @@ The server makes one query per level, then one for all the parts. A sub-assembly
 | `GET /summary` | | Every work order with its progress (below). |
 | `GET /id/:id` | | The work order, or `404`. |
 | `POST /id/:id` | The work order's fields | Creates or updates it: `201` or `200`. `parts` is used only on create (deduplicated by `partID`, first wins). On create, the server also stores each part's `revisionAtCreation` and `quantityAtCreation` (its total through the live BOM) for `#/stale`; values the client sends for them are ignored. `cncGroups` is ignored. Both change only through the routes below. |
-| `POST /id/:id/part` | `{ partID, changes: { field: value } }` | Changes one part of the work order (it is added if missing). Returns that part. Editable fields: `statusCode`, `Priority`, `manufacturingMethod`, `productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`, `quantityMade`. |
+| `POST /id/:id/part` | `{ partID, changes: { field: value } }` | Changes one part of the work order (it is added if missing). Returns that part. Editable fields: `statusCode`, `Priority`, `manufacturingMethod`, `productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`, `quantityMade`. Checked (security review L14), see below. |
 | `POST /id/:id/cncGroup` | `{ groupID?, partIDs?, links? }` | Creates, changes or dissolves a CNC group (parts cut together that share one G-code link). Returns `{ groupID, cncGroups }`. |
 | `DELETE /id/:id` | | Soft delete (see Deleting a work order below): `202 { id, deletion }`, or `404`. |
+
+What the part route accepts (security review L14). Anything else answers `400 { message, fields: [field] }` and saves nothing:
+
+- **`statusCode`, `Priority`, `manufacturingMethod`:** text from the website's lists (`shared/util/workOrders/workOrderOptions.ts`; a status from the made or the bought list), or `""` (cleared).
+- **`productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`:** text (or `null`), up to 4000 characters.
+- **A value equal to the stored one is always accepted**, so an old work order's value from before the current lists (such as a numeric status) still saves when the website sends it back with another edit.
 
 How the CNC-group route behaves:
 
 - **No `groupID`:** a new group. It needs at least 2 `partIDs`, and the server makes its ID.
 - **`partIDs`:** the group's parts (at most 500, each up to 200 characters). A part leaves any other group it was in. A group left with fewer than 2 parts is removed, so `[]` dissolves it. A part that the work order's `parts` doesn't list yet is added to it.
+- **Checks (security review L14):** each part must be listed in the work order's `parts` or be a line of its live BOM (sub-assemblies included); otherwise `400`, naming them. When parts join a group, the whole group must pass the website's CNC rule (`cncMergeCheck` in `shared/util/workOrders/cncRules.ts`: all polycarbonate or all aluminum, every size known, a shared side of 10 mm or less, within 0.05 mm); otherwise `400` with the reason. Taking parts out isn't checked, so a group whose parts changed since still shrinks.
 - **`links`:** up to 4000 characters. Left out, the links don't change.
 - **A `groupID` with no `partIDs`:** changes only the links. If someone else removed the group meanwhile, the reply is `409`.
 
