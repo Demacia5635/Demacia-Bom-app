@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import ProgressBar from "../header/ProgressBar";
 import { timeLeftSuffix } from "../../publish/publishTree";
 import { SHORTCUTS } from "../../hooks/shortcuts";
+import { useReturnFocus } from "../../hooks/useReturnFocus";
 
 export interface PublishBomFormValues {
   name: string;
@@ -128,6 +129,7 @@ export default function PublishBomModal({
   changes = [],
   checkingShapes = false,
 }: PublishBomModalProps) {
+  useReturnFocus();
   const [name, setName] = useState(initialValues.name ?? "");
   const [description, setDescription] = useState(initialValues.description ?? "");
   const [comments, setComments] = useState(initialValues.comments ?? "");
