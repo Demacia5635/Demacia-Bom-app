@@ -23,7 +23,7 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
     process.env.GOOGLE_DRIVE_IMAGE_FOLDER_ID = IMAGE_FOLDER;
-    const { drive } = await import("./services/driveClient");
+    const { drive } = await import("../../../../server/services/driveClient");
     service = drive;
     // Drive itself: REAL and real_team_* files are in the image folder; anything else is unknown.
     service.drive = {
@@ -36,7 +36,7 @@ beforeAll(async () => {
         },
     };
     service.getFileContent = async () => ({ data: Buffer.from("png"), mimeType: "image/png" });
-    const app = (await import("./app")).default;
+    const app = (await import("../../../../server/app")).default;
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
     api = `http://127.0.0.1:${(server.address() as any).port}/api/drive/file/id`;

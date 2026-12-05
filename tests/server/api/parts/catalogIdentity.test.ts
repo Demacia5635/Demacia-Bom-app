@@ -6,6 +6,7 @@
  */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
@@ -43,9 +44,9 @@ beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
-    const session = await import("./services/session");
+    const session = await import("../../../../server/services/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
-    const Part = (await import("./models/Part")).default as any;
+    const Part = (await import("../../../../server/models/Part")).default as any;
     Part.findOne = (q: Rec) => lean(store.find((d) => matches(d, q)) ?? null);
     Part.find = (q: Rec) => lean(store.filter((d) => matches(d, q)));
     Part.findOneAndUpdate = async (q: Rec, update: Rec) => {
@@ -63,10 +64,10 @@ beforeAll(async () => {
         for (const [k, n] of Object.entries(update.$inc ?? {})) doc[k] = (doc[k] ?? 0) + (n as number);
         return { value: structuredClone(doc), lastErrorObject: { updatedExisting: existed } };
     };
-    ((await import("./models/Event")).default as any).create = async (e: Rec) => { events.push(e); return e; };
-    ((await import("./models/AuditEntry")).default as any).create = async () => ({});
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    ((await import("../../../../server/models/Event")).default as any).create = async (e: Rec) => { events.push(e); return e; };
+    ((await import("../../../../server/models/AuditEntry")).default as any).create = async () => ({});
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
@@ -99,10 +100,12 @@ describe("a new record", () => {
         expect(body.conflictsWith).toMatchObject({ id: OLD, catalogNumber: "2714-1102" });
         expect(record(NEW)).toBeUndefined();
     });
-    it("finds the holder by its raw number when it was saved before catalogKey existed", async () => {
-        delete store[0].catalogKey;
+    it("finds the holder by catalogKey only (every made part has one since the merge)", async () => {
         store[0].catalogNumber = " 2714-1102";
         expect((await save(NEW, { catalogNumber: "2714-1102" })).status).toBe(409);
+        // A record without catalogKey (a database the merge script never ran on) isn't found by text.
+        delete store[0].catalogKey;
+        expect((await save(OTHER, { catalogNumber: "2714-1102" })).status).toBe(201);
     });
     it("may share a number with a bought part (and gets no catalogKey if bought itself)", async () => {
         store[0] = { ...store[0], isStandardContent: true, catalogKey: undefined };
@@ -133,7 +136,7 @@ describe("the record that has the number", () => {
     });
     it("is saved even while an old duplicate exists (before the merge, so before the unique index)", async () => {
         uniqueIndex = false;
-        store.push({ id: NEW, catalogNumber: "2714-1102", updatedAt: "2026-12-03" });
+        store.push({ id: NEW, catalogNumber: "2714-1102", catalogKey: "2714-1102", updatedAt: "2026-12-03" });
         expect((await save(OLD, { catalogNumber: "2714-1102" })).status).toBe(200);
         expect((await save(NEW, { catalogNumber: "2714-1102" })).status).toBe(200);
     });
@@ -171,7 +174,7 @@ describe("the server owns catalogKey", () => {
         expect(record(NEW)).toBeUndefined();
     });
     it("leaves catalogKey out of the audit log", async () => {
-        const { diffRecords } = await import("./services/audit");
+        const { diffRecords } = await import("../../../../server/services/audit");
         expect(diffRecords({ catalogKey: "A" }, { catalogKey: "B" })).toEqual([]);
     });
 });

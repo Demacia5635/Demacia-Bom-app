@@ -10,13 +10,11 @@
  * marked standard, or with a vendor) often share a vendor number or a
  * placeholder ("N/A"), so they keep their Onshape key as identity.
  *
- * The comparison rule is the panel's (src/assembly-extension/sameParts.ts,
+ * The comparison rule is the panel's (src/panel/bom/rows/sameParts.ts,
  * normalizeCatalogNumber): trimmed, upper case, placeholders count as none.
  * It's copied, not imported (Render runs server/ alone); catalogNumbers.test.ts
  * checks that the two agree.
  */
-import { escapeRegex } from "./onshapeIds";
-
 type Rec = Record<string, any>;
 
 /** Bought, not made (Standard Content, marked standard, or with a vendor): no revision, no catalogKey. */
@@ -42,17 +40,14 @@ export function catalogKeyOf(part: Rec | null | undefined): string {
 }
 
 /**
- * A query for the parts that may hold these keys: by the stored catalogKey,
- * or by the raw catalog number for records saved before catalogKey existed
- * (case and spaces aside). Callers keep only those whose catalogKeyOf matches.
+ * A query for the made parts holding these keys: catalogKey only, so the
+ * unique catalogKey index answers it. Every made part with a number has its
+ * catalogKey (each save sets it; scripts/mergeCatalogDuplicates.ts set it on
+ * the older records, 2026-12-05). A database where that script never ran
+ * finds no older record by number until it runs.
  */
 export function catalogKeyQuery(keys: string[]): Rec {
-    return {
-        $or: [
-            { catalogKey: { $in: keys } },
-            { catalogNumber: { $in: keys.map((key) => new RegExp(`^\\s*${escapeRegex(key)}\\s*$`, "i")) } },
-        ],
-    };
+    return { catalogKey: { $in: keys } };
 }
 
 const time = (part: Rec) => new Date(part.updatedAt ?? 0).getTime() || 0;

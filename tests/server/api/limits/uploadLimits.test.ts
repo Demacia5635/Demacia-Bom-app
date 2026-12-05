@@ -12,7 +12,7 @@ vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 let server: Server;
 let api = "";
-let limiter: typeof import("./services/uploadLimiter");
+let limiter: typeof import("../../../../server/services/uploadLimiter");
 let openGate: () => void = () => {};
 let gate: Promise<void> = Promise.resolve();
 let uploaded = 0;
@@ -21,16 +21,16 @@ beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    limiter = await import("./services/uploadLimiter");
-    const { drive } = await import("./services/driveClient");
+    limiter = await import("../../../../server/services/uploadLimiter");
+    const { drive } = await import("../../../../server/services/driveClient");
     (drive as any).uploadFile = async (p: any) => {
         await gate;
         uploaded++;
         return { id: `file_${String(uploaded).padStart(12, "0")}`, name: p.fileName, mimeType: p.mimeType };
     };
-    ((await import("./models/AuditEntry")).default as any).create = async () => ({});
-    ((await import("./models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
-    const app = (await import("./app")).default;
+    ((await import("../../../../server/models/AuditEntry")).default as any).create = async () => ({});
+    ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
+    const app = (await import("../../../../server/app")).default;
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
     api = `http://127.0.0.1:${(server.address() as any).port}/api/drive/file/name`;

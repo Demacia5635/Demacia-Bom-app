@@ -1,0 +1,7 @@
+{
+  // Type-check the server's tests (vitest runs them from the repo root):
+  // the server's settings, node types only. `tsc -p tests/server`.
+  "extends": "../../server/tsconfig.json",
+  "include": ["**/*.ts"],
+  "exclude": []
+}

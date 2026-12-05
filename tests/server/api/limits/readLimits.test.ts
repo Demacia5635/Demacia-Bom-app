@@ -8,6 +8,7 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 // Loading the whole app (mongoose, googleapis...) can take well over the
 // default 10 s hook limit on a busy machine (several test runs at once).
@@ -17,7 +18,7 @@ let server: Server;
 let api = "";
 let memberToken = "";
 let adminToken = "";
-let readLimiter: typeof import("./services/readLimiter");
+let readLimiter: typeof import("../../../../server/services/readLimiter");
 
 beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
@@ -26,21 +27,21 @@ beforeAll(async () => {
     const emails = join(mkdtempSync(join(tmpdir(), "emails-")), "allowed.csv");
     writeFileSync(emails, ["email,name", "member@example.com,Member", ""].join("\n"));
     process.env.ALLOWED_EMAILS_FILE = emails;
-    readLimiter = await import("./services/readLimiter");
-    const session = await import("./services/session");
+    readLimiter = await import("../../../../server/services/readLimiter");
+    const session = await import("../../../../server/services/session");
     memberToken = session.createSession({ email: "member@example.com", name: "M", role: "member", client: "website" }).token;
     adminToken = session.createSession({ email: "admin@example.com", name: "A", role: "admin", client: "website" }).token;
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none(), skip: () => none(), select: () => none() });
-    const Part = (await import("./models/Part")).default as any;
+    const Part = (await import("../../../../server/models/Part")).default as any;
     Part.find = none;
     Part.countDocuments = async () => 0;
     Part.findOne = () => ({
         lean: async () => { throw Object.assign(new Error('Cast to Number failed for value "SECRET_VALUE" (type string) at path "quantity"'), { name: "CastError", path: "quantity" }); },
     });
-    const { drive } = await import("./services/driveClient");
+    const { drive } = await import("../../../../server/services/driveClient");
     (drive as any).checkConnection = async () => ({ connected: false, error: "invalid_grant for drive-owner@example.com" });
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
@@ -98,7 +99,13 @@ describe("L8: reads without a session", () => {
         expect(readLimiter.readCost("POST", "/Part/IDs", {})).toBe(1);
         expect(readLimiter.readCost("GET", "/bom/tree/x", {})).toBe(20);
         expect(readLimiter.readCost("POST", "/part/ids", {})).toBe(1);
-        expect(readLimiter.readCost("POST", "/part/resolve", {})).toBe(1);
+        // Resolve costs by size: 1 + 1 per 25 items; a body it can't count costs the most.
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, { items: [] })).toBe(1);
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, { items: new Array(25).fill({}) })).toBe(2);
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, { items: new Array(26).fill({}) })).toBe(3);
+        expect(readLimiter.readCost("POST", "/Part/Resolve/", {}, { items: new Array(500).fill({}) })).toBe(21);
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, { items: new Array(9999).fill({}) })).toBe(21);
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, undefined)).toBe(21);
         expect(readLimiter.readCost("POST", "/part/id/x", {})).toBe(0);
     });
     it("allow 60 whole lists at once, then 429 with Retry-After", async () => {

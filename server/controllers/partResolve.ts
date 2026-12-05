@@ -6,14 +6,15 @@
  * and gets, in the same order:
  *   { results: [{ record: <part> | null, matchedBy: "catalogNumber" | "id" | "onshapeID" | null }] }
  * Each item is matched by, in this order:
- * 1. its catalog number: the made part that holds it (the newest, while old
- *    duplicates aren't merged yet);
+ * 1. its catalog number: the made part whose catalogKey it is (one indexed
+ *    $in query; no text matching);
  * 2. its key: the record with that id (bought parts and parts without a
  *    number keep their Onshape key as identity);
  * 3. its key: the record whose onshapeID is that part (document, element and
  *    part ID): a part re-linked to a new Onshape ID whose number was cleared
  *    since.
- * Read-only and open, like POST /ids; at most 500 items per request.
+ * Read-only and open, like POST /ids; at most 500 items per request. Without
+ * a session it costs 1 read plus 1 per 25 items (services/readLimiter.ts).
  */
 import type { NextFunction, Request, Response } from "express";
 import Part from "../models/Part";

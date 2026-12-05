@@ -7,6 +7,7 @@
  */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 // Loading the whole app (mongoose, googleapis...) can take well over the
 // default 10 s hook limit on a busy machine (several test runs at once).
@@ -29,10 +30,10 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    const session = await import("./services/session");
+    const session = await import("../../../../server/services/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
-    ({ rememberUpload } = await import("./services/recentUploads"));
-    const { drive } = await import("./services/driveClient");
+    ({ rememberUpload } = await import("../../../../server/services/recentUploads"));
+    const { drive } = await import("../../../../server/services/driveClient");
     const created: Record<string, string> = {
         [OLD]: "2026-11-01T00:00:00Z",
         [OTHER]: "2026-11-20T00:00:00Z",
@@ -46,20 +47,20 @@ beforeAll(async () => {
         isInTeamFolders: async () => true,
     });
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none() });
-    const Part = (await import("./models/Part")).default as any;
+    const Part = (await import("../../../../server/models/Part")).default as any;
     const part = { id: PART_ID, name: "Plate", revision: 1, avatarID: OLD, stlLink: OLD + "s" };
     Part.findOne = () => ({ lean: async () => part });
     Part.find = none;
     Part.findOneAndUpdate = (_q: unknown, update: any) => ({ value: { ...part, ...update.$set }, lastErrorObject: { updatedExisting: true } });
-    const Bom = (await import("./models/Bom")).default as any;
+    const Bom = (await import("../../../../server/models/Bom")).default as any;
     const bom = { id: BOM_ID, name: "Robot", avatarID: OLD };
     Bom.findOne = () => ({ lean: async () => bom });
     Bom.find = none;
     Bom.findOneAndUpdate = (_q: unknown, update: any) => ({ value: { ...bom, ...update.$set }, lastErrorObject: { updatedExisting: true } });
-    for (const path of ["./models/AuditEntry", "./models/Event"]) ((await import(path)).default as any).create = async () => ({});
-    ((await import("./models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    for (const path of ["../../../../server/models/AuditEntry", "../../../../server/models/Event"]) ((await import(path)).default as any).create = async () => ({});
+    ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));

@@ -6,6 +6,7 @@
  */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 // Loading the whole app (mongoose, googleapis...) can take well over the
 // default 10 s hook limit on a busy machine (several test runs at once).
@@ -14,22 +15,22 @@ vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 const D = "0123456789abcdef01234567", W = "89abcdef0123456789abcdef", E = "fedcba9876543210fedcba98";
 let server: Server;
 let api = "";
-let limiter: typeof import("./services/writeLimiter");
+let limiter: typeof import("../../../../server/services/writeLimiter");
 
 beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    limiter = await import("./services/writeLimiter");
+    limiter = await import("../../../../server/services/writeLimiter");
     const none = (): any => ({ lean: async () => null, sort: () => none(), limit: () => none() });
-    const Bom = (await import("./models/Bom")).default as any;
+    const Bom = (await import("../../../../server/models/Bom")).default as any;
     Bom.findOne = none;
     Bom.find = () => ({ lean: async () => [], sort: () => ({ lean: async () => [] }) });
     Bom.findOneAndUpdate = (_q: unknown, update: any) => ({ value: { id: "x", ...update.$set }, lastErrorObject: { updatedExisting: false } });
-    for (const path of ["./models/AuditEntry", "./models/Event"]) ((await import(path)).default as any).create = async () => ({});
-    ((await import("./models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    for (const path of ["../../../../server/models/AuditEntry", "../../../../server/models/Event"]) ((await import(path)).default as any).create = async () => ({});
+    ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));

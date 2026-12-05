@@ -6,14 +6,15 @@
  */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 // Loading the whole app (mongoose, googleapis...) can take well over the
 // default 10 s hook limit on a busy machine (several test runs at once).
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 const scheduled: { bomID: string; dropped: string[]; who: string }[] = [];
-vi.mock("./services/driveOrganizer", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("./services/driveOrganizer")>()),
+vi.mock("../../../../server/services/driveOrganizer", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../../server/services/driveOrganizer")>()),
     scheduleOrganizeAfterSave: (bomID: string, dropped: string[] = [], who = "") => { scheduled.push({ bomID, dropped, who }); },
 }));
 
@@ -28,18 +29,18 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    const session = await import("./services/session");
+    const session = await import("../../../../server/services/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
-    const Bom = (await import("./models/Bom")).default as any;
+    const Bom = (await import("../../../../server/models/Bom")).default as any;
     const stored = { id: BOM_ID, name: "Robot", parts: [{ partID: "p1", quantity: 1 }, { partID: "p2", quantity: 2 }] };
     Bom.findOne = () => ({ lean: async () => stored });
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none() });
     Bom.find = none;
     Bom.findOneAndUpdate = (_q: unknown, update: any) => ({ value: { ...stored, ...update.$set }, lastErrorObject: { updatedExisting: true } });
-    for (const path of ["./models/AuditEntry", "./models/Event"]) ((await import(path)).default as any).create = async () => ({});
-    ((await import("./models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    for (const path of ["../../../../server/models/AuditEntry", "../../../../server/models/Event"]) ((await import(path)).default as any).create = async () => ({});
+    ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
