@@ -23,7 +23,7 @@ const MAX_BOMS = 20_000;
 type Record_ = Record<string, any>;
 
 /** A stored status (a number in older work orders, or a name) as its name (website: parseStatusToString). */
-function statusName(code: unknown): string {
+export function statusName(code: unknown): string {
     if (code === 1 || code === "1" || code === "In Planning") return "In Planning";
     if (code === 2 || code === "2" || code === "Manufacturing approved") return "Manufacturing approved";
     if (code === 3 || code === "3" || code === "In manufacturing") return "In manufacturing";
