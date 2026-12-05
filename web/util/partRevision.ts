@@ -1,6 +1,6 @@
 /**
  * A part's revision as shown, following the server's rules
- * (server/controllers/partRevision.ts):
+ * (server/controllers/parts/partRevision.ts):
  * - standard parts (Standard Content, marked standard, or with a vendor) have
  *   no revision: "—";
  * - a made part's revision is a whole number from 1, raised on every save
