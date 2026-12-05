@@ -1045,3 +1045,22 @@ body.light-theme-active .table-td.cell-selected {
 .context-menu.drive-file-menu {
   z-index: 1000000 !important;
 }
+
+/*
+ * A picture column's header fits the column (56 px on a narrow table): only
+ * its label, no sort arrow or drag handle, little padding. The table is
+ * max-content wide, so a wider header would widen the column past its <col>,
+ * and the frozen column after it (Name) would cover the picture.
+ */
+.custom-table .table-th.th-image {
+  padding: 12px 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.custom-table .th-image .sort-indicator,
+.custom-table .th-image .grid-drag-handle {
+  display: none;
+}
+.custom-table .th-image .th-content-wrapper {
+  justify-content: center;
+}

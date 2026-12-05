@@ -10,8 +10,9 @@ const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 /**
  * Fields the server owns: never taken from a request body. deletion: a work
  * order's soft delete, changed only by DELETE and /admin/deletes (M4).
+ * catalogKey: a part's identity, worked out from its catalog number.
  */
-const SERVER_OWNED = new Set(["_id", "__v", "id", "createdAt", "updatedAt", "updatedBy", "revision", "deletion"]);
+const SERVER_OWNED = new Set(["_id", "__v", "id", "createdAt", "updatedAt", "updatedBy", "revision", "deletion", "catalogKey"]);
 
 /**
  * The request body as plain field values for a `$set`. Mongoose already drops

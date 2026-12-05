@@ -6,12 +6,32 @@ import { testRow } from "./testRows";
 const keep = (r: AssemblyBomRow) => r;
 
 describe("pickRecordRow", () => {
-  it("prefers a copy saved in the database, then the lowest id", () => {
+  it("prefers a copy saved in the database, then the first in tree order", () => {
     const a = testRow({ id: "b-2", source: "onshape-only" });
     const b = testRow({ id: "b-9", source: "db" });
     const c = testRow({ id: "a-1", source: "onshape-only" });
     expect(pickRecordRow([a, b, c]).id).toBe("b-9");
-    expect(pickRecordRow([a, c]).id).toBe("a-1");
+    expect(pickRecordRow([a, c]).id).toBe("b-2");
+  });
+
+  it("keeps the copy the record is saved under, so its Onshape key doesn't flip (2026-12-05)", () => {
+    // Two Onshape parts with the same number, one record (found by number), saved under "k-2".
+    const first = testRow({ id: "k-1", source: "db", recordId: "rec", recordKey: "k-2" });
+    const second = testRow({ id: "k-2", source: "db", recordId: "rec", recordKey: "k-2" });
+    expect(pickRecordRow([first, second]).id).toBe("k-2");
+    expect(pickRecordRow([second, first]).id).toBe("k-2");
+    // That copy gone from the tree: the first in tree order.
+    const third = testRow({ id: "k-3", source: "db", recordId: "rec", recordKey: "k-2" });
+    expect(pickRecordRow([third, first]).id).toBe("k-3");
+  });
+
+  it("the combined part saves to the one record, under the kept copy's key", () => {
+    const one = testRow({ id: "k-1", parentId: null, catalogNumber: "2714-3007", name: "Pulley", source: "db", recordId: "rec", recordKey: "k-2" });
+    const two = testRow({ id: "k-2", parentId: null, catalogNumber: "2714-3007", name: "2714-3007", source: "db", recordKey: "k-2" });
+    const [combined] = combineSameNumber([one, two], new Set(["2714-3007"]), keep);
+    expect(combined.id).toBe("k-2");
+    expect(combined.recordId ?? combined.id).toBe("k-2");
+    expect(membersOf(combined).map((m) => m.id)).toEqual(["k-1", "k-2"]);
   });
 });
 

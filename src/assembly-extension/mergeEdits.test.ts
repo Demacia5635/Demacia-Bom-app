@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasEdits, mergeEdits, publishConflicts, takeOnshape } from "./mergeEdits";
+import { editedCatalogNumbers, hasEdits, mergeEdits, publishConflicts, takeOnshape } from "./mergeEdits";
 import { retrackRow, withChangeTracking } from "./rowRules";
 import { testRow } from "./testRows";
 import type AssemblyBomRow from "./AssemblyBomRow";
@@ -122,5 +122,15 @@ describe("publishConflicts (Publish asks about name and material vs Onshape)", (
     const asm = loaded("s", { isAssembly: true, name: "Arm", material: "x", onshape: { name: "Arm v2", material: "y" } });
     const again = { ...asm, parentId: "other" };
     expect(publishConflicts([vendor, asm, again]).map((c) => [c.rowId, c.field])).toEqual([["s", "name"]]);
+  });
+});
+
+describe("editedCatalogNumbers (a refresh looks parts up by them, 2026-12-05)", () => {
+  it("lists parts whose catalog number was edited here, not assemblies or untouched rows", () => {
+    const edited = retrackRow({ ...loaded("p1", { catalogNumber: "" }), catalogNumber: " 2714-0005 " });
+    const untouched = loaded("p2", { catalogNumber: "2714-0006" });
+    const asm = retrackRow({ ...loaded("a1", { isAssembly: true, catalogNumber: "" }), catalogNumber: "2714-0000" });
+    const renamed = retrackRow({ ...loaded("p3", { catalogNumber: "2714-0007" }), name: "Other" });
+    expect([...editedCatalogNumbers([edited, untouched, asm, renamed])]).toEqual([["p1", "2714-0005"]]);
   });
 });

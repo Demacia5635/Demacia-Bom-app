@@ -2,7 +2,6 @@
 
 **Unreleased.**
 
-## Changes
+## New
 
-- **Work-order page:** Export CSV and Export PDF are back (removed by mistake in 3.3.0); the red Delete is now at the top, in the header next to Open BOM (on phones under the facts). (`bcced23`)
-- **Assembly tree:** an assembly's box now fits its image, name and catalog number, also with Long names on and on phones; the extension's Tree tab gets the same fix. (`bb85864`)
+- **What's new in the extension** (`#/whatsnew/extension`): the extension's release notes, newest first, with the next version folded at the top. What's new gets Website | Extension tabs, and the extension version in the top bar links there (on phones, from What's new). Ships with extension 6.0.0. (`f02309c`)

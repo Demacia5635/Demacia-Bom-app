@@ -4,6 +4,7 @@ import { checkOnshapeParams } from '../onshapeIds';
 import { deleteOrphanParts, getOrphanParts } from '../controllers/orphanParts';
 import { checkAdmin } from '../auth';
 import { initRevisions } from '../controllers/partRevision';
+import { resolveParts } from '../controllers/partResolve';
 
 const router = express.Router();
 
@@ -11,6 +12,8 @@ const router = express.Router();
 router.get('/all', partController.getAllParts);
 // Read-only batch lookup: { ids: [...] } -> the parts that exist.
 router.post('/ids', partController.getPartsByIds);
+// Read-only: which saved part each Onshape part is, by catalog number, then key.
+router.post('/resolve', resolveParts);
 // Parts no assembly uses (the website's /orphans page). Read-only.
 router.get('/orphans', checkAdmin, getOrphanParts);
 // Admin (x-admin-secret): deletes parts no BOM uses, re-checked one by one.

@@ -10,8 +10,8 @@ Website changes are logged in `src/upd. logs/`, server changes in `server/upd. l
 
 ## How versions are made
 
-- Log entries are written on the `upd-logs` branch, not on `MASTER`, in `vNEXT.md` (the extension's in `publish/next/`).
-- When a new version is made (4.0.0, 5.0.0, …), `vNEXT.md` is renamed to that version, dated, and `upd-logs` is merged into `MASTER`. That merge is the new version.
+- Log entries are written on the `logs` branch, not on `MASTER`, in `vNEXT.md` (the extension's in `publish/next/`).
+- When a new version is made (4.0.0, 5.0.0, …), `vNEXT.md` is renamed to that version, dated, and `logs` is merged into `dev`. The release is then one commit on `MASTER`, named after the version.
 
 | Version | Built | Highlights |
 |---|---|---|

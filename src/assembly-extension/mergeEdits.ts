@@ -8,7 +8,7 @@
  *   kept by default; "Take Onshape's" (takeOnshape) puts Onshape's back.
  */
 import type AssemblyBomRow from "./AssemblyBomRow";
-import { changedFields, fillCatalogNumberAfterEdit, fillCatalogNumberFromName, isLockedRow, retrackRow, sameValue } from "./rowRules";
+import { changedFields, fillCatalogNumberAfterEdit, fillCatalogNumberFromName, isFilledFromName, isLockedRow, retrackRow, sameValue } from "./rowRules";
 
 export interface EditConflict {
   rowId: string;
@@ -31,15 +31,26 @@ export interface MergeResult {
 type Values = Record<string, unknown>;
 
 /** The user's edits per row ID: field -> [their value, Onshape's value when they edited it]. */
-function editsOf(rows: AssemblyBomRow[]): Map<string, { item: string; fields: Map<string, { mine: unknown; was: unknown }> }> {
-  const edits = new Map<string, { item: string; fields: Map<string, { mine: unknown; was: unknown }> }>();
+type RowEdits = {
+  item: string;
+  fields: Map<string, { mine: unknown; was: unknown }>;
+  /** The catalog number was filled from the name (its tooltip carries over). */
+  fromName?: string;
+};
+
+function editsOf(rows: AssemblyBomRow[]): Map<string, RowEdits> {
+  const edits = new Map<string, RowEdits>();
   for (const row of rows) {
     if (edits.has(row.id)) continue; // a shared sub-assembly's rows carry the same edits
     const fields = changedFields(row, row.loaded);
     if (fields.length === 0) continue;
     const values = row as unknown as Values;
     const loaded = (row.loaded ?? {}) as Values;
-    edits.set(row.id, { item: String(row.name ?? ""), fields: new Map(fields.map((f) => [f, { mine: values[f], was: loaded[f] }])) });
+    edits.set(row.id, {
+      item: String(row.name ?? ""),
+      fields: new Map(fields.map((f) => [f, { mine: values[f], was: loaded[f] }])),
+      ...(isFilledFromName(row) ? { fromName: row.catalogNumberFromName } : {}),
+    });
   }
   return edits;
 }
@@ -58,7 +69,7 @@ export function mergeEdits(oldRows: AssemblyBomRow[], freshRows: AssemblyBomRow[
 
   // What to set on each fresh row (the same for every row with that ID).
   const toApply = new Map<string, Values>();
-  for (const [rowId, { item, fields }] of edits) {
+  for (const [rowId, { item, fields, fromName }] of edits) {
     if (!freshIds.has(rowId)) {
       for (const [field, { mine }] of fields) conflicts.push({ rowId, item, field, kind: "gone", mine });
       continue;
@@ -73,6 +84,9 @@ export function mergeEdits(oldRows: AssemblyBomRow[], freshRows: AssemblyBomRow[
       if (field !== "engineer" && !sameValue(field, onshape, was)) conflicts.push({ rowId, item, field, kind: "changed", mine, onshape });
       patch[field] = mine;
       kept++;
+    }
+    if (fromName !== undefined && "catalogNumber" in patch && sameValue("catalogNumber", patch.catalogNumber, fromName)) {
+      patch.catalogNumberFromName = fromName;
     }
     if (Object.keys(patch).length > 0) toApply.set(rowId, patch);
   }
@@ -120,4 +134,14 @@ export function takeOnshape(rows: AssemblyBomRow[], conflict: EditConflict): Ass
   return rows.map((r) =>
     r.id === conflict.rowId ? fillCatalogNumberAfterEdit(r, retrackRow({ ...r, [conflict.field]: conflict.onshape } as AssemblyBomRow)) : r
   );
+}
+
+/** Catalog numbers edited (or filled) in the panel, by row id: a refresh looks parts up by them. */
+export function editedCatalogNumbers(rows: AssemblyBomRow[]): Map<string, string> {
+  const numbers = new Map<string, string>();
+  for (const row of rows) {
+    if (row.isAssembly || numbers.has(row.id)) continue;
+    if (changedFields(row, row.loaded).includes("catalogNumber")) numbers.set(row.id, String(row.catalogNumber ?? "").trim());
+  }
+  return numbers;
 }

@@ -1,6 +1,6 @@
 /**
- * Activity feed (admin): publishes, revisions, deletes, work-order changes,
- * Drive sorts and cleanups, newest first, 100 at a time (server: GET
+ * Activity feed (admin): publishes, revisions, re-links, deletes,
+ * work-order changes, Drive sorts and cleanups, newest first, 100 at a time (server: GET
  * /api/admin/events, admin-only; about the last 5000 are kept). New events
  * appear every 30 seconds while the page is open.
  *
@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { Link } from "react-router-dom";
 import {
-  ClipboardList, FilePlus2, FileX2, FolderSync, GitCompareArrows, Layers, ListChecks, Lock, Merge, Sparkles, Trash2, Upload, type LucideProps,
+  ClipboardList, FilePlus2, FileX2, FolderSync, GitCompareArrows, Layers, Link2, ListChecks, Lock, Merge, Sparkles, Trash2, Upload, type LucideProps,
 } from "lucide-react";
 import { useThemeClasses } from "../../util/misc/useThemeClasses";
 import { useDocumentTitle } from "../../components/useDocumentTitle";
@@ -26,6 +26,7 @@ const KIND_ICONS: Record<string, ComponentType<LucideProps>> = {
   "bom.publish": Upload,
   "part.create": FilePlus2,
   "part.revision": GitCompareArrows,
+  "part.relink": Link2,
   "part.delete": FileX2,
   "workOrder.create": ClipboardList,
   "workOrder.save": ClipboardList,

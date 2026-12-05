@@ -36,6 +36,9 @@ export const assemblyKeyId = (k: KeyFields): string => `${k.documentID}_${k.wvmT
  */
 export const recordId = (k: KeyFields, entityID: string): string => `${assemblyKeyId(k)}_${entityID}`;
 
+/** The database record a row saves to: its own id, or the part record found by catalog number (row.recordId). */
+export const recordIdOf = (row: { id: string; recordId?: string }): string => row.recordId ?? row.id;
+
 /**
  * The BOM ID used in record and row IDs: Onshape's BOM table ID, or the
  * element ID when Onshape gives none. Use it everywhere so they all agree.

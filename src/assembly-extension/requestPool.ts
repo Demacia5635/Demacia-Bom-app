@@ -5,9 +5,11 @@
  */
 import type { ApiError } from "../util/ApiService";
 import type { BomModel, PartModel } from "../util/Models";
-import { getBomByOnshapeKey, getOnshapeBom, getPartByOnshapeKey, type OnshapeKey } from "./BomApi";
+import { getBomByOnshapeKey, getOnshapeBom, getPartByOnshapeKey, resolvePartRecords, type OnshapeKey } from "./BomApi";
 import type { OnshapeBomTable } from "./OnshapeBom";
-import { keyString } from "./onshapeKeys";
+import { keyString, recordId } from "./onshapeKeys";
+import { normalizeCatalogNumber } from "./sameParts";
+import { createPartResolver, type ResolvePart } from "./partResolver";
 
 /** Runs a network request, possibly waiting for a free slot first. */
 export type Limiter = <T>(request: () => Promise<T>) => Promise<T>;
@@ -21,13 +23,42 @@ export interface TreeSources {
    */
   onshapeBom(key: OnshapeKey, multiLevel?: boolean): Promise<OnshapeBomTable>;
   dbBom(key: OnshapeKey, bomID: string): Promise<BomModel>;
-  dbPart(key: OnshapeKey, partID: string): Promise<PartModel>;
+  /**
+   * A part's record: by its catalog number (a made part's identity), else by
+   * its Onshape key. Rejects like a 404 when there is none (recordLookup).
+   */
+  dbPart(key: OnshapeKey, partID: string, catalogNumber?: string): Promise<PartModel>;
+}
+
+/** A resolver whose old-server fallback is the lookup by key (404 = none). Its requests go through `limit`. */
+function partResolver(limit: Limiter = (request) => request()): ResolvePart {
+  return createPartResolver(
+    (items) => limit(() => resolvePartRecords(items)),
+    (item) =>
+      limit(async () => {
+        const [documentID, wvmType, wvmID, elementID, ...rest] = item.key.split("_");
+        try {
+          return await getPartByOnshapeKey({ documentID, wvmType, wvmID, elementID }, rest.join("_"));
+        } catch (err) {
+          if ((err as ApiError)?.statusCode === 404) return null;
+          throw err;
+        }
+      })
+  );
+}
+
+/** The record for one part through `resolve`, rejecting like a 404 when there is none. */
+async function lookUpPart(resolve: ResolvePart, key: OnshapeKey, partID: string, catalogNumber?: string): Promise<PartModel> {
+  const number = normalizeCatalogNumber(catalogNumber);
+  const record = await resolve({ key: recordId(key, partID), ...(number ? { catalogNumber: String(catalogNumber).trim() } : {}) });
+  if (!record) throw { statusCode: 404, message: "Not saved" };
+  return record;
 }
 
 export const directSources: TreeSources = {
   onshapeBom: (key, multiLevel = false) => getOnshapeBom(key, multiLevel),
   dbBom: getBomByOnshapeKey,
-  dbPart: getPartByOnshapeKey,
+  dbPart: (key, partID, catalogNumber) => lookUpPart(partResolver(), key, partID, catalogNumber),
 };
 
 /**
@@ -74,10 +105,13 @@ export async function recordLookup<T>(request: Promise<T>): Promise<{ record: T 
  */
 export function createCachedSources(limit: Limiter): TreeSources {
   const cache = new Map<string, Promise<unknown>>();
-  const once = <T,>(cacheKey: string, request: () => Promise<T>): Promise<T> => {
+  // The load's part lookups go to the server together (partResolver.ts).
+  const resolvePart = partResolver(limit);
+  /** `limited`: wait for a free slot (the part lookups are limited per batch instead). */
+  const once = <T,>(cacheKey: string, request: () => Promise<T>, limited = true): Promise<T> => {
     let p = cache.get(cacheKey) as Promise<T> | undefined;
     if (!p) {
-      p = limit(request);
+      p = limited ? limit(request) : request();
       const pending = p;
       cache.set(cacheKey, pending);
       // Failures are handled by whoever awaits it. Forget a failed request so
@@ -92,7 +126,12 @@ export function createCachedSources(limit: Limiter): TreeSources {
     onshapeBom: (key, multiLevel = false) =>
       once(`bom:${multiLevel ? "multi" : "single"}:${keyString(key)}`, () => getOnshapeBom(key, multiLevel)),
     dbBom: (key, bomID) => once(`dbBom:${keyString(key)}/${bomID}`, () => getBomByOnshapeKey(key, bomID)),
-    dbPart: (key, partID) => once(`dbPart:${keyString(key)}/${partID}`, () => getPartByOnshapeKey(key, partID)),
+    dbPart: (key, partID, catalogNumber) =>
+      once(
+        `dbPart:${keyString(key)}/${partID}/${normalizeCatalogNumber(catalogNumber)}`,
+        () => lookUpPart(resolvePart, key, partID, catalogNumber),
+        false
+      ),
   };
 }
 

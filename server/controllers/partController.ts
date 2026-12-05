@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import Part from "../models/Part";
-import { cleanUpdateBody, updatedByOf, upsertByID } from "./upsert";
+import { cleanUpdateBody, isDuplicateKeyError, updatedByOf, upsertByID } from "./upsert";
 import { partInUse } from "./orphanParts";
 import { FIELD_LABELS, changedFields, isStandardPart, revisionUpdate } from "./partRevision";
 import { recordEvent, whoOf } from "../services/events";
@@ -9,6 +9,7 @@ import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
 import { rememberMovedOff, unsignedFileChangeProblem } from "../services/recentUploads";
 import { makeGetByIds } from "./getByIds";
 import { makeListAll } from "./listAll";
+import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../catalogNumbers";
 
 interface OnshapeID {
   documentID: string;
@@ -34,6 +35,32 @@ function parseOnshapeIDFromCompoundKey(id: string): OnshapeID | null {
     elementID: parts[3],
     partID: parts[4],
   };
+}
+
+/** The record id form of an Onshape key, or "" when it isn't one. */
+function keyOf(onshapeID: Partial<OnshapeID> | null | undefined): string {
+  const { documentID, wvmType, wvmID, elementID, partID } = onshapeID ?? {};
+  return documentID && wvmType && wvmID && elementID && partID ? formID({ documentID, wvmType, wvmID, elementID, partID } as OnshapeID) : "";
+}
+
+/** The other made part that holds this catalogKey, if any (several only before the merge). */
+export async function catalogHolder(catalogKey: string, exceptId: string): Promise<Record<string, any> | null> {
+  const found = await Part.find(catalogKeyQuery([catalogKey]), {
+    id: 1, name: 1, catalogNumber: 1, isStandardContent: 1, markedStandard: 1, vendor: 1, updatedAt: 1,
+  }).lean<Record<string, any>[]>();
+  return preferredOf(found.filter((part) => part.id !== exceptId && catalogKeyOf(part) === catalogKey));
+}
+
+/** The 409 reply when a catalog number belongs to another part. Nothing is saved. */
+function catalogTaken(res: Response, holder: Record<string, any>, catalogNumber: unknown) {
+  const label = `${holder.name || holder.id} (${holder.id})`;
+  return res.status(409).json({
+    code: "CATALOG_NUMBER_TAKEN",
+    message: `Catalog number ${String(catalogNumber ?? "").trim()} already belongs to part ${label}: a catalog number is one part. `
+      + "Save that part instead (its record follows the part to its new Onshape ID). Nothing was saved.",
+    fields: ["catalogNumber"],
+    conflictsWith: { id: holder.id, name: holder.name, catalogNumber: holder.catalogNumber },
+  });
 }
 
 /** GET /all: every part, or one page of them (see makeListAll). */
@@ -104,6 +131,17 @@ export async function upsertPartByID(
       delete updateData.name;
     }
 
+    // One part per catalog number (catalogNumbers.ts). Refused (409): a new
+    // record, or a renumbered one, taking a number another part holds. Saving
+    // a record that already has its number never is, from any Onshape key
+    // (the panel's "combine" saves two Onshape parts as one record).
+    const merged = { ...(existing ?? {}), ...updateData };
+    const catalogKey = catalogKeyOf(merged);
+    if (catalogKey && (!existing || catalogKeyOf(existing) !== catalogKey)) {
+      const holder = await catalogHolder(catalogKey, id);
+      if (holder) return catalogTaken(res, holder, merged.catalogNumber);
+    }
+
     // Without a session, file fields may only point at fresh uploads (security review H4).
     if (!res.locals.user) {
       const fileProblem = await unsignedFileChangeProblem(existing, updateData);
@@ -112,10 +150,23 @@ export async function upsertPartByID(
 
     // The revision is the server's: bumped only when the geometry changes (partRevision.ts).
     const revision = revisionUpdate(existing, updateData);
-    const { doc: part, created } = await upsertByID(Part, id, {
-      ...revision,
-      $set: { ...updateData, ...updatedByOf(req), ...(revision.$set ?? {}) },
-    });
+    const unset = { ...(revision.$unset ?? {}), ...(catalogKey ? {} : { catalogKey: "" }) };
+    let result;
+    try {
+      result = await upsertByID(Part, id, {
+        ...revision,
+        $set: { ...updateData, ...updatedByOf(req), ...(revision.$set ?? {}), ...(catalogKey ? { catalogKey } : {}) },
+        ...(Object.keys(unset).length ? { $unset: unset } : {}),
+      });
+    } catch (err) {
+      // The unique catalogKey index: another part took the number at the same moment.
+      if (isDuplicateKeyError(err) && (err as { keyPattern?: Record<string, unknown> }).keyPattern?.catalogKey) {
+        const holder = await catalogHolder(catalogKey, id);
+        if (holder) return catalogTaken(res, holder, merged.catalogNumber);
+      }
+      throw err;
+    }
+    const { doc: part, created } = result;
     // The files this save moved the part off may now be deleted without a session.
     rememberMovedOff(existing, updateData);
 
@@ -127,6 +178,16 @@ export async function upsertPartByID(
     const saved = part as Record<string, any> | null;
     const who = updatedByOf(req).updatedBy;
     const name = saved?.name || id;
+    // Onshape gave the part a new ID: the record (its id, links, files) followed it.
+    const fromKey = existing ? keyOf(existing.onshapeID) || (RECORD_ID.test(id) ? id : "") : "";
+    const toKey = keyOf(updateData.onshapeID);
+    if (existing && fromKey && toKey && fromKey !== toKey) {
+      recordEvent({
+        kind: "part.relink", who, record: { kind: "part", id, name },
+        message: `${whoOf(who)} re-linked ${name} to its new Onshape part ID`,
+        details: { from: fromKey, to: toKey },
+      });
+    }
     if (created) {
       recordEvent({ kind: "part.create", who, record: { kind: "part", id, name }, message: `${whoOf(who)} added part ${name}` });
     } else if (existing && !isStandardPart(existing) && Number.isInteger(saved?.revision)) {

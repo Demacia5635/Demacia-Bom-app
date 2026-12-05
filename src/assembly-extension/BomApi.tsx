@@ -8,6 +8,7 @@ import { apiUrl } from "../util/backendHost";
 import type { BomModel, PartModel } from "../util/Models";
 import type { OnshapeBomTable } from "./OnshapeBom";
 import * as onshapeDirect from "../extension/onshapeDirect";
+import type { ResolveItem, ResolveReply } from "./partResolver";
 
 /**
  * Headers for the requests that don't go through fetchFromApi (Drive upload /
@@ -65,6 +66,11 @@ export function getBomByOnshapeKey(key: OnshapeKey, bomID: string): Promise<BomM
 
 export function getPartByOnshapeKey(key: OnshapeKey, partID: string): Promise<PartModel> {
   return requestJson<PartModel>("GET", dbPartByOnshapeKeyEndpoint(key, partID));
+}
+
+/** Parts' records by catalog number, else by Onshape key (partResolver.ts), in the same order. */
+export function resolvePartRecords(items: ResolveItem[]): Promise<ResolveReply> {
+  return requestJson<ResolveReply>("POST", "/db/part/resolve", { items });
 }
 
 export function upsertBomById(id: string, data: Partial<BomModel>): Promise<BomModel> {

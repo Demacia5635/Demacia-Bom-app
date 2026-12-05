@@ -1,8 +1,14 @@
 import type { ColumnConfig, RowData } from "../components/Table";
 
-/** A CSV field: quoted when it holds a comma, quote or line break. */
-function csvField(value: unknown): string {
-  const text = value == null ? "" : String(value);
+/**
+ * A CSV field: quoted when it holds a comma, quote or line break. Text that
+ * starts with = + - @ TAB or CR gets a leading ' so Excel / Sheets show it
+ * as text instead of running it as a formula (OWASP CSV injection). Real
+ * numbers (quantities) stay plain numbers.
+ */
+export function csvField(value: unknown): string {
+  let text = value == null ? "" : String(value);
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

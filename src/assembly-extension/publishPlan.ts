@@ -7,6 +7,7 @@
  * contents are listed once, under its id.
  */
 import type AssemblyBomRow from "./AssemblyBomRow";
+import { recordIdOf } from "./onshapeKeys";
 
 /** Parent key of the top assembly's own children (they have parentId null). */
 export const ROOT_PARENT = "__root__";
@@ -47,7 +48,9 @@ export function linkArrays(children: AssemblyBomRow[]): {
   const subAssemblies = new Map<string, number>();
   for (const c of children) {
     const into = isLinkedAsPart(c) ? parts : subAssemblies;
-    into.set(c.id, (into.get(c.id) ?? 0) + (c.quantity || 1));
+    // A part links to its record (found by catalog number, recordIdOf), an assembly to its own.
+    const id = recordIdOf(c);
+    into.set(id, (into.get(id) ?? 0) + (c.quantity || 1));
   }
   return {
     parts: Array.from(parts, ([partID, quantity]) => ({ partID, quantity })),

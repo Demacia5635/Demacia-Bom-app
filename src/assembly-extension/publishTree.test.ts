@@ -128,4 +128,11 @@ describe("publish in two phases", () => {
     await prepared.commit(progress);
     expect(api.upsertBomById).toHaveBeenCalledWith("a", expect.objectContaining({ avatarID: "new-asm-img" }));
   });
+
+  it("a part found by catalog number saves to that record, under this copy's Onshape key (2026-12-05)", async () => {
+    const row = { ...part(), recordId: "rec-old" };
+    const prepared = await prepareRow(row, progress, context([row]));
+    await prepared.commit(progress);
+    expect(api.upsertPartById).toHaveBeenCalledWith("rec-old", expect.objectContaining({ id: "rec-old", onshapeID: expect.objectContaining({ partID: "JHD" }) }));
+  });
 });

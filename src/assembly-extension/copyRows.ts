@@ -4,9 +4,10 @@
  * rows; `retrack` recomputes a row's list of unpublished edits.
  *
  * What a combined part is:
- * - One record. The copy whose record it uses (pickRecordRow): one already
- *   saved in the database, so it keeps its files and history; among several,
- *   or none, the lowest row id. The same choice on every load. Every row of
+ * - One record. The copy whose record it uses (pickRecordRow): the one the
+ *   record is saved under now (its Onshape key), so the record's key doesn't
+ *   flip between the copies on every publish, nor its revision; else one
+ *   saved in the database; else the first in tree order. Every row of
  *   the part, under every parent, gets that copy's id and data, so Publish
  *   saves one record and checks that record's dbUpdatedAt.
  * - Under each parent, one row: the quantities of the copies used there
@@ -26,10 +27,16 @@ type Retrack = (row: AssemblyBomRow) => AssemblyBomRow;
 /** The items a row stands for: its copies, or itself. */
 export const membersOf = (row: AssemblyBomRow): AssemblyBomRow[] => (row.copies?.length ? row.copies : [row]);
 
-/** Which copy's record a combined part uses: a saved one first, then the lowest row id. */
+/**
+ * Which copy's record a combined part uses (`members` in tree order): the copy
+ * its record is saved under now (row.recordKey, the user's rule 2026-12-05),
+ * else a saved one, else the first.
+ */
 export function pickRecordRow(members: AssemblyBomRow[]): AssemblyBomRow {
+  const savedUnderIt = (r: AssemblyBomRow) => (r.recordKey !== undefined && r.recordKey === r.id ? 0 : 1);
   const saved = (r: AssemblyBomRow) => (r.source === "db" ? 0 : 1);
-  return [...members].sort((a, b) => saved(a) - saved(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))[0];
+  // Array sort is stable: ties keep tree order.
+  return [...members].sort((a, b) => savedUnderIt(a) - savedUnderIt(b) || saved(a) - saved(b))[0];
 }
 
 /**

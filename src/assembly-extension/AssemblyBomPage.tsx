@@ -37,7 +37,7 @@ import PublishBomModal, {
 import { describeAge, readTreeCache, treeCacheKey, writeTreeCache, writeTreeCacheSoon } from "./treeCache";
 import { errorCodeOf, reportOperation, setTelemetryAssembly, withOperation } from "../extension/telemetry";
 import { describePublishError, lowerFirst } from "./publishErrors";
-import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, keyOf, keyString, recordId } from "./onshapeKeys";
+import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, keyOf, keyString, recordId, recordIdOf } from "./onshapeKeys";
 import ConfirmModal from "./ConfirmModal";
 import ProgressBar from "./ProgressBar";
 import {
@@ -77,6 +77,7 @@ import { isTyping, SEARCH_INPUT_ID, SHORTCUTS } from "./shortcuts";
 import {
   catalogNumberInName,
   fillCatalogNumberAfterEdit,
+  takeSavedEngineer,
   changedFields,
   EDITABLE_FIELDS,
   editableValues,
@@ -108,7 +109,7 @@ import { isSavedSizeStale, needsSize, readPartSize, SIZE_CONCURRENCY } from "./p
 import { usePersistentToggle } from "./usePersistentToggle";
 import AssemblyTreeView from "../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./panelTree";
-import { mergeEdits, publishConflicts, takeOnshape, type EditConflict } from "./mergeEdits";
+import { editedCatalogNumbers, mergeEdits, publishConflicts, takeOnshape, type EditConflict } from "./mergeEdits";
 import EditConflictsModal from "./EditConflictsModal";
 import PublishCheckingModal from "./PublishCheckingModal";
 import { showToast } from "../extension/panel/toastStore";
@@ -327,7 +328,7 @@ export default function AssemblyBomPage() {
    * is one, without contacting Onshape: opening an assembly doesn't reload it;
    * the Refresh button does.
    */
-  const loadTree = useCallback(async (options: { preferCache?: boolean } = {}): Promise<LoadedTree | null> => {
+  const loadTree = useCallback(async (options: { preferCache?: boolean; lookupNumbers?: ReadonlyMap<string, string> } = {}): Promise<LoadedTree | null> => {
     if (!rootKey) return null;
     const loadId = ++loadSeqRef.current;
     const stale = () => !mountedRef.current || loadSeqRef.current !== loadId;
@@ -343,7 +344,8 @@ export default function AssemblyBomPage() {
     if (options.preferCache) {
       const cached = readTreeCache(cacheKey);
       if (cached) {
-        setRows(cached.rows);
+        // Copies saved before the engineer came from the database only: take its engineer.
+        setRows(cached.rows.map(takeSavedEngineer));
         setRootBomDB(cached.rootBomDB);
         setRootIsPublished(Boolean(cached.rootBomDB));
         setRootOnshapeBom(
@@ -407,6 +409,7 @@ export default function AssemblyBomPage() {
         visited: visitedBomIds,
         out: allRows,
         onItem: (name) => setLoadProgress({ done: allRows.length, total, current: name }),
+        lookupNumbers: options.lookupNumbers,
       }, new Set([assemblyKeyId(rootKey)]));
       // A refresh discards unpublished edits (handleRefresh asks first).
       // Current model versions (one request per document): which row images
@@ -1031,7 +1034,7 @@ export default function AssemblyBomPage() {
         // say which items changed. Checked before uploading and again right
         // before saving (uploading can take minutes).
         const assemblyIds = [rootID, ...rowsToPublish.filter((r) => r.isAssembly).map((r) => r.id)];
-        const partIds = rowsToPublish.filter((r) => !r.isAssembly).map((r) => r.id);
+        const partIds = rowsToPublish.filter((r) => !r.isAssembly).map(recordIdOf);
         const newerPublishes = async (): Promise<string[]> => {
           const [freshBoms, freshParts] = await Promise.all([getBomsByIds(assemblyIds), getPartsByIds(partIds)]);
           const freshBomStamp = new Map(freshBoms.map((b) => [b.id, stampOf(b.updatedAt)]));
@@ -1041,7 +1044,7 @@ export default function AssemblyBomPage() {
           return [
             ...(changedSince(freshBomStamp.get(rootID), stampOf(rootBomDB?.updatedAt)) ? [values.name] : []),
             ...rowsToPublish
-              .filter((r) => changedSince((r.isAssembly ? freshBomStamp : freshPartStamp).get(r.id), r.dbUpdatedAt))
+              .filter((r) => changedSince(r.isAssembly ? freshBomStamp.get(r.id) : freshPartStamp.get(recordIdOf(r)), r.dbUpdatedAt))
               .map((r) => r.name),
           ];
         };
@@ -1382,7 +1385,7 @@ export default function AssemblyBomPage() {
       // Catalog numbers of this tree, and the records that are this tree's own.
       const numbersHere = new Map<string, string>();
       for (const r of rows) if (isGrouped(r)) numbersHere.set(catalogKey(r), String(r.catalogNumber ?? "").trim());
-      const ownIds = new Set(rows.flatMap((r) => membersOf(r).map((m) => m.id)));
+      const ownIds = new Set(rows.flatMap((r) => membersOf(r).map(recordIdOf)));
       if (rootBomDB?.id) ownIds.add(rootBomDB.id);
       const usedBy = new Map<string, string[]>();
       const records = [...savedRecords.parts, ...savedRecords.boms] as Array<PartModel & { markedStandard?: boolean }>;
@@ -1443,7 +1446,8 @@ export default function AssemblyBomPage() {
    */
   const refreshKeepingEdits = useCallback(async (options: { forPublish?: boolean } = {}): Promise<{ ok: boolean; conflicts: boolean }> => {
     const before = currentTreeRef.current.rows;
-    const loaded = await loadTree();
+    // Parts whose catalog number was edited here are found by that number (it's their identity).
+    const loaded = await loadTree({ lookupNumbers: editedCatalogNumbers(before) });
     if (!loaded) return { ok: false, conflicts: false }; // failed or replaced: the previous tree (with its edits) stays
     const merged = mergeEdits(before, loaded.rows);
     if (merged.kept > 0) saveRows(merged.rows);
@@ -1800,7 +1804,7 @@ export default function AssemblyBomPage() {
               inDatabase={rowMenu.row.source === "db"}
               onApplyFix={applyRowMenuFix}
               onOpenWebsite={() =>
-                openExternal(rowMenu.row.isAssembly ? bomPageUrl(rowMenu.row.id) : partPageUrl(rowMenu.row.id))
+                openExternal(rowMenu.row.isAssembly ? bomPageUrl(rowMenu.row.id) : partPageUrl(recordIdOf(rowMenu.row)))
               }
               onCopyOnshapeLink={() =>
                 copyText(rowMenu.row.onshapeURL || buildOnshapeElementURL(context.server, keyOf(rowMenu.row)), "Onshape link")

@@ -14,11 +14,13 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 
 ## How the logs are kept
 
-- Entries are written on the `upd-logs` branch, in the next version's file (marked **Unreleased**), and merged into `MASTER`. On push, the "Unreleased" line gets the date.
+- Entries are written on the `logs` branch, in the next version's file (marked **Unreleased**), and merged into `dev`; the release is one commit on `MASTER`. On push, the "Unreleased" line gets the date.
 
 | Version | Pushed | Highlights |
 |---|---|---|
-| [next](vNEXT.md) | Unreleased | Exports back, Delete at the top, tree boxes fit |
+| [next](vNEXT.md) | Unreleased | What's new in the extension (with extension 6.0.0) |
+| [3.5.0](v3.5.0.md) | 2026-12-05 | Parts found by catalog number (panel), pictures always visible, safe CSV export, Re-links in Activity |
+| [3.4.0](v3.4.0.md) | 2026-12-04 | Work-order exports back, Delete at the top, tree boxes fit; panel fixes (catalog numbers, engineer, usage statistics) |
 | [3.3.0](v3.3.0.md) | 2026-12-03 | Security round, work-order deletes |
 | [3.2.0](v3.2.0.md) | 2026-12-02 | Extension panel page (/panel/), versions in the top bar, bought parts in the work-order summary, #/server sign-in section |
 | [3.1.1](v3.1.1.md) | 2026-11-30 | Tree: Print removed, 100% hidden when it equals Fit |

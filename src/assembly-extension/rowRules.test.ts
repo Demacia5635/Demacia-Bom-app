@@ -5,15 +5,21 @@ import {
   fileRuleForMaterial,
   fillCatalogNumberAfterEdit,
   fillCatalogNumberFromName,
+  FILLED_FROM_NAME_NOTE,
+  isFilledFromName,
   hasNoRevision,
   initialFileChoice,
   materialEditedParts,
   needsCatalogNumber,
   revisionChange,
+  retrackRow,
   revisionLabel,
+  takeSavedEngineer,
   withChangeTracking,
 } from "./rowRules";
 import { findSameNumberGroups } from "./sameParts";
+import { mergeEdits } from "./mergeEdits";
+import buildAssemblyBomColumns from "./AssemblyBomColumns";
 import { testRow } from "./testRows";
 
 describe("materialEditedParts", () => {
@@ -220,5 +226,82 @@ describe("fillCatalogNumberAfterEdit (a name or number edit in the panel)", () =
     // Other edits leave the row as it is.
     const other = { ...part, catalogNumber: "" };
     expect(fillCatalogNumberAfterEdit(other, { ...other, comments: "x" }).catalogNumber).toBe("");
+  });
+});
+
+describe("\"Filled from the name\" tooltip on the Catalog No. cell (2026-12-05)", () => {
+  /** 2714-1208: a new part named by its number, empty Part number in Onshape. */
+  const loadedRow = () => fillCatalogNumberFromName(withChangeTracking(testRow({ id: "p8", name: "2714-1208", catalogNumber: "" }), null));
+  const tooltip = (row: ReturnType<typeof loadedRow>) =>
+    buildAssemblyBomColumns().find((c) => c.key === "catalogNumber")!.cellTitle!(row);
+
+  it("shows on a filled number, which stays a marked change", () => {
+    const row = loadedRow();
+    expect(row.catalogNumber).toBe("2714-1208");
+    expect(row.modified).toContain("catalogNumber");
+    expect(isFilledFromName(row)).toBe(true);
+    expect(tooltip(row)).toBe(FILLED_FROM_NAME_NOTE);
+    expect(FILLED_FROM_NAME_NOTE).toBe("Filled from the name; saved when you publish.");
+  });
+
+  it("not when the user typed the number, and gone once they edit the cell", () => {
+    const typed = withChangeTracking(testRow({ id: "t", name: "Bracket", catalogNumber: "" }), null);
+    const edited = fillCatalogNumberAfterEdit(typed, { ...typed, catalogNumber: "2714-1300", modified: ["catalogNumber"] });
+    expect(tooltip(edited)).toBeUndefined();
+    const row = loadedRow();
+    const changed = fillCatalogNumberAfterEdit(row, { ...row, catalogNumber: "2714-1299", modified: ["catalogNumber"] });
+    expect(changed.catalogNumberFromName).toBeUndefined();
+    expect(tooltip(changed)).toBeUndefined();
+    // Typing the same number back is the user's own value now.
+    const back = fillCatalogNumberAfterEdit(changed, { ...changed, catalogNumber: "2714-1208", modified: ["catalogNumber"] });
+    expect(tooltip(back)).toBeUndefined();
+  });
+
+  it("survives the saved copy and a refresh that keeps edits", () => {
+    const saved = JSON.parse(JSON.stringify(loadedRow()));
+    expect(tooltip(saved)).toBe(FILLED_FROM_NAME_NOTE);
+    // Renamed in the panel (the fill came from that edit): the fresh row has Onshape's old name.
+    const base = withChangeTracking(testRow({ id: "r", name: "Plate", catalogNumber: "" }), null);
+    const renamed = fillCatalogNumberAfterEdit(base, { ...base, name: "2714-1209 Plate" });
+    expect(tooltip(renamed)).toBe(FILLED_FROM_NAME_NOTE);
+    const { rows } = mergeEdits([renamed], [withChangeTracking(testRow({ id: "r", name: "Plate", catalogNumber: "" }), null)]);
+    expect(rows[0].catalogNumber).toBe("2714-1209");
+    expect(tooltip(rows[0])).toBe(FILLED_FROM_NAME_NOTE);
+  });
+
+  it("gone once published (no longer a change)", () => {
+    const row = loadedRow();
+    const published = { ...row, baseline: { ...row.baseline, catalogNumber: "2714-1208" }, modified: [] };
+    expect(tooltip(published)).toBeUndefined();
+  });
+});
+
+describe("takeSavedEngineer (saved copies from before the engineer fix, 2026-12-05)", () => {
+  /** A row as the old build saved it: Onshape's engineer, the database's in baseline. */
+  const oldRow = (onshape: string, db: string, fields = {}) =>
+    withChangeTracking(testRow({ id: "a", source: "db", engineer: onshape, ...fields }), { engineer: db } as never);
+
+  it("takes the database's engineer where it wasn't the user's edit", () => {
+    const row = oldRow("", "Eyal Edward Bar");
+    expect(row.modified).toContain("engineer");
+    const fixed = takeSavedEngineer(row);
+    expect(fixed.engineer).toBe("Eyal Edward Bar");
+    expect(fixed.modified).not.toContain("engineer");
+  });
+
+  it("keeps a real edit to another name, bought items, and rows without a saved engineer", () => {
+    const edited = retrackRow({ ...oldRow("", "Eyal Edward Bar"), engineer: "Dana" });
+    expect(takeSavedEngineer(edited).engineer).toBe("Dana");
+    const bought = oldRow("", "Eyal Edward Bar", { isStandardContent: true });
+    expect(takeSavedEngineer(bought)).toBe(bought);
+    const none = oldRow("Someone", "");
+    expect(takeSavedEngineer(none)).toBe(none);
+  });
+
+  it("leaves the user's other edits on the row", () => {
+    const row = retrackRow({ ...oldRow("", "Eyal Edward Bar"), comments: "check" });
+    const fixed = takeSavedEngineer(row);
+    expect(fixed.comments).toBe("check");
+    expect(fixed.modified).toEqual(["comments"]);
   });
 });

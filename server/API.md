@@ -36,7 +36,7 @@ Every `/api` route needs `x-client-secret` (and an allowed origin), as before. O
 
 | Access | Routes | Without a session |
 |---|---|---|
-| **Open** | `GET /api`, `/api/auth/*`, every GET under `/db/bom` and `/db/part` (except `/db/part/orphans`), `POST /db/bom/ids` and `/db/part/ids`, `/enum/*`, `GET /drive/file/id/:id` (images) | allowed |
+| **Open** | `GET /api`, `/api/auth/*`, every GET under `/db/bom` and `/db/part` (except `/db/part/orphans`), `POST /db/bom/ids`, `/db/part/ids` and `/db/part/resolve`, `/enum/*`, `GET /drive/file/id/:id` (images) | allowed |
 | **Signed in** | everything else: every write, every `/db/workOrder` route including reads, `/db/health` | `401 { code: "SIGN_IN_REQUIRED" }` |
 | **Admin** | `/api/admin/*`, `/drive/organize*`, `/db/part/orphans` (list and delete), `/db/part/revisions/init`, GET `/telemetry/*` | an admin session or `x-admin-secret` (see Admin secret) |
 
@@ -78,6 +78,14 @@ These come before the client-secret and sign-in checks: they say only what `GET 
 ### Records
 
 Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `updatedAt` and, once anyone sent `X-Updated-By`, `updatedBy`. The fields are in `server/models/`. The server sets `id`, `createdAt`, `updatedAt` and `updatedBy` itself: a body can't set them.
+
+**A part is its catalog number** (the user's rule, 2026-12-05: "if it has the same catalog number, it's the same part; the Onshape ID is a bonus"). A part's `id` never changes, so BOM and work-order links to it hold. Its Onshape key (`onshapeID`, `onshapeURL`) is an attribute that each publish updates. When Onshape gives a part a new ID, the panel finds the record by its catalog number and saves it, so the record follows the part.
+- Only **made parts** count: Standard Content, marked-standard parts and parts with a `vendor` often share vendor numbers or placeholders, so they keep their Onshape key as identity.
+- Numbers are compared trimmed and in upper case. Placeholders (`N/A`, `NA`, `TBD`, `TBA`, `none`, `-`, `_`, `?`, `x`, repeated) count as none. The rule is in `server/catalogNumbers.ts`, a copy of the panel's (`src/assembly-extension/sameParts.ts`), and a test keeps the two equal.
+- The server stores the compared number as `catalogKey` on each made part with one (a body can't set it). `scripts/mergeCatalogDuplicates.ts` merges the records saved twice before this rule and then builds a unique index on it.
+- `POST /db/part/id/:id` answers `409 { code: "CATALOG_NUMBER_TAKEN", fields: ["catalogNumber"], conflictsWith: { id, name, catalogNumber } }`, saving nothing, when a **new** record, or one **renumbered**, would take a number another made part holds. Saving the record that already has the number is never refused, whichever Onshape key it comes with (the panel's "combine" saves two Onshape parts as one record).
+- When a save moves a part to a different Onshape key, a `part.relink` event records it.
+- **`POST /db/part/resolve`** (open, read-only, read cost 1 like `/ids`): which saved part each Onshape part is. Body `{ items: [{ key: "documentID_wvmType_wvmID_elementID_partID", catalogNumber?: "2714-1102" }] }`, at most 500 items. Reply `{ results: [{ record, matchedBy }] }` in the same order. Each item is matched by its catalog number (the made part that holds it; the newest one while old duplicates aren't merged), else by its key as a record `id`, else by its key's document, element and part ID against each record's `onshapeID` (a re-linked part whose number was cleared since). `matchedBy` is `"catalogNumber"`, `"id"`, `"onshapeID"` or `null` (with `record: null`: not saved). A bad key, a non-text number or over 500 items answers `400`.
 
 ## Health
 
@@ -173,6 +181,7 @@ An `events` collection, capped so that MongoDB keeps the last 5000, records what
 |---|---|---|
 | `part.create` | A new part is saved. | |
 | `part.revision` | A part's geometry changed, so its revision went up. | `{ from, to, fields: ["geometryHash"] }` |
+| `part.relink` | Onshape gave a part a new ID and a publish moved its record to it (same record, same revision when the geometry didn't change). | `{ from, to }` (record keys `documentID_wvmType_wvmID_elementID_partID`) |
 | `part.delete` | A part was deleted (`/orphans`, the cleanup after a publish, or `DELETE /part/id`). | `{ filesTrashed, source }` when unused |
 | `bom.publish` | A publish settled: one per top-level assembly, with the Drive sort run. | `{ bomSaves }` |
 | `workOrder.create`, `workOrder.save` | A work order was created or saved whole. | |
