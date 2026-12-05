@@ -1,5 +1,5 @@
 import express, { Request, Response } from 'express';
-import * as bomController from '../controllers/bomController';
+import * as bomController from '../controllers/boms/bomController';
 import { checkOnshapeParams } from '../lib/onshapeIds';
 
 const router = express.Router();

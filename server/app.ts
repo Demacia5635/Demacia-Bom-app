@@ -5,11 +5,11 @@ import apiRoutes from './routes';
 import { checkAuth, isPrivateAddress } from "./middleware/auth";
 import morgan from "morgan";
 import { TRUST_PROXY_HOPS, allowedOrigins, isAllowedOrigin } from "./config";
-import { recordRequestTimes } from "./services/requestStats";
-import { attachSession } from "./services/session";
+import { recordRequestTimes } from "./services/records/requestStats";
+import { attachSession } from "./services/auth/session";
 import { requireAccess } from "./middleware/access";
-import { chargeJsonBody, limitWrites } from "./services/writeLimiter";
-import { limitReads } from "./services/readLimiter";
+import { chargeJsonBody, limitWrites } from "./services/limits/writeLimiter";
+import { limitReads } from "./services/limits/readLimiter";
 import { refuseWhileStopping, requireDatabase } from "./services/lifecycle";
 
 const app: Express = express();

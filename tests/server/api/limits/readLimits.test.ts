@@ -18,7 +18,7 @@ let server: Server;
 let api = "";
 let memberToken = "";
 let adminToken = "";
-let readLimiter: typeof import("../../../../server/services/readLimiter");
+let readLimiter: typeof import("../../../../server/services/limits/readLimiter");
 
 beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
@@ -27,8 +27,8 @@ beforeAll(async () => {
     const emails = join(mkdtempSync(join(tmpdir(), "emails-")), "allowed.csv");
     writeFileSync(emails, ["email,name", "member@example.com,Member", ""].join("\n"));
     process.env.ALLOWED_EMAILS_FILE = emails;
-    readLimiter = await import("../../../../server/services/readLimiter");
-    const session = await import("../../../../server/services/session");
+    readLimiter = await import("../../../../server/services/limits/readLimiter");
+    const session = await import("../../../../server/services/auth/session");
     memberToken = session.createSession({ email: "member@example.com", name: "M", role: "member", client: "website" }).token;
     adminToken = session.createSession({ email: "admin@example.com", name: "A", role: "admin", client: "website" }).token;
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none(), skip: () => none(), select: () => none() });
@@ -38,7 +38,7 @@ beforeAll(async () => {
     Part.findOne = () => ({
         lean: async () => { throw Object.assign(new Error('Cast to Number failed for value "SECRET_VALUE" (type string) at path "quantity"'), { name: "CastError", path: "quantity" }); },
     });
-    const { drive } = await import("../../../../server/services/driveClient");
+    const { drive } = await import("../../../../server/services/drive/driveClient");
     (drive as any).checkConnection = async () => ({ connected: false, error: "invalid_grant for drive-owner@example.com" });
     const mongoose = await serverMongoose();
     const app = (await import("../../../../server/app")).default;

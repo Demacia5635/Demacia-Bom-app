@@ -12,8 +12,8 @@ import { serverMongoose } from "../../helpers/testApp";
 // default 10 s hook limit on a busy machine (several test runs at once).
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
-let mod: typeof import("../../../../server/services/unsignedWrites");
-let session: typeof import("../../../../server/services/session");
+let mod: typeof import("../../../../server/services/auth/unsignedWrites");
+let session: typeof import("../../../../server/services/auth/session");
 let UnsignedWrite: any;
 let server: Server;
 let api = "";
@@ -24,8 +24,8 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "admin@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    mod = await import("../../../../server/services/unsignedWrites");
-    session = await import("../../../../server/services/session");
+    mod = await import("../../../../server/services/auth/unsignedWrites");
+    session = await import("../../../../server/services/auth/session");
     UnsignedWrite = (await import("../../../../server/models/UnsignedWrite")).default;
     UnsignedWrite.bulkWrite = async (ops: any[]) => { saved.push(...ops); return {}; };
     const TelemetryEvent = (await import("../../../../server/models/TelemetryEvent")).default as any;

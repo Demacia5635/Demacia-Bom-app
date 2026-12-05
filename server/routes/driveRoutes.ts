@@ -1,9 +1,9 @@
 import express from "express";
-import * as driveController from "../controllers/driveController";
-import { drive } from "../services/driveClient";
+import * as driveController from "../controllers/drive/driveController";
+import { drive } from "../services/drive/driveClient";
 import { checkAdmin } from "../middleware/auth";
-import { getJob, listJobs, startOrganize } from "../services/driveOrganizer";
-import { CAD_MAX_BYTES, IMAGE_MAX_BYTES, chargeUploadBody, isImageUpload, uploadGate } from "../services/uploadLimiter";
+import { getJob, listJobs, startOrganize } from "../services/drive/driveOrganizer";
+import { CAD_MAX_BYTES, IMAGE_MAX_BYTES, chargeUploadBody, isImageUpload, uploadGate } from "../services/limits/uploadLimiter";
 
 const router = express.Router();
 
@@ -18,7 +18,7 @@ router.get(
     await driveController.getFileFromId(drive, req, res, next),
 );
 // Upload limits (security review H5): size by type, bytes per IP, and at
-// most a few uploads read at once (services/uploadLimiter.ts).
+// most a few uploads read at once (services/limits/uploadLimiter.ts).
 const imageBody = express.raw({ type: "*/*", limit: IMAGE_MAX_BYTES, verify: chargeUploadBody });
 const cadBody = express.raw({ type: "*/*", limit: CAD_MAX_BYTES, verify: chargeUploadBody });
 router.post(
@@ -40,7 +40,7 @@ router.delete("/staging/:publishId", driveController.abortPublish);
 router.post("/staging/:publishId/finish", driveController.finishPublish);
 
 // Admin: sort the parts' and assemblies' files into assembly folders
-// (services/driveOrganizer.ts). Needs x-admin-secret as well.
+// (services/drive/driveOrganizer.ts). Needs x-admin-secret as well.
 router.post("/organize", checkAdmin, (req, res) => {
   const dryRun = req.body?.dryRun === true || req.query.dryRun === "true" || req.query.dryRun === "1";
   const job = startOrganize(dryRun);

@@ -1,5 +1,5 @@
 import express from 'express';
-import * as telemetryController from '../controllers/telemetryController';
+import * as telemetryController from '../controllers/admin/telemetryController';
 import { checkAdmin } from '../middleware/auth';
 
 const router = express.Router();

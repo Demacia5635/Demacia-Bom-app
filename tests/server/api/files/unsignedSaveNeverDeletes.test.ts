@@ -13,8 +13,8 @@ import { serverMongoose } from "../../helpers/testApp";
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 const scheduled: { bomID: string; dropped: string[]; who: string }[] = [];
-vi.mock("../../../../server/services/driveOrganizer", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("../../../../server/services/driveOrganizer")>()),
+vi.mock("../../../../server/services/drive/driveOrganizer", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../../server/services/drive/driveOrganizer")>()),
     scheduleOrganizeAfterSave: (bomID: string, dropped: string[] = [], who = "") => { scheduled.push({ bomID, dropped, who }); },
 }));
 
@@ -29,7 +29,7 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    const session = await import("../../../../server/services/session");
+    const session = await import("../../../../server/services/auth/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
     const Bom = (await import("../../../../server/models/Bom")).default as any;
     const stored = { id: BOM_ID, name: "Robot", parts: [{ partID: "p1", quantity: 1 }, { partID: "p2", quantity: 2 }] };

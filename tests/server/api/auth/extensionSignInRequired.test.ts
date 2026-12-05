@@ -24,9 +24,9 @@ beforeAll(async () => {
     process.env.ADMIN_EMAIL = "admin@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
     process.env.EXTENSION_SIGNIN = "required";
-    const session = await import("../../../../server/services/session");
+    const session = await import("../../../../server/services/auth/session");
     token = session.createSession({ email: "admin@example.com", name: "A", role: "admin", client: "extension" }).token;
-    ({ flushUnsignedWrites: flush } = await import("../../../../server/services/unsignedWrites"));
+    ({ flushUnsignedWrites: flush } = await import("../../../../server/services/auth/unsignedWrites"));
     const UnsignedWrite = (await import("../../../../server/models/UnsignedWrite")).default as any;
     UnsignedWrite.bulkWrite = async (ops: any[]) => { saved.push(...ops); return {}; };
     const TelemetryEvent = (await import("../../../../server/models/TelemetryEvent")).default as any;

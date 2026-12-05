@@ -22,7 +22,7 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import { EXTENSION_SIGNIN, isAllowedOrigin } from "../config";
-import { countUnsignedWrite, countUnsignedWriteIfDone } from "../services/unsignedWrites";
+import { countUnsignedWrite, countUnsignedWriteIfDone } from "../services/auth/unsignedWrites";
 
 type Access = "open" | "extension" | "admin" | "member";
 
