@@ -64,12 +64,12 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, de
                 />
             )}
             actions={(workOrder.bomID || deleteButton) && (
-                <div className="flex items-stretch gap-2">
+                <div className="flex items-center gap-2">
                     {workOrder.bomID && (
                         // Back to the assembly this work order was made from (QW4).
                         <Link
                             to={`/bom/${encodeURIComponent(workOrder.bomID)}`}
-                            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-sm whitespace-nowrap text-center"
+                            className="inline-flex h-8 items-center justify-center px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-sm whitespace-nowrap"
                         >
                             Open BOM
                         </Link>

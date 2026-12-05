@@ -52,7 +52,8 @@ export function DeleteWorkOrderButton({ workOrder }: { workOrder: WorkOrderModel
       <button
         type="button"
         onClick={() => setAsking(true)}
-        className="rounded-lg border border-red-500/60 px-4 py-2.5 text-xs font-semibold tracking-wide text-red-500 hover:bg-red-500/10"
+        // Same height as the header's other buttons (h-8), text centred.
+        className="inline-flex h-8 items-center justify-center rounded-lg border border-red-500/60 px-3 text-xs font-semibold tracking-wide whitespace-nowrap text-red-500 hover:bg-red-500/10"
       >
         Delete
       </button>

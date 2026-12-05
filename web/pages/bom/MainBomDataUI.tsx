@@ -22,7 +22,8 @@ function formatPublished(iso: string | undefined): string {
   return d && !Number.isNaN(d.getTime()) ? PUBLISHED.format(d) : "";
 }
 
-const ACTION_BUTTON = "px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-sm whitespace-nowrap text-center";
+// Header buttons: one height (h-8), text centred both ways (also on <a> and <Link>).
+const ACTION_BUTTON = "inline-flex h-8 items-center justify-center px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-sm whitespace-nowrap";
 
 /** The BOM page's header: the assembly, "Create Work Order" and its Onshape link. */
 /** `totals`: distinct parts and the total quantity for one assembly (when the tree has loaded). */
