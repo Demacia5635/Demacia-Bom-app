@@ -13,7 +13,7 @@
 }
 
 body {
-  background-color: #09090b;
+  background-color: var(--color-zinc-950, #09090b);
 }
 
 /* ---- Compact layout for the narrow side panel ---------------------------
@@ -106,7 +106,7 @@ body {
   gap: 8px;
   font-size: 0.85rem;
   font-weight: 700;
-  color: #f4f4f5;
+  color: var(--color-zinc-100, #f4f4f5);
 }
 
 .panel-server-banner-dot {
@@ -130,5 +130,5 @@ body {
 
 .panel-server-banner-muted {
   margin-top: 2px;
-  color: #a1a1aa;
+  color: var(--color-zinc-400, #a1a1aa);
 }
