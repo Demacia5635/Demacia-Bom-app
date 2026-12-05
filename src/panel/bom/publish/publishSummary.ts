@@ -3,7 +3,7 @@
  * the list of changes, and the catalog-number checks. Pure (moved out of
  * BomPage.tsx unchanged).
  */
-import type { BomModel, PartModel } from "../../../util/Models";
+import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import type { PublishChange, PublishCheck, PublishPreview } from "../components/dialogs/PublishBomModel";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { recordIdOf } from "../models/onshapeKeys";

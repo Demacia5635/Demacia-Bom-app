@@ -3,10 +3,10 @@
  * opens a row in Onshape, and the STL / Parasolid downloads (files saved in
  * Google Drive on publish; no Onshape fallback).
  */
-import type { ColumnConfig, RowData } from "../../../src/components/Table";
-import { downloadDriveFile } from "../../../src/util/ApiService";
-import { openOnshape, safeOnshapeUrl } from "../../../src/util/openExternal";
-import { driveFileIdFromSrc } from "../../../src/util/driveLinks";
+import type { ColumnConfig, RowData } from "../../../shared/table/Table";
+import { downloadDriveFile } from "../../../shared/util/api/ApiService";
+import { openOnshape, safeOnshapeUrl } from "../../../shared/util/misc/openExternal";
+import { driveFileIdFromSrc } from "../../../shared/util/parts/driveLinks";
 
 interface FileRow {
   name?: string;

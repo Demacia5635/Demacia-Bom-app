@@ -1,7 +1,7 @@
 import { useGoogleUser } from "../../../signIn/googleUser";
 import { PANEL_BUILD, PANEL_VERSION } from "../../../app/panelUpdate";
 import type { usePanelThemeSetting } from "../../../app/theme";
-import { openExternal } from "../../../../util/openExternal";
+import { openExternal } from "../../../../../shared/util/misc/openExternal";
 import { DOWNLOADS_URL, useUpdateAvailable } from "../../load/latestVersion";
 import { describeAge } from "../../load/treeCache";
 import { useNow } from "../../hooks/useNow";

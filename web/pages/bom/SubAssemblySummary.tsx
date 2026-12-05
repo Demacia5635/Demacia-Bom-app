@@ -1,9 +1,9 @@
-import { AuthenticatedImage } from "../../../src/components/AuthenticatedImage";
-import type { BomModel } from "../../../src/util/Models";
+import { AuthenticatedImage } from "../../../shared/components/AuthenticatedImage";
+import type { BomModel } from "../../../shared/util/misc/models";
 import { useThemeSync } from "../../hooks/useThemeSync";
-import { openOnshape, safeOnshapeUrl } from "../../../src/util/openExternal";
+import { openOnshape, safeOnshapeUrl } from "../../../shared/util/misc/openExternal";
 import { partDisplayName } from "../../util/partDisplayName";
-import { recordImageSrc } from "../../../src/util/recordImage";
+import { recordImageSrc } from "../../../shared/util/parts/recordImage";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import CopyButton from "../../components/CopyButton";
 

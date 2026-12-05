@@ -12,11 +12,11 @@
  *
  * This is the only place the app talks to Onshape; the server never does.
  */
-import type { ApiError } from "../../util/ApiService";
+import type { ApiError } from "../../../shared/util/api/ApiService";
 import { recordOnshapeCall } from "../telemetry/telemetry";
 import { BridgeRequestError, bridgeOnshapeFetch, isHostedPanel } from "../../extension/bridge/client";
 import type { OnshapeBomTable } from "../bom/load/onshapeBom";
-import type { BoundingBox } from "../../util/partSize";
+import type { BoundingBox } from "../../../shared/util/parts/partSize";
 
 /** Same shape as BomApi's OnshapeKey (not imported to avoid a circular import). */
 export interface OnshapeElementKey {

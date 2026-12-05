@@ -1,5 +1,5 @@
 /**
- * The panel's Tree mode: the assembly tree diagram (Pages/AssemblyTree) from
+ * The panel's Tree mode: the assembly tree diagram (shared/tree) from
  * the rows the panel loaded from Onshape (with any edits not published yet),
  * not from the database, so it works before publishing.
  *
@@ -7,7 +7,7 @@
  * used in several places has a row under each parent, all with its id, and
  * its contents are listed once under that id (treeLoader.expandTree).
  */
-import type { TreeInput, TreeInputPart } from "../../../Pages/AssemblyTree/assemblyTreeLayout";
+import type { TreeInput, TreeInputPart } from "../../../../shared/tree/assemblyTreeLayout";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 
 export interface PanelTreeRoot {

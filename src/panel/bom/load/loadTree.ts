@@ -8,8 +8,8 @@
  * Moved out of BomPage.tsx unchanged: the page hands it its refs and setters.
  */
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import type { ApiError } from "../../../util/ApiService";
-import type { BomModel } from "../../../util/Models";
+import type { ApiError } from "../../../../shared/util/api/ApiService";
+import type { BomModel } from "../../../../shared/util/misc/models";
 import type { OnshapeKey } from "../api/bomApi";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { assemblyKeyId } from "../models/onshapeKeys";

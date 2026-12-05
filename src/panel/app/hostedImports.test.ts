@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * session (panel/googleAuth.ts). This walks everything hostedMain.tsx
  * imports and checks web/auth/auth.ts is never among it.
  */
-const sources = import.meta.glob(["/src/**/*.{ts,tsx}", "/web/**/*.{ts,tsx}", "/shared/**/*.{ts,tsx}"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const sources = import.meta.glob(["/src/**/*.{ts,tsx}", "/extension/**/*.{ts,tsx}", "/web/**/*.{ts,tsx}", "/shared/**/*.{ts,tsx}"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 /** "/src/a/b/c.ts" + "../d" → "/src/a/d" (posix paths, as the glob keys). */
 function join(fromFile: string, spec: string): string {
@@ -48,6 +48,7 @@ describe("the hosted panel's code", () => {
 
   it("never loads the website's own sign-in (its token stays the website's)", () => {
     expect(graph.size).toBeGreaterThan(50); // the walk really followed the panel
+    expect(graph.has("/shared/util/api/ApiService.ts")).toBe(true); // ...and into shared/, where a website import could hide
     expect("/web/auth/auth.ts" in sources).toBe(true); // the guarded file is really there (not moved away)
     expect(graph.has("/web/auth/auth.ts")).toBe(false);
   });

@@ -1,10 +1,10 @@
 import { useState, type FormEvent, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useThemeSync } from "../../../hooks/useThemeSync";
-import { fetchFromApi } from "../../../../src/util/ApiService";
-import { catalogTree, loadBomTree, workOrderLines, type BomTree } from "../../../../src/util/bomTree";
-import { isPurchasedPart, type PartModel, type WorkOrderModel, type WorkOrderPartModel } from "../../../../src/util/Models";
-import { checkCatalogTree } from "../../../../src/util/catalogNumbers";
+import { fetchFromApi } from "../../../../shared/util/api/ApiService";
+import { catalogTree, loadBomTree, workOrderLines, type BomTree } from "../../../../shared/util/bom/bomTree";
+import { isPurchasedPart, type PartModel, type WorkOrderModel, type WorkOrderPartModel } from "../../../../shared/util/misc/models";
+import { checkCatalogTree } from "../../../../shared/util/parts/catalogNumbers";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 
@@ -62,7 +62,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
 
     /**
      * Checks every catalog number in the assembly against the numbering rules
-     * (util/catalogNumbers.ts, the same the BOM extension shows) and throws
+     * (shared/util/parts/catalogNumbers.ts, the same the BOM extension shows) and throws
      * listing the problems, if any.
      */
     function checkCatalogNumbers(tree: BomTree) {
@@ -79,7 +79,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
     /**
      * One work-order line per part under the assembly (a part used in several
      * places once), the same parts the work-order page lists (both use
-     * workOrderLines, util/bomTree.ts). A bought sub-assembly is one purchased line,
+     * workOrderLines, shared/util/bom/bomTree.ts). A bought sub-assembly is one purchased line,
      * without the parts inside it. Quantities aren't stored: the page shows the
      * BOM's current totals.
      */
@@ -143,7 +143,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
             if (!bomId || bomId === "undefined") {
                 throw new Error("Assembly ID is missing or undefined.");
             }
-            // The whole assembly once (util/bomTree.ts), for both steps below.
+            // The whole assembly once (shared/util/bom/bomTree.ts), for both steps below.
             const tree = await loadBomTree(bomId);
             checkCatalogNumbers(tree);
             const parts = collectWorkOrderParts(tree);

@@ -1,4 +1,4 @@
-import type { ColumnConfig } from "../../../../src/components/Table";
+import type { ColumnConfig } from "../../../../shared/table/Table";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
 
 /**

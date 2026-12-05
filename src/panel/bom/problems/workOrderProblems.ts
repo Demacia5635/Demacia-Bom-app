@@ -3,7 +3,7 @@
  * CreatingWO checks, shown on the cells before publishing.
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
-import { checkCatalogTree, type CatalogNode } from "../../../util/catalogNumbers";
+import { checkCatalogTree, type CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
 import { isLockedRow, STANDARD_PART_ENGINEER } from "../rows/rowRules";
 import { findSameNumberGroups } from "../rows/sameParts";
 
@@ -13,7 +13,7 @@ export const TOP_ASSEMBLY_ID = "__top__";
 /**
  * What would stop a work order from being created for this tree, by row ID
  * then column key - the checks CreatingWO runs on the website: catalog numbers
- * that follow the numbering rules (util/catalogNumbers.ts) for every made item,
+ * that follow the numbering rules (shared/util/parts/catalogNumbers.ts) for every made item,
  * and a material and engineer for every made part. Bought items (Standard
  * Content, vendor parts, items marked standard) are skipped. Problems with
  * the top assembly's own number are under TOP_ASSEMBLY_ID.

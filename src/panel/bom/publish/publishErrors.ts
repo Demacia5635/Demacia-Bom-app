@@ -4,7 +4,7 @@
  * `{ message, statusCode? }`, no status = never reached it) or from Onshape
  * (onshapeDirect: `source: "onshape"`, `onshapeStatus` 0 = never reached it).
  */
-import { ApiRequestError } from "../../../util/ApiService";
+import { ApiRequestError } from "../../../../shared/util/api/ApiService";
 export interface PublishErrorExplanation {
   /** The likely cause, as a sentence. */
   cause: string;

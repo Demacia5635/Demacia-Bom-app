@@ -1,6 +1,6 @@
 /*
  * Light theme of the side panel (theme.ts sets body.light-theme-active).
- * The shared Table's light styles and colours come from css/table.css (its
+ * The shared Table's light styles and colours come from shared/table/styles/table.css (its
  * light rules); this file covers the panel itself: its background, a lighter
  * Table border, the dark Tailwind classes the panel's components use, and
  * the dark-only parts of styles/bomPage.css. Unlayered, so these

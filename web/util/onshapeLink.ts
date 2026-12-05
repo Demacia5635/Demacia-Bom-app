@@ -1,4 +1,4 @@
-import { safeOnshapeUrl } from "../../src/util/openExternal";
+import { safeOnshapeUrl } from "../../shared/util/misc/openExternal";
 
 /**
  * Where a part or assembly opens in Onshape, the same everywhere (BOM table,

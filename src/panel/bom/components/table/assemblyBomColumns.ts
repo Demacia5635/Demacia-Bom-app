@@ -1,6 +1,6 @@
-import type { ColumnConfig } from "../../../../components/Table";
+import type { ColumnConfig } from "../../../../../shared/table/Table";
 import type AssemblyBomRow from "../../models/assemblyBomRow";
-import { openExternal } from "../../../../util/openExternal";
+import { openExternal } from "../../../../../shared/util/misc/openExternal";
 // Not editable: Standard Content (bolts, nuts...) and vendor parts, which come
 // from outside, and parts marked standard here (bought, locked like screws).
 import { FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";

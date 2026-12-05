@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchFromApi } from "../../../src/util/ApiService";
-import type { WorkOrderModel } from "../../../src/util/Models";
+import { fetchFromApi } from "../../../shared/util/api/ApiService";
+import type { WorkOrderModel } from "../../../shared/util/misc/models";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 
 const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "2-digit" });

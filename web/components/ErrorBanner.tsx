@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ApiError } from "../../src/util/ApiService";
+import type { ApiError } from "../../shared/util/api/ApiService";
 
 /**
  * The red error box. `className` sets its size and spacing (padding, corners,

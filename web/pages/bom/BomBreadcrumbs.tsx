@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AuthenticatedImage } from "../../../src/components/AuthenticatedImage";
-import type { BomModel } from "../../../src/util/Models";
+import { AuthenticatedImage } from "../../../shared/components/AuthenticatedImage";
+import type { BomModel } from "../../../shared/util/misc/models";
 import { bomPath } from "../../util/bomTrail";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
-import { recordImageSrc } from "../../../src/util/recordImage";
-import { fetchBomsByIds } from "../../../src/util/records";
+import { recordImageSrc } from "../../../shared/util/parts/recordImage";
+import { fetchBomsByIds } from "../../../shared/util/api/records";
 
 /** An assembly's small picture (a placeholder box when it has none). */
 export function AssemblyThumb({ record }: { record: Parameters<typeof recordImageSrc>[0] }) {

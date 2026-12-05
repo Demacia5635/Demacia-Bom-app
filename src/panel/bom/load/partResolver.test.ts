@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createPartResolver, RESOLVE_BATCH, type ResolveItem } from "./partResolver";
-import type { PartModel } from "../../../util/Models";
+import type { PartModel } from "../../../../shared/util/misc/models";
 
 const rec = (id: string) => ({ id }) as PartModel;
 const echo = (items: ResolveItem[]) => Promise.resolve({ results: items.map((i) => ({ record: rec(i.key), matchedBy: "id" })) });

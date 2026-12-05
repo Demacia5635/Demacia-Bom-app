@@ -4,7 +4,7 @@
  * seconds (the free Render server waking up).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchFromApi } from "../../../util/ApiService";
+import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 
 export type ServerState = "checking" | "slow" | "ok" | "down";
 

@@ -1,11 +1,11 @@
 /**
  * The panel's "Show size" column: which parts get a size, reading it from
  * Onshape, and when a saved one is out of date. Formatting is shared with the
- * website (util/partSize.ts).
+ * website (shared/util/parts/partSize.ts).
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { getPartBoundingBox } from "../../onshape/onshapeDirect";
-import { formatPartSize } from "../../../util/partSize";
+import { formatPartSize } from "../../../../shared/util/parts/partSize";
 import { keyOf } from "../models/onshapeKeys";
 import { LOAD_CANCELLED } from "./requestPool";
 import { isHiddenByStandardToggle } from "../rows/rowRules";
@@ -28,7 +28,7 @@ export function isSavedSizeStale(row: AssemblyBomRow, currentVersion: string | n
 }
 
 /**
- * A part's size text from Onshape (formatted by util/partSize), waiting and retrying when
+ * A part's size text from Onshape (formatted by shared/util/parts/partSize), waiting and retrying when
  * rate-limited. Stops (throws LOAD_CANCELLED) once `isCancelled` says so.
  */
 export async function readPartSize(row: AssemblyBomRow, isCancelled?: () => boolean): Promise<string> {

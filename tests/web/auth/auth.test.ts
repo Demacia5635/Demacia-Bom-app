@@ -40,7 +40,7 @@ describe("website sign-in (auth.ts)", () => {
 
   it("signs in with Google's token, then sends the server's token on every request", async () => {
     const auth = await import("../../../web/auth/auth");
-    const { fetchFromApi } = await import("../../../src/util/ApiService");
+    const { fetchFromApi } = await import("../../../shared/util/api/ApiService");
     replies([200, SESSION], [200, []]);
     const result = await auth.signInWithGoogleCredential("google-id-token");
     expect(result).toEqual({ ok: true, user: SESSION.user });
@@ -65,7 +65,7 @@ describe("website sign-in (auth.ts)", () => {
   it("drops the session when the server says sign-in is required (expired / removed)", async () => {
     localStorage.setItem("bom-session", JSON.stringify(SESSION));
     const auth = await import("../../../web/auth/auth");
-    const { fetchFromApi } = await import("../../../src/util/ApiService");
+    const { fetchFromApi } = await import("../../../shared/util/api/ApiService");
     expect(auth.getSession()?.token).toBe("tok-1");
     replies([401, { code: "SIGN_IN_REQUIRED", message: "Sign in" }]);
     await expect(fetchFromApi("/db/workOrder/all")).rejects.toMatchObject({ statusCode: 401 });
@@ -76,7 +76,7 @@ describe("website sign-in (auth.ts)", () => {
   it("keeps the session on other refusals (a member on an admin route)", async () => {
     localStorage.setItem("bom-session", JSON.stringify(SESSION));
     const auth = await import("../../../web/auth/auth");
-    const { fetchFromApi } = await import("../../../src/util/ApiService");
+    const { fetchFromApi } = await import("../../../shared/util/api/ApiService");
     replies([403, { code: "ADMIN_ONLY", message: "Admin only" }]);
     await expect(fetchFromApi("/admin/status")).rejects.toMatchObject({ statusCode: 403 });
     expect(auth.getSession()?.token).toBe("tok-1");

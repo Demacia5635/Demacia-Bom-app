@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiRequestError, fetchFromApi } from "../../src/util/ApiService";
+import { ApiRequestError, fetchFromApi } from "../../shared/util/api/ApiService";
 import { getSession, isAdmin, useSession } from "./auth";
 
 /**

@@ -8,7 +8,7 @@
  * Telemetry never breaks the panel: every failure here is swallowed.
  */
 import { apiUrl } from "../../util/backendHost";
-import { authHeader } from "../../util/ApiService";
+import { authHeader } from "../../../shared/util/api/ApiService";
 import { isFirefox, telemetryAllowedNow } from "./telemetryConsent";
 import { isHostedPanel, shellWelcome } from "../../extension/bridge/client";
 

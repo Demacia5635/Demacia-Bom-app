@@ -1,13 +1,13 @@
 import { useState, useMemo, useEffect } from "react";
-import { fetchFromApi, type ApiError } from "../../../../src/util/ApiService";
-import { AuthenticatedImage } from "../../../../src/components/AuthenticatedImage";
+import { fetchFromApi, type ApiError } from "../../../../shared/util/api/ApiService";
+import { AuthenticatedImage } from "../../../../shared/components/AuthenticatedImage";
 import { useThemeSync } from "../../../hooks/useThemeSync";
-import type { BomModel, PartModel } from "../../../../src/util/Models";
+import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import PartPortal from "./PartPortal";
 import RecordDialog from "../../../components/RecordDialog";
-import { recordImageSrc } from "../../../../src/util/recordImage";
+import { recordImageSrc } from "../../../../shared/util/parts/recordImage";
 import { isMadeRecord, splitStandard } from "../../../util/standardItems";
 import ErrorBanner, { ApiErrorText } from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";

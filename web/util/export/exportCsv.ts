@@ -1,4 +1,4 @@
-import type { ColumnConfig, RowData } from "../../../src/components/Table";
+import type { ColumnConfig, RowData } from "../../../shared/table/Table";
 
 /**
  * A CSV field: quoted when it holds a comma, quote or line break. Text that

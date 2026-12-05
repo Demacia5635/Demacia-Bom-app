@@ -1,4 +1,4 @@
-import { ApiRequestError } from "../../../src/util/ApiService";
+import { ApiRequestError } from "../../../shared/util/api/ApiService";
 
 /**
  * Admin deletes in batches (/orphans parts, /files Drive files): the server

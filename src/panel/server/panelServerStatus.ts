@@ -9,8 +9,8 @@
  * published yet stay.
  */
 import { useEffect, useState } from "react";
-import { setServerHooks } from "../../util/ApiService";
-import { downKind, probeServer, type ServerDown } from "../../util/serverDown";
+import { setServerHooks } from "../../../shared/util/api/ApiService";
+import { downKind, probeServer, type ServerDown } from "../../../shared/util/api/serverDown";
 
 export type PanelServerDown = Exclude<ServerDown, "siteUpdated">;
 

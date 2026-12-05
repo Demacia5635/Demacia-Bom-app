@@ -1,4 +1,4 @@
-import { fetchImageBlob } from "../../../src/util/ApiService";
+import { fetchImageBlob } from "../../../shared/util/api/ApiService";
 
 /** One line of the exported parts list. */
 export interface PdfPartRow {

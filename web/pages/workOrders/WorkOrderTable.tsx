@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AuthenticatedImage } from "../../../src/components/AuthenticatedImage";
-import type { WorkOrderRow } from "../../../src/util/Models";
-import { recordImageSrc } from "../../../src/util/recordImage";
-import ImageLightbox from "../../../src/components/ImageLightbox";
+import { AuthenticatedImage } from "../../../shared/components/AuthenticatedImage";
+import type { WorkOrderRow } from "../../../shared/util/misc/models";
+import { recordImageSrc } from "../../../shared/util/parts/recordImage";
+import ImageLightbox from "../../../shared/components/ImageLightbox";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { CatalogNumber } from "../../components/CopyButton";
 import WorkOrderProgress from "./WorkOrderProgress";

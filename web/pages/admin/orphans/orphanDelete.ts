@@ -1,4 +1,4 @@
-import { fetchFromApi } from "../../../../src/util/ApiService";
+import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import { runDeleteBatches, type DeleteOutcome } from "../../../components/bulkDelete/bulkDelete";
 import { adminSecretHeader } from "../../../auth/adminUnlock";
 

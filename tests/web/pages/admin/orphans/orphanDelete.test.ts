@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiRequestError } from "../../../../../src/util/ApiService";
+import { ApiRequestError } from "../../../../../shared/util/api/ApiService";
 import { adminErrorMessage, chunks, deleteOrphans } from "../../../../../web/pages/admin/orphans/orphanDelete";
 
 describe("chunks", () => {

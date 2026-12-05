@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 
 // Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-vi.mock("../../../util/ApiService", () => ({ fetchFromApi: vi.fn(), authHeader: () => ({}), setAuthHooks: () => {} }));
+vi.mock("../../../../shared/util/api/ApiService", () => ({ fetchFromApi: vi.fn(), authHeader: () => ({}), setAuthHooks: () => {} }));
 const { resolvePartRow } = await import("./treeLoader");
 const { parseOnshapeBomTable } = await import("./onshapeBom");
 const { findWorkOrderProblems } = await import("../problems/workOrderProblems");
 import type { OnshapeBomTable } from "./onshapeBom";
-import type { PartModel } from "../../../util/Models";
+import type { PartModel } from "../../../../shared/util/misc/models";
 
 const source = { documentId: "d".repeat(24), elementId: "e".repeat(24), wvmId: "w".repeat(24), wvmType: "w", partId: "JHD" };
 

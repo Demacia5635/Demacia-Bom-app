@@ -5,13 +5,13 @@
  * Route /orphans - deliberately not linked from the sidebar or anywhere else.
  */
 import { useEffect, useMemo, useState } from "react";
-import { downloadDriveFile, type ApiError } from "../../../../src/util/ApiService";
-import type { PartModel } from "../../../../src/util/Models";
+import { downloadDriveFile, type ApiError } from "../../../../shared/util/api/ApiService";
+import type { PartModel } from "../../../../shared/util/misc/models";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
-import { recordImageSrc } from "../../../../src/util/recordImage";
-import { driveFileAttrs } from "../../../../src/util/driveLinks";
-import { openOnshape, safeOnshapeUrl } from "../../../../src/util/openExternal";
-import { AuthenticatedImage } from "../../../../src/components/AuthenticatedImage";
+import { recordImageSrc } from "../../../../shared/util/parts/recordImage";
+import { driveFileAttrs } from "../../../../shared/util/parts/driveLinks";
+import { openOnshape, safeOnshapeUrl } from "../../../../shared/util/misc/openExternal";
+import { AuthenticatedImage } from "../../../../shared/components/AuthenticatedImage";
 import ErrorBanner, { ApiErrorText } from "../../../components/ErrorBanner";
 import RecordDialog from "../../../components/RecordDialog";
 import PartPortal from "../../parts/searchParts/PartPortal";

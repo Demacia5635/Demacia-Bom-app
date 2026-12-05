@@ -6,7 +6,7 @@ const { errorCodeOf, flush, flushBeforeSignOut, recordOnshapeCall, reportOperati
   await import("./telemetry");
 // A member of Demacia's Onshape team (teamCheck.ts): usage is sent.
 setTelemetryAccess("member");
-const { ApiRequestError, setAuthHooks } = await import("../../util/ApiService");
+const { ApiRequestError, setAuthHooks } = await import("../../../shared/util/api/ApiService");
 // The panel's Google session (googleAuth.ts): signed in as a@ unless a test changes it.
 let token: string | null = "token-a";
 setAuthHooks({ getToken: () => token, onSignInRequired: () => {} });

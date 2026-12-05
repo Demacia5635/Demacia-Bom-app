@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
-import { fetchFromApi } from "../../../../src/util/ApiService";
-import type { WorkOrderModel } from "../../../../src/util/Models";
+import { fetchFromApi } from "../../../../shared/util/api/ApiService";
+import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 import type { WorkOrderDeletion } from "../../../util/workOrders/workOrderDeletion";
 
 /**

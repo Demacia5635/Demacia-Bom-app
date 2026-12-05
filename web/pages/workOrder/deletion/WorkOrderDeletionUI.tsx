@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import ConfirmDialog from "../../../components/ConfirmDialog";
 import { isAdmin, useSession } from "../../../auth/auth";
 import { useAdminAccess } from "../../../auth/adminUnlock";
-import type { WorkOrderModel } from "../../../../src/util/Models";
+import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 import { notifyDeletesChanged } from "../../../util/workOrders/pendingDeletes";
-import { showToast } from "../../../../src/util/toast";
+import { showToast } from "../../../../shared/util/misc/toast";
 import { useThemeSync } from "../../../hooks/useThemeSync";
 import {
   acceptDelete,

@@ -14,7 +14,7 @@ import { useThemeSync } from "../../../hooks/useThemeSync";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { adminFetch } from "../../../auth/adminUnlock";
-import { fetchBomsByIds, fetchPartsByIds } from "../../../../src/util/records";
+import { fetchBomsByIds, fetchPartsByIds } from "../../../../shared/util/api/records";
 import { partDisplayName } from "../../../util/partDisplayName";
 import { timeAgo } from "../../admin/activity/activityData";
 import {

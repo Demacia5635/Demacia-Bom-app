@@ -1,7 +1,7 @@
-import type { ColumnConfig } from "../../../../src/components/Table";
+import type { ColumnConfig } from "../../../../shared/table/Table";
 import { cadLinkColumn, fileDownloadColumns } from "../../shared/partColumns";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
-import { isPurchasedPart } from "../../../../src/util/Models";
+import { isPurchasedPart } from "../../../../shared/util/misc/models";
 import { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, PRIORITIES, valueColour } from "./workOrderOptions";
 import { isPurchasedRow } from "../filters/useWorkOrderFilters";
 import { onshapeLinkFor } from "../../../util/onshapeLink";

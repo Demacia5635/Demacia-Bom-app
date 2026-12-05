@@ -1,4 +1,4 @@
-import type BomTableRow from "../../../Pages/Subpages/Bom/BomTableRow";
+import type BomTableRow from "../../../../shared/util/misc/bomTableRow";
 
 /**
  * Whether the item has a database record:
@@ -63,7 +63,7 @@ export default interface AssemblyBomRow extends BomTableRow {
    */
   dbUpdatedAt?: string;
   /**
-   * Made parts: bounding box from Onshape, e.g. "25 × 8 × 8 mm" (util/partSize).
+   * Made parts: bounding box from Onshape, e.g. "25 × 8 × 8 mm" (shared/util/parts/partSize).
    * undefined until read (only while "Show size" is on, or on Publish BOM);
    * "" when Onshape couldn't give one. Not an edit: saved on Publish when known.
    */
