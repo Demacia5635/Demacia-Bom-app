@@ -8,7 +8,7 @@
  * already know answer 429 with Retry-After; known files are still served.
  */
 import type { Request } from "express";
-import { limitKey } from "../auth";
+import { limitKey } from "../middleware/auth";
 
 export const MISS_CAPACITY = 120;
 const MISS_REFILL_PER_SECOND = 1 / 5;

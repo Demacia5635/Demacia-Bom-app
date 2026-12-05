@@ -21,8 +21,8 @@
  * required, the extension's routes need a session too.
  */
 import type { NextFunction, Request, Response } from "express";
-import { EXTENSION_SIGNIN, isAllowedOrigin } from "./config";
-import { countUnsignedWrite, countUnsignedWriteIfDone } from "./services/unsignedWrites";
+import { EXTENSION_SIGNIN, isAllowedOrigin } from "../config";
+import { countUnsignedWrite, countUnsignedWriteIfDone } from "../services/unsignedWrites";
 
 type Access = "open" | "extension" | "admin" | "member";
 

@@ -4,7 +4,7 @@ import Part from '../models/Part';
 import { loadBoms, partIDsOf } from './bomTree';
 import { bomSaveClash, publishedElsewhere } from './bomNameClash';
 import { plainRecord, recordAudit } from '../services/audit';
-import { RECORD_ID, validBodyOnshapeID } from '../onshapeIds';
+import { RECORD_ID, validBodyOnshapeID } from '../lib/onshapeIds';
 import { rememberMovedOff, unsignedFileChangeProblem } from '../services/recentUploads';
 import { scheduleOrganizeAfterSave } from '../services/driveOrganizer';
 import { cleanUpdateBody, updatedByOf, upsertByID } from './upsert';

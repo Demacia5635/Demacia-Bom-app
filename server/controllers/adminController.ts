@@ -7,7 +7,7 @@ import Part from "../models/Part";
 import { isOpenOrder, loadOrderLines } from "./workOrderSummary";
 import { EXTENSION_SIGNIN, SERVER_VERSION, STARTED_AT } from "../config";
 import { isConnected } from "../db/connection";
-import { adminLockouts, isPrivateAddress } from "../auth";
+import { adminLockouts, isPrivateAddress } from "../middleware/auth";
 import { drive } from "../services/driveClient";
 import { listJobs } from "../services/driveOrganizer";
 import { requestTimes } from "../services/requestStats";
