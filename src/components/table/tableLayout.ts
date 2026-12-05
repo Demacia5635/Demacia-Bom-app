@@ -57,16 +57,31 @@ export function treeColumnIndexOf(columns: readonly { type?: string }[]): number
  * A picture column always keeps its own width (its picture is never cut).
  */
 export function narrowFrozenWidths(
-  frozen: readonly { key: string; width: number; image?: boolean }[],
+  frozen: readonly { key: string; width: number; image?: boolean; min?: number }[],
   tableWidth: number
 ): Map<string, number> {
   const widths = new Map<string, number>();
   const sorted = [...frozen].sort((a, b) => a.width - b.width);
   let budget = Math.floor(tableWidth / 2);
   sorted.forEach((col, i) => {
-    const width = col.image ? col.width : Math.max(48, Math.min(col.width, Math.floor(budget / (sorted.length - i))));
+    const width = col.image ? col.width : Math.max(col.min ?? 48, Math.min(col.width, Math.floor(budget / (sorted.length - i))));
     widths.set(col.key, width);
     budget -= width;
   });
   return widths;
+}
+
+/** Indent per tree level, in px. */
+export const TREE_INDENT = 16;
+/** The expand arrow (or its empty place), in px (.expand-toggle / .expand-placeholder). */
+const TREE_ARROW = 32;
+/** Text a tree row's name always keeps, however deep it is. */
+const TREE_TEXT = 100;
+
+/**
+ * The tree column's narrowest width: the deepest shown row's indent, the
+ * arrow and room for its name, so deep rows never lose the name.
+ */
+export function treeColumnMinWidth(deepestLevel: number): number {
+  return Math.max(0, deepestLevel) * TREE_INDENT + TREE_ARROW + TREE_TEXT;
 }

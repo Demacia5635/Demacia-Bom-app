@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useColumnResize } from "./table/useColumnResize";
-import { clearTableLayout, narrowFrozenWidths, readTableLayout, treeColumnIndexOf, writeTableLayout } from "./table/tableLayout";
+import { clearTableLayout, narrowFrozenWidths, readTableLayout, TREE_INDENT, treeColumnIndexOf, treeColumnMinWidth, writeTableLayout } from "./table/tableLayout";
 import ProblemTip from "./table/ProblemTip";
 import TableCell from "./table/TableCell";
 import { useCellSelection } from "./table/useCellSelection";
@@ -249,7 +249,8 @@ export function Table<T extends RowData>({ data, columnsData, newRowFunction, se
         visibleData.forEach(row => {
             const val = row[key as keyof typeof data[0]];
             const str = val !== null && val !== undefined ? String(val) : '';
-            const indentChars = (columns[0].key === key ? row.level * 3 : 0);
+            // The tree column also holds the row's indent and arrow (about 7.5 px a character).
+            const indentChars = isTree && columns[treeColumnIndex]?.key === key ? Math.ceil((row.level * TREE_INDENT + 32) / 7.5) : 0;
             maxChars = Math.max(maxChars, str.length + indentChars);
         });
 
@@ -283,21 +284,32 @@ export function Table<T extends RowData>({ data, columnsData, newRowFunction, se
     // On a narrow table the frozen columns share at most half its width, so the
     // other half is left for the columns that scroll (QW25). Narrowest first: a
     // column under its share keeps its width and leaves the rest to the others.
+    // The tree (each row's indent and expand arrow) goes in the first column
+    // that isn't a picture, only when something in the table can expand.
+    const treeColumnIndex = treeColumnIndexOf(columns);
+    const isTree = renderedRows.some((row) => isParent(row.id) || (row.level ?? 0) > 0);
+    // Wide enough for the deepest shown row's indent, arrow and name.
+    const treeMin = isTree ? treeColumnMinWidth(Math.max(0, ...renderedRows.map((row) => row.level ?? 0))) : 0;
+    const minWidthOf = (idx: number) => (idx === treeColumnIndex ? treeMin : 0);
+
     const frozenCaps = isNarrow
         ? narrowFrozenWidths(
               columns
                   .slice(0, Math.min(frozenColumns, columns.length - 1))
-                  .map((col, idx) => ({ key: col.key, width: baseColWidth(col, idx), image: col.type === 'image' })),
+                  .map((col, idx) => ({
+                      key: col.key,
+                      width: Math.max(baseColWidth(col, idx), minWidthOf(idx)),
+                      image: col.type === 'image',
+                      min: minWidthOf(idx) || undefined,
+                  })),
               wrapperWidth
           )
         : new Map<string, number>();
 
     /** Width of the column at `idx`: as set, capped when frozen on a narrow table. */
     const colWidth = (col: ColumnConfig, idx: number): number => {
-        return frozenCaps.get(col.key) ?? baseColWidth(col, idx);
+        return frozenCaps.get(col.key) ?? Math.max(baseColWidth(col, idx), minWidthOf(idx));
     };
-
-    const treeColumnIndex = treeColumnIndexOf(columns);
 
     // Frozen columns stick to the left; each one's offset is the width of those before it.
     const frozenCount = Math.min(frozenColumns, Math.max(columns.length - 1, 0));
@@ -493,7 +505,7 @@ export function Table<T extends RowData>({ data, columnsData, newRowFunction, se
                                                 colIndex={colIndex}
                                                 span={span}
                                                 isRowParent={isRowParent}
-                                                treeColumn={colIndex === treeColumnIndex}
+                                                treeColumn={isTree && colIndex === treeColumnIndex}
                                                 filtering={!!filterSets}
                                                 className={`${frozenClass(colIndex)} ${getDropIndicatorClass(colIndex)}`}
                                                 style={frozenStyle(colIndex)}

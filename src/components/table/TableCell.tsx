@@ -2,6 +2,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import { AuthenticatedImage } from "../AuthenticatedImage";
 import type { CellValue, ColumnConfig, RowData } from "../Table";
 import DraftInput from "./DraftInput";
+import { TREE_INDENT } from "./tableLayout";
 import type { RenderRow } from "./visibleRows";
 
 interface TableCellProps<T extends RowData> {
@@ -69,7 +70,7 @@ export default function TableCell<T extends RowData>({
             className={`table-td ${className} ${isCellDisabled ? 'cell-disabled' : ''} ${col.isModified?.(row) ? 'cell-modified' : ''} ${cellProblem ? 'cell-problem' : ''}${selected ? ' cell-selected' : ''}`}>
             <div
                 className={`td-content-wrapper${col.type === 'image' ? ' justify-center' : ''}`}
-                style={treeColumn ? { paddingLeft: `${row.level * 24}px` } : {}}>
+                style={treeColumn ? { paddingLeft: `${row.level * TREE_INDENT}px` } : {}}>
                 {treeColumn && isRowParent && (
                     <button
                         className="expand-toggle"
