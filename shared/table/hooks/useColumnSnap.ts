@@ -25,15 +25,18 @@ export function useColumnSnap(wrapperRef: RefObject<HTMLDivElement | null>, froz
       // Measured, not from offsetLeft: a stuck (sticky) cell reports its moved position.
       const lastFrozen = heads[frozenCount];
       if (!lastFrozen) return;
-      const origin = wrapper.getBoundingClientRect().left + wrapper.clientLeft;
-      const frozenEdge = lastFrozen.getBoundingClientRect().right - origin;
+      const boxRect = wrapper.getBoundingClientRect();
+      const scale = wrapper.offsetWidth ? boxRect.width / wrapper.offsetWidth : 1; // CSS zoom
+      const origin = boxRect.left + wrapper.clientLeft * scale;
+      // In scroll px: the frozen columns' width, and where they end in the content.
+      const frozenEdge = (lastFrozen.getBoundingClientRect().right - origin) / scale;
       const edge = wrapper.scrollLeft + frozenEdge;
       // th 0 is the row-number corner; then the frozen columns; then the rest.
       for (let i = 1 + frozenCount; i < heads.length; i++) {
         const th = heads[i];
         const box = th.getBoundingClientRect();
-        const left = box.left - origin + wrapper.scrollLeft;
-        const right = left + box.width;
+        const left = (box.left - origin) / scale + wrapper.scrollLeft;
+        const right = left + box.width / scale;
         if (left >= edge) return;
         if (right <= edge) continue;
         const hidden = edge - left;
@@ -41,7 +44,7 @@ export function useColumnSnap(wrapperRef: RefObject<HTMLDivElement | null>, froz
         const back = left - frozenEdge;
         const forward = right - frozenEdge;
         // At the far end there's no room to go forward: show the whole column instead.
-        const goal = hidden <= box.width / 2 || forward > max + 1 ? back : forward;
+        const goal = hidden <= (right - left) / 2 || forward > max + 1 ? back : forward;
         const target = Math.max(0, Math.min(goal, max));
         if (Math.abs(target - wrapper.scrollLeft) > 1) wrapper.scrollLeft = target;
         return;
@@ -49,7 +52,8 @@ export function useColumnSnap(wrapperRef: RefObject<HTMLDivElement | null>, froz
     };
     // Snap once the scroll has fully finished (a touchpad's coasting included),
     // never in the middle of one: "scrollend" where the browser has it, else a
-    // longer pause. Small sideways drift (a touchpad's vertical scroll) is ignored.
+    // longer pause. Once per gesture, so even a touchpad's small sideways drift
+    // is just put back on the column line, never fought mid-scroll.
     const hasScrollEnd = "onscrollend" in window;
     let startLeft = wrapper.scrollLeft;
     // Only the user's own scrolling (wheel, touch, a scrollbar) snaps; the table's
@@ -58,9 +62,7 @@ export function useColumnSnap(wrapperRef: RefObject<HTMLDivElement | null>, froz
     const finish = () => {
       const user = byUser;
       byUser = false;
-      if (!user) { startLeft = wrapper.scrollLeft; return; }
-      if (Math.abs(wrapper.scrollLeft - startLeft) < 8) return;
-      startLeft = wrapper.scrollLeft;
+      if (!user || Math.abs(wrapper.scrollLeft - startLeft) < 0.5) { startLeft = wrapper.scrollLeft; return; }
       snap();
       startLeft = wrapper.scrollLeft;
     };
@@ -83,6 +85,43 @@ export function useColumnSnap(wrapperRef: RefObject<HTMLDivElement | null>, froz
       timer = setTimeout(finish, hasScrollEnd ? 60 : 300);
     };
 
+    // The far end: an empty strip after the last column, just wide enough that
+    // fully scrolled, a column boundary sits exactly at the frozen edge. Without
+    // it the last stretch can't line up and the column at the edge stays cut.
+    // It doesn't move the columns or change the box's width, so it settles at once.
+    const table = wrapper.querySelector<HTMLElement>("table");
+    const fitEnd = () => {
+      if (!table) return;
+      const heads = wrapper.querySelectorAll<HTMLElement>("thead tr:first-child > th");
+      const lastFrozen = heads[frozenCount];
+      const last = heads[heads.length - 1];
+      let spacer = 0;
+      if (lastFrozen && last && heads.length > frozenCount + 1) {
+        const box = wrapper.getBoundingClientRect();
+        const scale = wrapper.offsetWidth ? box.width / wrapper.offsetWidth : 1; // CSS zoom
+        const inner = box.left + wrapper.clientLeft * scale;
+        /** An on-screen x as a position in the scrolled content (scroll px). */
+        const x = (screen: number) => (screen - inner) / scale + wrapper.scrollLeft;
+        // The frozen columns stick: their width is the same at any scroll.
+        const frozenWidth = (lastFrozen.getBoundingClientRect().right - inner) / scale;
+        const band = wrapper.clientWidth - frozenWidth;
+        const end = x(last.getBoundingClientRect().right);
+        if (end > wrapper.clientWidth + 0.5) {
+          // The first column from which everything to the end fits in the band.
+          for (let i = 1 + frozenCount; i < heads.length; i++) {
+            const left = x(heads[i].getBoundingClientRect().left);
+            if (end - left <= band + 0.5) { spacer = Math.max(0, band - (end - left)); break; }
+          }
+        }
+      }
+      const want = spacer > 0.5 ? `${spacer.toFixed(1)}px` : "";
+      if (table.style.paddingRight !== want) table.style.paddingRight = want;
+    };
+    fitEnd();
+    const ro = new ResizeObserver(fitEnd);
+    ro.observe(wrapper);
+    if (table) ro.observe(table);
+
     wrapper.addEventListener("scroll", onScroll, { passive: true });
     wrapper.addEventListener("scrollend", onScrollEnd);
     wrapper.addEventListener("wheel", onUserScroll, { passive: true });
@@ -92,6 +131,8 @@ export function useColumnSnap(wrapperRef: RefObject<HTMLDivElement | null>, froz
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onUp, true);
     return () => {
+      ro.disconnect();
+      if (table) table.style.paddingRight = "";
       clearTimeout(timer);
       wrapper.removeEventListener("scroll", onScroll);
       wrapper.removeEventListener("scrollend", onScrollEnd);

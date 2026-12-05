@@ -6,6 +6,7 @@
  * move the caret. Leaving it (a click elsewhere) commits.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { EditMove } from "./useGrid";
 
 interface Props {
   kind: "text" | "number" | "select";
@@ -13,7 +14,7 @@ interface Props {
   mode: "enter" | "edit";
   options?: string[];
   onText: (text: string) => void;
-  onFinish: (commit: boolean, move?: { dRow: number; dCol: number }) => void;
+  onFinish: (commit: boolean, move?: EditMove) => void;
 }
 
 export default function CellEditor({ kind, initial, mode, options = [], onText, onFinish }: Props) {
@@ -34,7 +35,7 @@ export default function CellEditor({ kind, initial, mode, options = [], onText, 
     }
   }, [kind]);
 
-  const finish = (commit: boolean, move?: { dRow: number; dCol: number }) => {
+  const finish = (commit: boolean, move?: EditMove) => {
     if (done.current) return;
     done.current = true;
     onFinish(commit, move);
@@ -44,7 +45,9 @@ export default function CellEditor({ kind, initial, mode, options = [], onText, 
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
     const stop = () => { e.preventDefault(); e.stopPropagation(); };
-    if (e.key === "Enter") { stop(); finish(true, { dRow: e.shiftKey ? -1 : 1, dCol: 0 }); }
+    // Ctrl+Enter: the value goes into every selected cell (Excel), and the selection stays.
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { stop(); finish(true, { dRow: 0, dCol: 0, all: true }); }
+    else if (e.key === "Enter") { stop(); finish(true, { dRow: e.shiftKey ? -1 : 1, dCol: 0 }); }
     else if (e.key === "Tab") { stop(); finish(true, { dRow: 0, dCol: e.shiftKey ? -1 : 1 }); }
     else if (e.key === "Escape") { stop(); finish(false); }
     else if (mode === "enter" && kind !== "select" && e.key.startsWith("Arrow")) {

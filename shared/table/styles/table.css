@@ -650,6 +650,9 @@ body.light-theme-active .table-td.cell-frozen-last { box-shadow: 6px 0 8px -6px 
 .context-menu button:hover:not(:disabled) { background-color: var(--tbl-accent) !important; color: #fff !important; }
 .context-menu button:disabled { color: var(--tbl-empty) !important; cursor: not-allowed !important; }
 .context-menu label { color: var(--tbl-text); }
+/* "Set Status for N selected ▸": its list opens in place, indented, scrolling if long. */
+.context-menu .bulk-set-list { max-height: 40vh; overflow-y: auto; margin: 2px 0 4px 10px; padding-left: 4px; border-left: 2px solid var(--tbl-line); }
+.context-menu .bulk-set-list button { padding: 5px 10px !important; }
 
 /* The Drive menu can open over the image viewer (ImageLightbox). */
 .context-menu.drive-file-menu { z-index: 1000000 !important; }
