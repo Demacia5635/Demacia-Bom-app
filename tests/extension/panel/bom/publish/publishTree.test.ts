@@ -58,6 +58,17 @@ describe("publish in two phases", () => {
     api.upsertPartById.mockResolvedValue({ revision: 2, updatedAt: "2026-11-30T10:00:00Z" });
   });
 
+  it("plans the bar's steps: export and upload per file, then size and shape", async () => {
+    const row = part();
+    const planned: number[] = [];
+    let stepsDone = 0;
+    await prepareRow(row, { ...progress, plan: (n) => planned.push(n), stepDone: () => (stepsDone += 1) }, context([row]));
+    // Thumbnail and STL (2 steps each), size, shape. The stand-in sync reports no file steps.
+    expect(planned).toEqual([6]);
+    expect(stepsDone).toBe(2);
+    expect(api.syncPartFilesToDrive).toHaveBeenCalledWith(expect.anything(), "JHD", "Plate v2", expect.objectContaining({ onStepDone: expect.any(Function) }));
+  });
+
   it("prepare stages the new files and saves nothing; commit writes Onshape and the record", async () => {
     const row = part();
     const ctx = context([row]);

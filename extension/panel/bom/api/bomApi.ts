@@ -272,7 +272,13 @@ export async function syncPartFilesToDrive(
   key: OnshapeKey,
   partID: string,
   partName: string,
-  options: { configuration?: string; only?: PartFileKind[]; staging?: string } = {}
+  options: {
+    configuration?: string;
+    only?: PartFileKind[];
+    staging?: string;
+    /** Called as each file's export, then its upload, finishes (or fails): the publish bar's partial credit. */
+    onStepDone?: () => void;
+  } = {}
 ): Promise<PartFilesResult> {
   const safeName = partName.replace(/[\\/:*?"<>|]/g, "_") || partID.replace(/[\\/]/g, "_");
   const wanted = new Set<PartFileKind>(options.only ?? ["thumbnail", "stl", "parasolid"]);
@@ -280,10 +286,21 @@ export async function syncPartFilesToDrive(
 
   const make = async (kind: PartFileKind, label: string, get: () => Promise<Blob>, fileName: string) => {
     if (!wanted.has(kind)) return null;
+    // Two steps per file; a failed one still counts both (nothing more to do for it).
+    let steps = 0;
+    const stepDone = () => {
+      steps += 1;
+      options.onStepDone?.();
+    };
     try {
-      return (await uploadFileToDrive(await get(), fileName, options.staging)).id;
+      const blob = await get();
+      stepDone();
+      const id = (await uploadFileToDrive(blob, fileName, options.staging)).id;
+      stepDone();
+      return id;
     } catch (err: any) {
       failures.push(`${label} of "${partName}": ${err?.message || err}`);
+      while (steps < 2) stepDone();
       return null;
     }
   };

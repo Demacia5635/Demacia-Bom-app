@@ -54,15 +54,6 @@ export async function deleteReplaced(ids: string[]): Promise<void> {
   }
 }
 
-/**
- * Seconds left in a publish, from the average time per item so far; undefined
- * until 3 items are done (too early to guess).
- */
-export function estimateSecondsLeft(startedAt: number, done: number, total: number, now = Date.now()): number | undefined {
-  if (done < 3 || done >= total) return undefined;
-  return Math.round((((now - startedAt) / done) * (total - done)) / 1000);
-}
-
 /** " - about 2 min left" for the progress line ("" when unknown). */
 export function timeLeftSuffix(secondsLeft: number | undefined): string {
   if (secondsLeft === undefined) return "";
@@ -75,6 +66,10 @@ export interface PublishStep {
   step(next: string): void;
   /** The step it is on, for saying where a failure happened. */
   current(): string;
+  /** It has `steps` more steps to do (the progress bar's partial credit, publishFill.ts). */
+  plan?(steps: number): void;
+  /** One of those steps finished. */
+  stepDone?(): void;
 }
 
 /** What publishing one item needs from the whole publish, and what it reports back. */
@@ -173,8 +168,10 @@ async function prepareAssemblyThumbnail(row: AssemblyBomRow, key: OnshapeKey, pr
   let avatar: string | null = null;
   if (!unchanged) {
     checkStop(ctx);
+    progress.plan?.(1);
     progress.step("Making its thumbnail");
     avatar = await syncBomThumbnailToDrive(key, row.name, ctx.staging);
+    progress.stepDone?.();
     if (!avatar) ctx.problems.push(`Thumbnail of "${row.name}"`);
   }
   return { unchanged, avatar };
@@ -319,6 +316,18 @@ async function preparePart(
     ...(wantStl && !(unchanged && row.saved?.stlLink) ? (["stl"] as const) : []),
     ...(wantParasolid && !(unchanged && row.saved?.parasolidLink) ? (["parasolid"] as const) : []),
   ];
+  // Size for the website. Sent only when known: a failed read never blanks a saved one.
+  // Read from Onshape only when there's no size, or the saved one is from an older model.
+  let size = standard || isSavedSizeStale(row, version) ? "" : row.size || "";
+  const readSize = !standard && !size && needsSize(row);
+  // The shape fingerprint (the server bumps the revision when it changes): the
+  // saved one while the Part Studio's model is unchanged, else read again.
+  // Bought parts have none; a failed read leaves it out (never blanks it).
+  let geometryHash = standard ? "" : unchanged ? row.saved?.geometryHash || "" : "";
+  const readShape = !standard && !geometryHash;
+  // Each file is two steps (its export and its upload), then the size and the shape.
+  progress.plan?.(toExport.length * 2 + (readSize ? 1 : 0) + (readShape ? 1 : 0));
+
   let files = { avatarID: null as string | null, stlLink: null as string | null, parasolidLink: null as string | null };
   let exportFailed = false;
   if (toExport.length > 0) {
@@ -328,6 +337,7 @@ async function preparePart(
       configuration: row.configuration,
       only: [...toExport],
       staging: ctx.staging,
+      onStepDone: () => progress.stepDone?.(),
     });
     // A file that couldn't be made doesn't stop the publish: the part is saved
     // without it, and the next publish tries again (see filesModelVersion).
@@ -347,22 +357,17 @@ async function preparePart(
     // the next publish exports again.
     filesModelVersion: exportFailed ? undefined : version ?? undefined,
   };
-  // Size for the website. Sent only when known: a failed read never blanks a saved one.
-  // Read from Onshape only when there's no size, or the saved one is from an older model.
-  let size = standard || isSavedSizeStale(row, version) ? "" : row.size || "";
-  if (!standard && !size && needsSize(row)) {
+  if (readSize) {
     checkStop(ctx);
     progress.step("Reading its size");
     size = await readPartSize(row).catch(() => "");
+    progress.stepDone?.();
   }
-  // The shape fingerprint (the server bumps the revision when it changes): the
-  // saved one while the Part Studio's model is unchanged, else read again.
-  // Bought parts have none; a failed read leaves it out (never blanks it).
-  let geometryHash = standard ? "" : unchanged ? row.saved?.geometryHash || "" : "";
-  if (!standard && !geometryHash) {
+  if (readShape) {
     checkStop(ctx);
     progress.step("Reading its shape");
     geometryHash = await readGeometryHash(row, ctx.geometryAt).catch(() => "");
+    progress.stepDone?.();
   }
   saved.geometryHash = geometryHash || row.saved?.geometryHash;
 

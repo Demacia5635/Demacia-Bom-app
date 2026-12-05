@@ -870,7 +870,7 @@ export default function BomPage() {
                   {publishProgress.done} / {publishProgress.total}
                 </span>
               </div>
-              <ProgressBar done={publishProgress.done} total={publishProgress.total} />
+              <ProgressBar done={publishProgress.done} total={publishProgress.total} fraction={publishProgress.fill} />
               <div className="mt-1">
                 {publishPhase === "upload" ? (
                   <button type="button" className="bom-toolbar-btn" onClick={() => setConfirmStop(true)}>

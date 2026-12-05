@@ -34,11 +34,11 @@ import { bomIdOf, buildOnshapeElementURL, recordId, recordIdOf } from "../models
 import { editableValues, stampOf } from "../rows/rowRules";
 import { errorCodeOf, reportOperation } from "../../telemetry/telemetry";
 import { describePublishError, lowerFirst } from "./publishErrors";
+import { createPublishFill, estimateSecondsLeft } from "./publishFill";
 import { notifyPublishEnded } from "./publishNotify";
 import { childrenByParent, distinctRows, linkArrays, publishPhases, ROOT_PARENT } from "./publishPlan";
 import {
   deleteReplaced,
-  estimateSecondsLeft,
   isPublishStopped,
   prepareRow,
   PUBLISH_CONCURRENCY,
@@ -117,22 +117,33 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
     const rowsToPublish = distinctRows(rows);
     const total = 1 + rowsToPublish.length;
 
-    // Progress: items done, and what each item being worked on is doing.
+    // Progress: items done (per phase), and what each item being worked on is doing.
     const startedAt = Date.now();
     let done = 0;
     let nextTrackId = 0;
     const active = new Map<number, { name: string; step: string }>();
+    // The bar: one fill for the whole publish, with partial credit per step (publishFill.ts).
+    // Keyed by row ID; the top assembly by ROOT_PARENT (no row has that ID).
+    const fill = createPublishFill(total);
+    const ROOT_FILL = ROOT_PARENT;
+    // Every item's save is a step; the top assembly also checks models and newer publishes.
+    for (const r of rowsToPublish) fill.plan(r.id, 1);
+    fill.plan(ROOT_FILL, 3);
     // Problems don't stop the publish; they're reported at the end.
     const problems: string[] = [];
-    const report = () =>
+    const report = () => {
+      const fraction = fill.fraction();
       setPublishProgress({
         done,
         total,
+        fill: fraction,
         active: Array.from(active.values()),
         failed: problems.length,
-        secondsLeft: estimateSecondsLeft(startedAt, done, total),
+        secondsLeft: estimateSecondsLeft(startedAt, fraction),
       });
-    const track = (name: string, step: string) => {
+    };
+    /** Progress of one item in this phase; `fillId` is its key in the bar's fill. */
+    const track = (name: string, step: string, fillId: string) => {
       const id = nextTrackId++;
       active.set(id, { name, step });
       report();
@@ -143,9 +154,19 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
         },
         /** The step it is on, for saying where a failure happened. */
         current: () => active.get(id)?.step ?? "",
-        finish: () => {
+        plan: (steps: number) => {
+          fill.plan(fillId, steps);
+          report();
+        },
+        stepDone: () => {
+          fill.stepDone(fillId);
+          report();
+        },
+        /** Done with it in this phase; `itemDone`: nothing more will happen to it (it fills its share of the bar). */
+        finish: (itemDone: boolean) => {
           active.delete(id);
           done += 1;
+          if (itemDone) fill.finish(fillId);
           report();
         },
       };
@@ -155,12 +176,13 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
     const onshapeUrlOf = (k: OnshapeKey) => buildOnshapeElementURL(server, k);
 
     try {
-      const rootTrack = track(values.name, "Checking which models changed");
+      const rootTrack = track(values.name, "Checking which models changed", ROOT_FILL);
       // Current model versions: files made from an unchanged model are kept,
       // not exported again (one request per document). Unknown -> export.
       const versions = await computeModelVersions(rows, createLimiter(REFRESH_CONCURRENCY)).catch(
         (): ModelVersions => ({ byRow: new Map(), tree: null })
       );
+      rootTrack.stepDone();
 
       // Someone else may have published these items since this copy was loaded
       // (e.g. it's a saved copy from days ago). Publishing it would overwrite
@@ -198,6 +220,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       };
       rootTrack.step("Checking for newer publishes");
       const newerAtStart = await newerPublishes();
+      rootTrack.stepDone();
       if (newerAtStart.length > 0) return stopForNewer(newerAtStart);
 
       // What changed per row, applied to the table at the end.
@@ -233,14 +256,17 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
                 stopped = true;
                 return;
               }
-              const progress = track(row.name, "Starting");
+              const progress = track(row.name, "Starting", row.id);
+              // Prepared: its save is still to come. Failed: it won't be saved (done with it).
+              let itemDone = true;
               try {
                 prepared.set(row.id, await prepareRow(row, progress, publishCtx));
+                itemDone = false;
               } catch (err: any) {
                 if (isPublishStopped(err)) stopped = true;
                 else prepareFailures.push({ row, reason: `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err)}` });
               } finally {
-                progress.finish();
+                progress.finish(itemDone);
               }
             }
           })
@@ -251,15 +277,17 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       const rootUnchanged = !!versions.tree && rootBomDB?.filesModelVersion === versions.tree && !!rootBomDB?.avatarID;
       let rootAvatar: string | null = null;
       if (!stopped && !publishStopRef.current && !rootUnchanged) {
+        rootTrack.plan(1);
         rootTrack.step("Making its thumbnail");
         rootAvatar = await syncBomThumbnailToDrive(rootKey, values.name, staging);
+        rootTrack.stepDone();
         if (!rootAvatar) problems.push(`Thumbnail of "${values.name}"`);
       }
       if (publishStopRef.current) stopped = true;
 
       // Stopped: nothing was saved; the staged files go.
       if (stopped) {
-        rootTrack.finish();
+        rootTrack.finish(false);
         const aborted = await abortStaging(staging).catch(() => null);
         const deleted = aborted ? `${aborted.trashed} uploaded file${aborted.trashed === 1 ? " was" : "s were"} deleted` : "the uploaded files will be deleted later";
         const message = `Publish stopped: nothing was saved; ${deleted}.`;
@@ -309,7 +337,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
           Array.from({ length: Math.min(PUBLISH_CONCURRENCY, queue.length) }, async () => {
             for (let row = queue.shift(); row; row = queue.shift()) {
               if (notSaved.has(row.id)) continue; // couldn't be prepared (already reported)
-              const progress = track(row.name, "Saving");
+              const progress = track(row.name, "Saving", row.id);
               try {
                 const blocked = row.isAssembly && !row.markedStandard ? blockedBy(row.id) : [];
                 if (blocked.length > 0) {
@@ -321,7 +349,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
               } catch (err: any) {
                 failSave(row, `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err)}`);
               } finally {
-                progress.finish();
+                progress.finish(true);
               }
             }
           })
@@ -378,7 +406,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       if (rootBlocked.length > 0) {
         if (rootAvatar) await deleteReplaced([rootAvatar]); // its picture isn't used
         await settleStaging([]);
-        rootTrack.finish();
+        rootTrack.finish(true);
         // saveFailures is in completion order, so its first entry is a real
         // failure (a skip is always recorded after the failure that caused it).
         const others = problems.length - saveFailures.length;
@@ -420,7 +448,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       // The new files move to their folders; the files they replaced go.
       rootTrack.step("Tidying the files on Drive");
       await settleStaging(rootToDelete);
-      rootTrack.finish();
+      rootTrack.finish(true);
 
       setRootBomDB(savedRoot);
       setRootIsPublished(true);

@@ -16,14 +16,16 @@ export interface PublishBomFormValues {
 
 /** Progress of a running publish, shown in the modal while it saves. */
 export interface PublishProgress {
-  /** Items finished. */
+  /** Items finished (in this phase: the count restarts when the save begins). */
   done: number;
   total: number;
+  /** How full the bar is, 0..1: the whole publish, with partial credit per step (publishFill.ts). */
+  fill?: number;
   /** Items being worked on right now (several run at once), and what each is doing. */
   active: { name: string; step: string }[];
   /** Problems so far (files not saved, edits not written to Onshape, items not saved). */
   failed: number;
-  /** Estimated seconds left (from the items done so far); undefined until 3 are done. */
+  /** Estimated seconds left (from `fill`); undefined until the bar is 5% full. */
   secondsLeft?: number;
 }
 
@@ -338,6 +340,7 @@ export default function PublishBomModal({
               <ProgressBar
                 done={progress.done}
                 total={progress.total}
+                fraction={progress.fill}
                 trackClassName="publish-progress-track"
                 barClassName="publish-progress-bar"
               />
