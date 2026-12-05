@@ -4,9 +4,9 @@
  * (Onshape first, the database for what Onshape doesn't have).
  */
 import type { BomModel, PartModel } from "../../../util/Models";
-import type AssemblyBomRow from "../models/AssemblyBomRow";
-import { getOnshapeThumbnailSrc, type OnshapeKey } from "../api/BomApi";
-import { parseOnshapeBomTable, type OnshapeBomTable, type OptionalBomField, type ParsedOnshapeBomRow } from "./OnshapeBom";
+import type AssemblyBomRow from "../models/assemblyBomRow";
+import { getOnshapeThumbnailSrc, type OnshapeKey } from "../api/bomApi";
+import { parseOnshapeBomTable, type OnshapeBomTable, type OptionalBomField, type ParsedOnshapeBomRow } from "./onshapeBom";
 import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, itemKey, keyOf, keyString, recordId } from "../models/onshapeKeys";
 import { createCachedSources, createLimiter, directSources, recordLookup, type TreeSources } from "./requestPool";
 import {

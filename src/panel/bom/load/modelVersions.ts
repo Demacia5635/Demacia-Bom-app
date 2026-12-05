@@ -2,7 +2,7 @@
  * Which version of its Onshape model each row shows: decides whether saved
  * files, sizes and row images are still current.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { getElementMicroversions } from "../../onshape/onshapeDirect";
 import type { Limiter } from "./requestPool";
 

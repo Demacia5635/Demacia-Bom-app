@@ -1,5 +1,5 @@
 /**
- * OnshapeBom.tsx
+ * onshapeBom.ts
  * =============================================================================
  * Types + a parser for Onshape's Bill of Materials table, which the panel
  * reads directly from Onshape with the user's session (getBom in
@@ -214,7 +214,7 @@ function toParsedRow(
  * doesn't mark this with a boolean field, so it has to be inferred.
  *
  * This deliberately ignores rows nested more than one level deep in the
- * SAME response (e.g. "1.1.2"): AssemblyBomPage re-fetches a fresh,
+ * SAME response (e.g. "1.1.2"): BomPage re-fetches a fresh,
  * node-scoped BOM for every sub-assembly it recurses into, so each call to
  * this function only ever needs to describe the immediate children of
  * whichever assembly was queried - Onshape returns that assembly's own

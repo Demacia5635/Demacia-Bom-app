@@ -8,7 +8,7 @@
  * its contents are listed once under that id (treeLoader.expandTree).
  */
 import type { TreeInput, TreeInputPart } from "../../../Pages/AssemblyTree/assemblyTreeLayout";
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 
 export interface PanelTreeRoot {
   name: string;

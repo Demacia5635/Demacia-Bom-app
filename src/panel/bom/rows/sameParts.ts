@@ -14,7 +14,7 @@
  * "Part N" name, and bought items (Standard Content, vendor parts, items
  * marked standard), which aren't numbered by the team.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 
 /** "A", "B" and "C" */
 export function quotedList(names: string[]): string {

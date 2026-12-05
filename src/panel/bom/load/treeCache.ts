@@ -1,6 +1,6 @@
 /**
  * Saved copy of each resolved assembly tree, so reopening an assembly shows
- * its last tree at once while AssemblyBomPage reloads the fresh one in the
+ * its last tree at once while BomPage reloads the fresh one in the
  * background.
  *
  * Stored in localStorage (per browser; the Chrome extension and the web app
@@ -8,9 +8,9 @@
  * full, and the page must work without it. Only the most recent MAX_ENTRIES
  * trees are kept.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import type { BomModel } from "../../../util/Models";
-import type { OnshapeKey } from "../api/BomApi";
+import type { OnshapeKey } from "../api/bomApi";
 import { keyString } from "../models/onshapeKeys";
 
 /** Bump when the stored shape changes, so old copies are ignored. */

@@ -15,7 +15,7 @@
 import type { ApiError } from "../../util/ApiService";
 import { recordOnshapeCall } from "../telemetry/telemetry";
 import { BridgeRequestError, bridgeOnshapeFetch, isHostedPanel } from "../../extension/bridge/client";
-import type { OnshapeBomTable } from "../bom/load/OnshapeBom";
+import type { OnshapeBomTable } from "../bom/load/onshapeBom";
 import type { BoundingBox } from "../../util/partSize";
 
 /** Same shape as BomApi's OnshapeKey (not imported to avoid a circular import). */
@@ -188,7 +188,7 @@ const pid = (partID: string) => encodeURIComponent(partID);
 
 /**
  * Indented BOM. Uses the UNVERSIONED endpoint: its `bomTable` has the `items`
- * shape OnshapeBom.tsx parses (the /api/v9 endpoint returns a different
+ * shape onshapeBom.ts parses (the /api/v9 endpoint returns a different
  * `rows` + `headerIdToValue` shape). `multiLevel` also lists everything
  * inside the sub-assemblies (the whole tree); without it, only the
  * assembly's own items. The table's `id` is the same either way.

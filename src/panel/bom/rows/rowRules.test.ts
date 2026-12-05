@@ -19,7 +19,7 @@ import {
 } from "./rowRules";
 import { findSameNumberGroups } from "./sameParts";
 import { mergeEdits } from "./mergeEdits";
-import buildAssemblyBomColumns from "../components/table/AssemblyBomColumns";
+import buildAssemblyBomColumns from "../components/table/assemblyBomColumns";
 import { testRow } from "./testRows";
 
 describe("materialEditedParts", () => {

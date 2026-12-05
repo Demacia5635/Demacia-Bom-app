@@ -3,7 +3,7 @@
  * The shared Table's light styles and colours come from css/table.css (its
  * light rules); this file covers the panel itself: its background, a lighter
  * Table border, the dark Tailwind classes the panel's components use, and
- * the dark-only parts of css/AssemblyBomPage.css. Unlayered, so these
+ * the dark-only parts of styles/bomPage.css. Unlayered, so these
  * beat Tailwind's utilities. Dark mode is untouched.
  */
 
@@ -36,7 +36,7 @@ body.light-theme-active .bg-zinc-900\/60 { background-color: #ffffff; }
 body.light-theme-active .bg-red-900\/50 { background-color: #fef2f2; }
 body.light-theme-active .border-red-500 { border-color: #fca5a5; }
 
-/* ---- css/AssemblyBomPage.css ------------------------------------------- */
+/* ---- styles/bomPage.css ------------------------------------------- */
 
 /* Its Tailwind dark: border follows the OS, not this setting. */
 body.light-theme-active .assembly-bom-header { border-color: #e4e4e7; }

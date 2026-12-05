@@ -3,7 +3,7 @@
  * tracked against what was loaded or saved, which rows are bought (standard,
  * vendor) or locked, and the material -> files defaults.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { CATALOG_NUMBER_FORMAT } from "../../../util/catalogNumbers";
 
 /** Cells the user may edit (saved to the database on Publish BOM). */

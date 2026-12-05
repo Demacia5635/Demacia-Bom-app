@@ -2,7 +2,7 @@
  * Test helper (used only by *.test.ts): a panel row with sensible defaults,
  * so a test only spells out what it's about.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 
 let next = 1;
 

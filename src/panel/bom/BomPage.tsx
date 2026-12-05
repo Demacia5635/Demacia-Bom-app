@@ -3,7 +3,7 @@ import Table from "../../components/Table";
 import { setUpdatedBy, type ApiError } from "../../util/ApiService";
 import type { BomModel, PartModel } from "../../util/Models";
 import { useOnshapeClient, useOnshapeContext } from "../onshape/onshapeHostShim";
-import "../styles/AssemblyBomPage.css";
+import "../styles/bomPage.css";
 import {
   upsertBomById,
   type OnshapeKey,
@@ -16,16 +16,16 @@ import {
   getOnshapeThumbnailSrc,
   newPublishId,
   getPartsByIds
-} from "./api/BomApi";
+} from "./api/bomApi";
 import { onshapeJson } from "../onshape/onshapeDirect";
 import { catalogKey, findSameNumberGroups, isGrouped, normalizeCatalogNumber, quotedList } from "./rows/sameParts";
 import { combineSameNumber, membersOf, pickRecordRow } from "./rows/copyRows";
 import SameNumberNotice from "./components/table/SameNumberNotice";
 import { usePanelThemeSetting } from "../app/theme";
 import { beginImageVersionCheck, cancelImageVersionCheck, setImageVersions } from "../onshape/imageCache";
-import type AssemblyBomRow from "./models/AssemblyBomRow";
-import type { OnshapeBomTable } from "./load/OnshapeBom";
-import buildAssemblyBomColumns from "./components/table/AssemblyBomColumns";
+import type AssemblyBomRow from "./models/assemblyBomRow";
+import type { OnshapeBomTable } from "./load/onshapeBom";
+import buildAssemblyBomColumns from "./components/table/assemblyBomColumns";
 import { childrenByParent, distinctRows, linkArrays, publishPhases, ROOT_PARENT } from "./publish/publishPlan";
 import PublishBomModal, {
   type PublishBomFormValues,
@@ -150,7 +150,7 @@ interface LoadedTree {
   rootOnshapeBom: OnshapeBomTable | null;
 }
 
-export default function AssemblyBomPage() {
+export default function BomPage() {
   const context = useOnshapeContext();
   const client = useOnshapeClient({ context });
 

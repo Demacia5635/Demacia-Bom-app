@@ -5,7 +5,7 @@
  * as they are now (expanding isn't an edit).
  */
 import { useCallback, useRef, useState } from "react";
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 
 const MAX_STEPS = 50;
 
@@ -23,7 +23,7 @@ export interface EditHistory {
 export function useEditHistory(
   /** The rows on screen now. */
   currentRows: () => AssemblyBomRow[],
-  /** Shows rows and keeps the saved copy in step (AssemblyBomPage's saveRows). */
+  /** Shows rows and keeps the saved copy in step (BomPage's saveRows). */
   show: (rows: AssemblyBomRow[]) => void
 ): EditHistory {
   const undoSteps = useRef<AssemblyBomRow[][]>([]);

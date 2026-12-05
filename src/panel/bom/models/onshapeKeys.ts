@@ -3,8 +3,8 @@
  * turned into keys and IDs. One place, so a cache key, a cycle check and a
  * database record ID for the same tab always agree.
  */
-import type { OnshapeKey } from "../api/BomApi";
-import type { OnshapeBomTable, ParsedOnshapeBomRow } from "../load/OnshapeBom";
+import type { OnshapeKey } from "../api/bomApi";
+import type { OnshapeBomTable, ParsedOnshapeBomRow } from "../load/onshapeBom";
 
 type KeyFields = Pick<OnshapeKey, "documentID" | "wvmType" | "wvmID" | "elementID">;
 

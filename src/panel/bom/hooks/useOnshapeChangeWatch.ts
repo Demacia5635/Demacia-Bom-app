@@ -6,8 +6,8 @@
  * the tree since (e.g. an unmarked assembly's insides) just join the list.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type AssemblyBomRow from "../models/AssemblyBomRow";
-import type { OnshapeKey } from "../api/BomApi";
+import type AssemblyBomRow from "../models/assemblyBomRow";
+import type { OnshapeKey } from "../api/bomApi";
 import { computeModelVersions } from "../load/modelVersions";
 import { keyString } from "../models/onshapeKeys";
 import { createLimiter } from "../load/requestPool";
