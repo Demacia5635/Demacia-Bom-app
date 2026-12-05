@@ -45,8 +45,11 @@ export default function CellEditor({ kind, initial, mode, options = [], onText, 
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLSelectElement>) => {
     const stop = () => { e.preventDefault(); e.stopPropagation(); };
+    // Ctrl+Shift+Enter belongs to the page (the panel's Publish BOM): the cell is
+    // committed where it is and the key goes on to the page untouched.
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && e.shiftKey) { finish(true); }
     // Ctrl+Enter: the value goes into every selected cell (Excel), and the selection stays.
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { stop(); finish(true, { dRow: 0, dCol: 0, all: true }); }
+    else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { stop(); finish(true, { dRow: 0, dCol: 0, all: true }); }
     else if (e.key === "Enter") { stop(); finish(true, { dRow: e.shiftKey ? -1 : 1, dCol: 0 }); }
     else if (e.key === "Tab") { stop(); finish(true, { dRow: 0, dCol: e.shiftKey ? -1 : 1 }); }
     else if (e.key === "Escape") { stop(); finish(false); }
