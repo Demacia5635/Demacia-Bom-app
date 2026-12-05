@@ -16,7 +16,7 @@ import Part from "../models/Part";
 import { updatedByOf } from "./upsert";
 import { recordEvent, whoOf } from "../services/events";
 import { recordAudit } from "../services/audit";
-import { isStandardPart } from "../catalogNumbers";
+import { isStandardPart } from "../lib/catalogNumbers";
 
 type Rec = Record<string, any>;
 

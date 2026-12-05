@@ -54,7 +54,7 @@ const send = (path: string, method: string, headers: Record<string, string> = {}
 describe("EXTENSION_SIGNIN=required", () => {
     it("refuses the old rights: no Origin, and the extension's Origin", async () => {
         saved = [];
-        for (const headers of [{}, { Origin: "moz-extension://1234-abcd" }]) {
+        for (const headers of [{}, { Origin: "moz-extension://1234-abcd" }] as Record<string, string>[]) {
             const r = await send("/telemetry/events", "POST", { ...headers, "X-Updated-By": "Noa" });
             expect(r.status).toBe(401);
             expect((await r.json()).code).toBe("SIGN_IN_REQUIRED");
@@ -66,7 +66,7 @@ describe("EXTENSION_SIGNIN=required", () => {
         expect(saved.reduce((sum, op) => sum + op.updateOne.update.$inc.count, 0)).toBe(3);
     });
     it("accepts a signed-in request, from the extension or the hosted panel (website origin)", async () => {
-        for (const headers of [{ Origin: "moz-extension://1234-abcd" }, { Origin: "http://localhost:5173" }, {}]) {
+        for (const headers of [{ Origin: "moz-extension://1234-abcd" }, { Origin: "http://localhost:5173" }, {}] as Record<string, string>[]) {
             const r = await send("/telemetry/events", "POST", { ...headers, Authorization: `Bearer ${token}` });
             expect(r.status).toBeLessThan(300);
         }

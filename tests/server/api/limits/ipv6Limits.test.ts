@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 // 10 s hook limit on a busy machine (several test runs at once).
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
-let auth: typeof import("../../../../server/auth");
+let auth: typeof import("../../../../server/middleware/auth");
 let downloads: typeof import("../../../../server/services/downloadLimiter");
 let misses: typeof import("../../../../server/services/fileMissLimiter");
 
@@ -18,7 +18,7 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_SECRET = "r".repeat(40);
     ((await import("../../../../server/models/Event")).default as any).create = async () => ({});
-    auth = await import("../../../../server/auth");
+    auth = await import("../../../../server/middleware/auth");
     downloads = await import("../../../../server/services/downloadLimiter");
     misses = await import("../../../../server/services/fileMissLimiter");
 });

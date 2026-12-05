@@ -15,7 +15,7 @@
  * Retry-After.
  */
 import type { NextFunction, Request, Response } from "express";
-import { limitKey } from "../auth";
+import { limitKey } from "../middleware/auth";
 
 export const READS = { capacity: 1200, perSecond: 20 };
 export const HEAVY_READ_COST = 20;

@@ -14,7 +14,7 @@ vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 const ADMIN = "a".repeat(40);
 let server: Server;
 let api = "";
-let auth: typeof import("../../../../server/auth");
+let auth: typeof import("../../../../server/middleware/auth");
 
 beforeAll(async () => {
     delete process.env.TRUST_PROXY_HOPS;
@@ -22,7 +22,7 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_SECRET = ADMIN;
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    auth = await import("../../../../server/auth");
+    auth = await import("../../../../server/middleware/auth");
     ((await import("../../../../server/services/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none() });
     const UnsignedWrite = (await import("../../../../server/models/UnsignedWrite")).default as any;

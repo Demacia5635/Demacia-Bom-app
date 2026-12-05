@@ -11,7 +11,7 @@
  * Over it: 429 with Retry-After. The files stay public.
  */
 import type { Request } from "express";
-import { limitKey } from "../auth";
+import { limitKey } from "../middleware/auth";
 
 export const DOWNLOAD_FILES = { capacity: 1000, perSecond: 1000 / 86_400 };
 export const DOWNLOAD_BYTES = { capacity: 1024 ** 3, perSecond: 1024 ** 3 / 86_400 };

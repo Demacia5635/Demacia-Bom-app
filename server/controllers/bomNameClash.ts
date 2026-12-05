@@ -10,7 +10,7 @@
  * run of the Drive sort lists the existing clashes so they can be fixed first.
  */
 import Bom from "../models/Bom";
-import { escapeRegex, isOnshapeKey } from "../onshapeIds";
+import { escapeRegex, isOnshapeKey } from "../lib/onshapeIds";
 
 type BomRecord = Record<string, any>;
 

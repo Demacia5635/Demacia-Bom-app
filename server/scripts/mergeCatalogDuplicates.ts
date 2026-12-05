@@ -25,7 +25,7 @@
  *   npx tsx scripts/mergeCatalogDuplicates.ts --apply [--accept-decisions] [--apply-files]
  * The dry run connects with autoIndex and autoCreate off and only reads.
  */
-import { catalogKeyOf } from "../catalogNumbers";
+import { catalogKeyOf } from "../lib/catalogNumbers";
 
 type Rec = Record<string, any>;
 
