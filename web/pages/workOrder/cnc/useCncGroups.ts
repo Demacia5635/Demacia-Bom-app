@@ -4,7 +4,7 @@ import { trackSaveEnd, trackSaveStart } from "../../../util/saveTracker";
 import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 import { isWorkOrderDeletedError } from "../../../util/workOrders/workOrderDeletion";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
-import { applyCncGroups, combinedLinks, isCncCandidate, partSides, sharedSide, SIZE_UNKNOWN_HINT, suggestCncGroups, toCncGroups, type CncGroup } from "./cncGroups";
+import { applyCncGroups, cncMergeCheck, combinedLinks, isCncCandidate, suggestCncGroups, toCncGroups, type CncGroup } from "./cncGroups";
 
 /**
  * The work order's CNC jobs: parts cut in one run, sharing one Links cell
@@ -109,19 +109,13 @@ export function useCncGroups(
   };
 
   /**
-   * Whether these parts (plus a job one of them is in) can be merged: at
-   * least two, every size known, and one dimension shared by all of them
-   * (sharedSide). `reason` says why not, for the button's tooltip.
+   * Whether these parts (plus a job one of them is in) can be merged
+   * (cncMergeCheck: polycarbonate or aluminum, one family, a shared side
+   * of 10 mm or less). `reason` says why not, for the button's tooltip.
    */
-  const mergeCheck = (partIDs: string[]): { ok: true; side: number } | { ok: false; reason: string } => {
+  const mergeCheck = (partIDs: string[]) => {
       const { members } = mergePlan(partIDs);
-      if (members.length < 2) return { ok: false, reason: "Pick at least two parts" };
-      const memberRows = rows.filter((r) => r.partID && members.includes(r.partID));
-      if (memberRows.some((r) => partSides(r.size) === null)) return { ok: false, reason: SIZE_UNKNOWN_HINT };
-      const side = sharedSide(memberRows);
-      return side === null
-          ? { ok: false, reason: "These parts have no dimension in common, so they can't be cut in one CNC run" }
-          : { ok: true, side };
+      return cncMergeCheck(rows.filter((r) => r.partID && members.includes(r.partID)));
   };
 
   const mergeParts = async (partIDs: string[]) => {
