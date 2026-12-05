@@ -6,6 +6,7 @@
  */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
@@ -43,9 +44,9 @@ beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
-    const session = await import("./services/session");
+    const session = await import("../../../../server/services/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
-    const Part = (await import("./models/Part")).default as any;
+    const Part = (await import("../../../../server/models/Part")).default as any;
     Part.findOne = (q: Rec) => lean(store.find((d) => matches(d, q)) ?? null);
     Part.find = (q: Rec) => lean(store.filter((d) => matches(d, q)));
     Part.findOneAndUpdate = async (q: Rec, update: Rec) => {
@@ -63,10 +64,10 @@ beforeAll(async () => {
         for (const [k, n] of Object.entries(update.$inc ?? {})) doc[k] = (doc[k] ?? 0) + (n as number);
         return { value: structuredClone(doc), lastErrorObject: { updatedExisting: existed } };
     };
-    ((await import("./models/Event")).default as any).create = async (e: Rec) => { events.push(e); return e; };
-    ((await import("./models/AuditEntry")).default as any).create = async () => ({});
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    ((await import("../../../../server/models/Event")).default as any).create = async (e: Rec) => { events.push(e); return e; };
+    ((await import("../../../../server/models/AuditEntry")).default as any).create = async () => ({});
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
@@ -173,7 +174,7 @@ describe("the server owns catalogKey", () => {
         expect(record(NEW)).toBeUndefined();
     });
     it("leaves catalogKey out of the audit log", async () => {
-        const { diffRecords } = await import("./services/audit");
+        const { diffRecords } = await import("../../../../server/services/audit");
         expect(diffRecords({ catalogKey: "A" }, { catalogKey: "B" })).toEqual([]);
     });
 });

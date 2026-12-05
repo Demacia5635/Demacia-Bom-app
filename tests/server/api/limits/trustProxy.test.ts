@@ -14,7 +14,7 @@ vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 const ADMIN = "a".repeat(40);
 let server: Server;
 let api = "";
-let auth: typeof import("./auth");
+let auth: typeof import("../../../../server/auth");
 
 beforeAll(async () => {
     delete process.env.TRUST_PROXY_HOPS;
@@ -22,15 +22,15 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_SECRET = ADMIN;
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    auth = await import("./auth");
-    ((await import("./services/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
+    auth = await import("../../../../server/auth");
+    ((await import("../../../../server/services/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none() });
-    const UnsignedWrite = (await import("./models/UnsignedWrite")).default as any;
+    const UnsignedWrite = (await import("../../../../server/models/UnsignedWrite")).default as any;
     UnsignedWrite.find = none;
     UnsignedWrite.bulkWrite = async () => ({});
-    ((await import("./models/WorkOrder")).default as any).countDocuments = async () => 0;
-    ((await import("./models/Event")).default as any).create = async () => ({});
-    const app = (await import("./app")).default;
+    ((await import("../../../../server/models/WorkOrder")).default as any).countDocuments = async () => 0;
+    ((await import("../../../../server/models/Event")).default as any).create = async () => ({});
+    const app = (await import("../../../../server/app")).default;
     server = app.listen(0, "127.0.0.1");
     await new Promise((resolve) => server.once("listening", resolve));
     api = `http://127.0.0.1:${(server.address() as any).port}/api`;

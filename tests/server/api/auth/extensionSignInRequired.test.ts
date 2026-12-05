@@ -6,6 +6,7 @@
  */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 // Loading the whole app (mongoose, googleapis...) can take well over the
 // default 10 s hook limit on a busy machine (several test runs at once).
@@ -23,17 +24,17 @@ beforeAll(async () => {
     process.env.ADMIN_EMAIL = "admin@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
     process.env.EXTENSION_SIGNIN = "required";
-    const session = await import("./services/session");
+    const session = await import("../../../../server/services/session");
     token = session.createSession({ email: "admin@example.com", name: "A", role: "admin", client: "extension" }).token;
-    ({ flushUnsignedWrites: flush } = await import("./services/unsignedWrites"));
-    const UnsignedWrite = (await import("./models/UnsignedWrite")).default as any;
+    ({ flushUnsignedWrites: flush } = await import("../../../../server/services/unsignedWrites"));
+    const UnsignedWrite = (await import("../../../../server/models/UnsignedWrite")).default as any;
     UnsignedWrite.bulkWrite = async (ops: any[]) => { saved.push(...ops); return {}; };
-    const TelemetryEvent = (await import("./models/TelemetryEvent")).default as any;
+    const TelemetryEvent = (await import("../../../../server/models/TelemetryEvent")).default as any;
     TelemetryEvent.insertMany = async () => [];
-    const Part = (await import("./models/Part")).default as any;
+    const Part = (await import("../../../../server/models/Part")).default as any;
     Part.find = () => ({ lean: async () => [], sort: () => ({ lean: async () => [] }) });
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
@@ -80,7 +81,7 @@ describe("a misspelled EXTENSION_SIGNIN", () => {
     it("stops the server at startup", async () => {
         vi.resetModules();
         process.env.EXTENSION_SIGNIN = "requried";
-        await expect(import("./config")).rejects.toThrow(/EXTENSION_SIGNIN must be/);
+        await expect(import("../../../../server/config")).rejects.toThrow(/EXTENSION_SIGNIN must be/);
         process.env.EXTENSION_SIGNIN = "required";
     });
 });

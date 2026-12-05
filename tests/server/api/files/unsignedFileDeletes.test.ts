@@ -6,6 +6,7 @@
  */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 // Loading the whole app (mongoose, googleapis...) can take well over the
 // default 10 s hook limit on a busy machine (several test runs at once).
@@ -29,16 +30,16 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    const session = await import("./services/session");
+    const session = await import("../../../../server/services/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
-    const { drive } = await import("./services/driveClient");
+    const { drive } = await import("../../../../server/services/driveClient");
     Object.assign(drive as any, {
         getFile: async () => { throw Object.assign(new Error("not found"), { code: 404 }); },
         isInTeamFolders: async () => true,
         deleteFile: async (id: string) => { trashed.push(id); },
     });
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none() });
-    const Part = (await import("./models/Part")).default as any;
+    const Part = (await import("../../../../server/models/Part")).default as any;
     // By ID: the part. By file ($or of file fields): the part if it still points at that file.
     Part.findOne = (filter: any) => ({
         lean: async () => {
@@ -51,13 +52,13 @@ beforeAll(async () => {
         part = { ...part, ...update.$set };
         return { value: part, lastErrorObject: { updatedExisting: true } };
     };
-    const Bom = (await import("./models/Bom")).default as any;
+    const Bom = (await import("../../../../server/models/Bom")).default as any;
     Bom.findOne = () => ({ lean: async () => null });
     Bom.find = none;
-    for (const path of ["./models/AuditEntry", "./models/Event"]) ((await import(path)).default as any).create = async () => ({});
-    ((await import("./models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    for (const path of ["../../../../server/models/AuditEntry", "../../../../server/models/Event"]) ((await import(path)).default as any).create = async () => ({});
+    ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
@@ -74,7 +75,7 @@ const reset = () => { part = { id: PART_ID, name: "Plate", revision: 1, avatarID
 describe("a 5.x publish without a session", () => {
     it("replaces the image, then deletes the old one", async () => {
         reset();
-        (await import("./services/recentUploads")).rememberUpload(NEW_IMAGE);
+        (await import("../../../../server/services/recentUploads")).rememberUpload(NEW_IMAGE);
         expect((await save({ name: "Plate", avatarID: NEW_IMAGE, stlLink: OLD_STL, parasolidLink: OLD_PARASOLID })).status).toBeLessThan(300);
         expect((await remove(OLD_IMAGE)).status).toBe(204);
         expect(trashed).toContain(OLD_IMAGE);
@@ -115,7 +116,7 @@ describe("without a session", () => {
     });
     it("a file still in use can't be deleted even after being moved off and back", async () => {
         reset();
-        (await import("./services/recentUploads")).rememberUpload(NEW_IMAGE);
+        (await import("../../../../server/services/recentUploads")).rememberUpload(NEW_IMAGE);
         await save({ avatarID: NEW_IMAGE });
         await save({ avatarID: OLD_IMAGE }, true);
         expect((await remove(OLD_IMAGE)).status).toBe(409);

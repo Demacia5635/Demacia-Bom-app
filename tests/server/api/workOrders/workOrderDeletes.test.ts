@@ -9,6 +9,7 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 // Loading the whole app (mongoose, googleapis...) can take well over the
 // default 10 s hook limit on a busy machine (several test runs at once).
@@ -52,11 +53,11 @@ beforeAll(async () => {
     const emails = join(mkdtempSync(join(tmpdir(), "emails-")), "allowed.csv");
     writeFileSync(emails, ["email,name", "member@example.com,Member", ""].join("\n"));
     process.env.ALLOWED_EMAILS_FILE = emails;
-    const session = await import("./services/session");
+    const session = await import("../../../../server/services/session");
     memberToken = session.createSession({ email: "member@example.com", name: "Member", role: "member", client: "website" }).token;
     adminToken = session.createSession({ email: "admin@example.com", name: "Admin", role: "admin", client: "website" }).token;
 
-    const WorkOrder = (await import("./models/WorkOrder")).default as any;
+    const WorkOrder = (await import("../../../../server/models/WorkOrder")).default as any;
     WorkOrder.find = (filter: Rec) => query(() => clone(orders.filter((o) => matches(o, filter))));
     WorkOrder.findOne = (filter: Rec) => query(() => clone(orders.find((o) => matches(o, filter)) ?? null));
     WorkOrder.exists = async (filter: Rec) => orders.some((o) => matches(o, filter));
@@ -70,19 +71,19 @@ beforeAll(async () => {
         return options.returnDocument === "before" ? before : clone(doc);
     });
     const empty = (): any => query(() => []);
-    for (const path of ["./models/Bom", "./models/Part"]) {
+    for (const path of ["../../../../server/models/Bom", "../../../../server/models/Part"]) {
         const model = (await import(path)).default as any;
         model.find = empty;
         model.findOne = () => query(() => null);
     }
-    ((await import("./models/AuditEntry")).default as any).create = async (entry: Rec) => { audits.push(entry); };
-    ((await import("./models/Event")).default as any).create = async (entry: Rec) => { events.push(entry); };
-    const UnsignedWrite = (await import("./models/UnsignedWrite")).default as any;
+    ((await import("../../../../server/models/AuditEntry")).default as any).create = async (entry: Rec) => { audits.push(entry); };
+    ((await import("../../../../server/models/Event")).default as any).create = async (entry: Rec) => { events.push(entry); };
+    const UnsignedWrite = (await import("../../../../server/models/UnsignedWrite")).default as any;
     UnsignedWrite.bulkWrite = async () => ({});
     UnsignedWrite.find = () => query(() => []);
-    ((await import("./services/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    ((await import("../../../../server/services/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));

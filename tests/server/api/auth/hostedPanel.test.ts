@@ -8,6 +8,7 @@
  */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { serverMongoose } from "../../helpers/testApp";
 
 // Loading the whole app (mongoose, googleapis...) can take well over the
 // default 10 s hook limit on a busy machine (several test runs at once).
@@ -32,22 +33,22 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    const session = await import("./services/session");
+    const session = await import("../../../../server/services/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
 
     // Database and Drive stubs: answer at once, nothing stored.
     const none = () => ({ lean: async () => null, sort: () => ({ lean: async () => null }) });
     const list = () => ({ lean: async () => [], sort: () => ({ lean: async () => [] }) });
-    for (const path of ["./models/Part", "./models/Bom", "./models/WorkOrder"]) {
+    for (const path of ["../../../../server/models/Part", "../../../../server/models/Bom", "../../../../server/models/WorkOrder"]) {
         const model = (await import(path)).default as any;
         model.findOne = none; model.find = list; model.findOneAndDelete = none;
         model.findOneAndUpdate = (_q: unknown, update: any) => ({ lean: async () => ({ id: "x", ...(update?.$set ?? {}) }) });
         model.exists = async () => null;
     }
-    for (const path of ["./models/AuditEntry", "./models/Event"]) ((await import(path)).default as any).create = async () => ({});
-    ((await import("./models/TelemetryEvent")).default as any).insertMany = async () => [];
-    ((await import("./models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
-    const { drive } = await import("./services/driveClient");
+    for (const path of ["../../../../server/models/AuditEntry", "../../../../server/models/Event"]) ((await import(path)).default as any).create = async () => ({});
+    ((await import("../../../../server/models/TelemetryEvent")).default as any).insertMany = async () => [];
+    ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
+    const { drive } = await import("../../../../server/services/driveClient");
     Object.assign(drive as any, {
         isInTeamFolders: async () => true,
         uploadFile: async (p: any) => ({ id: FILE, name: p.fileName, mimeType: p.mimeType }),
@@ -59,8 +60,8 @@ beforeAll(async () => {
         moveFileNow: async () => {},
     });
 
-    const mongoose = (await import("mongoose")).default;
-    const app = (await import("./app")).default;
+    const mongoose = await serverMongoose();
+    const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));

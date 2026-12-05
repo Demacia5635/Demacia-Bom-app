@@ -3,7 +3,7 @@
  * the plan (pure) and its application (against stand-in models).
  */
 import { describe, expect, it } from "vitest";
-import { applyPlan, describePlan, planMerge, type ApplyDeps } from "./mergeCatalogDuplicates";
+import { applyPlan, describePlan, planMerge, type ApplyDeps } from "../../../../server/scripts/mergeCatalogDuplicates";
 
 type Rec = Record<string, any>;
 const old = { id: "OLD", name: "Part 13", catalogNumber: "2710-3004", avatarID: "img-old", stlLink: "stl-old", comments: "keep me", updatedAt: "2026-12-02" };

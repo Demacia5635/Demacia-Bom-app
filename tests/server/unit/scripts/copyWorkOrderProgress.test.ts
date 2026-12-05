@@ -1,6 +1,6 @@
 /** Copying a deleted work order's progress into the live one: forward only. */
 import { describe, expect, it } from "vitest";
-import { describeProgressPlan, planProgressCopy, progressOf } from "./copyWorkOrderProgress";
+import { describeProgressPlan, planProgressCopy, progressOf } from "../../../../server/scripts/copyWorkOrderProgress";
 
 type Rec = Record<string, any>;
 const parts = new Map<string, Rec>([
