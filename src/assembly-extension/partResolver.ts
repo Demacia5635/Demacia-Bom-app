@@ -8,7 +8,8 @@
  *
  * The lookups of one load are sent together (at most RESOLVE_BATCH per
  * request). An older server without the route (404) gets the old lookup by
- * key, one per part.
+ * key, one per part. So does a batch the server refuses (400, e.g. one bad
+ * key): one part's lookup fails, not the whole batch's.
  */
 import type { PartModel } from "../util/Models";
 
@@ -28,7 +29,7 @@ export interface ResolveReply {
 /** One lookup: the record, or null when there is none. */
 export type ResolvePart = (item: ResolveItem) => Promise<PartModel | null>;
 
-const isMissingRoute = (err: unknown) => (err as { statusCode?: number } | null)?.statusCode === 404;
+const statusOf = (err: unknown) => (err as { statusCode?: number } | null)?.statusCode;
 
 /**
  * A resolver for one load: lookups asked in the same tick go in one request.
@@ -52,8 +53,9 @@ export function createPartResolver(
       const reply = await post(batch.map((q) => q.item));
       batch.forEach((q, i) => q.resolve(reply?.results?.[i]?.record ?? null));
     } catch (err) {
-      if (isMissingRoute(err)) {
-        oldServer = true;
+      const status = statusOf(err);
+      if (status === 404 || status === 400) {
+        if (status === 404) oldServer = true;
         batch.forEach((q) => byKey(q.item).then(q.resolve, q.reject));
       } else {
         batch.forEach((q) => q.reject(err));

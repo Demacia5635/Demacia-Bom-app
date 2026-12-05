@@ -39,6 +39,18 @@ describe("createPartResolver (POST /db/part/resolve, 2026-12-05)", () => {
     expect(byKey).toHaveBeenCalledTimes(3);
   });
 
+  it("a refused batch (400, e.g. one bad key): each part by key, so only that part fails; the next batch is sent again", async () => {
+    const post = vi.fn((items: ResolveItem[]) => (items.some((i) => i.key === "bad") ? Promise.reject({ statusCode: 400 }) : echo(items)));
+    const byKey = vi.fn(async (i: ResolveItem) => (i.key === "bad" ? Promise.reject({ statusCode: 400, message: "Not an Onshape key" }) : rec(i.key)));
+    const resolve = createPartResolver(post, byKey);
+    const [good, bad] = [resolve({ key: "a" }), resolve({ key: "bad" })];
+    expect(await good).toEqual(rec("a"));
+    await expect(bad).rejects.toMatchObject({ statusCode: 400 });
+    expect(await resolve({ key: "b" })).toEqual(rec("b"));
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(byKey).toHaveBeenCalledTimes(2);
+  });
+
   it("other failures fail every lookup of the batch", async () => {
     const resolve = createPartResolver(() => Promise.reject({ statusCode: 500, message: "boom" }), async () => null);
     const both = [resolve({ key: "a" }), resolve({ key: "b" })];
