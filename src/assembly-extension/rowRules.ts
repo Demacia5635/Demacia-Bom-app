@@ -299,5 +299,21 @@ export function withChangeTracking(row: AssemblyBomRow, saved: FieldValues | nul
   return { ...tracked, modified: changedFields(tracked, baseline) };
 }
 
+/**
+ * A row from a saved copy made before the engineer came from the database
+ * only (d9b7ecf): its engineer was Onshape's (often empty) while the database
+ * has one. Where the engineer isn't the user's edit (it's what was loaded),
+ * the database's is taken, and it stops counting as a change. A real edit to
+ * another name, and bought items, are left alone (the user's choice, 2026-12-05).
+ */
+export function takeSavedEngineer(row: AssemblyBomRow): AssemblyBomRow {
+  const saved = String(row.baseline?.engineer ?? "").trim();
+  const loaded = row.loaded?.engineer;
+  if (isLockedRow(row) || !saved || !row.loaded || !sameValue("engineer", row.engineer, loaded) || sameValue("engineer", row.engineer, saved)) {
+    return row;
+  }
+  return retrackRow({ ...row, engineer: saved, loaded: { ...row.loaded, engineer: saved } });
+}
+
 /** Recomputes a row's list of unpublished edits (after parts were combined). */
 export const retrackRow = (row: AssemblyBomRow): AssemblyBomRow => ({ ...row, modified: changedFields(row, row.baseline ?? row.loaded) });

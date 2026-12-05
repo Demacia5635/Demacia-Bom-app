@@ -77,6 +77,7 @@ import { isTyping, SEARCH_INPUT_ID, SHORTCUTS } from "./shortcuts";
 import {
   catalogNumberInName,
   fillCatalogNumberAfterEdit,
+  takeSavedEngineer,
   changedFields,
   EDITABLE_FIELDS,
   editableValues,
@@ -343,7 +344,8 @@ export default function AssemblyBomPage() {
     if (options.preferCache) {
       const cached = readTreeCache(cacheKey);
       if (cached) {
-        setRows(cached.rows);
+        // Copies saved before the engineer came from the database only: take its engineer.
+        setRows(cached.rows.map(takeSavedEngineer));
         setRootBomDB(cached.rootBomDB);
         setRootIsPublished(Boolean(cached.rootBomDB));
         setRootOnshapeBom(

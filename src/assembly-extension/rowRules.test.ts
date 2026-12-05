@@ -12,7 +12,9 @@ import {
   materialEditedParts,
   needsCatalogNumber,
   revisionChange,
+  retrackRow,
   revisionLabel,
+  takeSavedEngineer,
   withChangeTracking,
 } from "./rowRules";
 import { findSameNumberGroups } from "./sameParts";
@@ -271,5 +273,35 @@ describe("\"Filled from the name\" tooltip on the Catalog No. cell (2026-12-05)"
     const row = loadedRow();
     const published = { ...row, baseline: { ...row.baseline, catalogNumber: "2714-1208" }, modified: [] };
     expect(tooltip(published)).toBeUndefined();
+  });
+});
+
+describe("takeSavedEngineer (saved copies from before the engineer fix, 2026-12-05)", () => {
+  /** A row as the old build saved it: Onshape's engineer, the database's in baseline. */
+  const oldRow = (onshape: string, db: string, fields = {}) =>
+    withChangeTracking(testRow({ id: "a", source: "db", engineer: onshape, ...fields }), { engineer: db } as never);
+
+  it("takes the database's engineer where it wasn't the user's edit", () => {
+    const row = oldRow("", "Eyal Edward Bar");
+    expect(row.modified).toContain("engineer");
+    const fixed = takeSavedEngineer(row);
+    expect(fixed.engineer).toBe("Eyal Edward Bar");
+    expect(fixed.modified).not.toContain("engineer");
+  });
+
+  it("keeps a real edit to another name, bought items, and rows without a saved engineer", () => {
+    const edited = retrackRow({ ...oldRow("", "Eyal Edward Bar"), engineer: "Dana" });
+    expect(takeSavedEngineer(edited).engineer).toBe("Dana");
+    const bought = oldRow("", "Eyal Edward Bar", { isStandardContent: true });
+    expect(takeSavedEngineer(bought)).toBe(bought);
+    const none = oldRow("Someone", "");
+    expect(takeSavedEngineer(none)).toBe(none);
+  });
+
+  it("leaves the user's other edits on the row", () => {
+    const row = retrackRow({ ...oldRow("", "Eyal Edward Bar"), comments: "check" });
+    const fixed = takeSavedEngineer(row);
+    expect(fixed.comments).toBe("check");
+    expect(fixed.modified).toEqual(["comments"]);
   });
 });
