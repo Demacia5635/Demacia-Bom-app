@@ -1,6 +1,6 @@
 /**
  * Unit tests (QX1): `npm test` runs every test once. They live in tests/,
- * mirroring the code with src/ dropped (src/website/x.ts -> tests/website/x.test.ts,
+ * mirroring the code (web/x.ts -> tests/web/x.test.ts, shared/x.ts -> tests/shared/x.test.ts,
  * server/x.ts -> tests/server/x.test.ts). src/** and server/** stay included
  * until every area has moved its tests. Pure logic only (no browser, no
  * database), so the tests don't load the website's vite.config.ts.
