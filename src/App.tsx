@@ -1,30 +1,30 @@
 import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { lazy } from 'react';
-import MainLayout from './components/MainLayout';
-import AdminGate from './components/AdminGate';
-import SignInGate from './components/SignInGate';
+import MainLayout from './website/layout/MainLayout';
+import AdminGate from './website/auth/AdminGate';
+import SignInGate from './website/auth/SignInGate';
 
 // Each page is loaded when first opened (MainLayout shows "Loading..." meanwhile),
 // so opening one page doesn't download the others, /tele included.
-const BomsPage = lazy(() => import('./Pages/BomPage/BomsPage'));
-const BomDetailsPage = lazy(() => import('./Pages/Subpages/Bom/BomDetailsPage'));
-const WorkOrderDetailsPage = lazy(() => import('./Pages/Subpages/WorkOrder/WorkOrderDetailsPage'));
-const PartsSearchPage = lazy(() => import('./Pages/SearchPartsPage/SearchPartsPage'));
-const WorkOrdersPage = lazy(() => import('./Pages/WorkOrdersPage/WorkOrderPage'));
-const TelemetryPage = lazy(() => import('./Pages/Telemetry/TelemetryPage'));
-const WhatsNewPage = lazy(() => import('./Pages/WhatsNew/WhatsNewPage'));
-const OrphansPage = lazy(() => import('./Pages/Orphans/OrphansPage'));
-const HealthPage = lazy(() => import('./Pages/Health/HealthPage'));
-const AdminPage = lazy(() => import('./Pages/Admin/AdminPage'));
-const ServerPage = lazy(() => import('./Pages/Server/ServerPage'));
-const ProductionPage = lazy(() => import('./Pages/Production/ProductionPage'));
-const FilesPage = lazy(() => import('./Pages/Files/FilesPage'));
-const ActivityPage = lazy(() => import('./Pages/Activity/ActivityPage'));
-const RevisionsPage = lazy(() => import('./Pages/Revisions/RevisionsPage'));
-const StalePage = lazy(() => import('./Pages/Stale/StalePage'));
-const DeletesPage = lazy(() => import('./Pages/Deletes/DeletesPage'));
-const ChangeLogPage = lazy(() => import('./Pages/ChangeLog/ChangeLogPage'));
-const AssemblyTreePage = lazy(() => import('./Pages/AssemblyTree/AssemblyTreePage'));
+const BomsPage = lazy(() => import('./website/pages/boms/BomsPage'));
+const BomDetailsPage = lazy(() => import('./website/pages/bom/BomDetailsPage'));
+const WorkOrderDetailsPage = lazy(() => import('./website/pages/workOrder/WorkOrderDetailsPage'));
+const PartsSearchPage = lazy(() => import('./website/pages/parts/searchParts/SearchPartsPage'));
+const WorkOrdersPage = lazy(() => import('./website/pages/workOrders/WorkOrderPage'));
+const TelemetryPage = lazy(() => import('./website/pages/admin/telemetry/TelemetryPage'));
+const WhatsNewPage = lazy(() => import('./website/pages/info/whatsNew/WhatsNewPage'));
+const OrphansPage = lazy(() => import('./website/pages/admin/orphans/OrphansPage'));
+const HealthPage = lazy(() => import('./website/pages/admin/health/HealthPage'));
+const AdminPage = lazy(() => import('./website/pages/admin/admin/AdminPage'));
+const ServerPage = lazy(() => import('./website/pages/admin/server/ServerPage'));
+const ProductionPage = lazy(() => import('./website/pages/parts/production/ProductionPage'));
+const FilesPage = lazy(() => import('./website/pages/parts/files/FilesPage'));
+const ActivityPage = lazy(() => import('./website/pages/admin/activity/ActivityPage'));
+const RevisionsPage = lazy(() => import('./website/pages/parts/revisions/RevisionsPage'));
+const StalePage = lazy(() => import('./website/pages/admin/stale/StalePage'));
+const DeletesPage = lazy(() => import('./website/pages/admin/deletes/DeletesPage'));
+const ChangeLogPage = lazy(() => import('./website/pages/info/changeLog/ChangeLogPage'));
+const AssemblyTreePage = lazy(() => import('./website/pages/bom/AssemblyTreePage'));
 
 // A new id in the address is a new page (key): nothing of the previous BOM or
 // work order stays in its state, so the pages don't reset it by hand.

@@ -1,0 +1,613 @@
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useParams } from "react-router-dom";
+import { fetchFromApi } from "../../../util/ApiService";
+import Table from "../../../components/Table";
+import WorkOrderColumns from "./table/WorkOrderColumns";
+import { readOnlyColumns } from "./table/readOnlyColumns";
+import type WorkOrderTableRow from "./table/WorkOrderTableRow";
+import type { BomModel, PartModel, WorkOrderModel } from "../../../util/Models";
+import WorkOrderDataUI from "./WorkOrderDataUI";
+import { recordTitle, useDocumentTitle } from "../../hooks/useDocumentTitle";
+import PartPortal from "../parts/searchParts/PartPortal";
+import SubAssemblySummary from "../bom/SubAssemblySummary";
+import { partDisplayName } from "../../util/partDisplayName";
+import { readShowSize, writeShowSize } from "../../../util/partSize";
+import { toCncGroups } from "./cnc/cncGroups";
+import ImageLightbox from "../../../components/ImageLightbox";
+import RecordDialog from "../../components/RecordDialog";
+import { useRowContextMenu } from "../../../components/useRowContextMenu";
+import { useDebouncedFieldSave } from "../../hooks/useDebouncedFieldSave";
+import { useCncGroups } from "./cnc/useCncGroups";
+import { isPurchasedRow, toggleIn, useWorkOrderFilters } from "./filters/useWorkOrderFilters";
+import WorkOrderFilters from "./filters/WorkOrderFilters";
+import { madeStatus } from "./table/workOrderOptions";
+import { linkFinished } from "./table/finishedLink";
+import { useWorkOrderPdfExport } from "./export/useWorkOrderPdfExport";
+import { partListText } from "./export/copyPartList";
+import RecordCardList, { CardViewToggle } from "../../components/RecordCardList";
+import { usePhoneCards } from "../../hooks/usePhoneCards";
+import WorkOrderCardChips from "./table/WorkOrderCardChips";
+import { DriveMenuItem } from "../../components/DriveFileMenu";
+import { driveFileOfCell } from "../shared/partColumns";
+import { formatIsraelTime, useWorkOrderRows } from "./table/useWorkOrderRows";
+import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
+import { useThemeClasses } from "../../hooks/useThemeClasses";
+import { showToast } from "../../../util/toast";
+import { usePartInAddress } from "../../hooks/usePartInAddress";
+import SaveStatus from "../../components/SaveStatus";
+import { SkeletonTable } from "../../components/Skeleton";
+import { downloadTableCsv, safeFileName } from "../../util/export/exportCsv";
+import { revisionLabel } from "../../util/partRevision";
+import { progressOfLines } from "../../util/workOrders/workOrderProgress";
+import { SlidersHorizontal } from "lucide-react";
+import { DeleteWorkOrderButton, DeletionBanner } from "./deletion/WorkOrderDeletionUI";
+import { useWorkOrderDeletion } from "./deletion/useWorkOrderDeletion";
+import { isWorkOrderDeletedError, SAVE_REFUSED_DELETED } from "../../util/workOrders/workOrderDeletion";
+
+/** The table columns without Size, for when "Show size" is off. */
+const COLUMNS_WITHOUT_SIZE = WorkOrderColumns.filter((c) => c.key !== "size");
+/** The same, with nothing editable: a work order waiting for deletion or deleted. */
+const READ_ONLY_COLUMNS = readOnlyColumns(WorkOrderColumns);
+const READ_ONLY_COLUMNS_WITHOUT_SIZE = readOnlyColumns(COLUMNS_WITHOUT_SIZE);
+
+
+/** Columns saved to the work order's part entry (the rest come from the part / BOM). */
+const SAVED_PART_FIELDS = [
+    "statusCode",
+    "Priority",
+    "manufacturingMethod",
+    "productionMakingOwner",
+    "links",
+    "approxArrivalDate",
+] as const satisfies readonly (keyof WorkOrderTableRow)[];
+
+
+export default function WorkOrderDetailsPage() {
+    const { workOrderID } = useParams<{ workOrderID: string }>();
+    const theme = useThemeClasses();
+
+    // The work order and its rows from the live BOM (useWorkOrderRows.ts). Its
+    // CNC groups go to useCncGroups (below, as it needs the rows) once loaded.
+    const loadGroupsRef = useRef<(workOrder: WorkOrderModel) => void>(() => undefined);
+    const { workOrderData, rows, setRows, loading, error, bomName, rowPartMapRef } = useWorkOrderRows(workOrderID, (wo) =>
+        loadGroupsRef.current(wo)
+    );
+
+    // Waiting for deletion or deleted (M4): read-only, with a banner (WorkOrderDeletionUI).
+    const { deletion, hidden, setDeletion, refresh: refreshDeletion } = useWorkOrderDeletion(workOrderData);
+    // A save refused because someone deleted the order meanwhile (409 WORK_ORDER_DELETED):
+    // say so once (several saves can fail together), then show the banner.
+    const deletedNoticeAtRef = useRef(0);
+    const onOrderDeleted = () => {
+        if (Date.now() - deletedNoticeAtRef.current > 5000) showToast(SAVE_REFUSED_DELETED, "error");
+        deletedNoticeAtRef.current = Date.now();
+        refreshDeletion();
+    };
+
+    const [selectedPart, setSelectedPart] = useState<PartModel | null>(null);
+    // ?part=<id> opens that part's Part Portal, and the address follows it (shareable link).
+    usePartInAddress(selectedPart, setSelectedPart);
+    // A bought sub-assembly's line without a part record: its summary, as on the BOM page.
+    const [selectedSubBom, setSelectedSubBom] = useState<BomModel | null>(null);
+    // Browser tab: "<assembly's name> - Work Order" (else its catalog number;
+    // "Demacia BOM" until the assembly has loaded, or with neither).
+    const assembly = bomName?.workOrderID === workOrderID ? bomName : null;
+    useDocumentTitle(assembly ? recordTitle("Work Order", assembly.name, assembly.catalogNumber) : null);
+    const { menu: contextMenu, openFor: openContextMenu, close: closeContextMenu } = useRowContextMenu<WorkOrderTableRow>();
+    const [enlargedImageSrc, setEnlargedImageSrc] = useState<string | null>(null);
+    const [lightboxImages, setLightboxImages] = useState<string[]>([]);
+
+    /** Edits waiting to be saved, per row (merged until the save goes out). */
+    const [saveError, setSaveError] = useState<string | null>(null);
+    /** "Show size" checkbox, shared with the BOM page (remembered in this browser). */
+    const [showSize, setShowSize] = useState(readShowSize);
+    useEffect(() => writeShowSize(showSize), [showSize]);
+
+    // ---- CNC groups: parts cut in one run, sharing one Links cell (useCncGroups.ts) ----
+    const {
+        cncGroups,
+        setCncGroups,
+        displayRows,
+        mergeSelection,
+        setMergeSelection,
+        groupSaving,
+        mergeParts,
+        removeFromGroup,
+        queueGroupLinks,
+        suggestions,
+        unsizedCount,
+    } = useCncGroups(workOrderID, rows, setSaveError, onOrderDeleted);
+    useEffect(() => {
+        loadGroupsRef.current = (wo) => setCncGroups(toCncGroups(wo?.cncGroups));
+    }, [setCncGroups]);
+
+
+
+    // Dropdown colours come from WorkOrderColumns (valueClass), set on every render.
+
+
+    /**
+     * Saves edits to the database like the BOM page: shortly after the last
+     * change, but per part and only the fields that changed, so people editing
+     * different parts of the same work order don't overwrite each other.
+     */
+    // Keyed by row; `name` only labels a failure message.
+    const queueRowSave = useDebouncedFieldSave<{ updatedAt?: string } | null>({
+        trackAs: "row",
+        save: (rowId, changes) =>
+            fetchFromApi<{ updatedAt?: string } | null>(
+                `/db/workOrder/id/${encodeURIComponent(workOrderID!)}/part`,
+                { method: "POST", body: JSON.stringify({ partID: rowPartMapRef.current.get(rowId), changes }) }
+            ),
+        onSaved: (rowId, saved) => {
+            if (saved?.updatedAt) {
+                setRows((current) => current.map((r) => (r.id === rowId ? { ...r, lastUpadte: formatIsraelTime(saved.updatedAt) } : r)));
+            }
+        },
+        onFailed: (rowId, err: any, name) => {
+            console.error("Failed to save work order changes:", err);
+            if (isWorkOrderDeletedError(err)) {
+                onOrderDeleted();
+                return;
+            }
+            setSaveError(`Couldn't save the change to "${name || rowPartMapRef.current.get(rowId)}": ${err?.message || err}`);
+        },
+    });
+    const queueSave = (rowId: string, changes: Record<string, unknown>, name?: string) => {
+        if (!workOrderID || !rowPartMapRef.current.get(rowId)) return;
+        queueRowSave(rowId, changes, name);
+    };
+
+
+
+    const handleTableDataChange = (newData: WorkOrderTableRow[]) => {
+        // Read-only while waiting for deletion or deleted (the cells are locked too).
+        if (hidden) return;
+        const shownById = new Map(displayRows.map((r) => [r.id, r]));
+        const ownById = new Map(rows.map((r) => [r.id, r]));
+        const processedData = newData.map((newRow) => {
+            const oldRow = shownById.get(newRow.id);
+            const updated = { ...newRow };
+
+            // A merged Links cell belongs to its group: saved there, and the
+            // part keeps its own links (shown again if it leaves the group).
+            if (updated.cncGroupID) {
+                if (oldRow && updated.links !== oldRow.links) queueGroupLinks(updated.cncGroupID, updated.links);
+                updated.links = ownById.get(updated.id)?.links ?? "";
+                updated.cncGroupID = undefined;
+            }
+
+            if (oldRow) {
+                // Parts made elsewhere or bought aren't tracked through manufacturing.
+                if (oldRow.manufacturingMethod !== updated.manufacturingMethod && (updated.manufacturingMethod === 'Externally produced' || updated.manufacturingMethod === 'Purchased')) {
+                    updated.statusCode = 'Untracked';
+                } else if (isPurchasedRow(oldRow) && !isPurchasedRow(updated)) {
+                    // Made again: from the bought list ("To buy" / "Finished") to the made one.
+                    updated.statusCode = madeStatus(updated.statusCode);
+                }
+
+                // The finished status and priority "Finished" go together, both ways
+                // (finishedLink.ts), so the finished counts follow at once.
+                Object.assign(updated, linkFinished(oldRow, updated, isPurchasedRow(updated)));
+            }
+
+            return updated;
+        });
+
+        // Kept in their own (BOM) order: newData is in the shown order, with CNC
+        // groups pulled together, and a part that later leaves its group should
+        // go back to its place. No rows are added or removed here (no newRowFunction).
+        const processedById = new Map(processedData.map((r) => [r.id, r]));
+        setRows(rows.map((r) => processedById.get(r.id) ?? r));
+
+        // Save what changed, part by part (expanding a row etc. saves nothing).
+        const oldById = ownById;
+        for (const row of processedData) {
+            const old = oldById.get(row.id);
+            if (!old) continue;
+            const changes: Record<string, unknown> = {};
+            for (const field of SAVED_PART_FIELDS) {
+                if (row[field] !== old[field]) changes[field] = row[field];
+            }
+            if (Object.keys(changes).length > 0) queueSave(row.id, changes, row.name);
+        }
+    };
+
+    /**
+     * A part saved in Part Portal: its row shows the new name and catalog number,
+     * and the new material / comments where the row showed the part's own (not
+     * ones set in this work order).
+     */
+    const handlePartSaved = (saved: PartModel) => {
+        const before = selectedPart;
+        setRows((current) => current.map((r) => {
+            if (r.partID !== saved.id) return r;
+            return {
+                ...r,
+                name: partDisplayName(saved, saved.id),
+                catalogNumber: saved.catalogNumber || "",
+                revision: revisionLabel(saved),
+                material: r.material === (before?.material || "") ? saved.material || "" : r.material,
+                comments: r.comments === (before?.comments || "") ? saved.comments || "" : r.comments,
+            };
+        }));
+    };
+
+    /** The row a table <tr> shows (the Table tags each one with its row ID). */
+    const rowFromElement = (tr: Element): WorkOrderTableRow | undefined => {
+        const id = tr.getAttribute("data-row-id");
+        return id ? rows.find((r) => r.id === id) : undefined;
+    };
+
+    // ---- Filters for the people making the parts (remembered in this browser) ----
+    const filters = useWorkOrderFilters();
+    // The header's totals (QW11); finished counts made and bought lines alike,
+    // leaving "Untracked" ones out (workOrderProgress.ts, as the server counts it).
+    const rowTotals = useMemo(() => ({
+        parts: rows.length,
+        quantity: rows.reduce((sum, r) => sum + (r.quantityTotal || 0), 0),
+        progress: progressOfLines(rows),
+    }), [rows]);
+    const { rowFilter } = filters;
+    // Phones: cards instead of the table (unless "Table view" was picked), in the
+    // table's own order (CNC groups together), filtered like it.
+    const phone = usePhoneCards();
+    const cardRows = useMemo(() => (rowFilter ? displayRows.filter(rowFilter) : displayRows), [displayRows, rowFilter]);
+    const shownCount = useMemo(() => (rowFilter ? rows.filter(rowFilter).length : rows.length), [rows, rowFilter]);
+    /** Phones: the filter card stays closed behind a "Filters" button until opened. */
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const filtersActive = filters.describe().length;
+
+    // ---- Export the shown parts (image, name, quantity) to PDF ----
+    const { tableAreaRef, pdfProgress, exportPdf: handleExportPdf } = useWorkOrderPdfExport({
+        rowFromElement,
+        title: workOrderData?.name || "Work order",
+        assemblyName: bomName?.workOrderID === workOrderID ? bomName?.name || undefined : undefined,
+        filterLines: filters.describe(),
+    });
+
+    // The pictures of the rows as shown (filter and sort), for ← / → in the viewer.
+    const shownImages = () =>
+        [...new Set(Array.from(tableAreaRef.current?.querySelectorAll("tr[data-row-id]") ?? [])
+            .map((tr) => rowFromElement(tr)?.avatar || "")
+            .filter(Boolean))];
+
+    // ---- Copy the shown parts as plain text (copyPartList.ts) ----
+    const handleCopyList = async () => {
+        // As the table shows them: filtered and in its sort order.
+        const shownRows = Array.from(tableAreaRef.current?.querySelectorAll("[data-row-id]") ?? [])
+            .map(rowFromElement)
+            .filter((r): r is WorkOrderTableRow => !!r);
+        if (shownRows.length === 0) {
+            showToast("No parts are shown, so there's nothing to copy.", "info");
+            return;
+        }
+        const text = partListText(
+            workOrderData?.name || "Work order",
+            shownRows.map((r) => ({ catalogNumber: r.catalogNumber, name: r.name, quantity: r.quantityTotal }))
+        );
+        try {
+            await navigator.clipboard.writeText(text);
+            showToast(`Copied ${shownRows.length} part${shownRows.length === 1 ? "" : "s"}`, "success");
+        } catch {
+            showToast("Couldn't copy the list: the browser blocked the clipboard.", "error");
+        }
+    };
+
+    const handleTableClick = (e: React.MouseEvent<HTMLDivElement>) => {
+        const target = e.target as HTMLElement;
+        const cellEl = target.closest(".table-td, td");
+        if (!cellEl) return;
+
+        const trEl = cellEl.closest(".table-tr, tr");
+        if (!trEl) return;
+
+        // By ID: with sorting or filters the on-screen order isn't the order of `rows`.
+        const clickedRow = rowFromElement(trEl);
+        // By column, not position: columns can be dragged into another order,
+        // and merged Links cells leave some rows with fewer cells.
+        if (clickedRow && cellEl.getAttribute("data-col-key") === "avatar") {
+            setLightboxImages(shownImages());
+            setEnlargedImageSrc(clickedRow.avatar || "FAILED");
+        }
+    };
+
+    const handleTableContextMenuCapture = (e: MouseEvent<HTMLDivElement>) => openContextMenu(e, rowFromElement);
+
+    const handleShowPartData = async (row: WorkOrderTableRow) => {
+        closeContextMenu();
+        const partId = rowPartMapRef.current.get(row.id) || row.partID;
+        if (!partId) return;
+
+        try {
+            const partData = await fetchFromApi<PartModel>(`/db/part/id/${encodeURIComponent(partId)}`);
+            setSelectedPart(partData);
+        } catch (err: any) {
+            if (err?.statusCode === 404) {
+                // A bought sub-assembly is listed by its BOM id (collectBomParts) and
+                // may have no part record: show its summary instead.
+                const subBom = await fetchFromApi<BomModel>(`/db/bom/id/${encodeURIComponent(partId)}`).catch(() => null);
+                if (subBom) {
+                    setSelectedSubBom(subBom);
+                    return;
+                }
+                showToast(`"${row.name || partId}" isn't saved in the database yet. Publish the BOM from the extension first.`, "info");
+                return;
+            }
+            console.error("Failed to fetch part data for modal portal", err);
+            showToast(`Couldn't load "${row.name || partId}": ${err?.message || "an unexpected error occurred."}`, "error");
+        }
+    };
+
+
+    return (
+        <div className={`p-4 sm:p-8 min-h-screen transition-colors duration-200 ${theme.page}`}>
+
+            {workOrderData && (
+                <WorkOrderDataUI
+                    workOrder={workOrderData}
+                    totals={loading ? undefined : rowTotals}
+                    // Delete (M4) at the top, next to Open BOM; not on a hidden order.
+                    deleteButton={!hidden && <DeleteWorkOrderButton workOrder={workOrderData} />}
+                />
+            )}
+            {/* Under the title card: the note on the left, "Show size" on the right. */}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 -mt-3 mb-3">
+                {/* Rows and quantities are built from the live BOM, not a snapshot (B9). Not on phones: the parts come first there. */}
+                {!phone.narrow && (
+                    <p className={`text-xs ${theme.textMuted}`}>
+                        Parts and quantities follow the assembly&apos;s current BOM: publishing it again updates this work order.
+                    </p>
+                )}
+                <span className="ml-auto"><SaveStatus /></span>
+                {/* Cards don't show sizes. */}
+                <label className={`${phone.showCards ? "hidden" : "flex"} items-center gap-2 cursor-pointer text-sm ${theme.textLabel}`} title="Each made part&apos;s size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought parts and parts published before sizes were saved.">
+                    <input type="checkbox" checked={showSize} onChange={(e) => setShowSize(e.target.checked)} />
+                    Show size
+                </label>
+            </div>
+            {workOrderData && deletion && <DeletionBanner workOrder={workOrderData} deletion={deletion} onChange={setDeletion} />}
+            {error && (
+                <ErrorBanner title="Error Loading Work Order Data" className="mb-6 p-4 rounded-lg">
+                    <ApiErrorText error={error} />
+                </ErrorBanner>
+            )}
+
+            {saveError && (
+                <ErrorBanner className="mb-4 p-3 rounded-lg text-sm" onDismiss={() => setSaveError(null)}>
+                    {saveError}
+                </ErrorBanner>
+            )}
+
+            {loading ? (
+                <SkeletonTable label="Loading the work order's parts…" columns={9} />
+            ) : workOrderData && !workOrderData.bomID ? (
+                <div className={`p-8 text-center ${theme.textMuted}`}>This work order isn&apos;t linked to an assembly, so it has no parts to show.</div>
+            ) : (
+                <>
+                {/* Phones: one row right after the header (Filters, Copy list, Table view); the filter card opens from it. */}
+                {rows.length > 0 && phone.narrow && (
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setFiltersOpen((o) => !o)}
+                            aria-expanded={filtersOpen}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${filtersActive > 0 ? "border-blue-500 text-blue-500" : `${theme.border} ${theme.textValue}`}`}
+                        >
+                            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                            {filtersActive > 0 ? `Filters (${filtersActive})` : "Filters"}
+                        </button>
+                        <button
+                            type="button"
+                            disabled={shownCount === 0}
+                            onClick={() => void handleCopyList()}
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${theme.border} ${theme.textValue} disabled:opacity-50`}
+                        >
+                            Copy list
+                        </button>
+                        <span className="ml-auto">
+                            <CardViewToggle tableView={phone.tableView} onChange={phone.setTableView} />
+                        </span>
+                        {filtersActive > 0 && <span className={`basis-full text-xs ${theme.textMuted}`}>Showing {shownCount} of {rows.length} parts</span>}
+                    </div>
+                )}
+                {rows.length > 0 && (!phone.narrow || filtersOpen) && (
+                    <WorkOrderFilters rows={rows} filters={filters} shownCount={shownCount}>
+                        <button
+                            type="button"
+                            disabled={shownCount === 0 || phone.showCards}
+                            onClick={() => {
+                                if (!tableAreaRef.current) return;
+                                downloadTableCsv(tableAreaRef.current, showSize ? WorkOrderColumns : COLUMNS_WITHOUT_SIZE, rowFromElement, safeFileName(workOrderData?.name || "Work order", "csv"));
+                            }}
+                            title="Save the parts shown below (their columns, in order) as a CSV file (opens in Excel)"
+                            className={`rounded-lg border px-3 py-1 text-xs font-semibold ${theme.border} ${theme.textValue} hover:bg-zinc-500/10 disabled:opacity-50 disabled:cursor-default`}
+                        >
+                            Export CSV
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleExportPdf}
+                            disabled={pdfProgress !== null || shownCount === 0}
+                            title="Save the parts shown below (image, name, quantity) as a PDF"
+                            className="rounded-lg bg-blue-600 px-3 py-1 font-semibold text-white hover:bg-blue-500 disabled:opacity-50 disabled:cursor-default"
+                        >
+                            {pdfProgress === null
+                                ? "Export PDF"
+                                : pdfProgress.total > 0
+                                    ? `Loading images ${pdfProgress.loaded}/${pdfProgress.total}…`
+                                    : "Preparing PDF…"}
+                        </button>
+                    </WorkOrderFilters>
+                )}
+                {/* Not on phones: merging is a right-click on a computer. */}
+                {!phone.narrow && !hidden && rows.length > 0 && (suggestions.length > 0 || mergeSelection.length > 0 || cncGroups.length > 0 || unsizedCount > 0) && (
+                    <div className={`mb-3 rounded-xl border p-3 space-y-1.5 text-xs ${theme.card}`}>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span
+                                className={`font-semibold ${theme.textLabel}`}
+                                title="Parts with the same thickness (smallest side of their size, to 0.1 mm) and material can be cut in one CNC run. Merged parts sit together and share one Links cell (for the G-code)."
+                            >
+                                CNC merge
+                            </span>
+                            <span className={theme.textLabel}>
+                                {cncGroups.length > 0 ? `${cncGroups.length} merged job${cncGroups.length === 1 ? "" : "s"}. ` : ""}
+                                Right-click a part to select it for a merge by hand, or to remove it from its job.
+                                {unsizedCount > 0 ? ` ${unsizedCount} part${unsizedCount === 1 ? " has" : "s have"} no saved size (publish the BOM again from the extension) and can only be merged by hand.` : ""}
+                            </span>
+                        </div>
+                        {suggestions.map((sug) => (
+                            <div key={sug.label} className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={groupSaving}
+                                    onClick={() => void mergeParts(sug.partIDs)}
+                                    className="rounded-lg bg-blue-600 px-2.5 py-0.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+                                >
+                                    Merge {sug.partIDs.length}
+                                </button>
+                                <span className="font-semibold">{sug.label}:</span>
+                                <span className={theme.textLabel}>{sug.names.join(", ")}</span>
+                            </div>
+                        ))}
+                        {mergeSelection.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={groupSaving || mergeSelection.length + (cncGroups.some((g) => g.partIDs.some((p) => mergeSelection.includes(p))) ? 1 : 0) < 2}
+                                    onClick={() => void mergeParts(mergeSelection)}
+                                    className="rounded-lg bg-blue-600 px-2.5 py-0.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+                                    title="Merge the selected parts into one CNC job (if one of them is already in a job, the others join it)"
+                                >
+                                    Merge selected ({mergeSelection.length})
+                                </button>
+                                <button type="button" onClick={() => setMergeSelection([])} className="font-semibold text-blue-500 hover:underline">
+                                    Clear
+                                </button>
+                                <span className={theme.textLabel}>
+                                    {rows.filter((r) => r.partID && mergeSelection.includes(r.partID)).map((r) => r.name).join(", ")}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+                )}
+                {/* Phones have Copy list in the row under the header. */}
+                {rows.length > 0 && !phone.narrow && (
+                    <div className="mb-3 flex">
+                        <button
+                            type="button"
+                            disabled={shownCount === 0}
+                            onClick={() => void handleCopyList()}
+                            title="Copy the parts shown below (catalog number, name, quantity) as plain text, for a message to a supplier or WhatsApp"
+                            className={`rounded-lg border px-3 py-1 text-xs font-semibold ${theme.border} ${theme.textValue} hover:bg-zinc-500/10 disabled:opacity-50 disabled:cursor-default`}
+                        >
+                            Copy list
+                        </button>
+                    </div>
+                )}
+                <div
+                    ref={tableAreaRef}
+                    onClick={handleTableClick}
+                    onContextMenuCapture={handleTableContextMenuCapture} 
+                    className="relative cursor-pointer"
+                >
+                    {phone.showCards ? (
+                        // Phones: one card per part (tap: Part Portal), with its status and priority.
+                        <RecordCardList
+                            rows={cardRows}
+                            item={(row) => ({
+                                id: row.id,
+                                image: row.avatar,
+                                name: row.name,
+                                catalogNumber: row.catalogNumber,
+                                revision: row.revision,
+                                quantity: row.quantityTotal,
+                                tag: isPurchasedRow(row) ? "Bought" : undefined,
+                            })}
+                            onOpen={(row) => void handleShowPartData(row)}
+                            extra={(row) => <WorkOrderCardChips row={row} readOnly={hidden} onChange={(changes) => handleTableDataChange(displayRows.map((r) => (r.id === row.id ? { ...r, ...changes } : r)))} />}
+                            empty={rows.length === 0 ? "This work order has no parts." : "No parts match the filters."}
+                        />
+                    ) : (
+                    <Table
+                        data={displayRows}
+                        columnsData={hidden ? (showSize ? READ_ONLY_COLUMNS : READ_ONLY_COLUMNS_WITHOUT_SIZE) : showSize ? WorkOrderColumns : COLUMNS_WITHOUT_SIZE}
+                        newRowFunction={undefined}
+                        storageKey="work-order"
+                        setData={handleTableDataChange}
+                        // Like Excel's freeze panes: header row + avatar and name stay visible.
+                        stickyHeader
+                        frozenColumns={2}
+                        rowFilter={rowFilter}
+                    />
+                    )}
+
+                    {contextMenu && (
+                        <div
+                            className="context-menu"
+                            style={{ top: contextMenu.y, left: contextMenu.x }}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <button
+                                type="button"
+                                onClick={() => handleShowPartData(contextMenu.row)}
+                            >
+                                Show Part Data
+                            </button>
+                            {contextMenu.row.partID && !hidden && (() => {
+                                const partID = contextMenu.row.partID!;
+                                const selected = mergeSelection.includes(partID);
+                                const inGroup = cncGroups.some((g) => g.partIDs.includes(partID));
+                                return (
+                                    <>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setMergeSelection((list) => toggleIn(list, partID));
+                                                closeContextMenu();
+                                            }}
+                                        >
+                                            {selected ? "Unselect for CNC merge" : "Select for CNC merge"}
+                                        </button>
+                                        {inGroup && (
+                                            <button
+                                                type="button"
+                                                disabled={groupSaving}
+                                                onClick={() => {
+                                                    closeContextMenu();
+                                                    void removeFromGroup(contextMenu.row);
+                                                }}
+                                            >
+                                                Remove from CNC job
+                                            </button>
+                                        )}
+                                    </>
+                                );
+                            })()}
+                            {(() => {
+                                // On the image / STL / Parasolid cell: "Open … in Google Drive".
+                                const file = driveFileOfCell(contextMenu.colKey, contextMenu.row);
+                                return file && <DriveMenuItem label={file.label} fileId={file.fileId} onDone={closeContextMenu} />;
+                            })()}
+                        </div>
+                    )}
+                </div>
+                </>
+            )}
+
+            {selectedSubBom && (
+              <RecordDialog onClose={() => setSelectedSubBom(null)}>
+                <SubAssemblySummary bom={selectedSubBom} />
+              </RecordDialog>
+            )}
+
+            {selectedPart && (
+              <RecordDialog onClose={() => setSelectedPart(null)}>
+                <PartPortal key={selectedPart.id} part={selectedPart} onSaved={handlePartSaved} />
+              </RecordDialog>
+            )}
+
+            <ImageLightbox src={enlargedImageSrc} images={lightboxImages} onClose={() => setEnlargedImageSrc(null)} />
+        </div>
+    );
+}

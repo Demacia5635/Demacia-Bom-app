@@ -18,8 +18,8 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import Part from "../models/Part";
-import { RECORD_ID } from "../onshapeIds";
-import { catalogKeyOf, catalogKeyQuery, normalizeCatalogNumber, preferredOf } from "../catalogNumbers";
+import { RECORD_ID } from "../lib/onshapeIds";
+import { catalogKeyOf, catalogKeyQuery, normalizeCatalogNumber, preferredOf } from "../lib/catalogNumbers";
 
 type Rec = Record<string, any>;
 type MatchedBy = "catalogNumber" | "id" | "onshapeID";

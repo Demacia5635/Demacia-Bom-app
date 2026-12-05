@@ -1,8 +1,8 @@
 import express from 'express';
 import * as partController from '../controllers/partController';
-import { checkOnshapeParams } from '../onshapeIds';
+import { checkOnshapeParams } from '../lib/onshapeIds';
 import { deleteOrphanParts, getOrphanParts } from '../controllers/orphanParts';
-import { checkAdmin } from '../auth';
+import { checkAdmin } from '../middleware/auth';
 import { initRevisions } from '../controllers/partRevision';
 import { resolveParts } from '../controllers/partResolve';
 

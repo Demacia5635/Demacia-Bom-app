@@ -5,11 +5,11 @@ import { partInUse } from "./orphanParts";
 import { FIELD_LABELS, changedFields, isStandardPart, revisionUpdate } from "./partRevision";
 import { recordEvent, whoOf } from "../services/events";
 import { plainRecord, recordAudit } from "../services/audit";
-import { RECORD_ID, validBodyOnshapeID } from "../onshapeIds";
+import { RECORD_ID, validBodyOnshapeID } from "../lib/onshapeIds";
 import { rememberMovedOff, unsignedFileChangeProblem } from "../services/recentUploads";
 import { makeGetByIds } from "./getByIds";
 import { makeListAll } from "./listAll";
-import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../catalogNumbers";
+import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../lib/catalogNumbers";
 
 interface OnshapeID {
   documentID: string;

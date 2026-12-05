@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 /**
  * The hosted panel shares the website's origin, so it could read the website's
- * own sign-in (util/auth.ts: a token in localStorage, installed into
+ * own sign-in (website/auth/auth.ts: a token in localStorage, installed into
  * ApiService's auth hooks on import). It must use only the Chrome shell's
  * session (panel/googleAuth.ts). This walks everything hostedMain.tsx
- * imports and checks util/auth.ts is never among it.
+ * imports and checks website/auth/auth.ts is never among it.
  */
 const sources = import.meta.glob("/src/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
@@ -48,7 +48,7 @@ describe("the hosted panel's code", () => {
 
   it("never loads the website's own sign-in (its token stays the website's)", () => {
     expect(graph.size).toBeGreaterThan(50); // the walk really followed the panel
-    expect(graph.has("/src/util/auth.ts")).toBe(false);
+    expect(graph.has("/src/website/auth/auth.ts")).toBe(false);
   });
 
   it("uses the shell's session instead", () => {

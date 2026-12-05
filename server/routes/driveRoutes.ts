@@ -1,7 +1,7 @@
 import express from "express";
 import * as driveController from "../controllers/driveController";
 import { drive } from "../services/driveClient";
-import { checkAdmin } from "../auth";
+import { checkAdmin } from "../middleware/auth";
 import { getJob, listJobs, startOrganize } from "../services/driveOrganizer";
 import { CAD_MAX_BYTES, IMAGE_MAX_BYTES, chargeUploadBody, isImageUpload, uploadGate } from "../services/uploadLimiter";
 

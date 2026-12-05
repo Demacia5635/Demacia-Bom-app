@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { driveFileAttrs, driveFileIdFromSrc, driveViewUrl } from "./driveLinks";
-import { driveFileOfCell } from "../Pages/Subpages/partColumns";
+import { driveFileOfCell } from "../website/pages/shared/partColumns";
 
 describe("driveFileIdFromSrc", () => {
   it("reads the ID from our server's Drive image path, relative or absolute", () => {

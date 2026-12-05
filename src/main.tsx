@@ -1,12 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import './css/index.css';
+import './website/styles/index.css';
 import App from './App';
 import { installRequestTracking } from './util/slowRequests';
 import SlowRequestNotice from './util/SlowRequestNotice';
-import { confirmSession } from './util/auth';
+import { confirmSession } from './website/auth/auth';
 // The "being updated" screen hears every request (util/serverStatus.ts).
-import { handleSiteUpdated } from './util/serverStatus';
+import { handleSiteUpdated } from './website/util/serverStatus';
 
 // Signed in with a team Google account (util/auth.ts): the token goes with every
 // request, and the server records who saved from it. Check a stored one on load.
