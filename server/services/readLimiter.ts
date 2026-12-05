@@ -9,8 +9,9 @@
  * costs 1; a whole list (`/all` without limit, after or q, whatever other
  * parameters it has: listAll then returns everything), a BOM tree or the
  * work-order summary costs 20, so a
- * script gets about 60 of those at once and then one a second. A real page or
- * publish uses far less. Signed-in requests aren't limited. Over it: 429 with
+ * script gets about 60 of those at once and then one a second. POST
+ * /part/resolve costs by its size: 1 + one per 25 items (21 for the most, 500,
+ * about what a whole list costs). A real page or publish uses far less. Signed-in requests aren't limited. Over it: 429 with
  * Retry-After.
  */
 import type { NextFunction, Request, Response } from "express";
@@ -19,8 +20,10 @@ import { limitKey } from "../auth";
 export const READS = { capacity: 1200, perSecond: 20 };
 export const HEAVY_READ_COST = 20;
 const MAX_IPS = 5000;
-/** Read-only POSTs (batch lookups). */
-const READ_POSTS = new Set(["/bom/ids", "/part/ids", "/part/resolve"]);
+/** Read-only POSTs (batch lookups by indexed id): 1 each. */
+const READ_POSTS = new Set(["/bom/ids", "/part/ids"]);
+/** POST /part/resolve: 1, plus 1 per this many items. */
+export const RESOLVE_ITEMS_PER_READ = 25;
 
 const buckets = new Map<string, { reads: number; at: number }>();
 
@@ -36,10 +39,16 @@ function bucketOf(ip: string, now: number) {
     return bucket;
 }
 
-/** What a read costs; 0 when it isn't a read. Paths are relative to /api/db. */
-export function readCost(method: string, path: string, query: Record<string, unknown>): number {
+/** What a read costs; 0 when it isn't a read. Paths are relative to /api/db. The body is parsed by then. */
+export function readCost(method: string, path: string, query: Record<string, unknown>, body?: unknown): number {
     // Express matches routes in any case (/PART/ALL is /part/all): compare in lower case.
     const p = path.replace(/\/+$/, "").toLowerCase();
+    if (method === "POST" && p === "/part/resolve") {
+        const items = (body as { items?: unknown } | null | undefined)?.items;
+        // A bad body is refused (400) by the route; it still costs the most it could.
+        const count = Array.isArray(items) ? Math.min(items.length, 500) : 500;
+        return 1 + Math.ceil(count / RESOLVE_ITEMS_PER_READ);
+    }
     if (method === "POST") return READ_POSTS.has(p) ? 1 : 0;
     if (method !== "GET" && method !== "HEAD") return 0;
     // listAll pages only with limit, after or q; anything else gets the whole collection.
@@ -52,7 +61,7 @@ export function readCost(method: string, path: string, query: Record<string, unk
 /** Mounted on /api/db after the session is read. */
 export function limitReads(req: Request, res: Response, next: NextFunction) {
     if (res.locals.user) return next();
-    const cost = readCost(req.method, req.path, req.query as Record<string, unknown>);
+    const cost = readCost(req.method, req.path, req.query as Record<string, unknown>, req.body);
     if (!cost) return next();
     const bucket = bucketOf(limitKey(req), Date.now());
     if (bucket.reads < cost) {

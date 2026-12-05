@@ -40,12 +40,8 @@ describe("catalogKeyOf", () => {
 });
 
 describe("catalogKeyQuery", () => {
-    it("matches the stored key or the raw number, case and spaces aside, as literal text", () => {
-        const query = catalogKeyQuery(["A.1"]);
-        const regex: RegExp = query.$or[1].catalogNumber.$in[0];
-        expect(query.$or[0]).toEqual({ catalogKey: { $in: ["A.1"] } });
-        expect(regex.test(" a.1 ")).toBe(true);
-        expect(regex.test("AX1")).toBe(false);
+    it("asks for the stored catalogKey only (the unique index), never a text match", () => {
+        expect(catalogKeyQuery(["A.1", "2714-1102"])).toEqual({ catalogKey: { $in: ["A.1", "2714-1102"] } });
     });
 });
 

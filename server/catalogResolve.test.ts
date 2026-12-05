@@ -18,9 +18,11 @@ const store: Rec[] = [
     // Re-keyed by Onshape RcID -> RbID, already re-linked, number cleared since.
     { id: keyID("RcID"), name: "Plate", onshapeID: onshapeID("RbID"), updatedAt: "2026-12-04" },
     { id: keyID("RQGD"), name: "Pulley", catalogNumber: "2714-2007", catalogKey: "2714-2007", onshapeID: onshapeID("RQGD"), updatedAt: "2026-12-01" },
-    // Saved twice before the merge, no catalogKey yet: the newer one wins.
-    { id: keyID("RyCD"), name: "Part 13", catalogNumber: "2710-3004", onshapeID: onshapeID("RyCD"), updatedAt: "2026-12-02" },
-    { id: keyID("R0CD"), name: "Part 13", catalogNumber: " 2710-3004", onshapeID: onshapeID("R0CD"), updatedAt: "2026-12-03" },
+    // Two records with one key (only possible without the unique index): the newer one wins.
+    { id: keyID("RyCD"), name: "Part 13", catalogNumber: "2710-3004", catalogKey: "2710-3004", onshapeID: onshapeID("RyCD"), updatedAt: "2026-12-02" },
+    { id: keyID("R0CD"), name: "Part 13", catalogNumber: " 2710-3004", catalogKey: "2710-3004", onshapeID: onshapeID("R0CD"), updatedAt: "2026-12-03" },
+    // Saved before catalogKey existed and never merged: not found by its number (no text matching).
+    { id: keyID("ROLD"), name: "Old", catalogNumber: "2710-3999", updatedAt: "2026-11-01" },
     // Bought: its number doesn't identify it.
     { id: keyID("RWCH"), name: "Kraken", catalogNumber: "WCP-0941", isStandardContent: true, updatedAt: "2026-11-15" },
 ];
@@ -73,7 +75,11 @@ describe("POST /db/part/resolve", () => {
         const [hit] = await results([{ key: keyID("RcID"), catalogNumber: "2714-2007" }]);
         expect(hit.record?.id).toBe(keyID("RQGD"));
     });
-    it("returns the newest of records saved twice before the merge (no catalogKey yet)", async () => {
+    it("finds by catalogKey only, never by matching the raw text", async () => {
+        const [hit] = await results([{ key: keyID("RNEW"), catalogNumber: "2710-3999" }]);
+        expect(hit).toEqual({ record: null, matchedBy: null });
+    });
+    it("returns the newest of two records with one key", async () => {
         const [hit] = await results([{ key: keyID("RNEW"), catalogNumber: "2710-3004" }]);
         expect(hit.record?.id).toBe(keyID("R0CD"));
     });

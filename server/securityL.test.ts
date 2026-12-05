@@ -98,7 +98,13 @@ describe("L8: reads without a session", () => {
         expect(readLimiter.readCost("POST", "/Part/IDs", {})).toBe(1);
         expect(readLimiter.readCost("GET", "/bom/tree/x", {})).toBe(20);
         expect(readLimiter.readCost("POST", "/part/ids", {})).toBe(1);
-        expect(readLimiter.readCost("POST", "/part/resolve", {})).toBe(1);
+        // Resolve costs by size: 1 + 1 per 25 items; a body it can't count costs the most.
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, { items: [] })).toBe(1);
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, { items: new Array(25).fill({}) })).toBe(2);
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, { items: new Array(26).fill({}) })).toBe(3);
+        expect(readLimiter.readCost("POST", "/Part/Resolve/", {}, { items: new Array(500).fill({}) })).toBe(21);
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, { items: new Array(9999).fill({}) })).toBe(21);
+        expect(readLimiter.readCost("POST", "/part/resolve", {}, undefined)).toBe(21);
         expect(readLimiter.readCost("POST", "/part/id/x", {})).toBe(0);
     });
     it("allow 60 whole lists at once, then 429 with Retry-After", async () => {
