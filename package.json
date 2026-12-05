@@ -16,7 +16,7 @@
     "release": "node scripts/release.mjs",
     "watch:extension": "vite build --config vite.extension.config.ts --watch --mode development",
     "lint": "oxlint",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.tests.json --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
     "server": "npm --prefix server start"
