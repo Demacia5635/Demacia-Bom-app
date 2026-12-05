@@ -376,7 +376,7 @@ The server makes one query per level, then one for all the parts. A sub-assembly
 | `GET /all` | | Every work order, oldest first. `?bomID=` keeps only the work orders of that assembly (also with paging). See [Lists](#lists). |
 | `GET /summary` | | Every work order with its progress (below). |
 | `GET /id/:id` | | The work order, or `404`. |
-| `POST /id/:id` | The work order's fields | Creates or updates it: `201` or `200`. `parts` is used only on create (deduplicated by `partID`, first wins). On create, the server also stores each part's `revisionAtCreation` and `quantityAtCreation` (its total through the live BOM) for `#/stale`; values the client sends for them are ignored. `cncGroups` is ignored. Both change only through the routes below. |
+| `POST /id/:id` | The work order's fields | Creates or updates it: `201` or `200`. `parts` is used only on create (deduplicated by `partID`, first wins). On create, the server also stores each part's `revisionAtCreation` and `quantityAtCreation` (its total through the live BOM) for `#/stale`; values the client sends for them are ignored. `cncGroups` is ignored. Both change only through the routes below. Checked (security review L15), see below. |
 | `POST /id/:id/part` | `{ partID, changes: { field: value } }` | Changes one part of the work order (it is added if missing). Returns that part. Editable fields: `statusCode`, `Priority`, `manufacturingMethod`, `productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`, `quantityMade`. Checked (security review L14), see below. |
 | `POST /id/:id/cncGroup` | `{ groupID?, partIDs?, links? }` | Creates, changes or dissolves a CNC group (parts cut together that share one G-code link). Returns `{ groupID, cncGroups }`. |
 | `DELETE /id/:id` | | Soft delete (see Deleting a work order below): `202 { id, deletion }`, or `404`. |
@@ -386,6 +386,11 @@ What the part route accepts (security review L14). Anything else answers `400 { 
 - **`statusCode`, `Priority`, `manufacturingMethod`:** text from the website's lists (`shared/util/workOrders/workOrderOptions.ts`; a status from the made or the bought list), or `""` (cleared).
 - **`productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`:** text (or `null`), up to 4000 characters.
 - **A value equal to the stored one is always accepted**, so an old work order's value from before the current lists (such as a numeric status) still saves when the website sends it back with another edit.
+
+What creating or saving a work order (`POST /id/:id`) accepts (security review L15). Anything else answers `400 { message, fields: [field] }` and saves nothing:
+
+- **Its own fields:** `name`, `workOrderOwner`, `bomID` and `avatarID` are text (or `null`) up to 200 characters; `description` and `comments` up to 4000.
+- **`parts`, on create only:** a list of lines, each an object whose `partID` (1-200 characters) is a line of the work order's live BOM (as the website's form sends: sub-assemblies included, a bought sub-assembly by its BOM id). So lines need a `bomID`. Each line's fields pass the part route's checks above, with two of the form's values taken as they are: `statusCode` `0` (shown as "In Planning"), and a `manufacturingMethod` that isn't on the list, which is dropped (the line gets the default) rather than refusing the work order. A save of an existing work order ignores `parts`, as before.
 
 How the CNC-group route behaves:
 
