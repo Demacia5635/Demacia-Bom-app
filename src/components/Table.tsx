@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useColumnResize } from "./table/useColumnResize";
-import { clearTableLayout, readTableLayout, writeTableLayout } from "./table/tableLayout";
+import { clearTableLayout, narrowFrozenWidths, readTableLayout, treeColumnIndexOf, writeTableLayout } from "./table/tableLayout";
 import ProblemTip from "./table/ProblemTip";
 import TableCell from "./table/TableCell";
 import { useCellSelection } from "./table/useCellSelection";
@@ -283,24 +283,21 @@ export function Table<T extends RowData>({ data, columnsData, newRowFunction, se
     // On a narrow table the frozen columns share at most half its width, so the
     // other half is left for the columns that scroll (QW25). Narrowest first: a
     // column under its share keeps its width and leaves the rest to the others.
-    const frozenCaps = new Map<string, number>();
-    if (isNarrow) {
-        const frozen = columns
-            .slice(0, Math.min(frozenColumns, columns.length - 1))
-            .map((col, idx) => ({ key: col.key, width: baseColWidth(col, idx) }))
-            .sort((a, b) => a.width - b.width);
-        let budget = Math.floor(wrapperWidth / 2);
-        frozen.forEach((col, i) => {
-            const width = Math.max(48, Math.min(col.width, Math.floor(budget / (frozen.length - i))));
-            frozenCaps.set(col.key, width);
-            budget -= width;
-        });
-    }
+    const frozenCaps = isNarrow
+        ? narrowFrozenWidths(
+              columns
+                  .slice(0, Math.min(frozenColumns, columns.length - 1))
+                  .map((col, idx) => ({ key: col.key, width: baseColWidth(col, idx), image: col.type === 'image' })),
+              wrapperWidth
+          )
+        : new Map<string, number>();
 
     /** Width of the column at `idx`: as set, capped when frozen on a narrow table. */
     const colWidth = (col: ColumnConfig, idx: number): number => {
         return frozenCaps.get(col.key) ?? baseColWidth(col, idx);
     };
+
+    const treeColumnIndex = treeColumnIndexOf(columns);
 
     // Frozen columns stick to the left; each one's offset is the width of those before it.
     const frozenCount = Math.min(frozenColumns, Math.max(columns.length - 1, 0));
@@ -496,6 +493,7 @@ export function Table<T extends RowData>({ data, columnsData, newRowFunction, se
                                                 colIndex={colIndex}
                                                 span={span}
                                                 isRowParent={isRowParent}
+                                                treeColumn={colIndex === treeColumnIndex}
                                                 filtering={!!filterSets}
                                                 className={`${frozenClass(colIndex)} ${getDropIndicatorClass(colIndex)}`}
                                                 style={frozenStyle(colIndex)}

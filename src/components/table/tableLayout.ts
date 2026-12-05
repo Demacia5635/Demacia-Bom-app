@@ -40,3 +40,33 @@ export function clearTableLayout(storageKey: string): void {
     /* nothing to clear */
   }
 }
+
+/**
+ * The column that shows the tree (each row's indent and expand toggle): the
+ * first one that isn't a picture, since indenting a picture pushes it out of
+ * its cell (the user's rule, 2026-12-05: the avatar is always fully visible).
+ */
+export function treeColumnIndexOf(columns: readonly { type?: string }[]): number {
+  return Math.max(0, columns.findIndex((col) => col.type !== "image"));
+}
+
+/**
+ * On a narrow table the frozen columns share at most half its width, so the
+ * other half is left for the columns that scroll (QW25). Narrowest first: a
+ * column under its share keeps its width and leaves the rest to the others.
+ * A picture column always keeps its own width (its picture is never cut).
+ */
+export function narrowFrozenWidths(
+  frozen: readonly { key: string; width: number; image?: boolean }[],
+  tableWidth: number
+): Map<string, number> {
+  const widths = new Map<string, number>();
+  const sorted = [...frozen].sort((a, b) => a.width - b.width);
+  let budget = Math.floor(tableWidth / 2);
+  sorted.forEach((col, i) => {
+    const width = col.image ? col.width : Math.max(48, Math.min(col.width, Math.floor(budget / (sorted.length - i))));
+    widths.set(col.key, width);
+    budget -= width;
+  });
+  return widths;
+}

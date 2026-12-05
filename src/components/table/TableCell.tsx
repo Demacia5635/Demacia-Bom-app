@@ -12,6 +12,8 @@ interface TableCellProps<T extends RowData> {
     /** Rows this cell spans (merged cells, mergeKey). */
     span: number;
     isRowParent: boolean;
+    /** This column shows the tree: the row's indent and its expand toggle (treeColumnIndex). */
+    treeColumn: boolean;
     /** A row filter is on: expanding and collapsing is off. */
     filtering: boolean;
     /** Frozen-column and drop-indicator classes. */
@@ -37,7 +39,7 @@ interface TableCellProps<T extends RowData> {
  * text). Problem cells show their tooltip on hover / focus.
  */
 export default function TableCell<T extends RowData>({
-    row, col, rowIndex, colIndex, span, isRowParent, filtering, className, style,
+    row, col, rowIndex, colIndex, span, isRowParent, treeColumn, filtering, className, style,
     onToggleExpand, onCellChange, onNumberCommit, onCellKeyDown, onShowProblem, onHideProblem,
     selected = false, onSelectMouseDown, onSelectMouseEnter, onSelectFocus,
 }: TableCellProps<T>) {
@@ -65,8 +67,10 @@ export default function TableCell<T extends RowData>({
             } : undefined}
             onBlur={cellProblem ? () => onHideProblem() : undefined}
             className={`table-td ${className} ${isCellDisabled ? 'cell-disabled' : ''} ${col.isModified?.(row) ? 'cell-modified' : ''} ${cellProblem ? 'cell-problem' : ''}${selected ? ' cell-selected' : ''}`}>
-            <div className="td-content-wrapper" style={colIndex === 0 ? { paddingLeft: `${row.level * 24}px` } : {}}>
-                {colIndex === 0 && isRowParent && (
+            <div
+                className={`td-content-wrapper${col.type === 'image' ? ' justify-center' : ''}`}
+                style={treeColumn ? { paddingLeft: `${row.level * 24}px` } : {}}>
+                {treeColumn && isRowParent && (
                     <button
                         className="expand-toggle"
                         onClick={(e) => onToggleExpand(row.id, e)}
@@ -78,7 +82,7 @@ export default function TableCell<T extends RowData>({
                         {row.open ? '▼' : '▶'}
                     </button>
                 )}
-                {colIndex === 0 && !isRowParent && <span className="expand-placeholder" />}
+                {treeColumn && !isRowParent && <span className="expand-placeholder" />}
 
                 {col.type === 'select' ? (
                     <select
