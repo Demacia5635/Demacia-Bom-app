@@ -57,10 +57,11 @@ You need Node.js 22 (Vite 8 needs 20.19+ or 22.12+), a MongoDB database, and Goo
 ### 1. Server
 
 ```bash
-cd server
-npm install
-npm run dev        # tsx watch, listens on http://localhost:5050
+npm install        # one install, in the repository root, for the server too
+npm run server     # tsx watch, listens on http://localhost:5050
 ```
+
+The server has no packages of its own: `server/package.json` only holds its version. If you have an old `server/node_modules` folder, delete it (it makes a second copy of some packages, and the type check fails).
 
 Create `server/.env` (copy `server/.env.example`, which lists every setting):
 
@@ -145,9 +146,8 @@ The zips go to `publish/<version>/` as `demacia-bom-extension-<browser>-<version
 | `npm run lint` | oxlint |
 | `npm run build:extension[:firefox]` | Build the extension |
 | `npm run package:extension` | Build and zip the extension |
-| `cd server && npm run dev` | Server with auto-reload |
-| `cd server && npm start` | Server without reload |
-| `npm run server` | The same, from the repository root (run `npm --prefix server install` once first) |
+| `npm run server` | Server with auto-reload (reads `server/.env`) |
+| `npm run build:server` / `npm run start:server` | Compile the server into `dist-server/` / run it with node, as Render does (reads `.env` from the folder you run it in) |
 
 ## API
 

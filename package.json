@@ -19,7 +19,7 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.tests.json --noEmit && tsc -p tests/server --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "server": "npm --prefix server start",
+    "server": "cd server && tsx watch server.ts",
     "build:server": "node server/build.mjs",
     "start:server": "node --enable-source-maps dist-server/server.js"
   },
