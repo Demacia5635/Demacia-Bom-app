@@ -9,7 +9,6 @@ import { findSameNumberGroups } from "./rows/sameParts";
 import { combineSameNumber } from "./rows/copyRows";
 import SameNumberNotice from "./components/table/SameNumberNotice";
 import { usePanelThemeSetting } from "../app/theme";
-import { beginImageVersionCheck, cancelImageVersionCheck, setImageVersions } from "../onshape/imageCache";
 import type AssemblyBomRow from "./models/assemblyBomRow";
 import type { OnshapeBomTable } from "./load/onshapeBom";
 import buildAssemblyBomColumns from "./components/table/assemblyBomColumns";
@@ -17,20 +16,13 @@ import PublishBomModal, {
   type PublishBomFormValues,
   type PublishProgress,
 } from "./components/dialogs/PublishBomModel";
-import { describeAge, readTreeCache, treeCacheKey, writeTreeCache, writeTreeCacheSoon } from "./load/treeCache";
-import { errorCodeOf, reportOperation, setTelemetryAssembly, withOperation } from "../telemetry/telemetry";
-import { assemblyKeyId, buildOnshapeElementURL, keyOf, keyString, recordIdOf } from "./models/onshapeKeys";
+import { describeAge, treeCacheKey, writeTreeCacheSoon } from "./load/treeCache";
+import { withOperation } from "../telemetry/telemetry";
+import { buildOnshapeElementURL, keyOf, keyString, recordIdOf } from "./models/onshapeKeys";
 import ConfirmModal from "./components/dialogs/ConfirmModal";
 import ProgressBar from "./components/header/ProgressBar";
 import { timeLeftSuffix } from "./publish/publishTree";
-import {
-  assemblyNameOf,
-  expandTree,
-  loadSubtree,
-  prefetchTree,
-  REFRESH_CONCURRENCY,
-  resolveBomNode,
-} from "./load/treeLoader";
+import { assemblyNameOf, loadSubtree } from "./load/treeLoader";
 import BomToolbar from "./components/header/BomToolbar";
 import BomHeader from "./components/header/BomHeader";
 import { bomPageUrl, partPageUrl } from "./rows/websiteLinks";
@@ -47,7 +39,6 @@ import ShortcutsHelp from "./components/dialogs/ShortcutsHelp";
 import { SHORTCUTS } from "./hooks/shortcuts";
 import {
   catalogNumberInName,
-  takeSavedEngineer,
   changedFields,
   MATERIAL_IN_ONSHAPE_NOTE,
   materialEditedParts,
@@ -58,13 +49,6 @@ import {
   retrackRow,
 } from "./rows/rowRules";
 import { findWorkOrderProblems, TOP_ASSEMBLY_ID } from "./problems/workOrderProblems";
-import {
-  createCachedSources,
-  createLimiter,
-  LOAD_CANCELLED,
-} from "./load/requestPool";
-import { computeImageVersions, computeModelVersions, partFilesVersion, type ModelVersions } from "./load/modelVersions";
-import { isSavedSizeStale } from "./load/partSize";
 import { usePersistentToggle } from "./hooks/usePersistentToggle";
 import AssemblyTreeView from "../../Pages/AssemblyTree/AssemblyTreeView";
 import { treeInputFromRows } from "./rows/panelTree";
@@ -76,6 +60,7 @@ import { usePanelServerDown } from "../server/panelServerStatus";
 import { setPanelActivity } from "../app/panelActivity";
 import { getOnshapeUserName, resolveWvm, rootBomSummary, type LoadedTree } from "./load/onshapeSession";
 import { runPublish } from "./publish/runPublish";
+import { loadTree as loadTreeInto, type LoadTreeOptions } from "./load/loadTree";
 import { useBomShortcuts } from "./hooks/useBomShortcuts";
 import { applyTableEdit } from "./rows/tableEdit";
 import { usePartSizes } from "./hooks/usePartSizes";
@@ -261,133 +246,29 @@ export default function BomPage() {
    * is one, without contacting Onshape: opening an assembly doesn't reload it;
    * the Refresh button does.
    */
-  const loadTree = useCallback(async (options: { preferCache?: boolean; lookupNumbers?: ReadonlyMap<string, string> } = {}): Promise<LoadedTree | null> => {
-    if (!rootKey) return null;
-    const loadId = ++loadSeqRef.current;
-    const stale = () => !mountedRef.current || loadSeqRef.current !== loadId;
-
-    setLoading(true);
-    setError(null);
-    setPublishError(null);
-    setLoadProgress(null);
-    // Row images wait for the model-change check before rendering (imageCache.ts).
-    beginImageVersionCheck();
-
-    const cacheKey = treeCacheKey(rootKey);
-    if (options.preferCache) {
-      const cached = readTreeCache(cacheKey);
-      if (cached) {
-        // Copies saved before the engineer came from the database only: take its engineer.
-        setRows(cached.rows.map(takeSavedEngineer));
-        setRootBomDB(cached.rootBomDB);
-        setRootIsPublished(Boolean(cached.rootBomDB));
-        setRootOnshapeBom(
-          cached.rootBom ? ({ ...cached.rootBom, headers: [], items: [] } as OnshapeBomTable) : null
-        );
-        setCachedAt(cached.savedAt);
-        setLoadedAt(cached.savedAt);
-        restartChangeWatch();
-        clearHistory();
-        setTelemetryAssembly(assemblyNameOf(cached.rootBom) || cached.rootBomDB?.name || "", rootKey.documentID, rootKey.elementID);
-        treeSavedAtRef.current = cached.savedAt;
-        setLoading(false);
-        // Images of unchanged models come from the image store; only changed ones render.
-        void withOperation("Check for model changes", () =>
-          computeImageVersions(cached.rows, createLimiter(REFRESH_CONCURRENCY, stale))
-        ).then(
-          (versions) => {
-            if (!stale()) setImageVersions(versions);
-          },
-          () => {
-            if (!stale()) cancelImageVersionCheck();
-          }
-        );
-        return null;
-      }
-    }
-
-    // A load from Onshape is one "Refresh BOM" operation on the footprint page (/tele).
-    return withOperation("Refresh BOM", async () => {
-    // Requests run in parallel (at most REFRESH_CONCURRENCY at once) through a
-    // per-load cache: a prefetch downloads everything ahead while the walk
-    // below builds the rows in the same order as before.
-    const limit = createLimiter(REFRESH_CONCURRENCY, stale);
-    const src = createCachedSources(limit);
-
-
-    const visitedBomIds = new Set<string>();
-    const allRows: AssemblyBomRow[] = [];
-
-    try {
-      const { node: rootNode, dbBom } = await resolveBomNode(context.server, rootKey, null, 'root', undefined, src);
-      if (stale()) throw LOAD_CANCELLED;
-      // The server wouldn't look the top assembly up: it's shown from Onshape, but say so
-      // (the header would otherwise just say it isn't in the database).
-      if (rootNode.row.lookupProblem) {
-        showToast(`⚠ Couldn't read this assembly's saved data (the server said: ${rootNode.row.lookupProblem}). It's shown from Onshape only.`);
-      }
-      if (rootNode.onshapeBom) void prefetchTree(rootNode.onshapeBom, src);
-      setTelemetryAssembly(assemblyNameOf(rootNode.onshapeBom) || dbBom?.name || "", rootKey.documentID, rootKey.elementID);
-      visitedBomIds.add(assemblyKeyId(rootKey));
-
-      // The root BOM is multi-level, so its item count covers the whole tree
-      // (an estimate: repeated sub-assemblies are resolved only once).
-      const total = rootNode.onshapeBom?.items?.length ?? 0;
-      setLoadProgress({ done: 0, total, current: "" });
-
-      await expandTree(rootNode, true, {
+  const loadTree = useCallback(
+    (options: LoadTreeOptions = {}): Promise<LoadedTree | null> =>
+      loadTreeInto(options, {
+        loadSeqRef,
+        mountedRef,
+        treeSavedAtRef,
+        rootKey,
         server: context.server,
-        src,
-        rootBomDB: dbBom,
-        visited: visitedBomIds,
-        out: allRows,
-        onItem: (name) => setLoadProgress({ done: allRows.length, total, current: name }),
-        lookupNumbers: options.lookupNumbers,
-      }, new Set([assemblyKeyId(rootKey)]));
-      // A refresh discards unpublished edits (handleRefresh asks first).
-      // Current model versions (one request per document): which row images
-      // changed since they were stored, and which saved sizes are out of date.
-      const modelVersions = await computeModelVersions(allRows, limit).catch(
-        (): ModelVersions => ({ byRow: new Map(), tree: null })
-      );
-      const freshRows = allRows.map((r) =>
-        isSavedSizeStale(r, partFilesVersion(r, modelVersions)) ? { ...r, size: undefined, sizeVersion: undefined } : r
-      );
-      const imageVersions = await computeImageVersions(freshRows, limit, modelVersions).catch(() => new Map<string, string>());
-      if (stale()) throw LOAD_CANCELLED;
-      setImageVersions(imageVersions);
-      // The new top assembly is shown together with its rows, so a load that
-      // fails halfway leaves the previous tree on screen as it was.
-      setRootBomDB(dbBom);
-      setRootIsPublished(Boolean(dbBom));
-      setRootOnshapeBom(rootNode.onshapeBom ?? null);
-      setRows(freshRows);
-      setCachedAt(null);
-      treeSavedAtRef.current = Date.now();
-      setLoadedAt(treeSavedAtRef.current);
-      restartChangeWatch(); // these models are the new starting point
-      clearHistory();
-      writeTreeCache(cacheKey, {
-        rows: freshRows,
-        rootBomDB: dbBom,
-        rootBom: rootBomSummary(rootNode.onshapeBom),
-      });
-      return { rows: freshRows, rootBomDB: dbBom, rootOnshapeBom: rootNode.onshapeBom ?? null };
-    } catch (err: any) {
-      // A replaced load just stops: the newer load (or page) owns the screen and the image check.
-      if (stale()) {
-        reportOperation({ failed: true, errorCode: "CANCELLED", error: "Replaced by a newer load" });
-        return null;
-      }
-      reportOperation({ failed: true, errorCode: errorCodeOf(err), error: String((err as ApiError)?.message ?? err) });
-      setError(err as ApiError);
-      cancelImageVersionCheck(); // don't keep images waiting for a check that won't come
-      return null;
-    } finally {
-      if (!stale()) setLoading(false);
-    }
-    });
-  }, [rootKey, context.server, restartChangeWatch, clearHistory]);
+        restartChangeWatch,
+        clearHistory,
+        setCachedAt,
+        setError,
+        setLoadProgress,
+        setLoadedAt,
+        setLoading,
+        setPublishError,
+        setRootBomDB,
+        setRootIsPublished,
+        setRootOnshapeBom,
+        setRows,
+      }),
+    [rootKey, context.server, restartChangeWatch, clearHistory]
+  );
 
   // Opening an assembly: show its saved copy if there is one; otherwise load it.
   useEffect(() => {
