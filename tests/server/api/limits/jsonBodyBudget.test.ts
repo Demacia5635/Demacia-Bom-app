@@ -15,13 +15,13 @@ vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 const D = "0123456789abcdef01234567", W = "89abcdef0123456789abcdef", E = "fedcba9876543210fedcba98";
 let server: Server;
 let api = "";
-let limiter: typeof import("../../../../server/services/writeLimiter");
+let limiter: typeof import("../../../../server/services/limits/writeLimiter");
 
 beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    limiter = await import("../../../../server/services/writeLimiter");
+    limiter = await import("../../../../server/services/limits/writeLimiter");
     const none = (): any => ({ lean: async () => null, sort: () => none(), limit: () => none() });
     const Bom = (await import("../../../../server/models/Bom")).default as any;
     Bom.findOne = none;

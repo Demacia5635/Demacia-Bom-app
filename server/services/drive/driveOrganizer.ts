@@ -1,6 +1,6 @@
 /**
  * Sorts the parts' and assemblies' Drive files into assembly folders inside
- * each type folder (Images, STL, Parasolid), as services/driveFolderPlan.ts
+ * each type folder (Images, STL, Parasolid), as services/drive/driveFolderPlan.ts
  * plans. Files are MOVED (their IDs and links stay, so the database doesn't
  * change); nothing is deleted or copied, folders are found or created by name
  * (never twice), and emptied folders are left alone. Runs in the background,
@@ -10,15 +10,15 @@
  * (scheduleOrganizeAfterSave, for the published assembly's tree only).
  */
 import { randomUUID } from "crypto";
-import Bom from "../models/Bom";
-import Part from "../models/Part";
-import { google as googleConfig } from "../config";
-import { bomClashes, type BomClashReport } from "../controllers/boms/bomNameClash";
+import Bom from "../../models/Bom";
+import Part from "../../models/Part";
+import { google as googleConfig } from "../../config";
+import { bomClashes, type BomClashReport } from "../../controllers/boms/bomNameClash";
 import { drive } from "./driveClient";
 import { FILE_FIELDS, planFolders, type Placement } from "./driveFolderPlan";
 import { isTeamFolder } from "./driveService";
-import { deleteUnusedParts } from "../controllers/parts/orphanParts";
-import { recordEvent, whoOf } from "./events";
+import { deleteUnusedParts } from "../../controllers/parts/orphanParts";
+import { recordEvent, whoOf } from "../records/events";
 
 /** Most moves / skips one job keeps for its report (the counts are always complete). */
 const MAX_LISTED = 5000;

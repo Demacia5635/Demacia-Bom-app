@@ -1,17 +1,17 @@
 import { NextFunction, Request, Response } from "express";
-import { GoogleDriveService, folderForUpload } from "../../services/driveService";
-import { recordAudit } from "../../services/audit";
-import { cachedFile, forgetFile } from "../../services/imageCache";
-import { chargeMiss, missWaitSeconds } from "../../services/fileMissLimiter";
-import { takeDownload } from "../../services/downloadLimiter";
-import { recordEvent, whoOf } from "../../services/events";
+import { GoogleDriveService, folderForUpload } from "../../services/drive/driveService";
+import { recordAudit } from "../../services/records/audit";
+import { cachedFile, forgetFile } from "../../services/drive/imageCache";
+import { chargeMiss, missWaitSeconds } from "../../services/limits/fileMissLimiter";
+import { takeDownload } from "../../services/limits/downloadLimiter";
+import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
 import Part from "../../models/Part";
 import Bom from "../../models/Bom";
-import { FILE_FIELDS } from "../../services/driveFolderPlan";
-import { PUBLISH_ID, abortStaging, finishStaging, stagingFolderFor } from "../../services/publishStaging";
-import { viaOf } from "../../services/audit";
-import { forgetMovedOff, rememberUpload, wasMovedOffRecently } from "../../services/recentUploads";
+import { FILE_FIELDS } from "../../services/drive/driveFolderPlan";
+import { PUBLISH_ID, abortStaging, finishStaging, stagingFolderFor } from "../../services/drive/publishStaging";
+import { viaOf } from "../../services/records/audit";
+import { forgetMovedOff, rememberUpload, wasMovedOffRecently } from "../../services/auth/recentUploads";
 
 /** The part or BOM that still points at a Drive file, if any. */
 async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {
@@ -121,7 +121,7 @@ export async function getFileFromId(
     try {
       // This route is public (for <img> tags), so it may only serve files in
       // the team folders - not anything else the Google account can reach.
-      // Images come from memory after the first view (services/imageCache.ts);
+      // Images come from memory after the first view (services/drive/imageCache.ts);
       // only files that passed this check are ever cached.
       file = await cachedFile(fileID, async () => {
         if (!(await client.isInTeamFolders(fileID))) throw Object.assign(new Error("not in the team folders"), { code: 404 });
@@ -178,7 +178,7 @@ export async function uploadFile(
   next: NextFunction,
 ) {
   try {
-    // ?staging=<publishId>: a stoppable publish's upload, into its staging folder (services/publishStaging.ts).
+    // ?staging=<publishId>: a stoppable publish's upload, into its staging folder (services/drive/publishStaging.ts).
     const staging = req.query.staging;
     if (staging !== undefined && (typeof staging !== "string" || !PUBLISH_ID.test(staging))) {
       return res.status(400).json({ message: "staging must be a publish ID (a lowercase UUID)", fields: ["staging"] });

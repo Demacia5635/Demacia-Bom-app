@@ -5,9 +5,9 @@ import Part from "../../models/Part";
 import { cleanUpdateBody, updatedByOf, upsertByID } from "../shared/upsert";
 import { makeListAll } from "../shared/listAll";
 import { hiddenOrderReply } from "./workOrderDeletes";
-import { recordEvent, whoOf } from "../../services/events";
+import { recordEvent, whoOf } from "../../services/records/events";
 import { creationSnapshot } from "./workOrderSummary";
-import { diffRecords, plainRecord, recordAudit } from "../../services/audit";
+import { diffRecords, plainRecord, recordAudit } from "../../services/records/audit";
 
 interface SubPartBody {
   partID: string;

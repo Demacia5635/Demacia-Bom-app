@@ -8,7 +8,7 @@
  */
 import { createHmac, timingSafeEqual } from "crypto";
 import type { NextFunction, Request, Response } from "express";
-import { SESSION_SECRET } from "../config";
+import { SESSION_SECRET } from "../../config";
 import { allowedAccount } from "./allowedEmails";
 
 /** How long a sign-in lasts (the user's choice). */

@@ -2,7 +2,7 @@ import { google, drive_v3 } from "googleapis";
 // google-auth-library isn't a declared dependency: take its types from googleapis.
 import type { Auth } from "googleapis";
 import { Readable } from "stream";
-import { google as googleConfig } from "../config";
+import { google as googleConfig } from "../../config";
 
 /** Longest wait for one Drive request; uploads (up to 20 MB) get longer. */
 const DRIVE_TIMEOUT_MS = 30_000;
@@ -268,7 +268,7 @@ export class GoogleDriveService {
     this.notTeamFileCache.delete(fileId);
   }
 
-  // ---- Sorting files into folders (services/driveOrganizer.ts) ----
+  // ---- Sorting files into folders (services/drive/driveOrganizer.ts) ----
   // These run in the background, so they're throttled to stay well under
   // Drive's rate limits and retried when Drive says to slow down.
 
@@ -387,7 +387,7 @@ export class GoogleDriveService {
     );
   }
 
-  // ---- Publish staging (services/publishStaging.ts) ----
+  // ---- Publish staging (services/drive/publishStaging.ts) ----
   // A publish waits on these, so they don't join the organizer's slow queue;
   // they're only retried when Drive says to slow down.
 

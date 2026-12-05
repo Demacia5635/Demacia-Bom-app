@@ -6,12 +6,12 @@
 import type { NextFunction, Request, Response } from "express";
 import Bom from "../../models/Bom";
 import Part from "../../models/Part";
-import { FILE_FIELDS } from "../../services/driveFolderPlan";
-import { drive } from "../../services/driveClient";
+import { FILE_FIELDS } from "../../services/drive/driveFolderPlan";
+import { drive } from "../../services/drive/driveClient";
 import { updatedByOf } from "../shared/upsert";
-import { recordEvent, whoOf } from "../../services/events";
-import { plainRecord, writeAudit } from "../../services/audit";
-import { forgetFile } from "../../services/imageCache";
+import { recordEvent, whoOf } from "../../services/records/events";
+import { plainRecord, writeAudit } from "../../services/records/audit";
+import { forgetFile } from "../../services/drive/imageCache";
 
 type Rec = Record<string, any>;
 

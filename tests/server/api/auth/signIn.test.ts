@@ -16,7 +16,7 @@ const ADMIN = "admin@example.com";
 let api = "";
 let server: Server;
 let auth: typeof import("../../../../server/controllers/auth/authController");
-let session: typeof import("../../../../server/services/session");
+let session: typeof import("../../../../server/services/auth/session");
 
 beforeAll(async () => {
     // config.ts reads these when it loads, so set them before importing anything.
@@ -26,7 +26,7 @@ beforeAll(async () => {
     process.env.ADMIN_EMAIL = ADMIN;
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
     auth = await import("../../../../server/controllers/auth/authController");
-    session = await import("../../../../server/services/session");
+    session = await import("../../../../server/services/auth/session");
     const mongoose = await serverMongoose();
     const TelemetryEvent = (await import("../../../../server/models/TelemetryEvent")).default as any;
     TelemetryEvent.insertMany = async () => [];

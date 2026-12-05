@@ -44,7 +44,7 @@ beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
-    const session = await import("../../../../server/services/session");
+    const session = await import("../../../../server/services/auth/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
     const Part = (await import("../../../../server/models/Part")).default as any;
     Part.findOne = (q: Rec) => lean(store.find((d) => matches(d, q)) ?? null);
@@ -174,7 +174,7 @@ describe("the server owns catalogKey", () => {
         expect(record(NEW)).toBeUndefined();
     });
     it("leaves catalogKey out of the audit log", async () => {
-        const { diffRecords } = await import("../../../../server/services/audit");
+        const { diffRecords } = await import("../../../../server/services/records/audit");
         expect(diffRecords({ catalogKey: "A" }, { catalogKey: "B" })).toEqual([]);
     });
 });

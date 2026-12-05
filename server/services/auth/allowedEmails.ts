@@ -5,7 +5,7 @@
  * The emails are private: never log them, only how many there are.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { ADMIN_EMAIL, ALLOWED_EMAILS_FILES } from "../config";
+import { ADMIN_EMAIL, ALLOWED_EMAILS_FILES } from "../../config";
 
 const RELOAD_MS = 5 * 60 * 1000;
 

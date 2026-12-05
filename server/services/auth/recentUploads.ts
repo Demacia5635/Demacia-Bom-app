@@ -10,8 +10,8 @@
  * publish does after replacing or unticking a file). Signed-in saves and
  * deletes aren't checked. EXTENSION_SIGNIN=required closes the rest.
  */
-import { drive } from "./driveClient";
-import { FILE_FIELDS } from "./driveFolderPlan";
+import { drive } from "../drive/driveClient";
+import { FILE_FIELDS } from "../drive/driveFolderPlan";
 
 /** How long after its upload a file counts as fresh. */
 export const FRESH_MS = 6 * 60 * 60 * 1000;

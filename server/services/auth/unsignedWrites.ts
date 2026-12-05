@@ -4,8 +4,8 @@
  * shown on #/server for the last 7 days.
  */
 import type { Request, Response } from "express";
-import UnsignedWrite from "../models/UnsignedWrite";
-import { isConnected } from "../db/connection";
+import UnsignedWrite from "../../models/UnsignedWrite";
+import { isConnected } from "../../db/connection";
 
 const FLUSH_EVERY_MS = 30_000;
 export const SHOWN_DAYS = 7;

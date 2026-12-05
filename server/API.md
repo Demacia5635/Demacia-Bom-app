@@ -480,7 +480,7 @@ A publish can be stopped until it starts saving records. The extension makes a `
 
 ### Sorted folders
 
-Inside each type folder (Images, STL, Parasolid), the files are sorted into one folder per assembly, nested like the BOM tree, for example `Images/2714-0000/2714-1000/2714-1100`. The rules (`server/services/driveFolderPlan.ts`):
+Inside each type folder (Images, STL, Parasolid), the files are sorted into one folder per assembly, nested like the BOM tree, for example `Images/2714-0000/2714-1000/2714-1100`. The rules (`server/services/drive/driveFolderPlan.ts`):
 
 - **Folder name:** the assembly's catalog number, or its name if it has none. Saving a BOM whose folder name would clash is refused (see the BOM routes).
 - **An assembly's own image** goes in its own folder.

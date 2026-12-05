@@ -30,10 +30,10 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    const session = await import("../../../../server/services/session");
+    const session = await import("../../../../server/services/auth/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
-    ({ rememberUpload } = await import("../../../../server/services/recentUploads"));
-    const { drive } = await import("../../../../server/services/driveClient");
+    ({ rememberUpload } = await import("../../../../server/services/auth/recentUploads"));
+    const { drive } = await import("../../../../server/services/drive/driveClient");
     const created: Record<string, string> = {
         [OLD]: "2026-11-01T00:00:00Z",
         [OTHER]: "2026-11-20T00:00:00Z",

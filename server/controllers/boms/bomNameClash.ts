@@ -1,6 +1,6 @@
 /**
  * Assemblies must have folder names that can't clash in the sorted Drive
- * folders (services/driveOrganizer.ts), where an assembly's folder is named by
+ * folders (services/drive/driveOrganizer.ts), where an assembly's folder is named by
  * its catalog number, or by its name when it has none. The user's rules:
  * - an Onshape assembly's BOM is kept for one workspace/version only: the same
  *   assembly (document + element) published from another one is refused;

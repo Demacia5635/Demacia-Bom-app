@@ -1,7 +1,7 @@
 // The server's one Google Drive client, shared by the Drive routes and the
-// folder sorting (services/driveOrganizer.ts).
+// folder sorting (services/drive/driveOrganizer.ts).
 import { google } from "googleapis";
-import { google as googleConfig } from "../config";
+import { google as googleConfig } from "../../config";
 import { createGoogleDriveService } from "./driveService";
 
 const auth = new google.auth.OAuth2(

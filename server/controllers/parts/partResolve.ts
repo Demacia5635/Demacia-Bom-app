@@ -14,7 +14,7 @@
  *    part ID): a part re-linked to a new Onshape ID whose number was cleared
  *    since.
  * Read-only and open, like POST /ids; at most 500 items per request. Without
- * a session it costs 1 read plus 1 per 25 items (services/readLimiter.ts).
+ * a session it costs 1 read plus 1 per 25 items (services/limits/readLimiter.ts).
  */
 import type { NextFunction, Request, Response } from "express";
 import Part from "../../models/Part";

@@ -1,13 +1,13 @@
 /**
- * Google sign-in for the website and the extension (services/session.ts,
- * services/allowedEmails.ts). Both send a Google ID token and get the same
+ * Google sign-in for the website and the extension (services/auth/session.ts,
+ * services/auth/allowedEmails.ts). Both send a Google ID token and get the same
  * kind of session token; the extension's says client "extension".
  */
 import type { NextFunction, Request, Response } from "express";
 import { google } from "googleapis";
 import { GOOGLE_SIGNIN_CLIENT_IDS, SESSION_SECRET } from "../../config";
-import { allowedAccount } from "../../services/allowedEmails";
-import { createSession, type SessionClient } from "../../services/session";
+import { allowedAccount } from "../../services/auth/allowedEmails";
+import { createSession, type SessionClient } from "../../services/auth/session";
 
 // googleapis' own google-auth-library (no extra package): checks Google's
 // signature with its published keys (cached), and the audience, issuer and expiry.

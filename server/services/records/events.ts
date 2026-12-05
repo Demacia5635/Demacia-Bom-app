@@ -13,7 +13,7 @@
  * Part saves that don't change the revision aren't recorded (a publish saves
  * every part; the feed would hold only the last few publishes).
  */
-import Event from "../models/Event";
+import Event from "../../models/Event";
 
 export interface EventInput {
     kind: string;

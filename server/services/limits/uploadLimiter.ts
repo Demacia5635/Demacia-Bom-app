@@ -17,7 +17,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { NextFunction, Request, Response } from "express";
-import { limitKey } from "../middleware/auth";
+import { limitKey } from "../../middleware/auth";
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const CAD_MAX_BYTES = 20 * 1024 * 1024;

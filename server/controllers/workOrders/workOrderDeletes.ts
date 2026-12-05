@@ -12,8 +12,8 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import WorkOrder from "../../models/WorkOrder";
-import { plainRecord, recordAudit } from "../../services/audit";
-import { recordEvent, whoOf } from "../../services/events";
+import { plainRecord, recordAudit } from "../../services/records/audit";
+import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
 import { loadOrderLines, summariesOf } from "./workOrderSummary";
 

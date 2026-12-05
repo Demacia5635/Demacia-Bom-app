@@ -9,7 +9,7 @@ import mongoose from "mongoose";
 const eventSchema = new mongoose.Schema(
     {
         at: { type: Date, default: () => new Date() },
-        /** e.g. "part.revision", "bom.publish", "workOrder.part" (services/events.ts). */
+        /** e.g. "part.revision", "bom.publish", "workOrder.part" (services/records/events.ts). */
         kind: { type: String, required: true },
         /** Who did it (X-Updated-By), when known. */
         who: { type: String },

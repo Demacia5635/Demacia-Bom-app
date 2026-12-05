@@ -13,14 +13,14 @@
  *   are cleared like an abort; at startup and every hour.
  * All three are idempotent.
  */
-import Bom from "../models/Bom";
-import Part from "../models/Part";
-import { google as googleConfig } from "../config";
+import Bom from "../../models/Bom";
+import Part from "../../models/Part";
+import { google as googleConfig } from "../../config";
 import { drive } from "./driveClient";
 import { FILE_FIELDS } from "./driveFolderPlan";
 import { forgetFile } from "./imageCache";
-import { writeAudit } from "./audit";
-import { recordEvent, whoOf } from "./events";
+import { writeAudit } from "../records/audit";
+import { recordEvent, whoOf } from "../records/events";
 
 /** The extension's publish ID: a lowercase UUID. */
 export const PUBLISH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

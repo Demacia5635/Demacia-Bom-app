@@ -155,7 +155,7 @@ async function main() {
             return;
         }
         if (renamed.size) throw new Error("Run scripts/mergeCatalogDuplicates.ts --apply first: the source still points at records it removes.");
-        const { diffRecords } = await import("../services/audit");
+        const { diffRecords } = await import("../services/records/audit");
         const { default: AuditEntry } = await import("../models/AuditEntry");
         const { default: Event } = await import("../models/Event");
         const who = "admin script";

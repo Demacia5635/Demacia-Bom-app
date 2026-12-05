@@ -13,7 +13,7 @@
  * - Bought items go in "Standard parts" directly inside the type folder: a
  *   bought part directly, a bought sub-assembly as its own folder there, with
  *   everything inside it nested the same way.
- * This only plans (reading records); services/driveOrganizer.ts moves files.
+ * This only plans (reading records); services/drive/driveOrganizer.ts moves files.
  */
 
 export const STANDARD_PARTS_FOLDER = "Standard parts";

@@ -14,8 +14,8 @@
 import type { NextFunction, Request, Response } from "express";
 import Part from "../../models/Part";
 import { updatedByOf } from "../shared/upsert";
-import { recordEvent, whoOf } from "../../services/events";
-import { recordAudit } from "../../services/audit";
+import { recordEvent, whoOf } from "../../services/records/events";
+import { recordAudit } from "../../services/records/audit";
 import { isStandardPart } from "../../lib/catalogNumbers";
 
 type Rec = Record<string, any>;

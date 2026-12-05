@@ -14,7 +14,7 @@
  */
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { NextFunction, Request, Response } from "express";
-import { limitKey } from "../middleware/auth";
+import { limitKey } from "../../middleware/auth";
 
 const WRITES = { capacity: 3000, perSecond: 5 };
 const BYTES = { capacity: 30 * 1024 * 1024, perSecond: 30 * 1024 };

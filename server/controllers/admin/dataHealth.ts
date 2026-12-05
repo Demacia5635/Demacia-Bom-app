@@ -23,7 +23,7 @@ import Bom from "../../models/Bom";
 import Part from "../../models/Part";
 import { checkCatalogTree, type CatalogNode } from "../../../src/util/catalogNumbers";
 import { bomClashes } from "../boms/bomNameClash";
-import { topLevelBoms } from "../../services/driveFolderPlan";
+import { topLevelBoms } from "../../services/drive/driveFolderPlan";
 import { usedPartIDs } from "../parts/orphanParts";
 
 type Rec = Record<string, any>;

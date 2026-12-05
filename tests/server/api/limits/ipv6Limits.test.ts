@@ -10,8 +10,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
 let auth: typeof import("../../../../server/middleware/auth");
-let downloads: typeof import("../../../../server/services/downloadLimiter");
-let misses: typeof import("../../../../server/services/fileMissLimiter");
+let downloads: typeof import("../../../../server/services/limits/downloadLimiter");
+let misses: typeof import("../../../../server/services/limits/fileMissLimiter");
 
 beforeAll(async () => {
     process.env.CLIENT_SECRET = "test-client-secret";
@@ -19,8 +19,8 @@ beforeAll(async () => {
     process.env.ADMIN_SECRET = "r".repeat(40);
     ((await import("../../../../server/models/Event")).default as any).create = async () => ({});
     auth = await import("../../../../server/middleware/auth");
-    downloads = await import("../../../../server/services/downloadLimiter");
-    misses = await import("../../../../server/services/fileMissLimiter");
+    downloads = await import("../../../../server/services/limits/downloadLimiter");
+    misses = await import("../../../../server/services/limits/fileMissLimiter");
 });
 
 const req = (ip: string) => ({ ip, socket: {}, method: "GET", originalUrl: "/api/admin/status", headers: {} }) as any;

@@ -9,9 +9,9 @@
 import type { NextFunction, Request, Response } from "express";
 import Part from "../../models/Part";
 import WorkOrder from "../../models/WorkOrder";
-import { recordEvent, whoOf } from "../../services/events";
+import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
-import { recordAudit } from "../../services/audit";
+import { recordAudit } from "../../services/records/audit";
 
 type Rec = Record<string, any>;
 

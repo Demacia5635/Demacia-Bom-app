@@ -23,7 +23,7 @@ beforeAll(async () => {
     process.env.ADMIN_SECRET = ADMIN;
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
     auth = await import("../../../../server/middleware/auth");
-    ((await import("../../../../server/services/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
+    ((await import("../../../../server/services/drive/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none() });
     const UnsignedWrite = (await import("../../../../server/models/UnsignedWrite")).default as any;
     UnsignedWrite.find = none;
