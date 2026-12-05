@@ -1,15 +1,15 @@
 import { NextFunction, Request, Response } from "express";
-import Bom from '../models/Bom';
-import Part from '../models/Part';
+import Bom from '../../models/Bom';
+import Part from '../../models/Part';
 import { loadBoms, partIDsOf } from './bomTree';
 import { bomSaveClash, publishedElsewhere } from './bomNameClash';
-import { plainRecord, recordAudit } from '../services/audit';
-import { RECORD_ID, validBodyOnshapeID } from '../lib/onshapeIds';
-import { rememberMovedOff, unsignedFileChangeProblem } from '../services/recentUploads';
-import { scheduleOrganizeAfterSave } from '../services/driveOrganizer';
-import { cleanUpdateBody, updatedByOf, upsertByID } from './upsert';
-import { makeGetByIds } from './getByIds';
-import { makeListAll } from './listAll';
+import { plainRecord, recordAudit } from '../../services/audit';
+import { RECORD_ID, validBodyOnshapeID } from '../../lib/onshapeIds';
+import { rememberMovedOff, unsignedFileChangeProblem } from '../../services/recentUploads';
+import { scheduleOrganizeAfterSave } from '../../services/driveOrganizer';
+import { cleanUpdateBody, updatedByOf, upsertByID } from '../shared/upsert';
+import { makeGetByIds } from '../shared/getByIds';
+import { makeListAll } from '../shared/listAll';
 
 interface OnshapeID {
     documentID: string;

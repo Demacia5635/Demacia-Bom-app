@@ -1,13 +1,13 @@
 import { randomUUID } from "crypto";
 import { NextFunction, Request, Response } from "express";
-import WorkOrder, { LIVE_ORDERS } from "../models/WorkOrder";
-import Part from "../models/Part";
-import { cleanUpdateBody, updatedByOf, upsertByID } from "./upsert";
-import { makeListAll } from "./listAll";
+import WorkOrder, { LIVE_ORDERS } from "../../models/WorkOrder";
+import Part from "../../models/Part";
+import { cleanUpdateBody, updatedByOf, upsertByID } from "../shared/upsert";
+import { makeListAll } from "../shared/listAll";
 import { hiddenOrderReply } from "./workOrderDeletes";
-import { recordEvent, whoOf } from "../services/events";
+import { recordEvent, whoOf } from "../../services/events";
 import { creationSnapshot } from "./workOrderSummary";
-import { diffRecords, plainRecord, recordAudit } from "../services/audit";
+import { diffRecords, plainRecord, recordAudit } from "../../services/audit";
 
 interface SubPartBody {
   partID: string;

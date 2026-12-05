@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { productionType } from '../db/enum';
+import { productionType } from '../../db/enum';
 
 /** The entry whose `id` equals the route's :id (a whole number), if any. */
 function findById<T extends { id: number }>(list: T[], rawId: string): T | undefined {

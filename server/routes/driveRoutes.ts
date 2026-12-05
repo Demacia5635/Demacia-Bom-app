@@ -1,5 +1,5 @@
 import express from "express";
-import * as driveController from "../controllers/driveController";
+import * as driveController from "../controllers/drive/driveController";
 import { drive } from "../services/driveClient";
 import { checkAdmin } from "../middleware/auth";
 import { getJob, listJobs, startOrganize } from "../services/driveOrganizer";

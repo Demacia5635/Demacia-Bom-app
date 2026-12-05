@@ -3,17 +3,17 @@
  * deleting the unused ones (the same system as /orphans).
  */
 import type { NextFunction, Request, Response } from "express";
-import Bom from "../models/Bom";
-import Part from "../models/Part";
-import { google as googleConfig } from "../config";
-import { drive } from "../services/driveClient";
-import { FILE_FIELDS } from "../services/driveFolderPlan";
-import { driveFilesOf } from "./orphanParts";
-import { updatedByOf } from "./upsert";
-import { recordEvent, whoOf } from "../services/events";
-import { recordAudit } from "../services/audit";
-import { forgetFile } from "../services/imageCache";
-import { STAGING_FOLDER } from "../services/publishStaging";
+import Bom from "../../models/Bom";
+import Part from "../../models/Part";
+import { google as googleConfig } from "../../config";
+import { drive } from "../../services/driveClient";
+import { FILE_FIELDS } from "../../services/driveFolderPlan";
+import { driveFilesOf } from "../parts/orphanParts";
+import { updatedByOf } from "../shared/upsert";
+import { recordEvent, whoOf } from "../../services/events";
+import { recordAudit } from "../../services/audit";
+import { forgetFile } from "../../services/imageCache";
+import { STAGING_FOLDER } from "../../services/publishStaging";
 
 type Rec = Record<string, any>;
 

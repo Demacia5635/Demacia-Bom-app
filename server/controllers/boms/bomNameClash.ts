@@ -9,8 +9,8 @@
  * Saving a BOM that breaks one is refused (409) and nothing is saved; the dry
  * run of the Drive sort lists the existing clashes so they can be fixed first.
  */
-import Bom from "../models/Bom";
-import { escapeRegex, isOnshapeKey } from "../lib/onshapeIds";
+import Bom from "../../models/Bom";
+import { escapeRegex, isOnshapeKey } from "../../lib/onshapeIds";
 
 type BomRecord = Record<string, any>;
 

@@ -3,7 +3,7 @@
  * GET /workOrder/summary. One query per level for all the roots together;
  * a BOM reached twice (shared, or a cycle) is fetched once.
  */
-import Bom from "../models/Bom";
+import Bom from "../../models/Bom";
 
 export type BomRecord = Record<string, any>;
 

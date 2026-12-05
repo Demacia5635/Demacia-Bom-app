@@ -12,11 +12,11 @@
  * COUNTED_FIELDS is the one place to change what counts.
  */
 import type { NextFunction, Request, Response } from "express";
-import Part from "../models/Part";
-import { updatedByOf } from "./upsert";
-import { recordEvent, whoOf } from "../services/events";
-import { recordAudit } from "../services/audit";
-import { isStandardPart } from "../lib/catalogNumbers";
+import Part from "../../models/Part";
+import { updatedByOf } from "../shared/upsert";
+import { recordEvent, whoOf } from "../../services/events";
+import { recordAudit } from "../../services/audit";
+import { isStandardPart } from "../../lib/catalogNumbers";
 
 type Rec = Record<string, any>;
 

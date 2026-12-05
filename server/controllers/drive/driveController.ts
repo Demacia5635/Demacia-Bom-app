@@ -1,17 +1,17 @@
 import { NextFunction, Request, Response } from "express";
-import { GoogleDriveService, folderForUpload } from "../services/driveService";
-import { recordAudit } from "../services/audit";
-import { cachedFile, forgetFile } from "../services/imageCache";
-import { chargeMiss, missWaitSeconds } from "../services/fileMissLimiter";
-import { takeDownload } from "../services/downloadLimiter";
-import { recordEvent, whoOf } from "../services/events";
-import { updatedByOf } from "./upsert";
-import Part from "../models/Part";
-import Bom from "../models/Bom";
-import { FILE_FIELDS } from "../services/driveFolderPlan";
-import { PUBLISH_ID, abortStaging, finishStaging, stagingFolderFor } from "../services/publishStaging";
-import { viaOf } from "../services/audit";
-import { forgetMovedOff, rememberUpload, wasMovedOffRecently } from "../services/recentUploads";
+import { GoogleDriveService, folderForUpload } from "../../services/driveService";
+import { recordAudit } from "../../services/audit";
+import { cachedFile, forgetFile } from "../../services/imageCache";
+import { chargeMiss, missWaitSeconds } from "../../services/fileMissLimiter";
+import { takeDownload } from "../../services/downloadLimiter";
+import { recordEvent, whoOf } from "../../services/events";
+import { updatedByOf } from "../shared/upsert";
+import Part from "../../models/Part";
+import Bom from "../../models/Bom";
+import { FILE_FIELDS } from "../../services/driveFolderPlan";
+import { PUBLISH_ID, abortStaging, finishStaging, stagingFolderFor } from "../../services/publishStaging";
+import { viaOf } from "../../services/audit";
+import { forgetMovedOff, rememberUpload, wasMovedOffRecently } from "../../services/recentUploads";
 
 /** The part or BOM that still points at a Drive file, if any. */
 async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {

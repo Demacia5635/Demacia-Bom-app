@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import TelemetryEvent from "../models/TelemetryEvent";
+import TelemetryEvent from "../../models/TelemetryEvent";
 
 /** Most events accepted in one POST (the extension sends small batches). */
 const MAX_BATCH = 200;

@@ -22,7 +22,7 @@
  * Each changed line gets an audit entry and a workOrder.part event, like an
  * edit on the website, by "admin script".
  */
-import { statusName } from "../controllers/workOrderSummary";
+import { statusName } from "../controllers/workOrders/workOrderSummary";
 import { planMerge } from "./mergeCatalogDuplicates";
 
 type Rec = Record<string, any>;

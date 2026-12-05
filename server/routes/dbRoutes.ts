@@ -1,9 +1,9 @@
 import express from 'express';
-import * as healthController from '../controllers/healthController';
+import * as healthController from '../controllers/shared/healthController';
 import partRoutes from './partRoutes';
 import bomRoutes from './bomRoutes';
 import workOrderRoutes from './workOrderRoutes';
-import { getDataHealth } from '../controllers/dataHealth';
+import { getDataHealth } from '../controllers/admin/dataHealth';
 
 const router = express.Router();
 

@@ -7,7 +7,7 @@
 import type { Request, Response } from "express";
 import AuditEntry from "../models/AuditEntry";
 import { isExtensionOrigin } from "../middleware/access";
-import { updatedByOf } from "../controllers/upsert";
+import { updatedByOf } from "../controllers/shared/upsert";
 
 type Rec = Record<string, any>;
 export interface Change { field: string; before: unknown; after: unknown }

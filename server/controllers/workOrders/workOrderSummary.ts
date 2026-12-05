@@ -12,9 +12,9 @@
  * together, and one for the part records.
  */
 import type { NextFunction, Request, Response } from "express";
-import Part from "../models/Part";
-import WorkOrder, { LIVE_ORDERS } from "../models/WorkOrder";
-import { loadBoms, type BomRecord } from "./bomTree";
+import Part from "../../models/Part";
+import WorkOrder, { LIVE_ORDERS } from "../../models/WorkOrder";
+import { loadBoms, type BomRecord } from "../boms/bomTree";
 
 /** Generous limits: the walk below stops at cycles itself. */
 const MAX_DEPTH = 50;

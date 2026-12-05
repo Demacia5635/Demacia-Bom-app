@@ -7,7 +7,7 @@
  * - catalog numbers: src/util/catalogNumbers.ts (checkCatalogTree), the
  *   extension's and website's own rules, on each top-level assembly's tree as
  *   util/bomTree.ts catalogTree builds it (bought items exempt);
- * - clashes that block republishing: controllers/bomNameClash.ts;
+ * - clashes that block republishing: controllers/boms/bomNameClash.ts;
  * - made parts' material and engineer: the extension's workOrderProblems.ts.
  * Severity, as the user defined it:
  * - "warning": data the team must fix before the item can go into a work
@@ -19,12 +19,12 @@
  * checked further.
  */
 import type { NextFunction, Request, Response } from "express";
-import Bom from "../models/Bom";
-import Part from "../models/Part";
-import { checkCatalogTree, type CatalogNode } from "../../src/util/catalogNumbers";
-import { bomClashes } from "./bomNameClash";
-import { topLevelBoms } from "../services/driveFolderPlan";
-import { usedPartIDs } from "./orphanParts";
+import Bom from "../../models/Bom";
+import Part from "../../models/Part";
+import { checkCatalogTree, type CatalogNode } from "../../../src/util/catalogNumbers";
+import { bomClashes } from "../boms/bomNameClash";
+import { topLevelBoms } from "../../services/driveFolderPlan";
+import { usedPartIDs } from "../parts/orphanParts";
 
 type Rec = Record<string, any>;
 

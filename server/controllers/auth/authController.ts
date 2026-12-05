@@ -5,9 +5,9 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import { google } from "googleapis";
-import { GOOGLE_SIGNIN_CLIENT_IDS, SESSION_SECRET } from "../config";
-import { allowedAccount } from "../services/allowedEmails";
-import { createSession, type SessionClient } from "../services/session";
+import { GOOGLE_SIGNIN_CLIENT_IDS, SESSION_SECRET } from "../../config";
+import { allowedAccount } from "../../services/allowedEmails";
+import { createSession, type SessionClient } from "../../services/session";
 
 // googleapis' own google-auth-library (no extra package): checks Google's
 // signature with its published keys (cached), and the audience, issuer and expiry.

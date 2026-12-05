@@ -13,11 +13,11 @@ import { randomUUID } from "crypto";
 import Bom from "../models/Bom";
 import Part from "../models/Part";
 import { google as googleConfig } from "../config";
-import { bomClashes, type BomClashReport } from "../controllers/bomNameClash";
+import { bomClashes, type BomClashReport } from "../controllers/boms/bomNameClash";
 import { drive } from "./driveClient";
 import { FILE_FIELDS, planFolders, type Placement } from "./driveFolderPlan";
 import { isTeamFolder } from "./driveService";
-import { deleteUnusedParts } from "../controllers/orphanParts";
+import { deleteUnusedParts } from "../controllers/parts/orphanParts";
 import { recordEvent, whoOf } from "./events";
 
 /** Most moves / skips one job keeps for its report (the counts are always complete). */
@@ -61,7 +61,7 @@ export interface OrganizeJob {
     error?: string;
     /**
      * Publish runs: the parts the publish dropped from its BOMs that no BOM
-     * uses any more, deleted first (controllers/orphanParts.ts). A cleanup
+     * uses any more, deleted first (controllers/parts/orphanParts.ts). A cleanup
      * failure is reported here and doesn't stop the sort.
      */
     cleanup?: {

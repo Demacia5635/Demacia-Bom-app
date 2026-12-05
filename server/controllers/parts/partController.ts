@@ -1,15 +1,15 @@
 import { NextFunction, Request, Response } from "express";
-import Part from "../models/Part";
-import { cleanUpdateBody, isDuplicateKeyError, updatedByOf, upsertByID } from "./upsert";
+import Part from "../../models/Part";
+import { cleanUpdateBody, isDuplicateKeyError, updatedByOf, upsertByID } from "../shared/upsert";
 import { partInUse } from "./orphanParts";
 import { FIELD_LABELS, changedFields, isStandardPart, revisionUpdate } from "./partRevision";
-import { recordEvent, whoOf } from "../services/events";
-import { plainRecord, recordAudit } from "../services/audit";
-import { RECORD_ID, validBodyOnshapeID } from "../lib/onshapeIds";
-import { rememberMovedOff, unsignedFileChangeProblem } from "../services/recentUploads";
-import { makeGetByIds } from "./getByIds";
-import { makeListAll } from "./listAll";
-import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../lib/catalogNumbers";
+import { recordEvent, whoOf } from "../../services/events";
+import { plainRecord, recordAudit } from "../../services/audit";
+import { RECORD_ID, validBodyOnshapeID } from "../../lib/onshapeIds";
+import { rememberMovedOff, unsignedFileChangeProblem } from "../../services/recentUploads";
+import { makeGetByIds } from "../shared/getByIds";
+import { makeListAll } from "../shared/listAll";
+import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../../lib/catalogNumbers";
 
 interface OnshapeID {
   documentID: string;
