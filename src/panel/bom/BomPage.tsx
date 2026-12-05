@@ -44,17 +44,13 @@ import { useServerStatus } from "./hooks/useServerStatus";
 import { useOnshapeChangeWatch } from "./hooks/useOnshapeChangeWatch";
 import { useEditHistory } from "./hooks/useEditHistory";
 import ShortcutsHelp from "./components/dialogs/ShortcutsHelp";
-import { isTyping, SEARCH_INPUT_ID, SHORTCUTS } from "./hooks/shortcuts";
+import { SHORTCUTS } from "./hooks/shortcuts";
 import {
   catalogNumberInName,
-  fillCatalogNumberAfterEdit,
   takeSavedEngineer,
   changedFields,
-  EDITABLE_FIELDS,
   MATERIAL_IN_ONSHAPE_NOTE,
   materialEditedParts,
-  fileRuleForMaterial,
-  isExternalRow,
   isHiddenByStandardToggle,
   isLockedRow,
   needsCatalogNumber,
@@ -80,6 +76,8 @@ import { usePanelServerDown } from "../server/panelServerStatus";
 import { setPanelActivity } from "../app/panelActivity";
 import { getOnshapeUserName, resolveWvm, rootBomSummary, type LoadedTree } from "./load/onshapeSession";
 import { runPublish } from "./publish/runPublish";
+import { useBomShortcuts } from "./hooks/useBomShortcuts";
+import { applyTableEdit } from "./rows/tableEdit";
 import { usePartSizes } from "./hooks/usePartSizes";
 import { usePublishShapes } from "./hooks/usePublishShapes";
 import { buildPublishPreview, listPublishChanges, listPublishChecks, type SavedRecords } from "./publish/publishSummary";
@@ -451,72 +449,10 @@ export default function BomPage() {
    */
   const handleTableEdit = useCallback(
     (newData: AssemblyBomRow[]) => {
-      const previousById = new Map(rows.map((r) => [r.id, r]));
-      let blocked = false;
-      /** A cell value changed (not just a row expanded or collapsed): undoable. */
-      let edited = false;
-
-      // Sub-assemblies whose standard-part mark changed in this edit.
-      const markedNow: AssemblyBomRow[] = [];
-      const unmarkedNow: AssemblyBomRow[] = [];
-
-      let nextRows = newData.map((row) => {
-        const prev = previousById.get(row.id);
-        if (!prev) return row;
-        const editedKeys = EDITABLE_FIELDS.filter(
-          (k) => (row as unknown as Record<string, unknown>)[k] !== (prev as unknown as Record<string, unknown>)[k]
-        );
-        if (editedKeys.length === 0) return row; // e.g. expanding/collapsing a row
-        // Standard Content / vendor parts: nothing editable. Marked standard: only
-        // the mark (to undo it). Mid-refresh or mid-publish edits would be lost.
-        const refused = editedKeys.filter(
-          (k) =>
-            loading || publishing || subtreeLoads > 0 || isExternalRow(prev) || (prev.markedStandard && k !== "markedStandard")
-        );
-        if (refused.length < editedKeys.length) edited = true;
-        if (refused.length > 0) {
-          blocked = true;
-          row = { ...row, ...Object.fromEntries(refused.map((k) => [k, (prev as unknown as Record<string, unknown>)[k]])) } as AssemblyBomRow;
-        }
-        // A part's new material re-ticks its files (polycarbonate -> Parasolid...);
-        // a material with no rule leaves the ticks. They can still be changed after.
-        if (!row.isAssembly && editedKeys.includes("material") && !refused.includes("material")
-          && !editedKeys.includes("wantStl") && !editedKeys.includes("wantParasolid")) {
-          const rule = fileRuleForMaterial(String(row.material ?? ""));
-          if (rule) row = { ...row, ...rule };
-        }
-        // (Table writes an edit to every row with this id, i.e. every use of the
-        // item; each sub-assembly is listed once here.)
-        // A name that starts with a catalog number fills an empty one (same undo step).
-        if (editedKeys.some((k) => (k === "name" || k === "catalogNumber") && !refused.includes(k))) row = fillCatalogNumberAfterEdit(prev, row);
-        if (row.isAssembly && !!row.markedStandard !== !!prev.markedStandard) {
-          const list = row.markedStandard ? markedNow : unmarkedNow;
-          if (!list.some((r) => r.id === row.id)) list.push(row);
-        }
-        // Marked only while it differs from the saved (or loaded) value: typing
-        // something and then removing it leaves the cell unmarked.
-        return { ...row, modified: changedFields(row, row.baseline ?? row.loaded) };
-      });
-
-      if (blocked && (loading || publishing || subtreeLoads > 0)) {
+      const editsLocked = loading || publishing || subtreeLoads > 0;
+      const { nextRows, edited, blocked, unmarkedNow } = applyTableEdit(rows, newData, editsLocked);
+      if (blocked && editsLocked) {
         client.showMessageBubble("Wait until the refresh, publish or loading has finished, then edit again.");
-      }
-
-      // A sub-assembly marked standard is one bought item: its insides go.
-      if (markedNow.length > 0) {
-        const childrenOf = new Map<string, string[]>();
-        for (const r of nextRows) if (r.parentId) childrenOf.set(r.parentId, [...(childrenOf.get(r.parentId) ?? []), r.id]);
-        const drop = new Set<string>();
-        const collect = (id: string) => {
-          for (const child of childrenOf.get(id) ?? []) {
-            if (!drop.has(child)) {
-              drop.add(child);
-              collect(child);
-            }
-          }
-        };
-        markedNow.forEach((r) => collect(r.id));
-        nextRows = nextRows.filter((r) => !drop.has(r.id));
       }
 
       if (edited) recordEdit(rows);
@@ -937,37 +873,18 @@ export default function BomPage() {
 
   const [showShortcuts, setShowShortcuts] = useState(false);
   const closeShortcuts = useCallback(() => setShowShortcuts(false), []);
-  /** Keyboard shortcuts (shortcuts.ts). Dialogs handle their own keys while open. */
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (publishOpen || discardEdits || editConflicts || showShortcuts || confirmRevertAll) return;
-      const ctrl = e.ctrlKey || e.metaKey;
-      if (ctrl && !e.altKey && e.key.toLowerCase() === "f") {
-        const search = document.getElementById(SEARCH_INPUT_ID) as HTMLInputElement | null;
-        if (!search) return;
-        e.preventDefault();
-        search.focus();
-        search.select();
-      } else if (e.altKey && !ctrl && (e.code === "KeyR" || e.key.toLowerCase() === "r")) {
-        e.preventDefault();
-        if (!busy) handleRefresh();
-      } else if (ctrl && e.key === "Enter") {
-        e.preventDefault();
-        if (!busy && rows.length > 0) openPublish();
-      } else if (ctrl && !e.altKey && !isTyping(e.target) && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
-        // In a cell's text box the browser's own undo applies instead.
-        e.preventDefault();
-        if (busy) return;
-        if (e.key.toLowerCase() === "y" || e.shiftKey) history.redo();
-        else history.undo();
-      } else if (e.key === "?" && !ctrl && !e.altKey && !isTyping(e.target)) {
-        e.preventDefault();
-        setShowShortcuts(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [publishOpen, discardEdits, editConflicts, showShortcuts, confirmRevertAll, busy, rows.length, handleRefresh, openPublish, history]);
+  /** Keyboard shortcuts (useBomShortcuts.ts). Dialogs handle their own keys while open. */
+  const openShortcuts = useCallback(() => setShowShortcuts(true), []);
+  useBomShortcuts({
+    paused: !!(publishOpen || discardEdits || editConflicts || showShortcuts || confirmRevertAll),
+    busy,
+    hasRows: rows.length > 0,
+    handleRefresh,
+    openPublish,
+    undo: history.undo,
+    redo: history.redo,
+    showShortcuts: openShortcuts,
+  });
 
   if (!rootKey) {
     return (
