@@ -18,7 +18,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 
 | Version | Pushed | Highlights |
 |---|---|---|
-| [next](vNEXT.md) | Unreleased | What's new in the extension (with extension 6.0.0) |
+| [3.7.1](v3.7.1.md) | Unreleased | Extension 6.0.0 shown in the top bar |
 | [3.7.0](v3.7.0.md) | 2026-12-05 | Six colour themes |
 | [3.6.0](v3.6.0.md) | 2026-12-05 | Excel-style table, bulk edits and CNC merge rules on work orders, extension notes |
 | [3.5.1](v3.5.1.md) | 2026-12-05 | Work-order "already has one" dialog, files reorganized |
