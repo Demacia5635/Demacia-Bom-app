@@ -6,7 +6,7 @@ The project has three parts:
 
 | Part | What it does | Where it runs |
 |---|---|---|
-| **Browser extension** (`src/extension`, `src/assembly-extension`, `extension/`) | Shows an assembly's BOM in a side panel next to Onshape. Reads the assembly from Onshape, lets you edit part properties, and **publishes** the BOM: exports each part's thumbnail, STL and Parasolid, uploads them to Google Drive and saves the BOM to the database. | Chrome (side panel) and Firefox (sidebar) |
+| **Browser extension** (`src/extension`, `src/panel`, `extension/`) | Shows an assembly's BOM in a side panel next to Onshape. Reads the assembly from Onshape, lets you edit part properties, and **publishes** the BOM: exports each part's thumbnail, STL and Parasolid, uploads them to Google Drive and saves the BOM to the database. | Chrome (side panel) and Firefox (sidebar) |
 | **Website** (`src/`) | Shows what has been published: BOMs, part search, work orders and their progress. | GitHub Pages: <https://demacia5635.github.io/Demacia-Bom-app/> |
 | **Server** (`server/`) | Express API in front of MongoDB and Google Drive. | Render: <https://demacia-bom-app-n2ag.onrender.com> |
 
@@ -159,8 +159,8 @@ Every route, with its body and replies, is in [server/API.md](server/API.md). In
 server/             Express API: routes/, controllers/, models/ (Mongoose), services/driveService.ts
 src/                Website (React 19, React Router, Tailwind 4)
   Pages/            BOM list and details, part search, work orders, telemetry
-  extension/        Extension background script, Onshape page button, side panel, Onshape access
-  assembly-extension/  The assembly BOM page shown in the side panel
+  extension/        Extension background script, Onshape page button, the Chrome shell and its bridge
+  panel/               The side panel (its BOM page is panel/bom/BomPage.tsx)
   util/             API client, shared models and helpers
 extension/          Extension manifest and static files
 scripts/            package-extension.mjs

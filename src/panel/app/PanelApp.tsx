@@ -6,7 +6,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { readTabKind, TAB_KIND_MESSAGES, type TabKind } from "./tabType";
-import AssemblyBomPage from "../bom/AssemblyBomPage";
+import BomPage from "../bom/BomPage";
 import OnshapeLocationProvider from "../onshape/OnshapeLocationProvider";
 import { setOnshapeServer } from "../onshape/onshapeDirect";
 import { useOwnOnshapeTab, type OnshapeLocation } from "../../extension/onshapeTab";
@@ -59,7 +59,7 @@ function BomForActiveTab({ loading, location }: { loading: boolean; location: On
   if (current === null) return <Message>Reading this tab...</Message>;
   if (current === "partstudio" || current === "other") return <Message>{TAB_KIND_MESSAGES[current]}</Message>;
   // Remount per element so each assembly starts from a clean state.
-  return <AssemblyBomPage key={key} />;
+  return <BomPage key={key} />;
 }
 
 export default function PanelApp() {

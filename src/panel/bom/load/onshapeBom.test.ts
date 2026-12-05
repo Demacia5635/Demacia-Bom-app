@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bomFieldColumns, parseOnshapeBomTable, type OnshapeBomItem, type OnshapeBomTable } from "./OnshapeBom";
+import { bomFieldColumns, parseOnshapeBomTable, type OnshapeBomItem, type OnshapeBomTable } from "./onshapeBom";
 
 const source = (partId?: string) => ({ documentId: "d", elementId: "e", wvmId: "w", wvmType: "w", partId });
 const table = (items: OnshapeBomItem[], headers: OnshapeBomTable["headers"] = []): OnshapeBomTable => ({

@@ -1,11 +1,11 @@
 /*
  * The extension build's Vite root is extension/, so Tailwind's automatic
  * source detection would only scan there. Point it at src/ so classes used
- * by the panel and the shared components (Table, AssemblyBomPage...) are generated.
+ * by the panel and the shared components (Table, BomPage...) are generated.
  */
 @import "tailwindcss" source("../../");
 
-/* The panel is dark-only, like the web app's default theme and AssemblyBomPage.css. */
+/* The panel is dark-only, like the web app's default theme and bomPage.css. */
 :root {
   color-scheme: dark;
 }
@@ -16,7 +16,7 @@ body {
 
 /* ---- Compact layout for the narrow side panel ---------------------------
  * Unlayered rules beat Tailwind's layered utilities (p-8, mb-6...); the
- * .assembly-bom-page prefix out-ranks AssemblyBomPage.css. */
+ * .assembly-bom-page prefix out-ranks bomPage.css. */
 
 .assembly-bom-page {
   padding: 12px;
@@ -66,7 +66,7 @@ body {
   .assembly-bom-page {
     padding: 8px;
   }
-  /* body: out-ranks AssemblyBomPage.css, which loads after this file. */
+  /* body: out-ranks bomPage.css, which loads after this file. */
   body .publish-modal-overlay {
     padding: 8px;
   }

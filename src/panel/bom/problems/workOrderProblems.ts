@@ -2,7 +2,7 @@
  * What would stop a work order for the panel's tree: the website's
  * CreatingWO checks, shown on the cells before publishing.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { checkCatalogTree, type CatalogNode } from "../../../util/catalogNumbers";
 import { isLockedRow, STANDARD_PART_ENGINEER } from "../rows/rowRules";
 import { findSameNumberGroups } from "../rows/sameParts";

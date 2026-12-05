@@ -5,8 +5,8 @@
  */
 import type { ApiError } from "../../../util/ApiService";
 import type { BomModel, PartModel } from "../../../util/Models";
-import { getBomByOnshapeKey, getOnshapeBom, getPartByOnshapeKey, resolvePartRecords, type OnshapeKey } from "../api/BomApi";
-import type { OnshapeBomTable } from "./OnshapeBom";
+import { getBomByOnshapeKey, getOnshapeBom, getPartByOnshapeKey, resolvePartRecords, type OnshapeKey } from "../api/bomApi";
+import type { OnshapeBomTable } from "./onshapeBom";
 import { keyString, recordId } from "../models/onshapeKeys";
 import { normalizeCatalogNumber } from "../rows/sameParts";
 import { createPartResolver, type ResolvePart } from "./partResolver";

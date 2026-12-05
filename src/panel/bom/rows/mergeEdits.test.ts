@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { editedCatalogNumbers, hasEdits, mergeEdits, publishConflicts, takeOnshape } from "./mergeEdits";
 import { retrackRow, withChangeTracking } from "./rowRules";
 import { testRow } from "./testRows";
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 
 /** A row as loaded (Onshape values, no saved record), then edited. */
 const loaded = (id: string, fields: Partial<AssemblyBomRow> = {}) => withChangeTracking(testRow({ id, name: id, ...fields }), null);

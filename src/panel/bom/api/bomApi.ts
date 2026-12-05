@@ -1,19 +1,19 @@
 /**
- * BomApi.tsx
+ * bomApi.ts
  * =============================================================================
  */
 
 import { authHeader, fetchFromApi, updatedByHeader, type ApiError } from "../../../util/ApiService";
 import { apiUrl } from "../../../util/backendHost";
 import type { BomModel, PartModel } from "../../../util/Models";
-import type { OnshapeBomTable } from "../load/OnshapeBom";
+import type { OnshapeBomTable } from "../load/onshapeBom";
 import * as onshapeDirect from "../../onshape/onshapeDirect";
 import type { ResolveItem, ResolveReply } from "../load/partResolver";
 
 /**
  * Headers for the requests that don't go through fetchFromApi (Drive upload /
  * delete): content type, the client secret, and who is saving (ApiService's
- * setUpdatedBy, set from the Onshape user name by AssemblyBomPage).
+ * setUpdatedBy, set from the Onshape user name by BomPage).
  */
 function getBomApiHeaders(contentType = "application/json"): Record<string, string> {
   const secret = import.meta.env.VITE_CLIENT_SECRET;

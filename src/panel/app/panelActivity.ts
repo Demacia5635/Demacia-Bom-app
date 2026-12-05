@@ -1,7 +1,7 @@
 /**
  * What the panel is in the middle of, for the new-version check
  * (panelUpdate.ts): it reloads itself quietly only when nothing would be
- * interrupted. AssemblyBomPage reports its unpublished edits and busy work.
+ * interrupted. BomPage reports its unpublished edits and busy work.
  */
 let unpublishedEdits = 0;
 let busy = false;

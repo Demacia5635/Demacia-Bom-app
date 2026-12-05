@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { combineSameNumber, membersOf, pickRecordRow } from "./copyRows";
 import { testRow } from "./testRows";
 

@@ -6,12 +6,12 @@
  *    Nothing is written to the database or to Onshape; the old files stay.
  *    Stopping here = the staging folder is trashed, nothing else changed.
  * 2. the prepared row's commit (only once every item is prepared): its edits
- *    written back to Onshape and its record saved. AssemblyBomPage commits
+ *    written back to Onshape and its record saved. BomPage commits
  *    children before parents (publishPlan.ts), the top assembly last, then
  *    moves the staged files to their folders and trashes the replaced ones.
  */
 import { fetchFromApi } from "../../../util/ApiService";
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import {
   deleteDriveFile,
   syncBomThumbnailToDrive,
@@ -21,7 +21,7 @@ import {
   upsertBomById,
   upsertPartById,
   type OnshapeKey,
-} from "../api/BomApi";
+} from "../api/bomApi";
 import { membersOf } from "../rows/copyRows";
 import { partFilesVersion, type ModelVersions } from "../load/modelVersions";
 import { keyOf, keyString, recordIdOf } from "../models/onshapeKeys";
@@ -70,7 +70,7 @@ export function timeLeftSuffix(secondsLeft: number | undefined): string {
   return ` - about ${Math.round(secondsLeft / 60)} min left`;
 }
 
-/** What an item's progress line can say (AssemblyBomPage's publish progress). */
+/** What an item's progress line can say (BomPage's publish progress). */
 export interface PublishStep {
   step(next: string): void;
   /** The step it is on, for saying where a failure happened. */

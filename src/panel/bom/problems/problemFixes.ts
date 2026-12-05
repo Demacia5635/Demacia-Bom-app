@@ -6,7 +6,7 @@
  *  - a missing engineer: the Default engineer (the Onshape user).
  * Pure functions, so they can be tested.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { catalogNumberInName, isLockedRow } from "../rows/rowRules";
 
 export interface SuggestedFix {

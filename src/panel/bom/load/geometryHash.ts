@@ -9,7 +9,7 @@
  * mass properties and microversion IDs were rejected (see the commit).
  */
 import { getCurrentMicroversion, onshapeJson } from "../../onshape/onshapeDirect";
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { keyOf } from "../models/onshapeKeys";
 
 type Point = { x?: number; y?: number; z?: number } | undefined;

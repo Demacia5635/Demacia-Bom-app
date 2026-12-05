@@ -7,7 +7,7 @@
  * - "changed": Onshape changed the same cell meanwhile. The user's value is
  *   kept by default; "Take Onshape's" (takeOnshape) puts Onshape's back.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { changedFields, fillCatalogNumberAfterEdit, fillCatalogNumberFromName, isFilledFromName, isLockedRow, retrackRow, sameValue } from "./rowRules";
 
 export interface EditConflict {

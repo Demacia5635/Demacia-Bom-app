@@ -1,5 +1,5 @@
 import type { ColumnConfig } from "../../../../components/Table";
-import type AssemblyBomRow from "../../models/AssemblyBomRow";
+import type AssemblyBomRow from "../../models/assemblyBomRow";
 import { openExternal } from "../../../../util/openExternal";
 // Not editable: Standard Content (bolts, nuts...) and vendor parts, which come
 // from outside, and parts marked standard here (bought, locked like screws).
@@ -38,7 +38,7 @@ export default function buildAssemblyBomColumns(
     // Narrow: it's a 32 px picture, and it's one of the two frozen columns.
     { key: "avatar", label: "Avatar", type: "image", width: 56, isDisabled: isLockedRow },
     editable("name", "Name", "string"),
-    // Shown only on edited rows (AssemblyBomPage.css hides the disabled ones).
+    // Shown only on edited rows (bomPage.css hides the disabled ones).
     ...(onRevertRow
       ? [
           {

@@ -3,7 +3,7 @@
  * Onshape, and when a saved one is out of date. Formatting is shared with the
  * website (util/partSize.ts).
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { getPartBoundingBox } from "../../onshape/onshapeDirect";
 import { formatPartSize } from "../../../util/partSize";
 import { keyOf } from "../models/onshapeKeys";

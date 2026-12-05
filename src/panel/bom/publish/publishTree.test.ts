@@ -10,7 +10,7 @@ const api = {
   updateOnshapeBomMetadata: vi.fn(),
   deleteDriveFile: vi.fn(),
 };
-vi.mock("../api/BomApi", () => api);
+vi.mock("../api/bomApi", () => api);
 vi.mock("../load/geometryHash", () => ({ readGeometryHash: async () => "abc", documentMicroversionReader: () => async () => ({ wvmType: "m", wvmID: "mv" }) }));
 vi.mock("../load/partSize", () => ({ readPartSize: async () => "10 × 10 × 10 mm", needsSize: () => true, isSavedSizeStale: () => false }));
 vi.mock("../../../util/ApiService", () => ({ fetchFromApi: vi.fn() }));
@@ -20,7 +20,7 @@ vi.mock("../../../util/ApiService", () => ({ fetchFromApi: vi.fn() }));
 const { prepareRow, isPublishStopped } = await import("./publishTree");
 const { retrackRow, withChangeTracking } = await import("../rows/rowRules");
 const { testRow } = await import("../rows/testRows");
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import type { PublishRowContext } from "./publishTree";
 
 const progress = { step: () => {}, current: () => "" };

@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
 vi.mock("../../../util/ApiService", () => ({ fetchFromApi: vi.fn(), authHeader: () => ({}), setAuthHooks: () => {} }));
 const { resolvePartRow } = await import("./treeLoader");
-const { parseOnshapeBomTable } = await import("./OnshapeBom");
+const { parseOnshapeBomTable } = await import("./onshapeBom");
 const { findWorkOrderProblems } = await import("../problems/workOrderProblems");
-import type { OnshapeBomTable } from "./OnshapeBom";
+import type { OnshapeBomTable } from "./onshapeBom";
 import type { PartModel } from "../../../util/Models";
 
 const source = { documentId: "d".repeat(24), elementId: "e".repeat(24), wvmId: "w".repeat(24), wvmType: "w", partId: "JHD" };

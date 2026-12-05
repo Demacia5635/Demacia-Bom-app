@@ -1,7 +1,7 @@
 /**
- * AssemblyBomPage.css
+ * bomPage.css
  * =============================================================================
- * Small, focused stylesheet for AssemblyBomPage.tsx and PublishBomModal.tsx.
+ * Small, focused stylesheet for BomPage.tsx and PublishBomModal.tsx.
  * Written to sit comfortably alongside a dark, zinc-toned Tailwind UI (the
  * rest of the app uses zinc-9xx backgrounds / zinc-200 text / blue-600
  * accents) without requiring Tailwind config changes - plain CSS custom

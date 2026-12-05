@@ -6,7 +6,7 @@
  * under each parent, all with the same id (its record id). A sub-assembly's
  * contents are listed once, under its id.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { recordIdOf } from "../models/onshapeKeys";
 
 /** Parent key of the top assembly's own children (they have parentId null). */

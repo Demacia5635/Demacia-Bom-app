@@ -19,7 +19,7 @@
  * - Edits made before combining are kept: those of the first row under each
  *   parent win, then the others' for cells it didn't edit.
  */
-import type AssemblyBomRow from "../models/AssemblyBomRow";
+import type AssemblyBomRow from "../models/assemblyBomRow";
 import { catalogKey, isGrouped } from "./sameParts";
 
 type Retrack = (row: AssemblyBomRow) => AssemblyBomRow;
