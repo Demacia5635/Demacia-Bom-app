@@ -45,9 +45,9 @@ vi.stubGlobal("window", {
   removeEventListener: (_type: string, l: (event: unknown) => void) => listeners.delete(l),
 });
 
-const { onshapeJson } = await import("../onshapeDirect");
-const { describePublishError } = await import("../../assembly-extension/publishErrors");
-const { errorCodeOf } = await import("../telemetry");
+const { onshapeJson } = await import("../../panel/onshape/onshapeDirect");
+const { describePublishError } = await import("../../panel/bom/publish/publishErrors");
+const { errorCodeOf } = await import("../../panel/telemetry/telemetry");
 
 /** A read outside every allow-listed family (e.g. a future feature's). */
 const NEW_READ = "/v9/releasepackages/abc123";

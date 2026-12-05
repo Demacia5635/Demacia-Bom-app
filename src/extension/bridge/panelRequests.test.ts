@@ -76,10 +76,10 @@ vi.stubGlobal("window", {
 });
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 
-const onshape = await import("../onshapeDirect");
-const { readGeometryHash } = await import("../../assembly-extension/geometryHash");
-const { isDemaciaTeamMember } = await import("../teamCheck");
-const { readTabKind } = await import("../panel/tabType");
+const onshape = await import("../../panel/onshape/onshapeDirect");
+const { readGeometryHash } = await import("../../panel/bom/load/geometryHash");
+const { isDemaciaTeamMember } = await import("../../panel/signIn/teamCheck");
+const { readTabKind } = await import("../../panel/app/tabType");
 const { fetchOnshapeImage } = await import("../../util/images");
 
 const key = { documentID: D, wvmType: "w", wvmID: W, elementID: E };
