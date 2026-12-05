@@ -169,7 +169,8 @@ export default function PublishBomModal({
 
   return createPortal(
     <div className="publish-modal-overlay" onClick={submitting ? undefined : onCancel}>
-      <div className="publish-modal" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
+      {/* aria-modal: the table behind ignores keys meanwhile (shared Table). */}
+      <div className="publish-modal" role="dialog" aria-modal="true" aria-label="Publish BOM" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
         <div className="publish-modal-header">
           <h2>Publish BOM</h2>
           <p>
