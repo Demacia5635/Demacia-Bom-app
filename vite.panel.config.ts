@@ -3,7 +3,7 @@
  * deployed with the website at
  *   https://demacia5635.github.io/Demacia-Bom-app/panel/
  * The Chrome extension (the "shell") shows it in a full-size iframe and talks
- * to it over a message bridge (src/extension/bridge). Every website deploy
+ * to it over a message bridge (extension/common/bridge). Every website deploy
  * updates every panel; the installed shell never changes.
  *
  *   npm run build              -> the website (dist/), then this (dist/panel/)
@@ -11,8 +11,8 @@
  *
  * Next to the page:
  * - version.json      { version: <site-version.json>, protocol, build, builtAt } (the shell fetches it to
- *                     tell "website unreachable"; protocol from src/extension/bridge/protocol.json);
- * - shell-config.json from panel-public/panel/ (e.g. { "buttonOn": ["assembly"] }).
+ *                     tell "website unreachable"; protocol from extension/common/bridge/protocol.json);
+ * - shell-config.json from extension/chrome/hosted/public/panel/ (e.g. { "buttonOn": ["assembly"] }).
  * The built page carries a Content-Security-Policy <meta> (A2.5): scripts only
  * from the site, network only to the site and the server.
  */
@@ -25,7 +25,9 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const PROTOCOL_FILE = resolve(ROOT, 'src/extension/bridge/protocol.json');
+const PROTOCOL_FILE = resolve(ROOT, 'extension/common/bridge/protocol.json');
+/** The hosted panel's page: panel/index.html under it keeps the output path dist/panel/index.html. */
+const HOSTED_DIR = resolve(ROOT, 'extension/chrome/hosted');
 
 /** The website's version (the panel ships with it). */
 const siteVersion = (): string => JSON.parse(readFileSync(resolve(ROOT, 'site-version.json'), 'utf8')).version;
@@ -124,14 +126,13 @@ export default defineConfig(({ command, mode }) => {
   const serverOrigin = env.VITE_CLIENT_URL ? new URL(env.VITE_CLIENT_URL).origin : 'http://localhost:5050';
 
   return {
-    // The repo is the root, so panel/index.html can load /src/... like the website does;
-    // the page keeps its path: dist/panel/index.html, served at .../Demacia-Bom-app/panel/
+    // extension/chrome/hosted is the root, so its panel/index.html keeps its path: dist/panel/index.html, served at .../Demacia-Bom-app/panel/
     // (the dev server: http://localhost:5173/panel/).
-    root: ROOT,
+    root: HOSTED_DIR,
     envDir: ROOT,
     base: command === 'build' ? '/Demacia-Bom-app/' : '/',
-    // panel-public/panel/shell-config.json -> dist/panel/shell-config.json.
-    publicDir: resolve(ROOT, 'panel-public'),
+    // extension/chrome/hosted/public/panel/shell-config.json -> dist/panel/shell-config.json.
+    publicDir: resolve(HOSTED_DIR, 'public'),
     plugins: [react(), tailwindcss(), hostedPanelPlugin(serverOrigin), devVersionJsonPlugin()],
     define: {
       'import.meta.env.VITE_PANEL_HOSTED': JSON.stringify('1'),
@@ -149,7 +150,7 @@ export default defineConfig(({ command, mode }) => {
       emptyOutDir: false,
       assetsDir: 'panel/assets',
       modulePreload: { polyfill: false },
-      rollupOptions: { input: { panel: resolve(ROOT, 'panel/index.html') } },
+      rollupOptions: { input: { panel: resolve(HOSTED_DIR, 'panel/index.html') } },
     },
   };
 });

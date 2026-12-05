@@ -4,7 +4,7 @@
  * a concurrency limit, retries and an optional cache). The component that shows
  * them is shared/components/AuthenticatedImage.tsx.
  */
-import { bridgeOnshapeFetch, isHostedPanel } from "../../../src/extension/bridge/client";
+import { bridgeOnshapeFetch, isHostedPanel } from "../../../extension/common/bridge/client";
 import { serverUrl } from "../../../src/util/backendHost";
 
 /**

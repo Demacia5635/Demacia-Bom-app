@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { catalogKeyOf, catalogKeyQuery, normalizeCatalogNumber, preferredOf } from "../../../../server/lib/catalogNumbers";
-import { normalizeCatalogNumber as panelRule } from "../../../../src/panel/bom/rows/sameParts";
+import { normalizeCatalogNumber as panelRule } from "../../../../extension/panel/bom/rows/sameParts";
 
 const CASES = [
     "2714-1102", " 2714-1102 ", "2714-1102\t", "ab-12", "Ab-12", "", "   ", null, undefined, 12,

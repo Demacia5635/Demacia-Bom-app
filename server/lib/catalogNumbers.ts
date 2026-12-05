@@ -10,7 +10,7 @@
  * marked standard, or with a vendor) often share a vendor number or a
  * placeholder ("N/A"), so they keep their Onshape key as identity.
  *
- * The comparison rule is the panel's (src/panel/bom/rows/sameParts.ts,
+ * The comparison rule is the panel's (extension/panel/bom/rows/sameParts.ts,
  * normalizeCatalogNumber): trimmed, upper case, placeholders count as none.
  * It's copied, not imported (Render runs server/ alone); catalogNumbers.test.ts
  * checks that the two agree.

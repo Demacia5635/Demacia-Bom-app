@@ -18,20 +18,22 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import { firefoxPermissions } from './src/extension/build/firefoxPermissions.ts';
+import { firefoxPermissions } from './extension/common/build/firefoxPermissions.ts';
 import {
   buildTargetProblem,
   DEV_MODE,
   PRODUCTION_BACKEND_ORIGIN,
   PRODUCTION_PANEL_URL,
   PRODUCTION_WEBSITE_URL,
-} from './src/extension/build/buildTargets.ts';
+} from './extension/common/build/buildTargets.ts';
 
 export type ExtensionTarget = 'chrome' | 'firefox';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const EXT_DIR = resolve(ROOT, 'extension');
-const MANIFEST_PATH = resolve(EXT_DIR, 'manifest.json');
+/** Each browser's pages live in its own folder, which is the build's root (output paths are relative to it). */
+const TARGET_DIR = { chrome: resolve(EXT_DIR, 'chrome'), firefox: resolve(EXT_DIR, 'firefox') };
+const MANIFEST_PATH = resolve(EXT_DIR, 'common/manifest.json');
 
 /** The team's website; the Chrome shell shows its /panel/ (A1). */
 const WEBSITE_URL = PRODUCTION_WEBSITE_URL;
@@ -52,7 +54,7 @@ const FIREFOX_ADDON_ID = 'demacia-bom@demacia5635';
 const FIREFOX_UPDATE_URL = 'https://demacia5635.github.io/Demacia-Bom-app/firefox/updates.json';
 
 /**
- * Turns the Chrome manifest (extension/manifest.json, the source of truth) into
+ * Turns the Chrome manifest (extension/common/manifest.json, the source of truth) into
  * the Firefox one: sidebar_action instead of side_panel, background scripts
  * instead of a service worker, and a gecko ID instead of "key".
  */
@@ -154,10 +156,10 @@ export function createExtensionConfig(target: ExtensionTarget) {
     if (problem) throw new Error(`Extension build refused: ${problem}`);
 
     return {
-      root: EXT_DIR,
+      root: TARGET_DIR[target],
       base: '/',
       envDir: ROOT,
-      publicDir: resolve(EXT_DIR, 'public'),
+      publicDir: resolve(EXT_DIR, 'common/public'),
       define: {
         __DEMACIA_LOGO__: JSON.stringify(readLogo()),
         __PANEL_URL__: JSON.stringify(panelUrl),
@@ -173,14 +175,14 @@ export function createExtensionConfig(target: ExtensionTarget) {
           input: {
             // Chrome: the shell (an iframe of the hosted panel + the bridge). Firefox: the bundled panel.
             ...(target === 'firefox'
-              ? { panel: resolve(EXT_DIR, 'panel.html') }
-              : { shell: resolve(EXT_DIR, 'shell/panel.html') }),
+              ? { panel: resolve(TARGET_DIR.firefox, 'panel.html') }
+              : { shell: resolve(TARGET_DIR.chrome, 'shell/panel.html') }),
             background: resolve(
               ROOT,
-              target === 'firefox' ? 'src/extension/background.firefox.ts' : 'src/extension/background.ts'
+              target === 'firefox' ? 'extension/firefox/background.firefox.ts' : 'extension/chrome/background.ts'
             ),
             // Content scripts run as classic scripts: content.ts must not import anything.
-            content: resolve(ROOT, 'src/extension/content.ts'),
+            content: resolve(ROOT, 'extension/common/content.ts'),
           },
           output: {
             // manifest.json references background.js / content.js by fixed name.

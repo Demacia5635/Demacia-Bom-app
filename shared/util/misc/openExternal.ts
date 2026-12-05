@@ -1,4 +1,4 @@
-import { bridgeRequest, isHostedPanel } from "../../../src/extension/bridge/client";
+import { bridgeRequest, isHostedPanel } from "../../../extension/common/bridge/client";
 
 /**
  * Stored links (from the database) are only followed when they're safe:
