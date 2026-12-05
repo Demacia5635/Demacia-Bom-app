@@ -1,7 +1,7 @@
 /**
  * The website's toast messages: short notes at the bottom right that don't
  * block the page (instead of the browser's alert()). Shown by <Toasts> in
- * MainLayout. The extension panel has its own (src/extension/panel/toastStore.ts).
+ * MainLayout. The extension panel has its own (src/panel/toasts/toastStore.ts).
  */
 
 export type ToastKind = "error" | "info" | "success";
