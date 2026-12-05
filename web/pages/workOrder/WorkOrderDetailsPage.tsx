@@ -12,7 +12,7 @@ import PartPortal from "../parts/searchParts/PartPortal";
 import SubAssemblySummary from "../bom/SubAssemblySummary";
 import { partDisplayName } from "../../util/partDisplayName";
 import { readShowSize, writeShowSize } from "../../../shared/util/parts/partSize";
-import { isCncCandidate, largestSharingGroup, mmText, partSides, SIZE_UNKNOWN_HINT, toCncGroups } from "./cnc/cncGroups";
+import { cncMaterial, isCncCandidate, largestSharingGroup, MATERIAL_HINT, mmText, partSides, SIZE_UNKNOWN_HINT, toCncGroups } from "./cnc/cncGroups";
 import ImageLightbox from "../../../shared/components/ImageLightbox";
 import RecordDialog from "../../components/RecordDialog";
 import { useRowContextMenu } from "../../../shared/table/hooks/useRowContextMenu";
@@ -331,7 +331,7 @@ export default function WorkOrderDetailsPage() {
      * The selected parts to offer for a CNC merge, when the right-clicked row
      * is one of several selected rows: those that could be cut on the CNC
      * (isCncCandidate: bought, lathed and printed parts are left out), and of
-     * them the biggest set sharing a dimension (largestSharingGroup; parts of
+     * them the biggest set sharing a side of 10 mm or less (largestSharingGroup; parts of
      * unknown size are left out too). `leftOut` counts the CNC parts not offered.
      */
     const selectedPartsFor = (row: WorkOrderTableRow): { ids: string[]; side: number; leftOut: number } => {
@@ -480,7 +480,7 @@ export default function WorkOrderDetailsPage() {
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <span
                                 className={`font-semibold ${theme.textLabel}`}
-                                title="Parts can be merged into one CNC run only when they all share at least one dimension, on any axis (3 × 50 × 150 and 500 × 200 × 3 both have a 3). Suggestions are parts with the same thickness and material. Merged parts sit together and share one Links cell (for the G-code)."
+                                title="Parts can be merged into one CNC run only when they're all polycarbonate or all aluminum and share a side of 10 mm or less (a plate's thickness), on any axis (3 × 50 × 150 and 500 × 200 × 3 both have a 3). Suggestions are parts with the same thickness and material. Merged parts sit together and share one Links cell (for the G-code)."
                             >
                                 CNC merge
                             </span>
@@ -610,13 +610,14 @@ export default function WorkOrderDetailsPage() {
                                 const offer = selectedPartsFor(contextMenu.row);
                                 const many = offer.ids;
                                 const allPicked = many.length > 0 && many.every((p) => mergeSelection.includes(p));
-                                const sizeKnown = partSides(contextMenu.row.size) !== null;
+                                // Why this part can't be picked for a merge, if it can't (it can still be unselected).
+                                const cantPick = !cncMaterial(contextMenu.row.material) ? MATERIAL_HINT : partSides(contextMenu.row.size) === null ? SIZE_UNKNOWN_HINT : null;
                                 return (
                                     <>
                                         {many.length > 1 && (
                                             <button
                                                 type="button"
-                                                title={`They all have a ${mmText(offer.side)} side${offer.leftOut ? `; ${offer.leftOut} other selected part${offer.leftOut === 1 ? " is" : "s are"} left out (no dimension in common with them, or size unknown)` : ""}`}
+                                                title={`They all have a ${mmText(offer.side)} side${offer.leftOut ? `; ${offer.leftOut} other selected part${offer.leftOut === 1 ? " is" : "s are"} left out (another material, no common thickness of 10 mm or less, or size unknown)` : ""}`}
                                                 onClick={() => {
                                                     setMergeSelection((list) => (allPicked ? list.filter((p) => !many.includes(p)) : [...new Set([...list, ...many])]));
                                                     closeContextMenu();
@@ -627,9 +628,8 @@ export default function WorkOrderDetailsPage() {
                                         )}
                                         <button
                                             type="button"
-                                            // A part of unknown size can't be checked for a shared dimension (it can still be unselected).
-                                            disabled={!selected && !sizeKnown}
-                                            title={!selected && !sizeKnown ? SIZE_UNKNOWN_HINT : undefined}
+                                            disabled={!selected && !!cantPick}
+                                            title={!selected && cantPick ? cantPick : undefined}
                                             onClick={() => {
                                                 setMergeSelection((list) => toggleIn(list, partID));
                                                 closeContextMenu();
