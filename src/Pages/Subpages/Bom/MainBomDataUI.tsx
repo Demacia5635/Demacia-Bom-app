@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { type BomModel } from "../../../util/Models";
+import { useNavigate } from "react-router-dom";
+import { type BomModel, type WorkOrderModel } from "../../../util/Models";
+import { fetchFromApi } from "../../../util/ApiService";
+import ConfirmDialog from "../../../components/ConfirmDialog";
+import { EXISTING_ORDER_BODY, existingOrderQuestion, liveOrdersOf } from "./existingWorkOrders";
 import { createPortal } from "react-dom";
 import { WorkOrderForm } from "./WorkOrderForm";
 import { recordImageSrc } from "../../../util/recordImage";
@@ -32,6 +36,26 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
 
   const resolvedBomId = bom.id || (bom as any)._id;
   const publishedAt = formatPublished(bom.updatedAt);
+  const navigate = useNavigate();
+  // The BOM's live work orders, when it has some: asked about before another is made.
+  const [existing, setExisting] = useState<WorkOrderModel[] | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  /** Create Work Order: first, does this BOM already have one? If the check fails, the form as before. */
+  const startCreate = async () => {
+    setChecking(true);
+    try {
+      const list = await fetchFromApi<WorkOrderModel[]>(`/db/workOrder/all?bomID=${encodeURIComponent(resolvedBomId)}`);
+      const live = liveOrdersOf(list, resolvedBomId);
+      if (live.length > 0) setExisting(live);
+      else setCreatingWO(true);
+    } catch (err) {
+      console.error("Couldn't check this assembly's work orders:", err);
+      setCreatingWO(true);
+    } finally {
+      setChecking(false);
+    }
+  };
 
   return (
     <div>
@@ -50,7 +74,7 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
           <>
             {/* Work orders are for signed-in team members. */}
             {session && (
-              <button onClick={() => setCreatingWO(true)} className={ACTION_BUTTON}>
+              <button onClick={() => void startCreate()} disabled={checking} className={`${ACTION_BUTTON} disabled:opacity-60`}>
                 Create Work Order
               </button>
             )}
@@ -72,6 +96,22 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
         )}
         comments={bom.comments}
       />
+
+      {existing && (
+        <ConfirmDialog
+          title={existingOrderQuestion(existing)}
+          confirmLabel="Open work order"
+          onConfirm={() => navigate(`/workOrder/${encodeURIComponent(existing[0].id)}`)}
+          secondaryLabel="Create another anyway"
+          onSecondary={() => {
+            setExisting(null);
+            setCreatingWO(true);
+          }}
+          onCancel={() => setExisting(null)}
+        >
+          {EXISTING_ORDER_BODY}
+        </ConfirmDialog>
+      )}
 
       {isCreatingWO && createPortal(
         <div

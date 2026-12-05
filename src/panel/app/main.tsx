@@ -1,0 +1,32 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "../styles/panel.css";
+// Shared Table styles, dark then light (the web app loads them from MainLayout).
+import "../../css/table.css";
+// The panel's own light styles (theme.ts).
+import "../styles/panelLight.css";
+import { applyTheme, readThemePreference } from "./theme";
+import PanelApp from "./PanelApp";
+import { installRequestTracking } from "../../util/slowRequests";
+import SlowRequestNotice from "../../util/SlowRequestNotice";
+import { reportPanelOpen } from "../../extension/onshapeTab";
+import { installPanelServerStatus } from "../server/panelServerStatus";
+
+// Before the first render, so a light panel doesn't flash dark.
+applyTheme(readThemePreference());
+
+// Show what the user is waiting for when a request takes more than 3 s.
+installRequestTracking();
+
+// The "server is being updated / waking up" banner hears the server calls.
+installPanelServerStatus();
+
+// Lets a second click on the icon / "BOM" button close this panel (Chrome).
+reportPanelOpen();
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <PanelApp />
+    <SlowRequestNotice />
+  </StrictMode>
+);

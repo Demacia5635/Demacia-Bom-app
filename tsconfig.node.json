@@ -12,15 +12,11 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
-    /* vite.config.js is JavaScript: check it too */
-    "allowJs": true,
-    "checkJs": true,
-
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.js", "vitest.config.ts", "vite.extension.config.ts", "vite.extension.firefox.config.ts", "vite.panel.config.ts"]
+  "include": ["vite.config.ts", "vitest.config.ts", "vite.extension.config.ts", "vite.extension.firefox.config.ts", "vite.panel.config.ts"]
 }

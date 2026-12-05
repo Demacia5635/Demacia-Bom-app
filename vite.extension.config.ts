@@ -10,7 +10,7 @@
  * sidebarAction (see background.firefox.ts). The Firefox config is
  * vite.extension.firefox.config.ts, which calls createExtensionConfig('firefox').
  *
- * Separate from vite.config.js so the GitHub Pages web app build is untouched.
+ * Separate from vite.config.ts so the GitHub Pages web app build is untouched.
  */
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -18,14 +18,14 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
-import { firefoxPermissions } from './src/extension/firefoxPermissions.ts';
+import { firefoxPermissions } from './src/extension/build/firefoxPermissions.ts';
 import {
   buildTargetProblem,
   DEV_MODE,
   PRODUCTION_BACKEND_ORIGIN,
   PRODUCTION_PANEL_URL,
   PRODUCTION_WEBSITE_URL,
-} from './src/extension/buildTargets.ts';
+} from './src/extension/build/buildTargets.ts';
 
 export type ExtensionTarget = 'chrome' | 'firefox';
 

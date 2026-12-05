@@ -1,0 +1,319 @@
+/**
+ * Rules for the panel's BOM rows: which cells are editable and how edits are
+ * tracked against what was loaded or saved, which rows are bought (standard,
+ * vendor) or locked, and the material -> files defaults.
+ */
+import type AssemblyBomRow from "../models/AssemblyBomRow";
+import { CATALOG_NUMBER_FORMAT } from "../../../util/catalogNumbers";
+
+/** Cells the user may edit (saved to the database on Publish BOM). */
+export const EDITABLE_FIELDS = [
+  "name",
+  "description",
+  "catalogNumber",
+  "engineer",
+  "material",
+  "price",
+  "comments",
+  "wantStl",
+  "wantParasolid",
+  "markedStandard",
+];
+
+/** The table's column name for each editable cell (for lists of changes). */
+export const FIELD_LABELS: Record<string, string> = {
+  name: "Name",
+  description: "Description",
+  catalogNumber: "Catalog No.",
+  engineer: "Engineer",
+  material: "Material",
+  price: "Price",
+  comments: "Comments",
+  wantStl: "STL",
+  wantParasolid: "Parasolid",
+  markedStandard: "Standard part",
+};
+
+/** An edited cell's value as shown in a list of changes. */
+export function describeFieldValue(field: string, value: unknown): string {
+  if (BOOLEAN_FIELDS.has(field)) return value ? "yes" : "no";
+  const text = String(value ?? "").trim();
+  return text === "" ? "(empty)" : text;
+}
+
+/**
+ * A material set here is saved to the database only: the Onshape model keeps
+ * its own material (mass, appearance). Shown when it's edited and in the
+ * Publish dialog's Changes list.
+ */
+export const MATERIAL_IN_ONSHAPE_NOTE = "Also change the material in Onshape's Part Studio. The BOM doesn't change the model.";
+
+/** Parts whose material this edit changed (from `before` to `after`, by row ID). */
+export function materialEditedParts(before: AssemblyBomRow[], after: AssemblyBomRow[]): AssemblyBomRow[] {
+  const was = new Map(before.map((r) => [r.id, r.material]));
+  return after.filter((r) => !r.isAssembly && was.has(r.id) && !sameValue("material", was.get(r.id), r.material));
+}
+
+/**
+ * Edited cells that are NOT written back to Onshape (they live only in the
+ * database). The engineer is set only in the BOM (the user's rule, 2026-12-04).
+ */
+export const DATABASE_ONLY_FIELDS = new Set(["material", "engineer", "wantStl", "wantParasolid", "markedStandard"]);
+
+/** Checkbox cells: compared as true/false. */
+const BOOLEAN_FIELDS = new Set(["wantStl", "wantParasolid", "markedStandard"]);
+
+/**
+ * Which files a material calls for: 3D-printing plastics -> STL; aluminum and
+ * polycarbonate (cut from sheet on the CNC) -> Parasolid; acetal/Delrin/POM ->
+ * neither. Null for a material with no rule.
+ */
+export function fileRuleForMaterial(material: string): { wantStl: boolean; wantParasolid: boolean } | null {
+  const m = material.toLowerCase();
+  if (/\b(delrin|acetal|pom|polyoxymethylene)\b/.test(m)) return { wantStl: false, wantParasolid: false };
+  // Printing plastics first, so a printing blend like "PC-ABS" stays STL.
+  if (/\b(pla\+?|abs|tpu|petg|pet-g|asa|nylon|pa\s?\d*|onyx|resin|tpe|hips)\b/.test(m)) {
+    return { wantStl: true, wantParasolid: false };
+  }
+  if (/\b(polycarbonate|lexan|pc)\b/.test(m)) return { wantStl: false, wantParasolid: true };
+  if (/\b(alumin(i)?um|al\s?\d{4}|\d{4}-t\d+)\b/.test(m)) return { wantStl: false, wantParasolid: true };
+  return null;
+}
+
+/**
+ * A part's STL / Parasolid ticks when the panel loads it: the choice saved in
+ * the database; without one, its material's rule (polycarbonate -> Parasolid,
+ * ...), also for a part saved before choices existed; for a material with no
+ * rule, the files such a part already has (none for a new part). Bought
+ * parts: neither.
+ */
+export function initialFileChoice(
+  saved: { wantStl?: boolean; wantParasolid?: boolean; stlLink?: string; parasolidLink?: string } | null | undefined,
+  material: string,
+  standard: boolean
+): { wantStl: boolean; wantParasolid: boolean } {
+  if (standard) return { wantStl: false, wantParasolid: false };
+  if (saved && (typeof saved.wantStl === "boolean" || typeof saved.wantParasolid === "boolean")) {
+    return { wantStl: !!saved.wantStl, wantParasolid: !!saved.wantParasolid };
+  }
+  const rule = fileRuleForMaterial(material);
+  if (rule) return rule;
+  return saved ? { wantStl: !!saved.stlLink, wantParasolid: !!saved.parasolidLink } : { wantStl: false, wantParasolid: false };
+}
+
+/** Which files a part not chosen yet should get, from its material (no rule -> neither). */
+export function fileDefaultsForMaterial(material: string): { wantStl: boolean; wantParasolid: boolean } {
+  return fileRuleForMaterial(material) ?? { wantStl: false, wantParasolid: false };
+}
+
+export type FieldValues = Record<string, string | number>;
+
+/** The editable cells of a row. */
+export function editableValues(row: AssemblyBomRow): FieldValues {
+  const r = row as unknown as Record<string, unknown>;
+  return Object.fromEntries(EDITABLE_FIELDS.map((k) => [k, (r[k] ?? "") as string | number]));
+}
+
+/** Equal for display purposes: trimmed text; for price, 0 and empty are the same. */
+export function sameValue(field: string, a: unknown, b: unknown): boolean {
+  if (field === "price") return (Number(a) || 0) === (Number(b) || 0);
+  if (BOOLEAN_FIELDS.has(field)) return Boolean(a) === Boolean(b);
+  return String(a ?? "").trim() === String(b ?? "").trim();
+}
+
+/**
+ * Parts without a revision, the server's rule (server/controllers/partRevision.ts)
+ * and the website's: Standard Content, marked standard, or with a vendor.
+ */
+export function hasNoRevision(part: { isStandardContent?: unknown; markedStandard?: unknown; vendor?: unknown }): boolean {
+  return !!part.isStandardContent || !!part.markedStandard || (typeof part.vendor === "string" && part.vendor.trim() !== "");
+}
+
+/**
+ * What the Revision column shows for a part: the server's number, "—" for a
+ * part without a revision (hasNoRevision), "new" when it isn't in the database yet. A saved part
+ * without a number counts as 1 (the server's rule for parts saved before
+ * revisions); an old manual text value is shown as it is.
+ */
+export function revisionLabel(saved: { revision?: unknown } | null | undefined, standard: boolean): string {
+  if (standard) return "—";
+  if (!saved) return "new";
+  const r = saved.revision;
+  return r === undefined || r === null || r === "" ? "1" : String(r);
+}
+
+/**
+ * The Changes list's line for a part's revision. The revision goes up ONLY
+ * when the part's shape changes (the user's rule: only what makes its G-code
+ * invalid): its fingerprint read now (`currentShape`, geometryHash.ts)
+ * differs from the saved one. Material, name, catalog number, files... never.
+ * A part unmarked as standard starts at 1. null when there's nothing to say:
+ * assemblies, bought parts, parts not saved yet (they start at 1), no saved
+ * fingerprint (the server doesn't bump then) or the same shape.
+ */
+export function revisionChange(row: AssemblyBomRow, currentShape?: string): { from: string; to: string } | null {
+  if (row.isAssembly || row.source !== "db") return null;
+  if (hasNoRevision(row)) return null; // becoming (or staying) standard, or a vendor part
+  const wasStandard = !!(row.baseline as Record<string, unknown> | undefined)?.markedStandard;
+  if (wasStandard) return { from: "—", to: "1" }; // unmarked: starts again at 1
+  const saved = row.saved?.geometryHash;
+  if (!currentShape || !saved || currentShape === saved) return null;
+  const current = String(row.revision ?? "");
+  const n = /^\d+$/.test(current) ? Number(current) : null;
+  return { from: current || "1", to: `${n !== null ? n + 1 : "next"} (shape changed)` };
+}
+
+/** Engineer written for Onshape Standard Content (screws, nuts, washers...) and parts marked standard. */
+export const STANDARD_PART_ENGINEER = "Standard Part";
+
+/** Standard Content and vendor parts come from outside Onshape documents you own: never editable. */
+export function isExternalRow(row: AssemblyBomRow): boolean {
+  return row.vendor !== "" || !!row.isStandardContent;
+}
+
+/** Bought, not made: Onshape Standard Content, or marked as a standard part here. */
+export function isStandardRow(row: AssemblyBomRow): boolean {
+  return !!row.isStandardContent || !!row.markedStandard;
+}
+
+/**
+ * What "Hide standard parts" hides (and counts): every bought part the table
+ * greys out - Standard Content, vendor parts (e.g. screws or bearings from a
+ * vendor library, which aren't Onshape Standard Content) and parts marked
+ * standard. Same rule as the greyed-out cells in AssemblyBomColumns.
+ * isStandardRow stays narrower: Publish uses it for files and the engineer.
+ */
+export function isHiddenByStandardToggle(row: AssemblyBomRow): boolean {
+  return isStandardRow(row) || isExternalRow(row);
+}
+
+/**
+ * Cells locked: everything for Standard Content and vendor parts; for parts
+ * marked standard, everything except the mark itself (so it can be undone).
+ */
+export function isLockedRow(row: AssemblyBomRow): boolean {
+  return isExternalRow(row) || !!row.markedStandard;
+}
+
+/**
+ * A made item without a catalog number: Publish BOM waits until it has one
+ * (the user's rule, 2026-12-02). Bought items (Standard Content, vendor
+ * parts, items marked standard) don't need one.
+ */
+export function needsCatalogNumber(row: AssemblyBomRow): boolean {
+  return !isLockedRow(row) && String(row.catalogNumber ?? "").trim() === "";
+}
+
+/** How many made items (each once, wherever it's used) still need a catalog number: what Publish waits for. */
+export function countMissingCatalogNumbers(rows: AssemblyBomRow[]): number {
+  const seen = new Set<string>();
+  let missing = 0;
+  for (const row of rows) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    if (needsCatalogNumber(row)) missing++;
+  }
+  return missing;
+}
+
+/** Editable cells of `row` that differ from `against` (none for Standard Content, which isn't editable). */
+export function changedFields(row: AssemblyBomRow, against: FieldValues | undefined): string[] {
+  if (!against || isExternalRow(row)) return [];
+  const r = row as unknown as Record<string, unknown>;
+  return EDITABLE_FIELDS.filter((k) => !sameValue(k, r[k], against[k]));
+}
+
+/**
+ * A record's updatedAt as an ISO string ("" when none). It arrives as JSON
+ * text (or a Date), so it's normalized before comparing.
+ */
+export function stampOf(updatedAt: unknown): string {
+  if (!updatedAt) return "";
+  const date = new Date(updatedAt as string);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString();
+}
+
+/**
+ * A catalog number at the start of a name (the user's rule, 2026-12-03): the
+ * whole name ("2714-1103"), or followed by a space, "-", "_" or "("
+ * ("2714-1103 Drivetrain", "2714-1103_v2", "2714-1103 (old)"). Not a number
+ * inside a name ("Spacer for 2714-1103") or with letters stuck to it
+ * ("2714-1103A").
+ */
+const NUMBER_AT_START = /^(\d{4}-\d{4})(?=$|[\s\-_(])/;
+export function catalogNumberInName(name: string): string | null {
+  const match = NUMBER_AT_START.exec(name.trim());
+  return match && CATALOG_NUMBER_FORMAT.test(match[1]) ? match[1] : null;
+}
+
+/**
+ * An item without a catalog number whose name starts with one gets it as its
+ * catalog number. It's an edit (marked, and written to Onshape's Part number
+ * on Publish BOM). Never overwrites a number; locked items are left alone.
+ * Runs on load (on the final row, after kept edits are put back) and on a
+ * panel edit of the name or the number (fillCatalogNumberAfterEdit): emptying
+ * the number of a numbered name fills it again (the user's rule, 2026-12-04).
+ */
+export function fillCatalogNumberFromName(row: AssemblyBomRow): AssemblyBomRow {
+  if (isLockedRow(row) || String(row.catalogNumber ?? "").trim()) return row;
+  const fromName = catalogNumberInName(String(row.name ?? ""));
+  if (!fromName) return row;
+  const filled = { ...row, catalogNumber: fromName, catalogNumberFromName: fromName };
+  return { ...filled, modified: changedFields(filled, filled.baseline ?? filled.loaded) };
+}
+
+/** The Catalog No. cell's tooltip while it holds a number the name filled in (the user's wording, 2026-12-05). */
+export const FILLED_FROM_NAME_NOTE = "Filled from the name; saved when you publish.";
+
+/** The catalog number is still the one the name filled in, not published yet. */
+export function isFilledFromName(row: AssemblyBomRow): boolean {
+  return (
+    !!row.catalogNumberFromName &&
+    sameValue("catalogNumber", row.catalogNumber, row.catalogNumberFromName) &&
+    !!row.modified?.includes("catalogNumber")
+  );
+}
+
+/**
+ * A panel edit (typing, paste, Revert, Take Onshape's) of the name or the
+ * catalog number: a name that starts with a number fills an empty catalog
+ * number in the same edit, so one undo reverts both. Other edits don't.
+ */
+export function fillCatalogNumberAfterEdit(before: AssemblyBomRow, after: AssemblyBomRow): AssemblyBomRow {
+  const numberEdited = !sameValue("catalogNumber", before.catalogNumber, after.catalogNumber);
+  if (!numberEdited && sameValue("name", before.name, after.name)) return after;
+  // The user set the number: it isn't the name's any more (unless the fill puts it back).
+  if (numberEdited && after.catalogNumberFromName !== undefined) {
+    const { catalogNumberFromName: _dropped, ...rest } = after;
+    after = rest as AssemblyBomRow;
+  }
+  return fillCatalogNumberFromName(after);
+}
+
+/** Sets baseline/loaded/modified on a freshly loaded row. `saved` = its database values, if saved. */
+export function withChangeTracking(row: AssemblyBomRow, saved: FieldValues | null): AssemblyBomRow {
+  const loaded = editableValues(row);
+  // Fields the database doesn't keep for this item compare against what was loaded.
+  const baseline = saved ? { ...loaded, ...saved } : loaded;
+  const tracked = { ...row, loaded, baseline };
+  return { ...tracked, modified: changedFields(tracked, baseline) };
+}
+
+/**
+ * A row from a saved copy made before the engineer came from the database
+ * only (d9b7ecf): its engineer was Onshape's (often empty) while the database
+ * has one. Where the engineer isn't the user's edit (it's what was loaded),
+ * the database's is taken, and it stops counting as a change. A real edit to
+ * another name, and bought items, are left alone (the user's choice, 2026-12-05).
+ */
+export function takeSavedEngineer(row: AssemblyBomRow): AssemblyBomRow {
+  const saved = String(row.baseline?.engineer ?? "").trim();
+  const loaded = row.loaded?.engineer;
+  if (isLockedRow(row) || !saved || !row.loaded || !sameValue("engineer", row.engineer, loaded) || sameValue("engineer", row.engineer, saved)) {
+    return row;
+  }
+  return retrackRow({ ...row, engineer: saved, loaded: { ...row.loaded, engineer: saved } });
+}
+
+/** Recomputes a row's list of unpublished edits (after parts were combined). */
+export const retrackRow = (row: AssemblyBomRow): AssemblyBomRow => ({ ...row, modified: changedFields(row, row.baseline ?? row.loaded) });

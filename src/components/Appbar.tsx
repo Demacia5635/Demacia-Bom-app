@@ -4,7 +4,7 @@ import { useThemeSync } from "../util/misc/useThemeSync";
 import AccountButton from "./AccountButton";
 import { extensionVersionLabel, useExtensionVersions } from "../util/extensionVersions";
 
-// The running build's version (vite.config.js). Not defined in the extension's
+// The running build's version (vite.config.ts). Not defined in the extension's
 // build, which doesn't use this bar.
 const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 
