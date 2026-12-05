@@ -122,7 +122,7 @@ export function sameValue(field: string, a: unknown, b: unknown): boolean {
 }
 
 /**
- * Parts without a revision, the server's rule (server/controllers/partRevision.ts)
+ * Parts without a revision, the server's rule (server/controllers/parts/partRevision.ts)
  * and the website's: Standard Content, marked standard, or with a vendor.
  */
 export function hasNoRevision(part: { isStandardContent?: unknown; markedStandard?: unknown; vendor?: unknown }): boolean {
