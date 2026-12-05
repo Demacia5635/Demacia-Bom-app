@@ -54,8 +54,11 @@ export function treeColumnIndexOf(columns: readonly { type?: string }[]): number
  * On a narrow table the frozen columns share at most half its width, so the
  * other half is left for the columns that scroll (QW25). Narrowest first: a
  * column under its share keeps its width and leaves the rest to the others.
- * A picture column always keeps its own width (its picture is never cut).
+ * A picture column is just wide enough for its 32 px picture (never cut).
  */
+/** A frozen picture column on a narrow table: the 32 px picture with room around it. */
+const NARROW_IMAGE_WIDTH = 56;
+
 export function narrowFrozenWidths(
   frozen: readonly { key: string; width: number; image?: boolean; min?: number }[],
   tableWidth: number
@@ -64,7 +67,9 @@ export function narrowFrozenWidths(
   const sorted = [...frozen].sort((a, b) => a.width - b.width);
   let budget = Math.floor(tableWidth / 2);
   sorted.forEach((col, i) => {
-    const width = col.image ? col.width : Math.max(col.min ?? 48, Math.min(col.width, Math.floor(budget / (sorted.length - i))));
+    const width = col.image
+      ? Math.min(col.width, NARROW_IMAGE_WIDTH)
+      : Math.max(col.min ?? 48, Math.min(col.width, Math.floor(budget / (sorted.length - i))));
     widths.set(col.key, width);
     budget -= width;
   });

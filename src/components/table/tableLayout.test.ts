@@ -21,6 +21,8 @@ describe("the avatar is always fully visible (2026-12-05)", () => {
     expect(widths.get("name")).toBe(48);
     // Even with almost no room.
     expect(narrowFrozenWidths([{ key: "avatar", width: 56, image: true }], 40).get("avatar")).toBe(56);
+    // An avatar column without a set width (the website's, 120 by default) shrinks to fit its picture.
+    expect(narrowFrozenWidths([{ key: "avatar", width: 120, image: true }], 390).get("avatar")).toBe(56);
   });
 
   it("other frozen columns share half the width as before", () => {
