@@ -5,6 +5,8 @@
  *   up to 4000 characters; a value equal to the stored one always passes.
  * - POST /db/workOrder/id/:id/cncGroup: only parts the work order lists or
  *   its BOM has, and parts joining a group must pass the CNC rule (cncMergeCheck).
+ * Security review L15: creating a work order (POST /db/workOrder/id/:id)
+ * checks its lines the same way, only its BOM's parts, and caps its own text.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -58,15 +60,21 @@ beforeAll(async () => {
         return copy;
     });
     WorkOrder.exists = async (filter: Rec) => !!findOrder(filter);
-    WorkOrder.findOneAndUpdate = (filter: Rec, update: Rec) => query(() => {
-        const doc = findOrder(filter);
-        if (!doc) return null;
+    WorkOrder.findOneAndUpdate = (filter: Rec, update: Rec, options: Rec = {}) => query(() => {
+        let doc = findOrder(filter);
+        const created = !doc && !!options.upsert;
+        if (created) {
+            const inserted: Rec = { id: filter.id, parts: [], cncGroups: [], ...clone(update.$setOnInsert ?? {}) };
+            orders.push(inserted);
+            doc = inserted;
+        }
+        if (!doc) return options.includeResultMetadata ? { value: null, lastErrorObject: { updatedExisting: false } } : null;
         if (update.$push) doc.parts.push(update.$push.parts);
         for (const [key, value] of Object.entries(update.$set ?? {})) {
             if (key.startsWith("parts.$.")) doc.parts.find((p: Rec) => p.partID === filter["parts.partID"])[key.slice(8)] = value;
             else doc[key] = value;
         }
-        return clone(doc);
+        return options.includeResultMetadata ? { value: clone(doc), lastErrorObject: { updatedExisting: !created } } : clone(doc);
     });
     WorkOrder.collection.findOneAndUpdate = async (filter: Rec) => {
         groupWrites++;
@@ -210,5 +218,91 @@ describe("POST /id/:id/cncGroup", () => {
     });
     it("an unknown work order is still 404", async () => {
         expect((await post("/db/workOrder/id/nope/cncGroup", { partIDs: ["p1", "p2"] })).status).toBe(404);
+    });
+});
+
+describe("POST /id/:id (creating a work order)", () => {
+    const now = new Date().toISOString();
+    /** A line exactly as WorkOrderForm.tsx collectWorkOrderParts makes it. */
+    const formLine = (partID: string, isPurchased: boolean, method?: string) => ({
+        partID,
+        statusCode: isPurchased ? "Untracked" : 0,
+        ...(method ? { manufacturingMethod: method } : {}),
+        productionGCOwner: "",
+        productionMakingOwner: "",
+        updatedAt: now,
+        createdAt: now,
+    });
+    /** The body exactly as WorkOrderForm.tsx handleSubmit sends it. */
+    const formBody = (id: string, lines: unknown[], extra: Rec = {}) => ({
+        id, name: "Climber", bomID: "bom-1", workOrderOwner: "Dana", description: "For the regional",
+        parts: lines, avatarID: "avatar-1", comments: "", createdAt: now, updatedAt: now, ...extra,
+    });
+    const create = (id: string, body: unknown) => post(`/db/workOrder/id/${id}`, body);
+    const order = (id: string) => orders.find((o) => o.id === id);
+
+    it("takes exactly what the website's form sends: 201", async () => {
+        const r = await create("wo-new", formBody("wo-new", [
+            formLine("p1", false, "CNC"),
+            formLine("p2", false), // neither or both file ticks: no method
+            formLine("p3", true, "Purchased"),
+            formLine("p4", false, "Printed"),
+        ]));
+        expect(r.status).toBe(201);
+        const lines = order("wo-new")!.parts;
+        expect(lines.map((p: Rec) => p.partID)).toEqual(["p1", "p2", "p3", "p4"]);
+        expect(lines[0]).toMatchObject({ statusCode: 0, manufacturingMethod: "CNC" });
+        expect(lines[2]).toMatchObject({ statusCode: "Untracked", manufacturingMethod: "Purchased" });
+    });
+    it("drops a method that isn't on the list (old part data) instead of refusing: 201", async () => {
+        const r = await create("wo-old", formBody("wo-old", [formLine("p1", false, "Laser cut"), formLine("p2", false, "CNC")]));
+        expect(r.status).toBe(201);
+        const lines = order("wo-old")!.parts;
+        expect(lines[0].manufacturingMethod).toBeUndefined();
+        expect(lines[1].manufacturingMethod).toBe("CNC");
+    });
+    it("refuses a part that isn't in the work order's BOM: 400, nothing created", async () => {
+        const r = await create("wo-x", formBody("wo-x", [formLine("p1", false), formLine("intruder", false)]));
+        expect(r.status).toBe(400);
+        const body = await r.json();
+        expect(body.fields).toEqual(["parts"]);
+        expect(body.message).toContain("Not in the work order's BOM: intruder");
+        expect(order("wo-x")).toBeUndefined();
+    });
+    it("refuses a bad line: a status off the list, a non-text status, oversize text, a long or missing partID", async () => {
+        for (const line of [
+            { ...formLine("p1", false), statusCode: "Done-ish" } as unknown,
+            { ...formLine("p1", false), statusCode: { $gt: "" } },
+            { ...formLine("p1", false), statusCode: 7 },
+            { ...formLine("p1", false), comments: "x".repeat(4001) },
+            { ...formLine("p1", false), partID: "p".repeat(201) },
+            { statusCode: 0 },
+            "p1",
+        ]) {
+            const r = await create("wo-x", formBody("wo-x", [line]));
+            expect(r.status).toBe(400);
+            expect((await r.json()).fields).toEqual(["parts"]);
+        }
+        expect(order("wo-x")).toBeUndefined();
+    });
+    it("needs a bomID when it has lines", async () => {
+        const r = await create("wo-x", formBody("wo-x", [formLine("p1", false)], { bomID: undefined }));
+        expect(r.status).toBe(400);
+        expect((await r.json()).message).toBe("A work order with parts needs its bomID");
+    });
+    it("caps its own text: name 200, description and comments 4000", async () => {
+        for (const [field, length] of [["name", 201], ["workOrderOwner", 201], ["description", 4001], ["comments", 4001]] as const) {
+            const r = await create("wo-x", formBody("wo-x", [], { [field]: "x".repeat(length) }));
+            expect(r.status).toBe(400);
+            expect((await r.json()).message).toBe(`${field} may be up to ${field === "name" || field === "workOrderOwner" ? 200 : 4000} characters`);
+        }
+        expect((await create("wo-x", formBody("wo-x", [], { name: 5 }))).status).toBe(400);
+        expect((await create("wo-x", formBody("wo-x", [], { name: "x".repeat(200), description: "x".repeat(4000) }))).status).toBe(201);
+    });
+    it("a save of an existing work order ignores parts (not checked, not written)", async () => {
+        const r = await create("wo-1", { name: "Drivetrain 2", parts: [{ partID: "intruder", statusCode: "Done-ish" }] });
+        expect(r.status).toBe(200);
+        expect(order("wo-1")!.name).toBe("Drivetrain 2");
+        expect(order("wo-1")!.parts.map((p: Rec) => p.partID)).toEqual(["p1", "p2"]);
     });
 });

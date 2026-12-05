@@ -79,6 +79,63 @@ function uniqueParts(parts: unknown): unknown {
   });
 }
 
+/** Caps on the work order's own text fields (security review L15); the website's form has none. */
+const WORK_ORDER_TEXT_CAPS: Record<string, number> = {
+  name: 200,
+  workOrderOwner: 200,
+  bomID: 200,
+  avatarID: 200,
+  description: 4000,
+  comments: 4000,
+};
+
+/** Why the work order's own fields can't be saved, or null. */
+function workOrderFieldError(fields: Record<string, unknown>) {
+  for (const [field, cap] of Object.entries(WORK_ORDER_TEXT_CAPS)) {
+    const value = fields[field];
+    if (value === undefined || value === null) continue;
+    if (typeof value !== "string") return { message: `${field} must be text`, field };
+    if (value.length > cap) return { message: `${field} may be up to ${cap} characters`, field };
+  }
+  return null;
+}
+
+/**
+ * A new work order's lines, checked (security review L15): each is an object
+ * with a partID (up to 200 characters) that its BOM has (the website sends
+ * exactly its BOM's lines, workOrderLines), and its fields pass the per-part
+ * route's checks (partChangeError). Two of the website's create values are
+ * taken as they are: statusCode 0 (shown as "In Planning") and a method not
+ * on the list, which is dropped (the line gets the default) rather than
+ * refusing the whole work order.
+ */
+async function newOrderLines(parts: unknown, bomID: unknown): Promise<{ entries: Record<string, unknown>[] } | { error: string }> {
+  if (!Array.isArray(parts)) return { error: "parts must be a list of lines" };
+  if (parts.length === 0) return { entries: [] };
+  if (typeof bomID !== "string" || bomID === "") return { error: "A work order with parts needs its bomID" };
+  const entries: Record<string, unknown>[] = [];
+  for (const part of parts) {
+    if (!part || typeof part !== "object" || Array.isArray(part)) return { error: "Each line must be an object with a partID" };
+    const line = { ...(part as Record<string, unknown>) };
+    const partID = line.partID;
+    if (typeof partID !== "string" || partID === "" || partID.length > MAX_PART_ID_LENGTH)
+      return { error: `Each line needs a partID of 1-${MAX_PART_ID_LENGTH} characters` };
+    if (Object.hasOwn(line, "manufacturingMethod") && !(typeof line.manufacturingMethod === "string" && (line.manufacturingMethod === "" || PART_FIELD_CHOICES.manufacturingMethod.has(line.manufacturingMethod))))
+      delete line.manufacturingMethod;
+    const checked: Record<string, unknown> = {};
+    for (const field of EDITABLE_PART_FIELDS) if (Object.hasOwn(line, field)) checked[field] = line[field];
+    if (checked.statusCode === 0) delete checked.statusCode;
+    const invalid = partChangeError(checked, undefined);
+    if (invalid) return { error: `Line ${partID}: ${invalid.message}` };
+    entries.push(line);
+  }
+  const inBom = await bomLineIDs(bomID);
+  const unknown = entries.map((p) => p.partID as string).filter((p) => !inBom.has(p));
+  if (unknown.length > 0)
+    return { error: `Not in the work order's BOM: ${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ""}. Reload the assembly and try again.` };
+  return { entries };
+}
+
 export async function upsertWorkOrderByID(
   req: Request<{ id: string }, unknown, WorkOrderBody>,
   res: Response,
@@ -93,21 +150,21 @@ export async function upsertWorkOrderByID(
     // cncGroups are written only by POST /id/:id/cncGroup, so a save sent with
     // an older copy can't undo someone's merge.
     const { parts, cncGroups: _ignored, ...fields } = cleanUpdateBody(req.body);
+    const fieldError = workOrderFieldError(fields);
+    if (fieldError) return res.status(400).json({ message: fieldError.message, fields: [fieldError.field] });
     const update: Record<string, unknown> = { $set: { ...fields, ...updatedByOf(req), id: id } };
-    if (parts !== undefined) {
-      // A new work order also records each part's revision and quantity now
-      // (#/stale); worked out only when it doesn't exist yet.
-      let entries = uniqueParts(parts);
-      if (Array.isArray(entries) && !(await WorkOrder.exists({ id }))) {
-        const bomID = typeof fields.bomID === "string" ? fields.bomID : undefined;
-        const ids = entries.map((p: any) => p?.partID).filter((p: unknown): p is string => typeof p === "string");
-        const snapshot = await creationSnapshot(bomID, ids);
-        entries = entries.map((p: any) => {
-          const { revisionAtCreation: _r, quantityAtCreation: _q, ...rest } = p ?? {};
-          return { ...rest, ...(snapshot.get(p?.partID) ?? {}) };
-        });
-      }
-      update.$setOnInsert = { parts: entries };
+    // Lines are written only on create, so they're checked (and used) only then.
+    if (parts !== undefined && !(await WorkOrder.exists({ id }))) {
+      const lines = await newOrderLines(uniqueParts(parts), fields.bomID);
+      if ("error" in lines) return res.status(400).json({ message: lines.error, fields: ["parts"] });
+      // A new work order also records each part's revision and quantity now (#/stale).
+      const snapshot = await creationSnapshot(fields.bomID as string, lines.entries.map((p) => p.partID as string));
+      update.$setOnInsert = {
+        parts: lines.entries.map((p) => {
+          const { revisionAtCreation: _r, quantityAtCreation: _q, ...rest } = p;
+          return { ...rest, ...(snapshot.get(p.partID as string) ?? {}) };
+        }),
+      };
     }
 
     const before = await WorkOrder.findOne({ id }).lean<Record<string, any>>();
