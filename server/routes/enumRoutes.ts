@@ -1,5 +1,5 @@
 import express from 'express';
-import * as enumController from '../controllers/enumController';
+import * as enumController from '../controllers/shared/enumController';
 
 const router = express.Router();
 

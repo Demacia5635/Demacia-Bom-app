@@ -4,7 +4,7 @@ import mongoose from "mongoose";
  * The audit log (the user approved it): every write to the data, by anyone,
  * with the fields it changed (before -> after), for the website's admin audit
  * page. Capped: MongoDB keeps the last 50,000 entries (at most 50 MB) and
- * drops the oldest by itself. Written by services/audit.ts.
+ * drops the oldest by itself. Written by services/records/audit.ts.
  */
 const auditSchema = new mongoose.Schema(
     {

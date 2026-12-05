@@ -319,7 +319,7 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 - **Standard parts** (Standard Content, marked standard, or with a vendor) have **no** `revision`; the field is absent. A part that stops being standard starts again at `1`.
 - **A part saved before revisions existed** counts as `1` (`2` if that save changed it). A one-time run sets every other made part to `1`.
 
-The rules live in `server/controllers/partRevision.ts` (`COUNTED_FIELDS`).
+The rules live in `server/controllers/parts/partRevision.ts` (`COUNTED_FIELDS`).
 
 **The one-time start** is an admin route, `POST /api/db/part/revisions/init` with body `{ "dryRun": true }` or `{}`. It needs `x-admin-secret` as well, like the Drive sort, and answers `404` without it. It gives every made part without a whole-number revision `1`, overwriting old manual values, and removes the revision from standard parts. Parts that already have a number keep it, so running it again changes nothing.
 
@@ -480,7 +480,7 @@ A publish can be stopped until it starts saving records. The extension makes a `
 
 ### Sorted folders
 
-Inside each type folder (Images, STL, Parasolid), the files are sorted into one folder per assembly, nested like the BOM tree, for example `Images/2714-0000/2714-1000/2714-1100`. The rules (`server/services/driveFolderPlan.ts`):
+Inside each type folder (Images, STL, Parasolid), the files are sorted into one folder per assembly, nested like the BOM tree, for example `Images/2714-0000/2714-1000/2714-1100`. The rules (`server/services/drive/driveFolderPlan.ts`):
 
 - **Folder name:** the assembly's catalog number, or its name if it has none. Saving a BOM whose folder name would clash is refused (see the BOM routes).
 - **An assembly's own image** goes in its own folder.

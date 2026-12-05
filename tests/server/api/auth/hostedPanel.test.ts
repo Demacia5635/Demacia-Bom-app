@@ -33,7 +33,7 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    const session = await import("../../../../server/services/session");
+    const session = await import("../../../../server/services/auth/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
 
     // Database and Drive stubs: answer at once, nothing stored.
@@ -48,7 +48,7 @@ beforeAll(async () => {
     for (const path of ["../../../../server/models/AuditEntry", "../../../../server/models/Event"]) ((await import(path)).default as any).create = async () => ({});
     ((await import("../../../../server/models/TelemetryEvent")).default as any).insertMany = async () => [];
     ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
-    const { drive } = await import("../../../../server/services/driveClient");
+    const { drive } = await import("../../../../server/services/drive/driveClient");
     Object.assign(drive as any, {
         isInTeamFolders: async () => true,
         uploadFile: async (p: any) => ({ id: FILE, name: p.fileName, mimeType: p.mimeType }),

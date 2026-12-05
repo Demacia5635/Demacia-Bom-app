@@ -4,7 +4,7 @@
  * or prototype keys, at the top level and (H6) at any depth.
  */
 import { describe, expect, it } from "vitest";
-import { cleanUpdateBody } from "../../../../../server/controllers/upsert";
+import { cleanUpdateBody } from "../../../../../server/controllers/shared/upsert";
 
 /** As express.json parses it: "__proto__" becomes an own key. */
 const parsed = (json: string) => JSON.parse(json);

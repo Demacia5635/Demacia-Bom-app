@@ -1,10 +1,10 @@
 import express from 'express';
-import * as partController from '../controllers/partController';
+import * as partController from '../controllers/parts/partController';
 import { checkOnshapeParams } from '../lib/onshapeIds';
-import { deleteOrphanParts, getOrphanParts } from '../controllers/orphanParts';
+import { deleteOrphanParts, getOrphanParts } from '../controllers/parts/orphanParts';
 import { checkAdmin } from '../middleware/auth';
-import { initRevisions } from '../controllers/partRevision';
-import { resolveParts } from '../controllers/partResolve';
+import { initRevisions } from '../controllers/parts/partRevision';
+import { resolveParts } from '../controllers/parts/partResolve';
 
 const router = express.Router();
 

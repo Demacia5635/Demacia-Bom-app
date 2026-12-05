@@ -21,7 +21,7 @@ let server: Server;
 let port = 0;
 let downloads = 0;
 let service: any;
-let limiter: typeof import("../../../../server/services/downloadLimiter");
+let limiter: typeof import("../../../../server/services/limits/downloadLimiter");
 let openGate: () => void = () => {};
 let gate: Promise<void> = Promise.resolve();
 /** Requests that reached the route's download check (just before the shared load). */
@@ -39,8 +39,8 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
     process.env.GOOGLE_DRIVE_STL_FOLDER_ID = STL_FOLDER;
-    limiter = await import("../../../../server/services/downloadLimiter");
-    service = (await import("../../../../server/services/driveClient")).drive as any;
+    limiter = await import("../../../../server/services/limits/downloadLimiter");
+    service = (await import("../../../../server/services/drive/driveClient")).drive as any;
     service.drive = { files: { get: async ({ fileId }: { fileId: string }) => ({ data: { parents: [STL_FOLDER], ...meta[fileId] } }) } };
     const realMeta = service.cachedFileMeta.bind(service);
     service.cachedFileMeta = (id: string) => { metaChecks++; return realMeta(id); };

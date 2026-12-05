@@ -53,7 +53,7 @@ beforeAll(async () => {
     const emails = join(mkdtempSync(join(tmpdir(), "emails-")), "allowed.csv");
     writeFileSync(emails, ["email,name", "member@example.com,Member", ""].join("\n"));
     process.env.ALLOWED_EMAILS_FILE = emails;
-    const session = await import("../../../../server/services/session");
+    const session = await import("../../../../server/services/auth/session");
     memberToken = session.createSession({ email: "member@example.com", name: "Member", role: "member", client: "website" }).token;
     adminToken = session.createSession({ email: "admin@example.com", name: "Admin", role: "admin", client: "website" }).token;
 
@@ -81,7 +81,7 @@ beforeAll(async () => {
     const UnsignedWrite = (await import("../../../../server/models/UnsignedWrite")).default as any;
     UnsignedWrite.bulkWrite = async () => ({});
     UnsignedWrite.find = () => query(() => []);
-    ((await import("../../../../server/services/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
+    ((await import("../../../../server/services/drive/driveClient")).drive as any).checkConnection = async () => ({ connected: true });
     const mongoose = await serverMongoose();
     const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });

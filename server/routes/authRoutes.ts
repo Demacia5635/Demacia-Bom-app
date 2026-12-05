@@ -1,6 +1,6 @@
-// Google sign-in for the website and the extension (controllers/authController.ts).
+// Google sign-in for the website and the extension (controllers/auth/authController.ts).
 import express from 'express';
-import { getMe, refreshSession, signInWithGoogle } from '../controllers/authController';
+import { getMe, refreshSession, signInWithGoogle } from '../controllers/auth/authController';
 
 const router = express.Router();
 

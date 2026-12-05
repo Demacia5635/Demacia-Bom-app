@@ -30,9 +30,9 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ADMIN_EMAIL = "member@example.com";
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
-    const session = await import("../../../../server/services/session");
+    const session = await import("../../../../server/services/auth/session");
     token = session.createSession({ email: "member@example.com", name: "M", role: "admin", client: "extension" }).token;
-    const { drive } = await import("../../../../server/services/driveClient");
+    const { drive } = await import("../../../../server/services/drive/driveClient");
     Object.assign(drive as any, {
         getFile: async () => { throw Object.assign(new Error("not found"), { code: 404 }); },
         isInTeamFolders: async () => true,
@@ -75,7 +75,7 @@ const reset = () => { part = { id: PART_ID, name: "Plate", revision: 1, avatarID
 describe("a 5.x publish without a session", () => {
     it("replaces the image, then deletes the old one", async () => {
         reset();
-        (await import("../../../../server/services/recentUploads")).rememberUpload(NEW_IMAGE);
+        (await import("../../../../server/services/auth/recentUploads")).rememberUpload(NEW_IMAGE);
         expect((await save({ name: "Plate", avatarID: NEW_IMAGE, stlLink: OLD_STL, parasolidLink: OLD_PARASOLID })).status).toBeLessThan(300);
         expect((await remove(OLD_IMAGE)).status).toBe(204);
         expect(trashed).toContain(OLD_IMAGE);
@@ -116,7 +116,7 @@ describe("without a session", () => {
     });
     it("a file still in use can't be deleted even after being moved off and back", async () => {
         reset();
-        (await import("../../../../server/services/recentUploads")).rememberUpload(NEW_IMAGE);
+        (await import("../../../../server/services/auth/recentUploads")).rememberUpload(NEW_IMAGE);
         await save({ avatarID: NEW_IMAGE });
         await save({ avatarID: OLD_IMAGE }, true);
         expect((await remove(OLD_IMAGE)).status).toBe(409);

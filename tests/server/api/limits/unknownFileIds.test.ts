@@ -23,7 +23,7 @@ beforeAll(async () => {
     process.env.SESSION_SECRET = "s".repeat(40);
     process.env.ALLOWED_EMAILS_FILES = "no-such-file.csv";
     process.env.GOOGLE_DRIVE_IMAGE_FOLDER_ID = IMAGE_FOLDER;
-    const { drive } = await import("../../../../server/services/driveClient");
+    const { drive } = await import("../../../../server/services/drive/driveClient");
     service = drive;
     // Drive itself: REAL and real_team_* files are in the image folder; anything else is unknown.
     service.drive = {

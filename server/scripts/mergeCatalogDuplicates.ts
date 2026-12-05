@@ -301,9 +301,9 @@ async function main() {
             console.log("Dry run: nothing was written. Run with --apply to merge.");
             return;
         }
-        const { diffRecords } = await import("../services/audit");
+        const { diffRecords } = await import("../services/records/audit");
         const { default: AuditEntry } = await import("../models/AuditEntry");
-        const { drive } = await import("../services/driveClient");
+        const { drive } = await import("../services/drive/driveClient");
         const result = await applyPlan(plan, parts, {
             Part: Part as any, Bom: Bom as any, WorkOrder: WorkOrder as any,
             // Like a delete's entry: every field of the removed record (before), and mergedInto (after).

@@ -3,7 +3,7 @@ import { timingSafeEqual } from "crypto";
 import { BlockList, isIPv4, isIPv6 } from "node:net";
 import { NextFunction, Request, Response } from "express";
 import { ADMIN_SECRET, isAllowedOrigin, CLIENT_SECRET as CLIENT_SECRET_KEY } from "../config";
-import { recordEvent } from "../services/events";
+import { recordEvent } from "../services/records/events";
 
 const SECRET = Buffer.from(CLIENT_SECRET_KEY);
 const ADMIN = Buffer.from(ADMIN_SECRET);
