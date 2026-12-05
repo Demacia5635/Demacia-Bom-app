@@ -4,7 +4,7 @@ import { trackSaveEnd, trackSaveStart } from "../../../util/saveTracker";
 import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 import { isWorkOrderDeletedError } from "../../../util/workOrders/workOrderDeletion";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
-import { applyCncGroups, combinedLinks, isCncCandidate, suggestCncGroups, toCncGroups, type CncGroup } from "./cncGroups";
+import { applyCncGroups, combinedLinks, isCncCandidate, partSides, sharedSide, SIZE_UNKNOWN_HINT, suggestCncGroups, toCncGroups, type CncGroup } from "./cncGroups";
 
 /**
  * The work order's CNC jobs: parts cut in one run, sharing one Links cell
@@ -97,14 +97,36 @@ export function useCncGroups(
   }, [workOrderID]);
 
   /** Merges these parts into one CNC job (joining the one group among them, if any). */
-  const mergeParts = async (partIDs: string[]) => {
+  /** What merging these parts would make: the members (with a job one of them is in) and the base job. */
+  const mergePlan = (partIDs: string[]) => {
       const groups = cncGroupsRef.current;
       const touched = groups.filter((g) => g.partIDs.some((p) => partIDs.includes(p)));
       const base = touched.length === 1 ? touched[0] : undefined;
       // Only parts still in the BOM: one removed from it since stays listed in its job otherwise.
       const inBom = new Set(rows.map((r) => r.partID));
       const members = [...new Set([...(base?.partIDs ?? []), ...partIDs])].filter((p) => inBom.has(p));
-      if (members.length < 2) return;
+      return { base, members };
+  };
+
+  /**
+   * Whether these parts (plus a job one of them is in) can be merged: at
+   * least two, every size known, and one dimension shared by all of them
+   * (sharedSide). `reason` says why not, for the button's tooltip.
+   */
+  const mergeCheck = (partIDs: string[]): { ok: true; side: number } | { ok: false; reason: string } => {
+      const { members } = mergePlan(partIDs);
+      if (members.length < 2) return { ok: false, reason: "Pick at least two parts" };
+      const memberRows = rows.filter((r) => r.partID && members.includes(r.partID));
+      if (memberRows.some((r) => partSides(r.size) === null)) return { ok: false, reason: SIZE_UNKNOWN_HINT };
+      const side = sharedSide(memberRows);
+      return side === null
+          ? { ok: false, reason: "These parts have no dimension in common, so they can't be cut in one CNC run" }
+          : { ok: true, side };
+  };
+
+  const mergeParts = async (partIDs: string[]) => {
+      const { base, members } = mergePlan(partIDs);
+      if (members.length < 2 || !mergeCheck(partIDs).ok) return;
       // Links as shown: a part already in a job brings that job's links.
       const memberRows = displayRows.filter((r) => r.partID && members.includes(r.partID));
       setGroupSaving(true);
@@ -163,6 +185,7 @@ export function useCncGroups(
     setMergeSelection,
     groupSaving,
     mergeParts,
+    mergeCheck,
     removeFromGroup,
     queueGroupLinks,
     suggestions,
