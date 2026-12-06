@@ -49,3 +49,25 @@ describe("publishing and checks in Hebrew", () => {
     expect(text).toMatch(/x is undefined|TypeError/);
   });
 });
+
+describe("catalog-number problems in Hebrew (Web's catalogProblemText)", () => {
+  afterEach(() => setLanguage("en"));
+
+  it("follow the switch; the English is the shared check's own message", async () => {
+    const { findWorkOrderProblems, TOP_ASSEMBLY_ID } = await import("../../../../../extension/panel/bom/problems/workOrderProblems");
+    const part = testRow({ id: "p", name: "Plate", catalogNumber: "12-34", material: "Aluminum", engineer: "Dana" });
+    const top = { name: "Gripper", number: "" };
+    const textOf = () => {
+      const problems = findWorkOrderProblems([part], top, "");
+      return [problems.get("p")?.get("catalogNumber"), problems.get(TOP_ASSEMBLY_ID)?.get("catalogNumber")];
+    };
+    const english = textOf();
+    expect(english.every((s) => typeof s === "string" && s.length > 0 && !/[֐-׿]/.test(s))).toBe(true);
+    setLanguage("he");
+    const hebrew = textOf();
+    hebrew.forEach((s, i) => {
+      expect(s).toMatch(/[֐-׿]/);
+      expect(s).not.toBe(english[i]);
+    });
+  });
+});
