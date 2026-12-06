@@ -66,12 +66,13 @@ describe("an Onshape read the shell's allow-list doesn't cover (test 2.8)", () =
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("Publish says the extension refused it (not \"can't reach Onshape\"), with the approved wording", async () => {
+  it("Publish says it went wrong (not \"can't reach Onshape\"), naming NOT_ALLOWED only in the technical line (6.1.5)", async () => {
     const err = await onshapeJson(NEW_READ).catch((e: unknown) => e);
-    expect(describePublishError(err)).toBe(
-      "The extension doesn't allow this Onshape request. This needs a panel fix: tell Eyal. " +
-        "(Details: The extension refused this Onshape request (NOT_ALLOWED): Not an allowed read: /releasepackages/abc123)"
-    );
+    const [words, tech] = describePublishError(err, "Publish BOM").split("\n");
+    expect(words).toMatch(/^Something went wrong\. Take a screenshot of this and send it to .+\.$/);
+    expect(tech).toMatch(/Onshape NOT_ALLOWED · Publish BOM$/);
+    // The refused path isn't shown to the user (it's in the console and telemetry).
+    expect(tech).not.toMatch(/releasepackages/);
   });
 
   it("usage statistics record it as EXTENSION_REFUSED", async () => {

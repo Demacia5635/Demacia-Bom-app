@@ -10,9 +10,13 @@ describe("recordLookup (one item's saved record while loading the tree)", () => 
     expect(await recordLookup(Promise.reject({ statusCode: 404, message: "Not found" }))).toEqual({ record: null });
   });
 
-  it("keeps loading when the server refuses one item's lookup (400), with the reason", async () => {
+  it("keeps loading when the server refuses one item's lookup (400), in plain words with a technical line (6.1.5)", async () => {
     const refused = { statusCode: 400, message: "Not an Onshape key (24-character hex IDs, wvmType w, v or m)" };
-    expect(await recordLookup(Promise.reject(refused))).toEqual({ record: null, problem: refused.message });
+    const { record, problem } = await recordLookup(Promise.reject(refused));
+    expect(record).toBeNull();
+    expect(problem).toMatch(/^Something went wrong\. Take a screenshot/);
+    expect(problem).toMatch(/Looking up a saved record/);
+    expect(problem).not.toMatch(/hex IDs/);
   });
 
   it("still fails the load when the server is down or broken", async () => {

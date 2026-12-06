@@ -21,6 +21,8 @@ import { setOnshapeImageCache, setOnshapeImageListener } from "../../../shared/u
 import { recordOnshapeCall } from "../telemetry/telemetry";
 import { getCachedImage, putCachedImage } from "../onshape/imageCache";
 import { PanelThemeContext, usePanelTheme } from "./theme";
+import PanelErrorBoundary from "../errors/PanelErrorBoundary";
+import { loadAdminName } from "../../../shared/util/api/friendlyError";
 
 // Table images load straight from Onshape; count them for the footprint page (/tele).
 setOnshapeImageListener((url, ok) => recordOnshapeCall("GET", url, ok));
@@ -74,6 +76,11 @@ export default function PanelApp() {
   // like the sign-in check, run before the parent's.
   if (location) setOnshapeServer(location.server);
 
+  // Who error messages name ("…send it to <admin>"): once, kept for when the server is down.
+  useEffect(() => {
+    void loadAdminName();
+  }, []);
+
   return (
     <PanelThemeContext.Provider value={theme}>
     <OnshapeLocationProvider location={location}>
@@ -81,12 +88,14 @@ export default function PanelApp() {
         <PanelUpdateBar />
         <PanelServerBanner />
         {/* The user's rule: no Google sign-in, no communication with Onshape (nothing else runs before it). */}
-        <GoogleSignInGate>
-          <TelemetryConsentPrompt />
-          <OnshapeSignInCheck>
-            <BomForActiveTab loading={loading} location={location} />
-          </OnshapeSignInCheck>
-        </GoogleSignInGate>
+        <PanelErrorBoundary>
+          <GoogleSignInGate>
+            <TelemetryConsentPrompt />
+            <OnshapeSignInCheck>
+              <BomForActiveTab loading={loading} location={location} />
+            </OnshapeSignInCheck>
+          </GoogleSignInGate>
+        </PanelErrorBoundary>
       </main>
       <Toasts />
     </OnshapeLocationProvider>

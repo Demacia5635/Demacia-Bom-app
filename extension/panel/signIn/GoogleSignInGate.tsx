@@ -7,6 +7,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import type { GoogleSession } from "../../common/googleSession";
+import { adminName } from "../../../shared/util/api/friendlyError";
 import { GoogleSignInError, loadGoogleSession, onGoogleSession, signInWithGoogle, signOutOfGoogle } from "./googleAuth";
 import { GoogleUserContext } from "./googleUser";
 
@@ -50,7 +51,7 @@ export default function GoogleSignInGate({ children }: { children: ReactNode }) 
           </p>
           {problem === "failed" && <p className="text-sm text-red-500 mb-3">Sign-in didn&apos;t finish.</p>}
           {problem === "not-on-team" && (
-            <p className="text-sm text-red-500 mb-3">This Google account isn&apos;t on the team list. Ask Eyal to add it.</p>
+            <p className="text-sm text-red-500 mb-3">This Google account isn&apos;t on the team list. Ask {adminName()} to add it.</p>
           )}
           <button
             type="button"

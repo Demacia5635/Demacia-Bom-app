@@ -143,7 +143,7 @@ async function writeEditsToOnshape(row: AssemblyBomRow, key: OnshapeKey, progres
       }
     } catch (err: any) {
       ctx.unsavedEdits.add(row.id);
-      ctx.problems.push(`Writing the edits of "${row.name}" to Onshape failed: ${describePublishError(err)}`);
+      ctx.problems.push(`Writing the edits of "${row.name}" to Onshape failed: ${describePublishError(err, "Writing edits to Onshape", String(row.catalogNumber || row.name || ""))}`);
     }
   }
 }

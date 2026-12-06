@@ -2,6 +2,7 @@
  * Shows the side panel's toast messages (showToast in toastStore.ts).
  */
 import { useEffect, useState } from "react";
+import ErrorLines from "../errors/ErrorLines";
 import { currentToasts, subscribeToasts, type Toast } from "./toastStore";
 
 export function Toasts() {
@@ -17,7 +18,7 @@ export function Toasts() {
           role="status"
           className="pointer-events-auto rounded-md bg-blue-600 text-white text-xs px-3 py-2 shadow-lg"
         >
-          {t.message}
+          <ErrorLines text={t.message} />
         </div>
       ))}
     </div>

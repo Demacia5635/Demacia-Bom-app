@@ -10,6 +10,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { onshapeJson } from "../onshape/onshapeDirect";
 import { setTelemetryAccess, setTelemetryUser } from "../telemetry/telemetry";
 import { isDemaciaTeamMember } from "./teamCheck";
+import { adminName } from "../../../shared/util/api/friendlyError";
+import ErrorLines from "../errors/ErrorLines";
+import { describePanelError, errorText } from "../errors/panelError";
 
 interface SessionInfo {
   id?: string;
@@ -41,14 +44,18 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
           },
           (err) => {
             if (cancelled) return;
-            setError(err?.message || String(err));
+            console.warn("[sign-in] team check failed:", err);
+            setError(errorText(describePanelError(err, "Checking the Onshape team")));
             setState("teamError");
           }
         );
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err?.message || String(err));
+        console.warn("[sign-in] Onshape sign-in check failed:", err);
+        // Not signed in is what this screen says; only an unexpected failure adds its technical line.
+        const d = describePanelError(err, "Checking the Onshape sign-in");
+        setError(d.expected ? "" : errorText(d));
         setState("error");
       });
     return () => {
@@ -71,13 +78,15 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
           <>
             <p className="text-sm font-semibold mb-2">This extension is for Demacia 5635&apos;s Onshape team.</p>
             <p className="text-xs text-zinc-500 mb-3">
-              You&apos;re signed in to Onshape{userName ? <> as <strong>{userName}</strong></> : ""}, who isn&apos;t in the team. Ask Eyal for access.
+              You&apos;re signed in to Onshape{userName ? <> as <strong>{userName}</strong></> : ""}, who isn&apos;t in the team. Ask {adminName()} for access.
             </p>
           </>
         ) : (
           <>
             <p className="text-sm text-red-500 mb-2">Couldn&apos;t check your Onshape team.</p>
-            <p className="text-xs text-zinc-500 mb-3 break-words">{error}</p>
+            <p className="text-xs text-zinc-500 mb-3 break-words">
+              <ErrorLines text={error} />
+            </p>
           </>
         )}
         <button
@@ -97,7 +106,11 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
       {state === "error" ? (
         <>
           <p className="text-sm text-red-500 mb-2">You're not signed in to Onshape.</p>
-          <p className="text-xs text-zinc-500 mb-3 break-words">{error}</p>
+          {error && (
+            <p className="text-xs text-zinc-500 mb-3 break-words">
+              <ErrorLines text={error} />
+            </p>
+          )}
           <p className="text-xs text-zinc-500 mb-3">Sign in to Onshape in this browser, then try again.</p>
           <button
             type="button"

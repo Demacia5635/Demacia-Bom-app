@@ -13,6 +13,7 @@ import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
 import { useReturnFocus } from "../bom/hooks/useReturnFocus";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { DATABASE_ONLY_FIELDS, FIELD_LABELS } from "../bom/rows/rowRules";
+import ErrorLines from "../errors/ErrorLines";
 import { revisionNote, type CardFacts, type PublishAllPlan } from "./partCards";
 
 /** One part's outcome. */
@@ -116,7 +117,11 @@ export default function PublishAllModal({
                 {results!.map((r) => (
                   <li key={r.rowId} className={r.ok ? undefined : "ps-result-failed"}>
                     {r.ok ? "✓" : "✕"} {r.name}
-                    {r.message && <div className="ps-muted ps-note">{r.message}</div>}
+                    {r.message && (
+                      <div className="ps-muted ps-note">
+                        <ErrorLines text={r.message} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

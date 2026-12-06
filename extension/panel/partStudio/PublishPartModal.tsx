@@ -12,6 +12,7 @@ import { useReturnFocus } from "../bom/hooks/useReturnFocus";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { DATABASE_ONLY_FIELDS, FIELD_LABELS, isStandardRow } from "../bom/rows/rowRules";
 import { cardChanges, formatMass, revisionNote, type CardFacts } from "./partCards";
+import ErrorLines from "../errors/ErrorLines";
 
 export default function PublishPartModal({
   row,
@@ -154,7 +155,7 @@ export default function PublishPartModal({
           )}
           {error && (
             <div className="publish-progress publish-progress-failed" role="alert">
-              {error}
+              <ErrorLines text={error} />
             </div>
           )}
 
