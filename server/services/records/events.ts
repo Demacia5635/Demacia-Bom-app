@@ -9,6 +9,7 @@
  * - bom.publish (one per top-level assembly after a publish: details { bomSaves })
  * - workOrder.create, workOrder.save, workOrder.part (details: { partID, fields }),
  *   workOrder.cncGroup (details: { groupID, partIDs })
+ * - boms.mergeConfigTwin (details: { from, to, filled, workOrders, filesTrashed })
  * - parts.cleanup, drive.organize, drive.fileDelete, revisions.init, admin.locked
  * Part saves that don't change the revision aren't recorded (a publish saves
  * every part; the feed would hold only the last few publishes).
