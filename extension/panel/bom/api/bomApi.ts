@@ -52,11 +52,11 @@ const onshapeKeySegment = (k: OnshapeKey) =>
 
 // IDs are URL-encoded: Onshape part IDs can contain "/" (e.g. "J/D"), which
 // would otherwise split the path. Express decodes them back in req.params.
-export function dbBomByOnshapeKeyEndpoint(key: OnshapeKey, bomID: string): string {
+function dbBomByOnshapeKeyEndpoint(key: OnshapeKey, bomID: string): string {
   return `/db/bom${onshapeKeySegment(key)}/b/${encodeURIComponent(bomID)}`;
 }
 
-export function dbPartByOnshapeKeyEndpoint(key: OnshapeKey, partID: string): string {
+function dbPartByOnshapeKeyEndpoint(key: OnshapeKey, partID: string): string {
   return `/db/part${onshapeKeySegment(key)}/p/${encodeURIComponent(partID)}`;
 }
 
@@ -99,7 +99,7 @@ export function getBomsByIds(ids: string[]): Promise<BomModel[]> {
 }
 
 /** The server's answer: is this assembly saved under another workspace / version of its document? */
-export interface PublishedElsewhere {
+interface PublishedElsewhere {
   elsewhere: boolean;
   /** The record saved from the other workspace / version (when elsewhere). */
   bom?: BomModel;
@@ -157,15 +157,15 @@ export function updateOnshapeBomMetadata(key: OnshapeKey, data: Record<string, u
   return onshapeDirect.updateElementMetadata(key, data);
 }
 
-export function getOnshapePartThumbnail(key: OnshapeKey, partID: string, configuration?: string): Promise<Blob> {
+function getOnshapePartThumbnail(key: OnshapeKey, partID: string, configuration?: string): Promise<Blob> {
   return onshapeDirect.getPartThumbnail(key, partID, configuration);
 }
 
-export function getOnshapePartStl(key: OnshapeKey, partID: string, configuration?: string): Promise<Blob> {
+function getOnshapePartStl(key: OnshapeKey, partID: string, configuration?: string): Promise<Blob> {
   return onshapeDirect.exportPartStl(key, partID, configuration);
 }
 
-export function getOnshapePartParasolid(key: OnshapeKey, partID: string, configuration?: string): Promise<Blob> {
+function getOnshapePartParasolid(key: OnshapeKey, partID: string, configuration?: string): Promise<Blob> {
   return onshapeDirect.exportPartParasolid(key, partID, configuration);
 }
 
@@ -188,11 +188,11 @@ export function getOnshapeThumbnailSrc(
   return onshapeDirect.assemblyShadedViewUrl(key);
 }
 
-export function getOnshapeBomThumbnail(key: OnshapeKey): Promise<Blob> {
+function getOnshapeBomThumbnail(key: OnshapeKey): Promise<Blob> {
   return onshapeDirect.getElementThumbnail(key);
 }
 
-export interface DriveUploadResult {
+interface DriveUploadResult {
   id: string;
   name?: string;
   mimeType?: string;
@@ -204,7 +204,7 @@ export interface DriveUploadResult {
  * goes into that publish's staging folder until the publish saves its
  * records (finishStaging) or is stopped (abortStaging).
  */
-export async function uploadFileToDrive(blob: Blob, fileName: string, staging?: string): Promise<DriveUploadResult> {
+async function uploadFileToDrive(blob: Blob, fileName: string, staging?: string): Promise<DriveUploadResult> {
   const encodedName = encodeURIComponent(fileName);
   const encodedMime = encodeURIComponent(blob.type || "application/octet-stream");
   const stagingQuery = staging ? `?staging=${encodeURIComponent(staging)}` : "";
@@ -234,9 +234,9 @@ export async function uploadFileToDrive(blob: Blob, fileName: string, staging?: 
   return JSON.parse(text) as DriveUploadResult;
 }
 
-export type PartFileKind = "thumbnail" | "stl" | "parasolid";
+type PartFileKind = "thumbnail" | "stl" | "parasolid";
 
-export interface PartFilesResult {
+interface PartFilesResult {
   /** Drive file IDs; null when not requested or when it failed. */
   avatarID: string | null;
   stlLink: string | null;

@@ -13,7 +13,7 @@ import type { OnshapeLocation } from "../../common/onshapeTab";
 import { showToast } from "../toasts/toastStore";
 
 /** The Onshape document/element the panel is showing. */
-export interface OnshapeContext {
+interface OnshapeContext {
   documentId: string | null;
   /** Set when the document is open to a workspace. Mutually exclusive with versionId. */
   workspaceId: string | null;
@@ -26,7 +26,7 @@ export interface OnshapeContext {
   configuration: string | null;
 }
 
-export interface OnshapeClient {
+interface OnshapeClient {
   context: OnshapeContext;
   /** Shows a short message to the user (a toast in the side panel). */
   showMessageBubble(message: string): void;

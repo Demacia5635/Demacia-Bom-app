@@ -5,12 +5,12 @@
  * or malformed falls back to assemblies only.
  */
 
-export interface ShellOptions {
+interface ShellOptions {
   /** Element types that get the "BOM" button ("assembly", later "partstudio"). */
   buttonOn: string[];
 }
 
-export const DEFAULT_SHELL_OPTIONS: ShellOptions = { buttonOn: ["assembly"] };
+const DEFAULT_SHELL_OPTIONS: ShellOptions = { buttonOn: ["assembly"] };
 export const SHELL_OPTIONS_KEY = "shellOptions";
 
 /** Keeps only what the shell understands, from whatever the website served. */

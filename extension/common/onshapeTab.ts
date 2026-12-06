@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { PANEL_PORT_PREFIX } from "./messages";
 import { isHostedPanel, onBridgeLocation, shellWelcome } from "./bridge/client";
 
-export type WvmType = "w" | "v" | "m";
+type WvmType = "w" | "v" | "m";
 
 export interface OnshapeLocation {
   /** e.g. https://cad.onshape.com */
@@ -19,7 +19,7 @@ export interface OnshapeLocation {
   configuration: string | null;
 }
 
-export interface ActiveTabState {
+interface ActiveTabState {
   loading: boolean;
   tabId: number | null;
   /** null when the active tab isn't an Onshape document element. */
@@ -29,7 +29,7 @@ export interface ActiveTabState {
 const PATH_RE = /^\/documents\/([0-9a-f]{24})\/([wvm])\/([0-9a-f]{24})\/e\/([0-9a-f]{24})/;
 
 /** https://cad.onshape.com/documents/{did}/{w|v|m}/{wvmId}/e/{eid}?configuration=... */
-export function parseOnshapeUrl(rawUrl: string | undefined | null): OnshapeLocation | null {
+function parseOnshapeUrl(rawUrl: string | undefined | null): OnshapeLocation | null {
   if (!rawUrl) return null;
   let url: URL;
   try {
@@ -50,7 +50,7 @@ export function parseOnshapeUrl(rawUrl: string | undefined | null): OnshapeLocat
   };
 }
 
-export function sameLocation(a: OnshapeLocation | null, b: OnshapeLocation | null): boolean {
+function sameLocation(a: OnshapeLocation | null, b: OnshapeLocation | null): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
   return (
@@ -76,7 +76,7 @@ const hasOwnTabParam = () => ownTabParam() !== null;
  * (Firefox's default panel, or a Chrome panel opened by an older version)
  * it's the tab that is active while the panel loads.
  */
-export function getOwnTab(): Promise<chrome.tabs.Tab | undefined> {
+function getOwnTab(): Promise<chrome.tabs.Tab | undefined> {
   const tabParam = ownTabParam();
   return tabParam !== null
     ? chrome.tabs.get(tabParam).catch(() => undefined)

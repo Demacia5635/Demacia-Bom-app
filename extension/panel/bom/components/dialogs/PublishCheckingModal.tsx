@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import ProgressBar from "../header/ProgressBar";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
 
-export interface CheckingStep {
+interface CheckingStep {
   text: string;
   state: "done" | "running" | "waiting";
   /** For the slow steps: how far it is (a count and a bar). */

@@ -6,7 +6,7 @@ import { openExternal } from "../../../../../shared/util/misc/openExternal";
 import { FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
 
 /** Why a cell's value would stop a work order, if it would. */
-export type CellProblem = (row: AssemblyBomRow, key: string) => string | undefined;
+type CellProblem = (row: AssemblyBomRow, key: string) => string | undefined;
 
 /**
  * Columns of the BOM table in the Chrome extension. Edits stay in the browser

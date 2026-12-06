@@ -101,11 +101,6 @@ export function initialFileChoice(
   return saved ? { wantStl: !!saved.stlLink, wantParasolid: !!saved.parasolidLink } : { wantStl: false, wantParasolid: false };
 }
 
-/** Which files a part not chosen yet should get, from its material (no rule -> neither). */
-export function fileDefaultsForMaterial(material: string): { wantStl: boolean; wantParasolid: boolean } {
-  return fileRuleForMaterial(material) ?? { wantStl: false, wantParasolid: false };
-}
-
 export type FieldValues = Record<string, string | number>;
 
 /** The editable cells of a row. */

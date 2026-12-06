@@ -34,7 +34,7 @@
  *   than a plain string.
  */
 
-export interface OnshapeBomItemSource {
+interface OnshapeBomItemSource {
   documentId: string;
   elementId: string;
   wvmId: string;
@@ -50,7 +50,7 @@ export interface OnshapeBomItemSource {
   viewHref?: string;
 }
 
-export interface OnshapeBomMaterial {
+interface OnshapeBomMaterial {
   id?: string;
   displayName?: string;
   libraryName?: string;
@@ -76,7 +76,7 @@ export interface OnshapeBomItem {
   [otherProperty: string]: unknown;
 }
 
-export interface OnshapeBomHeader {
+interface OnshapeBomHeader {
   name: string;
   propertyName: string;
   visible: boolean;

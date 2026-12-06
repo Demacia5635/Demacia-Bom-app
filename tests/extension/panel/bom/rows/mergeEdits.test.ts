@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editedCatalogNumbers, hasEdits, mergeEdits, publishConflicts, takeOnshape } from "../../../../../extension/panel/bom/rows/mergeEdits";
+import { editedCatalogNumbers, mergeEdits, publishConflicts, takeOnshape } from "../../../../../extension/panel/bom/rows/mergeEdits";
 import { retrackRow, withChangeTracking } from "../../../../../extension/panel/bom/rows/rowRules";
 import { testRow } from "./testRows";
 import type AssemblyBomRow from "../../../../../extension/panel/bom/models/assemblyBomRow";
@@ -81,11 +81,6 @@ describe("mergeEdits (Refresh BOM keeps the user's edits)", () => {
     const fresh = [loaded("s", { isAssembly: true, parentId: "A" }), loaded("s", { isAssembly: true, parentId: "B" })];
     const { rows } = mergeEdits(before, fresh);
     expect(rows.map((r) => r.comments)).toEqual(["x", "x"]);
-  });
-
-  it("knows whether there are edits to keep", () => {
-    expect(hasEdits([loaded("a")])).toBe(false);
-    expect(hasEdits([edit(loaded("a"), { price: 3 })])).toBe(true);
   });
 });
 

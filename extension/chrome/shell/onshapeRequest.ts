@@ -23,7 +23,7 @@ async function xsrfToken(server: string): Promise<string | null> {
   return cookie ? decodeURIComponent(cookie.value) : null;
 }
 
-export interface OnshapeRequest {
+interface OnshapeRequest {
   method: unknown;
   path: unknown;
   body?: unknown;

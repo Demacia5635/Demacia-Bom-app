@@ -6,7 +6,7 @@ import type BomTableRow from "../../../../shared/util/misc/bomTableRow";
  *  - "onshape-only" : only in Onshape so far; Publish BOM creates its record.
  * Both are edited the same way; edits stay local until Publish BOM.
  */
-export type BomRowSource = "db" | "onshape-only";
+type BomRowSource = "db" | "onshape-only";
 
 export default interface AssemblyBomRow extends BomTableRow {
   source: BomRowSource;

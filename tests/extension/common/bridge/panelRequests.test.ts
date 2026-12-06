@@ -99,20 +99,17 @@ const calls: [string, () => Promise<unknown>][] = [
   ["team check", () => isDemaciaTeamMember("u1")],
   ["tab type", () => readTabKind({ server: "https://cad.onshape.com", documentId: D, wvmType: "w", wvmId: W, elementId: E, configuration: null })],
   ["assembly image", () => fetchOnshapeImage(onshape.assemblyShadedViewUrl(key), () => true)],
-  ["element thumbnail", () => fetchOnshapeImage(onshape.thumbnailUrl(key), () => true)],
 ];
 for (const part of PARTS) {
   for (const config of [undefined, CONFIG]) {
     const tag = `${part}${config ? " (configured)" : ""}`;
     calls.push(
-      [`part metadata ${tag}`, () => onshape.getPartMetadata(key, part)],
       [`write part metadata ${tag} (Publish)`, () => onshape.updatePartMetadata(key, part, { name: "Plate", catalogNumber: "9901-001", description: "x", material: "ignored" })],
       [`part picture ${tag} (Publish)`, () => onshape.getPartThumbnail(key, part, config)],
       [`bounding box ${tag}`, () => onshape.getPartBoundingBox(key, part, config)],
       [`STL ${tag}`, () => onshape.exportPartStl(key, part, config)],
       [`Parasolid ${tag}`, () => onshape.exportPartParasolid(key, part, config)],
       [`part image ${tag}`, () => fetchOnshapeImage(onshape.shadedViewUrl(key, part, config), () => true)],
-      [`part thumbnail ${tag}`, () => fetchOnshapeImage(onshape.thumbnailUrl(key, part), () => true)],
       [
         `geometry hash ${tag}`,
         () =>

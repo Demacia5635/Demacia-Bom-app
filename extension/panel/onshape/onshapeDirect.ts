@@ -19,7 +19,7 @@ import type { OnshapeBomTable } from "../bom/load/onshapeBom";
 import type { BoundingBox } from "../../../shared/util/parts/partSize";
 
 /** Same shape as BomApi's OnshapeKey (not imported to avoid a circular import). */
-export interface OnshapeElementKey {
+interface OnshapeElementKey {
   documentID: string;
   wvmType: string;
   wvmID: string;
@@ -27,13 +27,13 @@ export interface OnshapeElementKey {
 }
 
 /** Error thrown for a failed Onshape call; `message` says what to do (e.g. sign in to Onshape). */
-export interface OnshapeApiError extends ApiError {
+interface OnshapeApiError extends ApiError {
   source: "onshape";
   onshapeStatus: number;
 }
 
 /** The code on an OnshapeApiError for a request the Chrome shell's allow-list refused. */
-export const NOT_ALLOWED = "NOT_ALLOWED";
+const NOT_ALLOWED = "NOT_ALLOWED";
 
 const JSON_ACCEPT = "application/json;charset=UTF-8; qs=0.09";
 
@@ -42,10 +42,6 @@ let onshapeServer = "https://cad.onshape.com";
 /** Point calls at the Onshape server of the active tab (e.g. an enterprise subdomain). */
 export function setOnshapeServer(server: string): void {
   onshapeServer = server.replace(/\/+$/, "");
-}
-
-export function getOnshapeServer(): string {
-  return onshapeServer;
 }
 
 async function getXsrfToken(): Promise<string> {
@@ -88,7 +84,7 @@ async function readErrorDetail(res: Response): Promise<string> {
  * Low-level request to `${server}/api${path}` with the user's session.
  * POST/DELETE automatically carry the XSRF header.
  */
-export async function onshapeFetch(
+async function onshapeFetch(
   path: string,
   init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; accept?: string } = {}
 ): Promise<Response> {
@@ -201,7 +197,7 @@ export async function getBom(key: OnshapeElementKey, multiLevel = true): Promise
 }
 
 /** App field name -> Onshape standard part property id (copied from the server). Not the engineer: never written to Onshape. */
-export const PART_PROPERTY_ID_MAP: Record<string, string> = {
+const PART_PROPERTY_ID_MAP: Record<string, string> = {
   name: "57f3fb8efa3416c06701d60d",
   catalogNumber: "57f3fb8efa3416c06701d60f",
   description: "57f3fb8efa3416c06701d60e",
@@ -216,10 +212,6 @@ interface MetadataProperty {
   name?: string;
   value?: unknown;
   editable?: boolean;
-}
-
-export function getPartMetadata(key: OnshapeElementKey, partID: string) {
-  return onshapeJson<{ properties: MetadataProperty[] }>(`/metadata/${seg(key)}/p/${pid(partID)}`);
 }
 
 export function getElementMetadata(key: OnshapeElementKey) {
@@ -294,16 +286,6 @@ export async function getCurrentMicroversion(documentID: string, workspaceID: st
 /* ---------------------------------------------------------------------- */
 /* Binary files                                                            */
 /* ---------------------------------------------------------------------- */
-
-/**
- * Absolute thumbnail URL for an <img>-style loader (AuthenticatedImage fetches
- * *.onshape.com/api URLs with the browser's Onshape session). Omit partID for
- * an assembly/element thumbnail.
- */
-export function thumbnailUrl(key: OnshapeElementKey, partID?: string, size = "300x300"): string {
-  const part = partID ? `/p/${pid(partID)}` : "";
-  return `${onshapeServer}/api/thumbnails/${seg(key)}${part}/s/${size}`;
-}
 
 /**
  * Rendered isometric view of one part in a specific configuration. Used for

@@ -10,7 +10,7 @@
 import type { TreeInput, TreeInputPart } from "../../../../shared/tree/assemblyTreeLayout";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 
-export interface PanelTreeRoot {
+interface PanelTreeRoot {
   name: string;
   catalogNumber: string;
   /** The top assembly's image ("" for none). */

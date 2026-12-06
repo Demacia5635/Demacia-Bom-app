@@ -28,7 +28,7 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /** The running extension's version ("" outside the extension). */
-export function runningVersion(): string {
+function runningVersion(): string {
   // The hosted panel: the installed shell's version (from its welcome).
   if (isHostedPanel()) return shellWelcome()?.shellVersion ?? "";
   try {

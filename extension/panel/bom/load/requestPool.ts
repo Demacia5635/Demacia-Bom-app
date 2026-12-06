@@ -62,21 +62,6 @@ export const directSources: TreeSources = {
 };
 
 /**
- * A database record, or null when it isn't saved (the server answers 404).
- * Any other failure (server down, 502, timeout) is thrown: treating it as "not
- * saved" would drop the saved file IDs, so the next Publish BOM would
- * overwrite the record and leave its Drive files orphaned.
- */
-export async function recordOrNull<T>(request: Promise<T>): Promise<T | null> {
-  try {
-    return await request;
-  } catch (err) {
-    if ((err as ApiError)?.statusCode === 404) return null;
-    throw err;
-  }
-}
-
-/**
  * One item's database record, for loading the tree: null when it isn't saved
  * (404). When the server refuses the lookup itself (400, e.g. an Onshape ID it
  * doesn't accept), the item is still shown from Onshape, with `problem` saying

@@ -36,19 +36,14 @@ export const FEATURES = ["onshape", "image", "location", "notify", "openTab", "c
  *   update to. bridge/foreverCompatible.test.ts enforces it.
  */
 export const PROTOCOL_1_FEATURES: readonly string[] = ["onshape", "image", "location", "notify", "openTab", "copy", "session", "shellOptions"];
-export type Feature = (typeof FEATURES)[number];
 
 /**
  * The Chrome shell's origin: its ID is fixed by the manifest's `key` (the same
  * for a dev build loaded unpacked). The hosted panel accepts a welcome only
  * from here: any website can frame the panel and could pretend to be a shell.
  */
-export const EXTENSION_ID = "ijejpoheiljnajdnanepbkhiegidelkl";
+const EXTENSION_ID = "ijejpoheiljnajdnanepbkhiegidelkl";
 export const SHELL_ORIGIN = `chrome-extension://${EXTENSION_ID}`;
-
-/** The website the hosted panel comes from (its origin, for postMessage). */
-export const WEBSITE_ORIGIN = "https://demacia5635.github.io";
-export const WEBSITE_URL = `${WEBSITE_ORIGIN}/Demacia-Bom-app/`;
 
 export interface Hello {
   type: typeof HELLO;
@@ -96,16 +91,6 @@ export type ErrorCode =
   | "SIGN_IN_FAILED"
   | "NOT_ON_TEAM";
 
-/** Requests the panel sends over the port (each with an `id`). */
-export type BridgeRequest =
-  | { type: "onshape"; method: "GET" | "POST"; path: string; body?: unknown; timeoutMs?: number; accept?: "json" | "binary" }
-  | { type: "image"; path: string }
-  | { type: "notify"; title: string; body: string }
-  | { type: "openTab"; url: string }
-  | { type: "copy"; text: string }
-  | { type: "session.get" | "session.signIn" | "session.signOut" | "session.refresh" }
-  | { type: "shellOptions.get" };
-
 /** The reply to an onshape / image request. HTTP errors are ok, with their status. */
 export interface FetchReply {
   status: number;
@@ -113,11 +98,6 @@ export interface FetchReply {
   retryAfter?: number;
   body: ArrayBuffer;
 }
-
-/** Pushed by the shell (no id). */
-export type BridgePush =
-  | { type: "location"; location: PanelLocation | null }
-  | { type: "session"; session: Session | null };
 
 /** Default and longest waits for a request (exports take longer). */
 export const DEFAULT_TIMEOUT_MS = 30_000;

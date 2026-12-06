@@ -13,7 +13,7 @@ import { recordIdOf } from "../models/onshapeKeys";
 export const ROOT_PARENT = "__root__";
 
 /** A sub-assembly marked standard is linked as a part: one bought item (saved as a part record with the same id). */
-export function isLinkedAsPart(row: AssemblyBomRow): boolean {
+function isLinkedAsPart(row: AssemblyBomRow): boolean {
   return !row.isAssembly || !!row.markedStandard;
 }
 

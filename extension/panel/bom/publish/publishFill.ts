@@ -16,7 +16,7 @@ const MAX_UNFINISHED_ITEM = 0.95;
 /** The bar while anything is left: never quite full. */
 const MAX_UNFINISHED_BAR = 0.99;
 
-export interface PublishFill {
+interface PublishFill {
   /** `id` has `steps` more steps to do. */
   plan(id: string, steps?: number): void;
   /** One of `id`'s steps finished. */

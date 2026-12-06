@@ -12,7 +12,7 @@ import { authHeader } from "../../../shared/util/api/ApiService";
 import { isFirefox, telemetryAllowedNow } from "./telemetryConsent";
 import { isHostedPanel, shellWelcome } from "../../common/bridge/client";
 
-export type OnshapeCallKind =
+type OnshapeCallKind =
   | "bom"
   | "metadataRead"
   | "metadataWrite"
@@ -24,7 +24,7 @@ export type OnshapeCallKind =
   | "other";
 
 /** What one Onshape request is, from its method and path. */
-export function classifyOnshapeCall(method: string, pathOrUrl: string): OnshapeCallKind {
+function classifyOnshapeCall(method: string, pathOrUrl: string): OnshapeCallKind {
   const path = pathOrUrl.replace(/^https?:\/\/[^/]+/, "");
   if (/\/shadedviews|\/thumbnails\//.test(path)) return "render";
   if (/\/stl(\?|$)/.test(path)) return "stl";

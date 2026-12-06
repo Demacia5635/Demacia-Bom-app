@@ -30,7 +30,7 @@ const PREFIX = "demacia-bom-tree:";
 const INDEX_KEY = "demacia-bom-tree-index";
 const MAX_ENTRIES = 20;
 
-export interface CachedTree {
+interface CachedTree {
   v: number;
   savedAt: number;
   rows: AssemblyBomRow[];
@@ -141,7 +141,7 @@ function flushPendingWrite(key: string): void {
 }
 
 /** Writes every tree still waiting (e.g. when the panel closes). */
-export function flushTreeCacheWrites(): void {
+function flushTreeCacheWrites(): void {
   for (const key of Array.from(pendingWrites.keys())) flushPendingWrite(key);
 }
 

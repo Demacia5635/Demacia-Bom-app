@@ -7,7 +7,7 @@
  */
 
 /** Chrome-only: the side panel API, and the Chrome shell's "copy" bridge request (Firefox's bundled panel copies on a click, which needs no permission). */
-export const CHROME_ONLY_PERMISSIONS = ["sidePanel", "clipboardWrite"];
+const CHROME_ONLY_PERMISSIONS = ["sidePanel", "clipboardWrite"];
 
 export function firefoxPermissions(chromePermissions: readonly string[]): string[] {
   return chromePermissions.filter((p) => !CHROME_ONLY_PERMISSIONS.includes(p));
