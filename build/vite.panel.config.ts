@@ -35,6 +35,9 @@ const EXTENSION_DIR = resolve(ROOT, 'extension');
 /** Files served next to the page: public/panel/shell-config.json -> /panel/shell-config.json. */
 const HOSTED_PUBLIC_DIR = resolve(ROOT, 'extension/chrome/hosted/public');
 
+/** The hosted panel's own version (package.json "panelVersion"), shown and sent in telemetry. */
+const panelRelease = (): string => JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')).panelVersion ?? '';
+
 /** The website's version (the panel ships with it). */
 const siteVersion = (): string => JSON.parse(readFileSync(resolve(ROOT, 'site-version.json'), 'utf8')).version;
 
@@ -147,6 +150,9 @@ export default defineConfig(({ command, mode }) => {
       'import.meta.env.VITE_PANEL_BUILT_AT': JSON.stringify(BUILT_AT.toISOString()),
       // The website version the panel ships with (shown in its title tooltip).
       'import.meta.env.VITE_PANEL_VERSION': JSON.stringify(siteVersion()),
+      // The hosted panel's own release (package.json panelVersion, e.g. 6.1.1); the Chrome
+      // shell keeps package.json's `version` in its manifest (frozen 6.0.0).
+      'import.meta.env.VITE_PANEL_RELEASE': JSON.stringify(panelRelease()),
       __APP_VERSION__: JSON.stringify(siteVersion()),
     },
     server: { port: 5173, strictPort: true },

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 // Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
 const { partToBomItem } = await import("../../../../extension/panel/partStudio/loadPartStudio");
-const { cardChanges, cardStatus, formatMass, partPublishChecks, publishBlocker, revisionNote } = await import("../../../../extension/panel/partStudio/partCards");
+const { cardChanges, cardProblems, cardStatus, formatMass, partPublishChecks, publishBlocker, revisionNote } = await import("../../../../extension/panel/partStudio/partCards");
 const { retrackRow, withChangeTracking } = await import("../../../../extension/panel/bom/rows/rowRules");
 const { testRow } = await import("../bom/rows/testRows");
 
@@ -32,6 +32,8 @@ describe("a Part Studio part as a BOM line", () => {
     const plain = partToBomItem({ partId: "J/D" }, key, "Size=Big", 0, undefined);
     expect(plain.onshapeFields).not.toHaveProperty("mass");
     expect(plain.onshapeFields).not.toHaveProperty("price");
+    // No material in Onshape: the saved one stays (it isn't an edit to "").
+    expect(plain.onshapeFields).not.toHaveProperty("material");
     expect(plain.itemSource.configuration).toBe("Size=Big");
     const custom = partToBomItem(
       { partId: "JHD", customProperties: { "6617a03ef812b159a51a8786": "12.5", "66154a7f56997c7041994212": "cut on CNC" } },
@@ -103,5 +105,24 @@ describe("what stops or warns before Publish", () => {
   it("warns when its record was found under another Onshape part (publishing replaces it)", () => {
     const row = testRow({ id: "here", recordId: "elsewhere", source: "db", catalogNumber: "2603-1101" });
     expect(partPublishChecks(row, null)).toEqual([expect.objectContaining({ kind: "warning", text: expect.stringMatching(/replaces that saved part/) })]);
+  });
+});
+
+describe("suppressed helper parts", () => {
+  const helper = (id: string, name: string) => testRow({ id, entityID: id, name, catalogNumber: "2714-3005", material: "" });
+
+  it("show no problems and don't count in the others' duplicate-number checks", () => {
+    const real = helper("A", "2714-3005");
+    const neg = helper("B", "2714-3005 negative");
+    const both = cardProblems([real, neg], "Me");
+    expect(both.get("A")?.get("catalogNumber")).toMatch(/also used by "2714-3005 negative".*suppress the ones that are only helper parts/);
+    expect(both.get("A")?.get("catalogNumber")).not.toMatch(/Combine anyway|table/);
+
+    const suppressed = new Set(["B"]);
+    const after = cardProblems([real, neg], "Me", suppressed);
+    expect(after.get("B")).toBeUndefined();
+    expect(after.get("A")?.get("catalogNumber")).toBeUndefined();
+    expect(publishBlocker(real, [real, neg], suppressed)).toBeNull();
+    expect(publishBlocker(neg, [real, neg], suppressed)).toMatch(/Suppressed/);
   });
 });

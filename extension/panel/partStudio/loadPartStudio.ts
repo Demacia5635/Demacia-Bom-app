@@ -44,15 +44,18 @@ const materialName = (m: PartStudioPart["material"]): string =>
 /**
  * One Part Studio part as a BOM line (what resolvePartRow reads). The values
  * Onshape has for it are "columns", so they win over the database's, as in a
- * BOM with those columns; price and comments only when the part has them.
+ * BOM with those columns; material, price and comments only when the part has them.
  */
 export function partToBomItem(part: PartStudioPart, key: OnshapeKey, configuration: string, index: number, massKg: number | undefined): ParsedOnshapeBomRow {
   const custom = part.customProperties ?? {};
   const onshapeFields: ParsedOnshapeBomRow["onshapeFields"] = {
     partNumber: String(part.partNumber ?? ""),
     description: String(part.description ?? ""),
-    material: materialName(part.material),
   };
+  // Onshape's material only when it has one: an empty one never replaces the
+  // saved material (it showed as an edit, and Publish would have cleared it).
+  const material = materialName(part.material);
+  if (material) onshapeFields.material = material;
   if (PRICE_PROPERTY_ID in custom) onshapeFields.price = Number(custom[PRICE_PROPERTY_ID]) || 0;
   if (COMMENTS_PROPERTY_ID in custom) onshapeFields.comments = String(custom[COMMENTS_PROPERTY_ID] ?? "");
   if (massKg !== undefined) onshapeFields.mass = massKg;

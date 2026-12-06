@@ -23,6 +23,8 @@ export interface PartCardProps {
   problems: Map<string, string> | undefined;
   /** Why Publish can't run now (shown on the button), else null. */
   blocked: string | null;
+  /** A helper part, marked out with an X (no problems, no Publish). */
+  suppressed?: boolean;
   /** Edits and Publish are off (loading, publishing, server down). */
   busy: boolean;
   /** "Publishing…" step while this card publishes. */
@@ -36,7 +38,7 @@ export interface PartCardProps {
   onMenu: (x: number, y: number) => void;
 }
 
-export default function PartCard({ row, facts, problems, blocked, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
+export default function PartCard({ row, facts, problems, blocked, suppressed = false, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
   const status = cardStatus(row, facts);
   const changes = cardChanges(row, facts);
   const edited = new Set(row.modified ?? []);
@@ -74,7 +76,7 @@ export default function PartCard({ row, facts, problems, blocked, busy, publishi
 
   return (
     <article
-      className={`ps-card ps-card-${status}${allProblems.length ? " ps-card-problem" : ""}${standard ? " ps-card-standard" : ""}`}
+      className={`ps-card ps-card-${status}${allProblems.length ? " ps-card-problem" : ""}${standard ? " ps-card-standard" : ""}${suppressed ? " ps-card-suppressed" : ""}`}
       tabIndex={0}
       data-row-id={row.id}
       aria-label={`${row.name} ${row.catalogNumber}`.trim()}
@@ -82,7 +84,14 @@ export default function PartCard({ row, facts, problems, blocked, busy, publishi
       onKeyDown={onKeyDown}
     >
       <div className="ps-card-top">
-        <AuthenticatedImage className="ps-thumb" src={row.avatar} alt="" />
+        <div className="ps-thumb-box">
+          <AuthenticatedImage className="ps-thumb" src={row.avatar} alt="" />
+          {suppressed && (
+            <span className="ps-x" aria-hidden="true">
+              ✕
+            </span>
+          )}
+        </div>
         <div className="ps-card-head">
           {field("name", "", {})}
           <EditableField
@@ -97,12 +106,18 @@ export default function PartCard({ row, facts, problems, blocked, busy, publishi
           />
         </div>
         <div className="ps-badges">
-          <span
-            className={`ps-pill ps-pill-${status}`}
-            title={row.source === "db" ? `Saved${row.revision && row.revision !== "—" ? `, revision ${row.revision}` : ""}` : "Not in the database yet"}
-          >
-            {STATUS_LABEL[status]}
-          </span>
+          {suppressed ? (
+            <span className="ps-pill ps-pill-suppressed" title="A helper part that never goes into an assembly: no problems are shown for it. Unsuppress it from ⋯.">
+              Suppressed
+            </span>
+          ) : (
+            <span
+              className={`ps-pill ps-pill-${status}`}
+              title={row.source === "db" ? `Saved${row.revision && row.revision !== "—" ? `, revision ${row.revision}` : ""}` : "Not in the database yet"}
+            >
+              {STATUS_LABEL[status]}
+            </span>
+          )}
           {standard && <span className="ps-pill ps-pill-standard" title="Bought, not made: no files, revision or engineer">Standard</span>}
         </div>
       </div>
@@ -148,7 +163,7 @@ export default function PartCard({ row, facts, problems, blocked, busy, publishi
         </ul>
       )}
 
-      {status === "changed" && (changes.length > 0 || facts.modelChanged) && (
+      {!suppressed && status === "changed" && (changes.length > 0 || facts.modelChanged) && (
         <div className="ps-changes">
           <button type="button" className="ps-link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             {open ? "▾" : "▸"} Since it was published:{" "}
