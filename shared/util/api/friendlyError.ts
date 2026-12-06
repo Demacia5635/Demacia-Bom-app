@@ -15,7 +15,13 @@ export const ADMIN_NAME_FALLBACK = "the team's admin";
 /** Where the last name the server gave is kept, so it's known before GET /api answers. */
 const ADMIN_NAME_KEY = "adminName";
 
-const clean = (name: unknown): string | null => (typeof name === "string" && name.trim() ? name.trim().slice(0, 60) : null);
+/** A name is letters (any language), spaces and . ' - only; anything else isn't shown. */
+const NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'-]*$/u;
+const clean = (name: unknown): string | null => {
+  if (typeof name !== "string") return null;
+  const n = name.trim().replace(/\s+/g, " ");
+  return n && n.length <= 60 && NAME.test(n) ? n : null;
+};
 function storedName(): string | null {
   try {
     return clean(localStorage.getItem(ADMIN_NAME_KEY));
@@ -47,13 +53,16 @@ export function setAdminName(name: string | null | undefined): void {
   }
 }
 
-/** Reads the admin's name from GET /api (`adminName`) once; resolves to adminName() either way. */
+/**
+ * Reads the admin's name from GET /api (`adminName`) once; resolves to
+ * adminName() either way. The server's answer always wins (no field, or not a
+ * name: the fallback); the kept name is used only when the server can't be reached.
+ */
 export function loadAdminName(): Promise<string> {
   if (!adminNameLoading) {
     adminNameLoading = fetchFromApi<{ adminName?: unknown }>("/")
       .then((info) => {
-        // An older server without the field: keep what was known.
-        if (info && "adminName" in info) setAdminName(clean(info.adminName));
+        setAdminName(clean(info?.adminName));
         return adminName();
       })
       .catch(() => adminName());
@@ -87,6 +96,8 @@ const EXPECTED_CODES = new Set([
   "CONFLICT",
 ]);
 /** The server is restarting or waking up (503), or didn't answer at all. */
+/** Made by this app when a reply isn't what it should be: always unexpected, whatever the status (its message names the endpoint). */
+const ALWAYS_UNEXPECTED_CODES = new Set(["NOT_JSON"]);
 const SERVER_BUSY_CODES = new Set(["DEPLOYING", "STARTING", "DB_UNAVAILABLE", "NO_ANSWER"]);
 const SERVER_BUSY = "The server is restarting or can't be reached right now. Try again in a minute.";
 const RELOAD = "The website was just updated. Reload the page.";
@@ -131,9 +142,10 @@ export function describeError(err: unknown, action = "", context: ErrorContext =
     const code = err.code ?? "";
     if (SERVER_BUSY_CODES.has(code)) return { expected: true, message: SERVER_BUSY, detail: "" };
     const expected =
-      status === 401 || status === 403 || status === 404 || status === 429 ||
+      !ALWAYS_UNEXPECTED_CODES.has(code) &&
+      (status === 401 || status === 403 || status === 404 || status === 429 ||
       EXPECTED_CODES.has(code) ||
-      (status === 400 && !!err.fields && Object.keys(err.fields).length > 0);
+      (status === 400 && !!err.fields && Object.keys(err.fields).length > 0));
     if (expected && text) return { expected: true, message: text, detail: "" };
     const detail = [status ? `${status}${code ? ` ${code}` : ""}` : code, ...where, err.requestId ? `ref ${err.requestId.slice(0, 8)}` : ""];
     return { expected: false, message: unexpectedMessage(), detail: detail.filter(Boolean).join(" · ") };

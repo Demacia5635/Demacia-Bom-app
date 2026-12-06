@@ -1,6 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
 import { ADMIN_NAME_FALLBACK, adminName, describeError, errorSentence, setAdminName, unexpectedMessage } from "../../../../shared/util/api/friendlyError";
+
+// A small in-memory localStorage (the tests run without a browser).
+const store = new Map<string, string>();
+vi.stubGlobal("localStorage", {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => void store.set(k, String(v)),
+  removeItem: (k: string) => void store.delete(k),
+});
 
 const api = (status: number | undefined, message: string, details: { code?: string; requestId?: string; fields?: Record<string, unknown> } = {}) =>
   new ApiRequestError(message, status, details);
@@ -15,6 +23,66 @@ describe("adminName", () => {
     expect(unexpectedMessage()).toBe("Something went wrong. Take a screenshot of this and send it to Dana.");
     setAdminName("");
     expect(adminName()).toBe(ADMIN_NAME_FALLBACK);
+  });
+});
+
+describe("adminName: only a real name is shown", () => {
+  it("accepts letters in any language, spaces and . ' -", () => {
+    for (const name of ["Eyal", "Eyal Bar", "אייל", "D'Angelo-Smith Jr.", "Zoë"]) {
+      setAdminName(name);
+      expect(adminName()).toBe(name);
+    }
+  });
+  it("uses the fallback for anything else", () => {
+    for (const name of ["<b>Eyal</b>", "Eyal 2", "a@b.com", "http://x", "Eyal; rm", "-Eyal", "x".repeat(61), "   "]) {
+      setAdminName(name);
+      expect(adminName()).toBe(ADMIN_NAME_FALLBACK);
+    }
+  });
+  it("reads a kept name from storage only when it's a name", async () => {
+    const fresh = async (kept: string) => {
+      localStorage.setItem("adminName", kept);
+      vi.resetModules();
+      return (await import("../../../../shared/util/api/friendlyError")).adminName();
+    };
+    expect(await fresh("Eyal")).toBe("Eyal");
+    expect(await fresh("<img src=x>")).toBe(ADMIN_NAME_FALLBACK);
+    localStorage.removeItem("adminName");
+  });
+});
+
+describe("loadAdminName", () => {
+  // A fresh module each time (it asks the server once), with GET /api faked.
+  async function load(reply: () => Promise<unknown>) {
+    vi.resetModules();
+    vi.doMock("../../../../shared/util/api/ApiService", async (orig) => ({ ...(await orig<object>()), fetchFromApi: vi.fn(reply) }));
+    const mod = await import("../../../../shared/util/api/friendlyError");
+    return { name: await mod.loadAdminName(), mod };
+  }
+  beforeEach(() => localStorage.setItem("adminName", "Kept"));
+  afterEach(() => {
+    vi.doUnmock("../../../../shared/util/api/ApiService");
+    localStorage.removeItem("adminName");
+  });
+
+  it("uses the server's name and keeps it", async () => {
+    const { name } = await load(async () => ({ status: "ok", adminName: "Eyal" }));
+    expect(name).toBe("Eyal");
+    expect(localStorage.getItem("adminName")).toBe("Eyal");
+  });
+  it("clears the kept name when the server answers without one", async () => {
+    const { name } = await load(async () => ({ status: "ok" }));
+    expect(name).toBe(ADMIN_NAME_FALLBACK);
+    expect(localStorage.getItem("adminName")).toBeNull();
+  });
+  it("clears it when the server's value isn't a name", async () => {
+    expect((await load(async () => ({ adminName: "<script>" }))).name).toBe(ADMIN_NAME_FALLBACK);
+    expect(localStorage.getItem("adminName")).toBeNull();
+  });
+  it("keeps the stored name only when the server can't be reached", async () => {
+    const { name } = await load(async () => { throw new Error("offline"); });
+    expect(name).toBe("Kept");
+    expect(localStorage.getItem("adminName")).toBe("Kept");
   });
 });
 
@@ -61,7 +129,9 @@ describe("describeError: unexpected problems", () => {
 
   it("count a 400 without fields, a reply that isn't JSON and unknown codes as unexpected", () => {
     expect(describeError(api(400, "Bad request", { code: "BAD_REQUEST" })).expected).toBe(false);
-    expect(describeError(api(404, "Server returned HTML instead of JSON. The endpoint '/x' might not exist", { code: "NOT_JSON" })).expected).toBe(true); // a 404 is "not found"
+    // Made by the app with a 404 status, but not "not found": unexpected, and the endpoint (with its query) isn't shown.
+    const html = describeError(api(404, "Server returned HTML instead of JSON. The endpoint '/db/workOrder/all?bomID=abc' might not exist", { code: "NOT_JSON" }), "Loading", { page: "" });
+    expect(html).toEqual({ expected: false, message: unexpectedMessage(), detail: "404 NOT_JSON · Loading" });
     expect(describeError(api(502, "Failed to parse API response as JSON.", { code: "NOT_JSON" }), "", { page: "" }).detail).toBe("502 NOT_JSON");
   });
 

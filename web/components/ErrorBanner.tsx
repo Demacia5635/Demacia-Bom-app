@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 import { describeError } from "../../shared/util/api/friendlyError";
 
 /**
@@ -8,6 +9,7 @@ import { describeError } from "../../shared/util/api/friendlyError";
  * thrown) it says what happened in plain words (describeError: the server's
  * message for expected problems, "send a screenshot" plus a small technical
  * line otherwise); `action` names what was being done, for that line.
+ * A warning triangle (⚠) leads it, as on every error box (the panel too).
  */
 export default function ErrorBanner({ title, className = "p-4 rounded-lg", onDismiss, error, action, children }: {
   title?: string;
@@ -24,10 +26,14 @@ export default function ErrorBanner({ title, className = "p-4 rounded-lg", onDis
       {children}
     </>
   );
+  const icon = <AlertTriangle aria-hidden="true" className="mt-[0.2em] h-[1.1em] w-[1.1em] shrink-0 text-red-400" />;
   if (onDismiss) {
     return (
       <div className={`flex items-start justify-between gap-3 ${box}`}>
-        <span>{body}</span>
+        <span className="flex items-start gap-2">
+          {icon}
+          <span>{body}</span>
+        </span>
         <button type="button" onClick={onDismiss} className="shrink-0 text-xs font-semibold hover:underline">
           Dismiss
         </button>
@@ -35,9 +41,12 @@ export default function ErrorBanner({ title, className = "p-4 rounded-lg", onDis
     );
   }
   return (
-    <div className={box}>
-      {title && <p className="font-semibold">{title}</p>}
-      {body}
+    <div className={`flex items-start gap-2 ${box}`}>
+      {icon}
+      <div className="min-w-0">
+        {title && <p className="font-semibold">{title}</p>}
+        {body}
+      </div>
     </div>
   );
 }

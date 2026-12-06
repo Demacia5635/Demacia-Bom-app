@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { AlertTriangle } from "lucide-react";
 import { currentToasts, dismissToast, subscribeToasts } from "../../shared/util/misc/toast";
 
 const KIND_CLASS = {
@@ -7,7 +8,7 @@ const KIND_CLASS = {
   info: "bg-zinc-800 text-zinc-100",
 } as const;
 
-/** The toasts (shared/util/misc/toast.ts), stacked at the bottom right; a click closes one. */
+/** The toasts (shared/util/misc/toast.ts), stacked at the bottom right; a click closes one. An error's leads with ⚠. */
 export default function Toasts() {
   const toasts = useSyncExternalStore(subscribeToasts, currentToasts);
   if (toasts.length === 0) return null;
@@ -20,10 +21,13 @@ export default function Toasts() {
           role={t.kind === "error" ? "alert" : "status"}
           onClick={() => dismissToast(t.id)}
           title="Close"
-          className={`pointer-events-auto max-w-sm text-left rounded-lg px-4 py-2.5 text-sm shadow-lg whitespace-pre-line ${KIND_CLASS[t.kind]}`}
+          className={`pointer-events-auto max-w-sm text-left rounded-lg px-4 py-2.5 text-sm shadow-lg whitespace-pre-line flex items-start gap-2 ${KIND_CLASS[t.kind]}`}
         >
-          {t.message}
-          {t.detail && <span className="block mt-1 text-[11px] font-mono opacity-70 break-all">{t.detail}</span>}
+          {t.kind === "error" && <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />}
+          <span className="min-w-0">
+            {t.message}
+            {t.detail && <span className="block mt-1 text-[11px] font-mono opacity-70 break-all">{t.detail}</span>}
+          </span>
         </button>
       ))}
     </div>
