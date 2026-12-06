@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 import { describeError } from "../../shared/util/api/friendlyError";
 
 /**
@@ -24,7 +25,10 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
     const d = describeError(this.state.error, "Showing the page");
     return (
       <div role="alert" className="max-w-xl mx-auto mt-10 p-5 rounded-xl border border-red-500 bg-red-900/40 text-red-100 space-y-3">
-        <p className="font-semibold">This page couldn&apos;t be shown.</p>
+        <p className="flex items-center gap-2 font-semibold">
+          <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-red-300" />
+          This page couldn&apos;t be shown.
+        </p>
         <p>{d.message}</p>
         {d.detail && <p className="text-[11px] font-mono opacity-60 break-all select-all">{d.detail}</p>}
         <button type="button" onClick={() => location.reload()} className="rounded-lg bg-red-700 hover:bg-red-600 px-3 py-1.5 text-sm font-semibold text-white">
