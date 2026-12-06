@@ -55,7 +55,7 @@ export const strings = defineStrings(
     partSave: "שומר חלק במסד הנתונים",
     bomsLoad: "טוען הרכבות ממסד הנתונים",
     bomSave: "שומר הרכבה במסד הנתונים",
-    workOrdersLoad: "טוען הזמנות עבודה",
-    workOrderSave: "שומר את הזמנת העבודה",
+    workOrdersLoad: "טוען הוראות עבודה",
+    workOrderSave: "שומר את הוראת העבודה",
   }
 );

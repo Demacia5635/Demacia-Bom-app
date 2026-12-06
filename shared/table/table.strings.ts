@@ -102,7 +102,7 @@ export const strings = defineStrings(
     itemMany: "{n} פריטים",
     edited: "✎ {n} שונו",
     nextProblemTitle: "הצגת החלק הבא שצריך תיקון (פותח את ההרכבות שלו)",
-    toFix: "⚠ {n} לתיקון · להבא ↓",
+    toFix: "⚠ {n} לתיקון · לבעיה הבאה ↓",
     average: "ממוצע:",
     count: "ספירה:",
     sum: "סכום:",

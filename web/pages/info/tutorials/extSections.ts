@@ -70,7 +70,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
     title: { en: "Extension: an assembly's BOM", he: "התוסף: הבום של הרכבה" },
     purpose: {
       en: "With an assembly open, the panel shows its BOM as a table: every part and sub-assembly, what you changed, and what has to be fixed before a work order.",
-      he: "כשהרכבה פתוחה, החלונית מציגה את הבום שלה כטבלה: כל חלק ותת־הרכבה, מה שיניתם, ומה צריך לתקן לפני הזמנת עבודה.",
+      he: "כשהרכבה פתוחה, החלונית מציגה את הבום שלה כטבלה: כל חלק ותת־הרכבה, מה שיניתם, ומה צריך לתקן לפני הוראת עבודה.",
     },
     topics: [
       {
@@ -100,13 +100,13 @@ export const EXT_SECTIONS: TutorialSection[] = [
           en: [
             "Table or Tree (remembered). Tree is the diagram from the website's Assembly tree: boxes, zoom, Fit, images, Hide standard parts, Long names.",
             "Search (Ctrl+F) filters by name, catalog number or description and keeps the parents of matches; \"N matches\". Esc clears it.",
-            "↶ ↷ undo and redo table edits (Ctrl+Z / Ctrl+Y) until the next load or publish. ↺ Revert all puts every edited cell back (it asks when more than 5 items are edited, and can be undone).",
+            "↶ ↷ undo and redo table edits (Ctrl+Z / Ctrl+Y) until the next load or publish. ↺ Revert all puts every edited cell back (greyed out when nothing is edited; it asks when more than 5 items are edited, and can be undone).",
             "Expand all / Collapse all; Hide standard parts (N) and Hide standard assemblies (N) (remembered); Show size adds the read-only Size column (bounding box, longest side first).",
           ],
           he: [
             "[[טבלה]] או [[עץ]] (נשמר). [[עץ]] הוא התרשים מעץ ההרכבה באתר: קופסאות, הגדלה, [[התאמה]], תמונות, [[הסתרת חלקים סטנדרטיים]], [[שמות מלאים]].",
             "החיפוש ([[Ctrl+F]]) מסנן לפי שם, מק״ט או תיאור ומשאיר את ההורים של ההתאמות; [[4 תוצאות]]. ‏[[Esc]] מנקה.",
-            "[[↶ ↷]] מבטלים ומחזירים עריכות בטבלה ([[Ctrl+Z]] / [[Ctrl+Y]]) עד הטעינה או הפרסום הבאים. [[↺ חזור בכל השינויים]] מחזיר כל תא ששונה (שואל כשיותר מ-5 פריטים שונו, ואפשר לבטל).",
+            "[[↶ ↷]] מבטלים ומחזירים עריכות בטבלה ([[Ctrl+Z]] / [[Ctrl+Y]]) עד הטעינה או הפרסום הבאים. [[↺ חזור בכל השינויים]] מחזיר כל תא ששונה (אפור כשאין שינויים; שואל כשיותר מ-5 פריטים שונו, ואפשר לבטל).",
             "[[הרחבת הכול]] / [[כיווץ הכול]]; [[הסתרת חלקים סטנדרטיים (8)]] ו[[הסתרת הרכבות סטנדרטיות (2)]] (נשמרים); [[הצגת מידות]] מוסיף את העמודה [[מידות]] לקריאה בלבד (תיבת גבולות, הצלע הארוכה קודם).",
           ],
         },
@@ -139,12 +139,12 @@ export const EXT_SECTIONS: TutorialSection[] = [
         points: {
           en: [
             "Editing works like the website's table: click and type to replace, double-click or F2 to change in place, Enter / Tab to save and move, Esc to cancel; Ctrl+C / Ctrl+V (also with Excel), Ctrl+D, Ctrl+Enter, Delete and the fill square. Space toggles a tick.",
-            "An edited cell gets an amber tint, a bar and a ✎ until it matches the saved value again; the footer counts \"✎ N edited\". Edits are kept in the browser, so they survive closing the panel.",
+            "An edited cell gets an amber tint, a bar and a ✎ until it matches the saved value again; the status bar under the table counts \"✎ N edited\". Edits are kept in the browser, so they survive closing the panel.",
             "↺ Revert on an edited row puts that row back. Nothing is saved to the database until Publish BOM.",
           ],
           he: [
             "העריכה עובדת כמו בטבלה באתר: לוחצים ומקלידים כדי להחליף, לחיצה כפולה או [[F2]] לשינוי במקום, ‏[[Enter]] / [[Tab]] שומרים וזזים, ‏[[Esc]] מבטל; ‏[[Ctrl+C]] / [[Ctrl+V]] (גם עם אקסל), ‏[[Ctrl+D]], ‏[[Ctrl+Enter]], [[מחיקה]] וריבוע המילוי. רווח מסמן או מבטל סימון.",
-            "תא ששונה מקבל גוון כתום, פס ו-[[✎]] עד שהוא שוב שווה לערך השמור. העריכות נשמרות בדפדפן, כך שהן נשארות גם אחרי סגירת החלונית.",
+            "תא ששונה מקבל גוון כתום, פס ו-[[✎]] עד שהוא שוב שווה לערך השמור; בשורת המצב שמתחת לטבלה נספר [[✎ 3 שונו]]. העריכות נשמרות בדפדפן, כך שהן נשארות גם אחרי סגירת החלונית.",
             "[[↺ חזור]] בשורה ששונתה מחזיר את השורה. שום דבר לא נשמר במסד הנתונים עד [[פרסום בום]].",
           ],
         },
@@ -156,14 +156,14 @@ export const EXT_SECTIONS: TutorialSection[] = [
         points: {
           en: [
             "Red cells with ⚠ are problems that would stop a work order: a catalog number that isn't like 2603-1101 (AABB-CDEF) or is in the wrong place in the tree or used twice, or a made part with no material or engineer. Point at one to see why.",
-            "The red ⚠ N box: click the top to show only those parts; « » jump to the previous / next one. \"⚠ N to fix · show next ↓\" in the footer does the same. ✓ Ready for a work order shows when there are none.",
+            "The red ⚠ N button shows only the parts with problems; click it again to show everything. « and » (Previous problem / Next problem) jump between the problem cells. \"⚠ N to fix · show next ↓\" in the status bar under the table opens the way to the next one. With no problems the button becomes ✓ Ready for a work order.",
             "A closed sub-assembly shows ⚠ N (problems inside; click to open the way to them) and ✎ N (unsaved edits inside).",
             "Right-click a row: 💡 Suggested fix (for example \"Use 2603-1101 (from the name)\" or a material used by other parts), Open on the website ↗, Copy Onshape link. Shift+right-click gives the browser's own menu.",
             "When the same catalog number is used by more than one item, a notice above the table offers Combine (same name: one row with the total quantity) or Combine anyway.",
           ],
           he: [
-            "תאים אדומים עם ⚠ הם בעיות שיעצרו הזמנת עבודה: מק״ט שלא בצורה [[2603-1101]] ([[AABB-CDEF]]), או שבמקום לא נכון בעץ או בשימוש פעמיים, או חלק מיוצר בלי חומר או מהנדס. הצבעה על תא מסבירה למה.",
-            "התיבה האדומה (למשל [[⚠ 3]]): לחיצה על החלק העליון מציגה רק את החלקים האלה; [[« »]] קופצים לקודם / לבא. [[✓ מוכן להוראת עבודה]] מופיע כשאין בעיות.",
+            "תאים אדומים עם ⚠ הם בעיות שיעצרו הוראת עבודה: מק״ט שלא בצורה [[2603-1101]] ([[AABB-CDEF]]), או שבמקום לא נכון בעץ או בשימוש פעמיים, או חלק מיוצר בלי חומר או מהנדס. הצבעה על תא מסבירה למה.",
+            "הכפתור האדום (למשל [[⚠ 3]]) מציג רק את החלקים עם בעיות; לחיצה נוספת מציגה הכול. [[«]] ו-[[»]] ([[הבעיה הקודמת]] / [[הבעיה הבאה]]) קופצים בין התאים עם הבעיות. [[⚠ 3 לתיקון · לבעיה הבאה ↓]] בשורת המצב שמתחת לטבלה פותח את הדרך לבעיה הבאה. כשאין בעיות הכפתור הופך ל[[✓ מוכן להוראת עבודה]].",
             "תת־הרכבה סגורה מציגה [[⚠ 2]] (בעיות בפנים; לחיצה פותחת את הדרך אליהן) ו-[[✎ 1]] (עריכות שלא נשמרו בפנים).",
             "קליק ימני על שורה: [[💡 תיקון מוצע]] (למשל [[שימוש ב-2603-1101 (מהשם)]] או חומר שחלקים אחרים משתמשים בו), [[פתיחה באתר ↗]], [[העתקת הקישור ל-Onshape]]. ‏[[Shift]]+קליק ימני נותן את התפריט של הדפדפן.",
             "כשאותו מק״ט משמש יותר מפריט אחד, הודעה מעל הטבלה מציעה [[איחוד]] (אותו שם: שורה אחת עם הכמות הכוללת) או [[איחוד בכל זאת]].",
