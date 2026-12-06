@@ -112,4 +112,18 @@ describe("createTranslator", () => {
     expect(toEnglish("טקסט ארוך מספר 0")).toBe("טקסט ארוך מספר 0");
     expect(toEnglish("טקסט ארוך מספר 500")).toBe("long text 500");
   });
+
+  it("toEnglish: text with no Hebrew comes back as it is, and texts recorded later are found", async () => {
+    const { toEnglish, rememberEnglish } = await load();
+    expect(toEnglish("")).toBe("");
+    expect(toEnglish("9901-1234 · Bracket")).toBe("9901-1234 · Bracket");
+    rememberEnglish("השרת עמוס כרגע.", "The server is busy right now.");
+    expect(toEnglish("שגיאה: השרת עמוס כרגע.")).toBe("שגיאה: The server is busy right now.");
+    // Recorded after the first lookup: still replaced (the sorted parts are rebuilt).
+    rememberEnglish("השמירה נכשלה:", "Saving failed:");
+    expect(toEnglish("השמירה נכשלה: השרת עמוס כרגע.")).toBe("Saving failed: The server is busy right now.");
+    // Recorded again (same texts): still found.
+    rememberEnglish("השרת עמוס כרגע.", "The server is busy right now.");
+    expect(toEnglish("השמירה נכשלה: השרת עמוס כרגע.")).toBe("Saving failed: The server is busy right now.");
+  });
 });
