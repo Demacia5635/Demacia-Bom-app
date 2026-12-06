@@ -155,7 +155,7 @@ export default function PublishPartModal({
           )}
           {error && (
             <div className="publish-progress publish-progress-failed" role="alert">
-              <ErrorLines text={error} />
+              <ErrorLines text={error} icon />
             </div>
           )}
 
