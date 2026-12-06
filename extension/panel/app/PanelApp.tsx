@@ -1,12 +1,13 @@
 /**
  * Side panel root: checks the browser is signed in to Onshape, then shows the
- * BOM of the assembly in the tab this panel was opened for (one panel per tab;
+ * BOM of the assembly (or the parts of the Part Studio) in the tab this panel was opened for (one panel per tab;
  * see background.ts). There are no Demacia accounts; every
  * Onshape call uses the browser's Onshape session.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { readTabKind, TAB_KIND_MESSAGES, type TabKind } from "./tabType";
 import BomPage from "../bom/BomPage";
+import PartStudioPage from "../partStudio/PartStudioPage";
 import OnshapeLocationProvider from "../onshape/OnshapeLocationProvider";
 import { setOnshapeServer } from "../onshape/onshapeDirect";
 import { useOwnOnshapeTab, type OnshapeLocation } from "../../common/onshapeTab";
@@ -57,7 +58,9 @@ function BomForActiveTab({ loading, location }: { loading: boolean; location: On
   if (!location) return <Message>Open an Onshape assembly in this tab to see its bill of materials.</Message>;
   const current = kind?.key === key ? kind.kind : null;
   if (current === null) return <Message>Reading this tab...</Message>;
-  if (current === "partstudio" || current === "other") return <Message>{TAB_KIND_MESSAGES[current]}</Message>;
+  if (current === "other") return <Message>{TAB_KIND_MESSAGES[current]}</Message>;
+  // A Part Studio: its parts as cards, each published on its own.
+  if (current === "partstudio") return <PartStudioPage key={key} />;
   // Remount per element so each assembly starts from a clean state.
   return <BomPage key={key} />;
 }

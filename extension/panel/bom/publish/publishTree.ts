@@ -382,7 +382,8 @@ async function preparePart(
       description: row.description,
       catalogNumber: row.catalogNumber,
       material: row.material,
-      mass: row.mass,
+      // From Onshape only: left out when Onshape couldn't give it (the saved one stays).
+      ...(row.massUnknown ? {} : { mass: row.mass }),
       price: row.price,
       comments: row.comments,
       engineer,

@@ -354,6 +354,43 @@ export function getPartBoundingBox(key: OnshapeElementKey, partID: string, confi
   return onshapeJson<BoundingBox>(`/parts/${seg(key)}/partid/${pid(partID)}/boundingboxes${configQuery(configuration, "?")}`);
 }
 
+/** One part of a Part Studio, as Onshape's parts list gives it (only what the panel reads). */
+export interface PartStudioPart {
+  partId: string;
+  name?: string;
+  partNumber?: string;
+  description?: string;
+  material?: { displayName?: string; id?: string } | string | null;
+  vendor?: string;
+  /** Custom properties by property ID (price, comments...). */
+  customProperties?: Record<string, unknown>;
+  bodyType?: string;
+  isHidden?: boolean;
+}
+
+/** The parts of a Part Studio, in Onshape's order, in a configuration. */
+export function getPartStudioParts(key: OnshapeElementKey, configuration?: string): Promise<PartStudioPart[]> {
+  return onshapeJson<PartStudioPart[]>(`/parts/${seg(key)}${configQuery(configuration, "?")}`);
+}
+
+/**
+ * Each part's mass in kilograms (as the database keeps it), from Onshape's
+ * mass properties (by part ID). A part Onshape has no mass for (no material) is 0.
+ */
+export async function getPartMassesKg(key: OnshapeElementKey, partIDs: string[], configuration?: string): Promise<Map<string, number>> {
+  const query = [...partIDs.map((id) => `partId=${pid(id)}`), "massAsGroup=false"].join("&");
+  const res = await onshapeJson<{ bodies?: Record<string, { mass?: number[]; hasMass?: boolean }> }>(
+    `/partstudios/${seg(key)}/massproperties?${query}${configQuery(configuration, "&")}`
+  );
+  const masses = new Map<string, number>();
+  for (const id of partIDs) {
+    const body = res?.bodies?.[id];
+    const kg = body?.hasMass === false ? 0 : Number(body?.mass?.[0]);
+    masses.set(id, Number.isFinite(kg) ? kg : 0);
+  }
+  return masses;
+}
+
 /** `?configuration=...` (or "") so exports match the configuration used in the assembly. */
 function configQuery(configuration: string | undefined, sep: "?" | "&"): string {
   return configuration ? `${sep}configuration=${encodeURIComponent(configuration)}` : "";
