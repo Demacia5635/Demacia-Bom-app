@@ -160,7 +160,7 @@ A signed-in member without the secret gets `403 { code: "ADMIN_ONLY" }` at once;
 - `POST /api/db/part/orphans/delete`
 - `POST /api/db/part/revisions/init`
 
-Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they didn't exist. A secret shorter than 32 characters logs a `[SETTINGS WARNING]` at startup (security review L10); use 32 or more random characters.
+Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they didn't exist. A secret shorter than 16 characters stops the server at startup with an error, and one shorter than 32 logs a `[SETTINGS WARNING]` (security review L10); use 32 or more random characters.
 
 Against guessing:
 - **Delay:** every wrong try is answered after 1 s.
