@@ -181,7 +181,7 @@ export const tPs = texts(
 
     // PublishPartModal.tsx ({x} and {y} are drawn in bold)
     publishNamed: ["Publish {name}", "פרסום ⁨{name}⁩"],
-    publishQuestion: ["Publish “{name}”?", "לפרסם את “⁨{name}⁩”?"],
+    publishQuestion: ["Publish “{name}”?", 'לפרסם את ⁨"{name}"⁩?'],
     savesNewStandard: ["Saves {x} as a new part (standard).", "שומר את {x} כחלק חדש (סטנדרטי)."],
     savesNew: ["Saves {x} as a new part, revision 1.", "שומר את {x} כחלק חדש, גרסה 1."],
     updatesNext: ["Updates the saved part {x}: revision {now} → {y} (its shape changed).", "מעדכן את החלק השמור {x}: גרסה ⁨{now}⁩ ← {y} (הצורה שלו השתנתה)."],
