@@ -1,8 +1,9 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { isRtl, useLanguage, type Language } from "../../../../shared/i18n/language";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { INTRO, SECTIONS, type TutorialMedia } from "./tutorialsContent";
+import { mediaFile } from "./tutorialMedia";
 
 /**
  * Text with [[...]] islands: an on-screen label, name or key, shown a little
@@ -25,25 +26,38 @@ function Rich({ text }: { text: string }): ReactNode {
 /** The text without its [[...]] marks (alt text, video labels). */
 const plain = (text: string): string => text.replace(/\[\[|\]\]/g, "");
 
-function Media({ media, lang }: { media: TutorialMedia[]; lang: Language }) {
+/** One picture or clip, in the page's language (tutorialMedia.ts), the English file if that one is missing. */
+function MediaItem({ m, lang }: { m: TutorialMedia; lang: Language }) {
   const theme = useThemeClasses();
   const base = `${import.meta.env.BASE_URL}tutorials/`;
+  const [missing, setMissing] = useState<string | null>(null);
+  const wanted = mediaFile(m.file, lang);
+  const src = base + (missing === wanted ? m.file : wanted);
+  const fallBack = () => {
+    if (wanted !== m.file) setMissing(wanted);
+  };
+  return (
+    <figure className={m.narrow ? "w-[calc(50%-0.375rem)]" : "w-full"}>
+      {m.file.endsWith(".webm") || m.file.endsWith(".mp4") ? (
+        <video key={src} src={src} onError={fallBack} aria-label={plain(m.alt[lang])} className="w-full rounded-lg border" autoPlay muted loop playsInline controls preload="metadata" />
+      ) : (
+        // A click opens the full-size picture.
+        <a href={src} target="_blank" rel="noreferrer">
+          <img src={src} onError={fallBack} alt={plain(m.alt[lang])} className="w-full rounded-lg border" loading="lazy" />
+        </a>
+      )}
+      <figcaption className={`mt-1 text-xs ${theme.textMuted}`}>
+        <Rich text={m.alt[lang]} />
+      </figcaption>
+    </figure>
+  );
+}
+
+function Media({ media, lang }: { media: TutorialMedia[]; lang: Language }) {
   return (
     <div className="flex flex-wrap items-start gap-3">
       {media.map((m) => (
-        <figure key={m.file} className={m.narrow ? "w-[calc(50%-0.375rem)]" : "w-full"}>
-          {m.file.endsWith(".webm") || m.file.endsWith(".mp4") ? (
-            <video src={base + m.file} aria-label={plain(m.alt[lang])} className="w-full rounded-lg border" autoPlay muted loop playsInline controls preload="metadata" />
-          ) : (
-            // A click opens the full-size picture.
-            <a href={base + m.file} target="_blank" rel="noreferrer">
-              <img src={base + m.file} alt={plain(m.alt[lang])} className="w-full rounded-lg border" loading="lazy" />
-            </a>
-          )}
-          <figcaption className={`mt-1 text-xs ${theme.textMuted}`}>
-            <Rich text={m.alt[lang]} />
-          </figcaption>
-        </figure>
+        <MediaItem key={m.file} m={m} lang={lang} />
       ))}
     </div>
   );
