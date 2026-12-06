@@ -14,7 +14,8 @@
  */
 import type { ApiError } from "../../../shared/util/api/ApiService";
 import { recordOnshapeCall } from "../telemetry/telemetry";
-import { BridgeRequestError, bridgeOnshapeFetch, isHostedPanel } from "../../common/bridge/client";
+import { BridgeRequestError, isHostedPanel } from "../../common/bridge/client";
+import { pacedBridgeFetch } from "../../common/bridge/pace";
 import type { OnshapeBomTable } from "../bom/load/onshapeBom";
 import type { BoundingBox } from "../../../shared/util/parts/partSize";
 
@@ -134,7 +135,7 @@ async function hostedOnshapeFetch(
   let res: Response;
   try {
     if (method === "DELETE") throw new BridgeRequestError("NOT_ALLOWED", "The extension doesn't delete anything in Onshape");
-    res = await bridgeOnshapeFetch("onshape", `/api${path}`, {
+    res = await pacedBridgeFetch("onshape", `/api${path}`, {
       method,
       body: init.body,
       binary: init.accept !== undefined && init.accept !== JSON_ACCEPT,

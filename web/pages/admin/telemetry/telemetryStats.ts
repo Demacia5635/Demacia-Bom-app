@@ -14,6 +14,22 @@ export interface UserStats { user: string; events: number; requests: number; fai
 /** The server's /telemetry/stats reply (server/API.md). */
 export interface Stats { days: DayStats[]; users: UserStats[] }
 
+/** Longest range the server's /telemetry/stats covers (MAX_STATS_DAYS in telemetryController.ts). */
+export const MAX_STATS_DAYS = 366;
+const DAY_MS = 86_400_000;
+
+/**
+ * The from / to of a /telemetry/stats request for the last `days` days ("All
+ * time" = null: the longest the server allows). `to` is a minute ahead (for
+ * events stamped by a clock slightly ahead); the whole range never exceeds
+ * MAX_STATS_DAYS, which the server refuses (400).
+ */
+export function statsRange(days: number | null, now = Date.now()): { from: string; to: string } {
+  const to = now + 60_000;
+  const span = Math.min(days ?? MAX_STATS_DAYS, MAX_STATS_DAYS) * DAY_MS;
+  return { from: new Date(to - span).toISOString(), to: new Date(to).toISOString() };
+}
+
 const ISRAEL_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" });
 
 /** The same totals as the server's /telemetry/stats, from the events loaded (older server, or one user picked). */

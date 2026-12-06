@@ -4,7 +4,8 @@
  * a concurrency limit, retries and an optional cache). The component that shows
  * them is shared/components/AuthenticatedImage.tsx.
  */
-import { bridgeOnshapeFetch, isHostedPanel } from "../../../extension/common/bridge/client";
+import { isHostedPanel } from "../../../extension/common/bridge/client";
+import { pacedBridgeFetch } from "../../../extension/common/bridge/pace";
 import { BACKEND_HOST, serverUrl } from "../../../src/util/backendHost";
 import { isDataImage } from "./imageSources";
 
@@ -64,7 +65,10 @@ export async function fetchOnshapeImage(url: string, stillWanted: () => boolean)
       // A render Onshape never answers must not hold a slot forever.
       // The hosted panel asks the Chrome shell (it holds the Onshape session).
       const res = isHostedPanel()
-        ? await bridgeOnshapeFetch("image", new URL(url).pathname + new URL(url).search, { binary: true }).catch(() => new Response(null, { status: 503 }))
+        ? await pacedBridgeFetch("image", new URL(url).pathname + new URL(url).search, { binary: true }).catch(
+            // The shell's own limit (RATE_LIMITED) is retried like Onshape's 429; anything else fails.
+            (err: { code?: string }) => new Response(null, { status: err?.code === "RATE_LIMITED" ? 429 : 503 })
+          )
         : await fetch(url, { credentials: "include", signal: AbortSignal.timeout(ONSHAPE_IMAGE_TIMEOUT_MS) });
       onshapeImageListener?.(url, res.ok);
       if (res.status !== 429 || attempt >= ONSHAPE_IMAGE_RETRY_MS.length) return res;

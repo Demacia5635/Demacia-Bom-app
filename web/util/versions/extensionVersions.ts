@@ -3,12 +3,16 @@ import { useEffect, useState } from "react";
 /**
  * The extension's current versions, as the website publishes them in
  * public/extension-version.json (written by `npm run release`):
- * { version, chrome?, firefox? }. `version` is the field older panels read.
+ * { version, chrome?, firefox?, panel? }. version / chrome / firefox are the
+ * installable shells (`version` is the field older panels read for their
+ * update notice); `panel` is the hosted panel's own release (6.1.x), numbered
+ * as an extension version.
  */
 interface ExtensionVersions {
   version?: string;
   chrome?: string;
   firefox?: string;
+  panel?: string;
 }
 
 /** Compares "6.0.10" and "6.0.9" part by part, as numbers (> 0: a is newer). */
@@ -22,15 +26,15 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** The newest of the published versions (version, chrome, firefox); undefined when none. */
+/** The newest of the published versions (version, chrome, firefox, panel); undefined when none. */
 export function latestExtensionVersion(v: ExtensionVersions | null): string | undefined {
-  const all = [v?.version, v?.chrome, v?.firefox].filter((x): x is string => !!x);
+  const all = [v?.version, v?.chrome, v?.firefox, v?.panel].filter((x): x is string => !!x);
   return all.reduce<string | undefined>((best, x) => (best === undefined || compareVersions(x, best) > 0 ? x : best), undefined);
 }
 
 /**
- * "extension 6.0.0": always one version, the newest one published for any
- * browser; "" when nothing is known.
+ * "extension 6.1.1": always one version, the newest one published (the hosted
+ * panel's once it's ahead of the shells); "" when nothing is known.
  */
 export function extensionVersionLabel(v: ExtensionVersions | null): string {
   const latest = latestExtensionVersion(v);

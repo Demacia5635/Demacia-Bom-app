@@ -13,13 +13,35 @@
  * Bundled panels (Firefox, the extension's own) have no build: nothing runs.
  */
 import { useEffect, useState } from "react";
-import { isHostedPanel } from "../../common/bridge/client";
+import { isHostedPanel, shellWelcome } from "../../common/bridge/client";
 import { onPanelActivity, panelHasWorkInProgress } from "./panelActivity";
 
 /** This bundle's build ("" outside the hosted panel). */
 export const PANEL_BUILD: string = isHostedPanel() ? (import.meta.env.VITE_PANEL_BUILD ?? "") : "";
 /** The website's version this bundle came with (for the title's tooltip). */
 export const PANEL_VERSION: string = isHostedPanel() ? (import.meta.env.VITE_PANEL_VERSION ?? "") : "";
+/**
+ * The hosted panel's own release (package.json panelVersion, e.g. 6.1.1): it
+ * ships with the website, so it moves on while the installed shell stays
+ * 6.0.0. "" in bundled panels (their version is the extension's).
+ */
+export const PANEL_RELEASE: string = isHostedPanel() ? (import.meta.env.VITE_PANEL_RELEASE ?? "") : "";
+
+/** The installed extension's version: the shell's (hosted panel) or the manifest's. */
+export function extensionVersion(): string {
+  if (isHostedPanel()) return shellWelcome()?.shellVersion ?? "";
+  try {
+    return chrome.runtime.getManifest().version;
+  } catch {
+    return "";
+  }
+}
+
+/** "Panel 6.1.1 · extension 6.0.0" (hosted), "extension 6.0.0" (bundled), or "". */
+export function versionLine(): string {
+  const ext = extensionVersion();
+  return [PANEL_RELEASE && `Panel ${PANEL_RELEASE}`, ext && `extension ${ext}`].filter(Boolean).join(" · ");
+}
 
 const CHECK_EVERY_MS = 5 * 60_000;
 /** Shown when there are unpublished edits (wording pending the user's OK). */

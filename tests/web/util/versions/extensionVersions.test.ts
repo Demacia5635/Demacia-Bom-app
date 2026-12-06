@@ -33,3 +33,16 @@ describe("latestExtensionVersion", () => {
     expect(latestExtensionVersion(null)).toBeUndefined();
   });
 });
+
+describe("the hosted panel's own version", () => {
+  const live = { version: "6.0.0", chrome: "6.0.0", firefox: "6.0.0", panel: "6.1.1" };
+
+  it("counts as the latest once it's ahead of the shells", () => {
+    expect(latestExtensionVersion(live)).toBe("6.1.1");
+    expect(extensionVersionLabel(live)).toBe("extension 6.1.1");
+  });
+
+  it("doesn't hide a newer shell", () => {
+    expect(latestExtensionVersion({ version: "7.0.0", chrome: "7.0.0", panel: "6.1.2" })).toBe("7.0.0");
+  });
+});

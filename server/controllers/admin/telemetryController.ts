@@ -44,6 +44,8 @@ function sanitize(raw: any) {
     ...(raw?.items !== undefined ? { items: count(raw.items) } : {}),
     ...(raw?.problems !== undefined ? { problems: count(raw.problems) } : {}),
     browser: ["chrome", "firefox"].includes(text(raw?.browser, 20)) ? text(raw?.browser, 20) : "",
+    // The hosted panel (6.1.x) sends its own version as `version` and the installed shell's as `shell`.
+    ...(text(raw?.shell, 20) ? { shell: text(raw?.shell, 20) } : {}),
   };
 }
 

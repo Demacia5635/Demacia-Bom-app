@@ -10,7 +10,7 @@ import { setUpdatedBy } from "../../../shared/util/api/ApiService";
 import ThemePicker from "../../../shared/theme/ThemePicker";
 import { closeMenuOnOutsideEvents } from "../../../shared/table/hooks/useRowContextMenu";
 import { openExternal } from "../../../shared/util/misc/openExternal";
-import { getAllRecords, getPartsUsedIn, type OnshapeKey, type UsedInBom } from "../bom/api/bomApi";
+import { getAllRecords, getPartsUsedIn, getSuppressedParts, setPartSuppressed, type OnshapeKey, type UsedInBom } from "../bom/api/bomApi";
 import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
 import { getOnshapeUserName } from "../bom/load/onshapeSession";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
@@ -21,14 +21,16 @@ import { isLockedRow } from "../bom/rows/rowRules";
 import { applyTableEdit } from "../bom/rows/tableEdit";
 import { partPageUrl } from "../bom/rows/websiteLinks";
 import { usePanelThemeSetting } from "../app/theme";
+import { PANEL_BUILD, PANEL_VERSION, versionLine } from "../app/panelUpdate";
 import { useOnshapeContext } from "../onshape/onshapeHostShim";
 import { onshapeJson } from "../onshape/onshapeDirect";
+import { cancelImageVersionCheck } from "../onshape/imageCache";
 import { usePanelServerDown } from "../server/panelServerStatus";
 import { setTelemetryAssembly, withOperation } from "../telemetry/telemetry";
 import { showToast } from "../toasts/toastStore";
 import { loadPartStudio, readPartDetails, type SavedExtras } from "./loadPartStudio";
 import PartCard from "./PartCard";
-import { cardProblems, cardRecordId, cardStatus, partPublishChecks, publishBlocker, revisionNote, type CardFacts, type CardStatus } from "./partCards";
+import { cardProblems, cardRecordId, cardStatus, isSuppressed, partPublishChecks, publishBlocker, revisionNote, type CardFacts, type CardStatus } from "./partCards";
 import PublishPartModal from "./PublishPartModal";
 import "./partStudio.css";
 
@@ -41,6 +43,15 @@ const FILTERS: [Filter, string][] = [
   ["problems", "Problems"],
 ];
 const ENGINEER_SUGGESTIONS_MAX = 30;
+/** "Hide suppressed" is remembered on this computer (on unless turned off). */
+const HIDE_SUPPRESSED_KEY = "demacia-bom:partStudio.showSuppressed";
+const readHideSuppressed = () => {
+  try {
+    return localStorage.getItem(HIDE_SUPPRESSED_KEY) !== "1";
+  } catch {
+    return true;
+  }
+};
 
 export default function PartStudioPage() {
   const context = useOnshapeContext();
@@ -73,6 +84,9 @@ export default function PartStudioPage() {
   const [confirm, setConfirm] = useState<{ rowId: string; checks: PublishCheck[]; checking: boolean; error: string | null } | null>(null);
   const [publishing, setPublishing] = useState<{ rowId: string; step: string } | null>(null);
   const [userName, setUserName] = useState("");
+  /** Part IDs of the suppressed parts (helper parts); null while unknown or when the server can't say. */
+  const [suppressed, setSuppressed] = useState<Set<string> | null>(null);
+  const [hideSuppressed, setHideSuppressed] = useState(readHideSuppressed);
   const { down: serverDown } = usePanelServerDown();
   /** The rows as last rendered, for handlers and the load (set after each render). */
   const rowsRef = useRef(rows);
@@ -81,6 +95,13 @@ export default function PartStudioPage() {
   }, [rows]);
   /** Bumped by every load: answers from an older one are dropped. */
   const loadRun = useRef(0);
+
+  useEffect(() => {
+    // Cards don't use the BOM's model-change check: an assembly left before its
+    // check finished would otherwise hold every picture back 8 s, then send them
+    // all at once (6.1.0's "Image Load Failed").
+    cancelImageVersionCheck();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,6 +143,7 @@ export default function PartStudioPage() {
       setModelChanged(new Set());
       setLoading(false);
       getPartsUsedIn(nextRows.map(cardRecordId)).then((map) => !stale() && setUsedIn(map));
+      getSuppressedParts(key.documentID, key.elementID).then((set) => !stale() && setSuppressed(set));
       const details = await readPartDetails(
         nextRows,
         (rowId, size) => {
@@ -155,7 +177,27 @@ export default function PartStudioPage() {
     (row: AssemblyBomRow): CardFacts => ({ saved: saved.get(row.id), shapeChanged: shapeChanged.has(row.id), modelChanged: modelChanged.has(row.id) }),
     [saved, shapeChanged, modelChanged]
   );
-  const problems = useMemo(() => cardProblems(rows, userName), [rows, userName]);
+  const problems = useMemo(() => cardProblems(rows, userName, suppressed), [rows, userName, suppressed]);
+  const suppressedCount = useMemo(() => rows.filter((r) => isSuppressed(r, suppressed)).length, [rows, suppressed]);
+
+  const toggleSuppressed = (row: AssemblyBomRow) => {
+    if (!key || suppressed === null) return;
+    const on = !suppressed.has(row.entityID);
+    const flip = (set: Set<string> | null, value: boolean) => {
+      const next = new Set(set ?? []);
+      if (value) next.add(row.entityID);
+      else next.delete(row.entityID);
+      return next;
+    };
+    setSuppressed((set) => flip(set, on)); // shown at once; undone if the server says no
+    setPartSuppressed(key.documentID, key.elementID, row.entityID, on, userName).then(
+      () => showToast(on ? `Suppressed "${row.name}": it's a helper part, so it's hidden and shows no problems. For everyone on the team.` : `"${row.name}" isn't suppressed any more.`),
+      (err) => {
+        setSuppressed((set) => flip(set, !on));
+        showToast(`Couldn't ${on ? "suppress" : "unsuppress"} "${row.name}": ${(err as Error)?.message || err}`);
+      }
+    );
+  };
   const busy = loading || publishing !== null;
   const publishOff = busy || !!serverDown;
 
@@ -239,14 +281,20 @@ export default function PartStudioPage() {
   }, [menu]);
 
   const counts = useMemo(() => {
-    const c: Record<Filter, number> = { all: rows.length, new: 0, changed: 0, current: 0, problems: 0 };
+    const c: Record<Filter, number> = { all: 0, new: 0, changed: 0, current: 0, problems: 0 };
     for (const r of rows) {
+      // Suppressed parts count nowhere (they're helper parts, not the Part Studio's own).
+      if (isSuppressed(r, suppressed)) continue;
+      c.all++;
       c[cardStatus(r, factsOf(r))]++;
       if (problems.has(r.id)) c.problems++;
     }
     return c;
-  }, [rows, problems, factsOf]);
+  }, [rows, problems, factsOf, suppressed]);
   const shown = rows.filter((r) => {
+    if (isSuppressed(r, suppressed)) {
+      if (hideSuppressed || filter !== "all") return false;
+    }
     if (filter === "problems" ? !problems.has(r.id) : filter !== "all" && cardStatus(r, factsOf(r)) !== filter) return false;
     const q = query.trim().toLowerCase();
     return !q || [r.name, r.catalogNumber, r.material, r.engineer, r.description].some((s) => String(s ?? "").toLowerCase().includes(q));
@@ -266,7 +314,7 @@ export default function PartStudioPage() {
     <div className="ps-page">
       <header className="ps-header">
         <div className="ps-title-row">
-          <div className="ps-title">
+          <div className="ps-title" title={PANEL_BUILD ? `Website ${PANEL_VERSION ? `${PANEL_VERSION} · ` : ""}build ${PANEL_BUILD}` : undefined}>
             <span className="ps-kind">Part Studio</span>
             <span className="ps-name" title={studioName}>
               {studioName || "…"}
@@ -285,6 +333,7 @@ export default function PartStudioPage() {
             </button>
           </div>
         </div>
+        {versionLine() && <p className="ps-version">{versionLine()}</p>}
         <input className="ps-search" type="search" placeholder="Search parts…" aria-label="Search parts" value={query} onChange={(e) => setQuery(e.target.value)} />
         <div className="ps-filters" role="tablist" aria-label="Show">
           {FILTERS.map(([k, label]) => (
@@ -293,6 +342,23 @@ export default function PartStudioPage() {
             </button>
           ))}
         </div>
+        {suppressedCount > 0 && (
+          <label className="ps-hide-suppressed">
+            <input
+              type="checkbox"
+              checked={hideSuppressed}
+              onChange={(e) => {
+                setHideSuppressed(e.target.checked);
+                try {
+                  localStorage.setItem(HIDE_SUPPRESSED_KEY, e.target.checked ? "0" : "1");
+                } catch {
+                  // not remembered
+                }
+              }}
+            />
+            Hide suppressed ({suppressedCount})
+          </label>
+        )}
         {serverDown && <p className="ps-note-line">The server is being updated or waking up: Publish is off until it's back.</p>}
       </header>
 
@@ -315,7 +381,8 @@ export default function PartStudioPage() {
               row={row}
               facts={factsOf(row)}
               problems={problems.get(row.id)}
-              blocked={publishBlocker(row, rows)}
+              blocked={publishBlocker(row, rows, suppressed)}
+              suppressed={isSuppressed(row, suppressed)}
               busy={publishOff}
               publishing={publishing?.rowId === row.id ? publishing.step : null}
               usedIn={usedIn ? usedIn.get(cardRecordId(row)) ?? [] : null}
@@ -340,11 +407,26 @@ export default function PartStudioPage() {
         >
           <MenuItem
             label="Publish to BOM…"
-            disabled={publishOff || !!publishBlocker(menuRow, rows) || cardStatus(menuRow, factsOf(menuRow)) === "current"}
-            hint={publishBlocker(menuRow, rows) ?? undefined}
+            disabled={publishOff || !!publishBlocker(menuRow, rows, suppressed) || cardStatus(menuRow, factsOf(menuRow)) === "current"}
+            hint={publishBlocker(menuRow, rows, suppressed) ?? undefined}
             onClick={() => {
               setMenu(null);
               openPublish(menuRow.id);
+            }}
+          />
+          <MenuItem
+            label={isSuppressed(menuRow, suppressed) ? "Unsuppress" : "Suppress"}
+            disabled={busy || suppressed === null}
+            hint={
+              suppressed === null
+                ? "Suppressing isn't available right now (the server didn't answer)"
+                : isSuppressed(menuRow, suppressed)
+                  ? "Show it again with its problems"
+                  : "A helper part that never goes into an assembly: hide it and its problems, for the whole team"
+            }
+            onClick={() => {
+              setMenu(null);
+              toggleSuppressed(menuRow);
             }}
           />
           <MenuItem

@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContai
 import { adminFetch } from "../../../auth/adminUnlock";
 import { useThemeSync } from "../../../hooks/useThemeSync";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
-import { statsFromEvents, type ChartEvent, type Stats } from "./telemetryStats";
+import { statsFromEvents, statsRange, type ChartEvent, type Stats } from "./telemetryStats";
 
 
 /**
@@ -45,9 +45,8 @@ export default function TelemetryCharts({ days, events, userPicked }: { days: nu
   useEffect(() => {
     if (userPicked || noRoute) return;
     let cancelled = false;
-    // "All time": the route covers at most 366 days.
-    const from = new Date(Date.now() - (days ?? 366) * 86_400_000).toISOString();
-    const to = new Date(Date.now() + 60_000).toISOString();
+    // "All time": the longest range the route covers (366 days).
+    const { from, to } = statsRange(days);
     adminFetch<Stats>(`/telemetry/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
       .then((stats) => { if (!cancelled) setServerStats({ days, stats }); })
       .catch(() => { if (!cancelled) setNoRoute(true); });

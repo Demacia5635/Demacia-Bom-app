@@ -455,6 +455,17 @@ Every work order, oldest first, with its progress counted from its assembly's **
 
 The whole list costs one query for the work orders, one per BOM level for all of them together, and one for the parts.
 
+## Suppressed parts: `/api/db/suppressed`
+
+Part Studio parts the team marked as helpers in the extension (6.1.1), so its panel shows no errors for them. Shared team-wide, saved in the `suppressedParts` collection (one document per part, `_id` `${documentID}_${elementID}_${partID}`, with `by` and `at`). **Signed in**, both routes.
+
+| Route | Body | Reply |
+|---|---|---|
+| `GET /?documentID=&elementID=` | | `{ partIDs: string[] }`: the Part Studio's suppressed parts, sorted; `[]` when none. |
+| `POST /` | `{ documentID, elementID, partID, suppressed, by? }` | `200 { ok: true }`. `suppressed: true` saves it (again: only `by` and `at` change), `false` removes it (also when it wasn't there). `by` is the Onshape user name (at most 100 characters kept); without it, the signed-in name. Counted as a write. |
+
+`documentID` and `elementID` must be Onshape IDs (24 lowercase hex characters), `partID` 1-300 characters, `suppressed` `true` or `false`, `by` text when sent; otherwise `400` with `fields`.
+
 ## Lists
 
 `GET /api/db/part/all`, `/bom/all` and `/workOrder/all`:
@@ -556,7 +567,7 @@ The extension's record of the Onshape calls it made, shown on the website's unli
 
 | Route | Body | Reply |
 |---|---|---|
-| `POST /events` | `{ events: [...] }` (1-200) | `201 { saved }`. Unknown fields are dropped. Each event has `at`, `user`, `action`, `assembly`, `documentID`, `elementID`, `counts: { kind: number }`, `failed`, `durationMs`, `ok`, `error` and `version`. Optional fields: `errorCode` (a stable code such as `CATALOG_NUMBER_TAKEN`, `HTTP_500` or `ONSHAPE_429`: upper snake case, at most 64 characters, `""` on success), `items`, `problems`, and `browser` (`chrome` or `firefox`). |
+| `POST /events` | `{ events: [...] }` (1-200) | `201 { saved }`. Unknown fields are dropped. Each event has `at`, `user`, `action`, `assembly`, `documentID`, `elementID`, `counts: { kind: number }`, `failed`, `durationMs`, `ok`, `error` and `version`. Optional fields: `errorCode` (a stable code such as `CATALOG_NUMBER_TAKEN`, `HTTP_500` or `ONSHAPE_429`: upper snake case, at most 64 characters, `""` on success), `items`, `problems`, `browser` (`chrome` or `firefox`), and `shell` (the installed extension's version when the hosted panel sent the event, its `version` then being the panel's; cut to 20 characters, left out when empty). |
 | `GET /events?limit=&since=` | | The newest events first: up to `limit` (default 500, at most 2000), from `since` (an ISO date) onward. |
 | `GET /stats?from=&to=` | | Totals for charts, aggregated in MongoDB (below). |
 
