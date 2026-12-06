@@ -22,7 +22,7 @@ export default function ShortcutsHelp({ onClose }: { onClose: () => void }) {
           <tbody>
             {SHORTCUT_HELP.map((s) => (
               <tr key={s.keys}>
-                <td className="py-1 pr-4 whitespace-nowrap">
+                <td className="py-1 pe-4 whitespace-nowrap">
                   <kbd className="rounded border border-zinc-600 px-1.5 py-0.5 text-xs">{s.keys}</kbd>
                 </td>
                 <td className="py-1 text-zinc-400">{s.what}</td>

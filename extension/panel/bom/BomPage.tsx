@@ -937,7 +937,7 @@ export default function BomPage() {
                 </span>
                 <span className="shrink-0">
                   {publishProgress.failed > 0 && (
-                    <span className="text-amber-400 mr-2">{publishProgress.failed} problems</span>
+                    <span className="text-amber-400 me-2">{publishProgress.failed} problems</span>
                   )}
                   {publishProgress.done} / {publishProgress.total}
                 </span>
@@ -1171,7 +1171,7 @@ export default function BomPage() {
                 <p>
                   You have unpublished edits to {discardEdits.length} item{discardEdits.length === 1 ? "" : "s"}:
                 </p>
-                <ul className="mt-2 list-disc pl-5 text-sm text-zinc-300">
+                <ul className="mt-2 list-disc ps-5 text-sm text-zinc-300">
                   {discardEdits.slice(0, 5).map((name, i) => (
                     <li key={i} className="truncate">{name}</li>
                   ))}

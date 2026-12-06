@@ -77,7 +77,7 @@ export default function BomHeader({
           {update && (
             <a
               href={DOWNLOADS_URL}
-              className="assembly-bom-update-tag ml-2 align-middle rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-blue-500"
+              className="assembly-bom-update-tag ms-2 align-middle rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-blue-500"
               title={`You have ${update.current}. Click to get ${update.latest}.`}
               onClick={(e) => {
                 e.preventDefault();

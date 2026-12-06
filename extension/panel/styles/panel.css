@@ -139,8 +139,19 @@ body {
 .panel-error-block { margin: 0; }
 /* An error box: red with ⚠, in every theme (light: panelLight.css). The technical line keeps the box's colour, dimmed. */
 .panel-error-alert { color: #fca5a5; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(248, 113, 113, 0.55); border-radius: 8px; padding: 10px 12px; }
-.panel-error-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; flex: none; }
+.panel-error-icon { display: inline-block; width: 14px; height: 14px; margin-inline-end: 6px; vertical-align: -2px; flex: none; }
 .panel-error-alert .panel-error-tech,
 .publish-progress-failed .panel-error-tech { opacity: 0.8; }
 /* A toast about an unexpected error: red rather than the usual blue. */
 .panel-toast-error { background: #b91c1c !important; }
+
+/* ENG / עבר (i18n/LanguageSwitch.tsx): at the top left in both directions. */
+.panel-lang-row { display: flex; justify-content: flex-start; padding: 6px 8px 0; direction: ltr; }
+.panel-lang-switch { display: inline-flex; border: 1px solid var(--color-zinc-700, #3f3f46); border-radius: 6px; overflow: hidden; font-size: 11px; line-height: 1; }
+.panel-lang-option { background: none; border: 0; padding: 3px 7px; color: var(--color-zinc-400, #a1a1aa); cursor: pointer; }
+.panel-lang-option + .panel-lang-option { border-left: 1px solid var(--color-zinc-700, #3f3f46); }
+.panel-lang-option:hover { color: var(--color-zinc-100, #f4f4f5); }
+.panel-lang-option.panel-lang-active { background: var(--color-zinc-800, #27272a); color: var(--color-zinc-100, #f4f4f5); font-weight: 600; }
+.panel-lang-option:focus-visible { outline: 2px solid var(--color-blue-500, #3b82f6); outline-offset: -2px; }
+/* Catalog numbers, names, Onshape values and technical lines stay left to right inside Hebrew. */
+.panel-ltr { direction: ltr; unicode-bidi: isolate; }

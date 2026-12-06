@@ -14,12 +14,15 @@ import "../styles/panel.css";
 import "../../../shared/table/styles/table.css";
 import "../styles/panelLight.css";
 import { applyTheme, readThemePreference } from "./theme";
+import { applyLanguage } from "../i18n/language";
 import HostedPanel from "./HostedPanel";
 import { installRequestTracking } from "../../../shared/util/api/slowRequests";
 import SlowRequestNotice from "../../../shared/components/SlowRequestNotice";
 import { installPanelServerStatus } from "../server/panelServerStatus";
 
 applyTheme(readThemePreference());
+// The language too (ENG / עבר): Hebrew is right to left from the first paint.
+applyLanguage();
 installRequestTracking();
 installPanelServerStatus();
 

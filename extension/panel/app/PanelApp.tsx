@@ -23,6 +23,7 @@ import { getCachedImage, putCachedImage } from "../onshape/imageCache";
 import { PanelThemeContext, usePanelTheme } from "./theme";
 import PanelErrorBoundary from "../errors/PanelErrorBoundary";
 import { loadAdminName } from "../../../shared/util/api/friendlyError";
+import LanguageSwitch from "../i18n/LanguageSwitch";
 
 // Table images load straight from Onshape; count them for the footprint page (/tele).
 setOnshapeImageListener((url, ok) => recordOnshapeCall("GET", url, ok));
@@ -85,6 +86,9 @@ export default function PanelApp() {
     <PanelThemeContext.Provider value={theme}>
     <OnshapeLocationProvider location={location}>
       <main className="min-h-screen bg-zinc-950 text-zinc-100">
+        <div className="panel-lang-row">
+          <LanguageSwitch />
+        </div>
         <PanelUpdateBar />
         <PanelServerBanner />
         {/* The user's rule: no Google sign-in, no communication with Onshape (nothing else runs before it). */}
