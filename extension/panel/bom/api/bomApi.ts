@@ -135,6 +135,35 @@ export function getPartsByIds(ids: string[]): Promise<PartModel[]> {
   return recordsByIds<PartModel>("/db/part/ids", ids);
 }
 
+/** A BOM that lists a part directly (POST /db/part/usedIn). */
+export interface UsedInBom {
+  id: string;
+  name: string;
+  catalogNumber: string;
+}
+
+/** The server's most IDs per usedIn request. */
+const USED_IN_BATCH = 500;
+
+/**
+ * The BOMs that list each part directly, by part record ID (sorted by name;
+ * [] when none). null when the server can't say (an older server without the
+ * route, or unreachable): the panel then just doesn't show it.
+ */
+export async function getPartsUsedIn(ids: string[]): Promise<Map<string, UsedInBom[]> | null> {
+  const unique = [...new Set(ids.filter(Boolean))];
+  const out = new Map<string, UsedInBom[]>();
+  try {
+    for (let i = 0; i < unique.length; i += USED_IN_BATCH) {
+      const reply = await requestJson<Record<string, UsedInBom[]>>("POST", "/db/part/usedIn", { ids: unique.slice(i, i + USED_IN_BATCH) });
+      for (const [id, boms] of Object.entries(reply ?? {})) out.set(id, Array.isArray(boms) ? boms : []);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 /* ---------------------------------------------------------------------- */
 /* Onshape, called directly with the user's browser session                */
 /* (extension/panel/onshape/onshapeDirect.ts). The server never calls Onshape.       */

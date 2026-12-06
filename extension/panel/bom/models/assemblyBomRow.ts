@@ -94,6 +94,12 @@ export default interface AssemblyBomRow extends BomTableRow {
    * edits to every copy.
    */
   copies?: AssemblyBomRow[];
+  /**
+   * Mass and size come only from Onshape (the user's rule, 2026-12-06). Set
+   * when Onshape couldn't give this part's mass just now: Publish leaves the
+   * saved mass as it is instead of sending a value Onshape didn't give.
+   */
+  massUnknown?: boolean;
   /** Parts: whether Publish BOM keeps an STL / Parasolid (unticking deletes it on publish). */
   wantStl?: boolean;
   wantParasolid?: boolean;
