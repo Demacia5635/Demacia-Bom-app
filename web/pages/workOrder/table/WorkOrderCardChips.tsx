@@ -1,5 +1,6 @@
 import WorkOrderColumns from "./WorkOrderColumns";
-import { valueColour } from "./workOrderOptions";
+import { optionLabel, valueColour } from "./workOrderOptions";
+import { strings } from "../workOrder.strings";
 import { useThemeSync } from "../../../hooks/useThemeSync";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
 
@@ -21,6 +22,7 @@ const PRIORITY = WorkOrderColumns.find((c) => c.key === "Priority")!;
  * and the change goes through the table's save (`onChange`).
  */
 export default function WorkOrderCardChips({ row, onChange, readOnly = false }: { row: WorkOrderTableRow; onChange: (changes: Partial<WorkOrderTableRow>) => void; readOnly?: boolean }) {
+  const t = strings.useT();
   const { isLight } = useThemeSync();
   const chip = (label: string, field: "statusCode" | "Priority", options: string[]) => {
     const value = String(row[field] ?? "");
@@ -37,7 +39,7 @@ export default function WorkOrderCardChips({ row, onChange, readOnly = false }: 
           {!value && <option value="">—</option>}
           {choices.map((o) => (
             <option key={o} value={o} className="text-black">
-              {o}
+              {optionLabel(o)}
             </option>
           ))}
         </select>
@@ -46,8 +48,8 @@ export default function WorkOrderCardChips({ row, onChange, readOnly = false }: 
   };
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {chip("Status", "statusCode", STATUS.rowOptions?.(row) ?? STATUS.options ?? [])}
-      {chip("Priority", "Priority", PRIORITY.options ?? [])}
+      {chip(t("colStatus"), "statusCode", STATUS.rowOptions?.(row) ?? STATUS.options ?? [])}
+      {chip(t("colPriority"), "Priority", PRIORITY.options ?? [])}
     </div>
   );
 }

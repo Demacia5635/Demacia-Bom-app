@@ -15,6 +15,9 @@ import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { DATABASE_ONLY_FIELDS, FIELD_LABELS } from "../bom/rows/rowRules";
 import ErrorLines from "../errors/ErrorLines";
 import { revisionNote, type CardFacts, type PublishAllPlan } from "./partCards";
+import { useLanguage } from "../i18n/language";
+import { tCommon } from "../i18n/texts/common";
+import { tPs as t } from "../i18n/texts/partStudio";
 
 /** One part's outcome. */
 export interface PublishAllResult {
@@ -67,6 +70,7 @@ export default function PublishAllModal({
   onStop: () => void;
 }) {
   useReturnFocus();
+  useLanguage(); // redraws on ENG / עבר
   const needsAck = checks.some((c) => c.kind !== "note");
   const [ack, setAck] = useState(false);
   const running = run !== null;
@@ -100,23 +104,23 @@ export default function PublishAllModal({
 
   return createPortal(
     <div className="publish-modal-overlay" onClick={running ? undefined : onCancel}>
-      <div className="publish-modal ps-publish-modal ps-publish-all" role="dialog" aria-modal="true" aria-label="Publish all" onClick={(e) => e.stopPropagation()}>
+      <div className="publish-modal ps-publish-modal ps-publish-all" role="dialog" aria-modal="true" aria-label={t("publishAll")} onClick={(e) => e.stopPropagation()}>
         <div className="publish-modal-header">
-          <h2>{done ? "Publish all: done" : `Publish ${plan.ready.length} part${plan.ready.length === 1 ? "" : "s"}?`}</h2>
+          <h2>{done ? t("publishAllDone") : t(plan.ready.length === 1 ? "confirmOne" : "confirmMany", { n: plan.ready.length })}</h2>
         </div>
         <div className="publish-modal-form">
           {done ? (
             <>
               <p className="ps-confirm-lead">
-                Published {published.length} of {publishing.length}
-                {failed.length > 0 ? `; ${failed.length} failed` : ""}
-                {notReached > 0 ? `; ${notReached} not started (stopped)` : ""}.
-                {leftOut > 0 ? ` ${leftOut} with a warning or problem left as they are.` : ""}
+                {t("doneLead", { ok: published.length, total: publishing.length })}
+                {failed.length > 0 ? t("failedCount", { n: failed.length }) : ""}
+                {notReached > 0 ? t("doneNotStarted", { n: notReached }) : ""}.
+                {leftOut > 0 ? ` ${t("doneLeftOut", { n: leftOut })}` : ""}
               </p>
               <ul className="ps-summary ps-results">
                 {results!.map((r) => (
                   <li key={r.rowId} className={r.ok ? undefined : "ps-result-failed"}>
-                    {r.ok ? "✓" : "✕"} {r.name}
+                    {r.ok ? "✓" : "✕"} <bdi>{r.name}</bdi>
                     {r.message && (
                       <div className="ps-muted ps-note">
                         <ErrorLines text={r.message} />
@@ -129,7 +133,7 @@ export default function PublishAllModal({
           ) : (
             <>
               <p className="ps-confirm-lead">
-                Saves each part's record, one after another, as its own Publish would. Every BOM that uses them shows the new values; no BOM line is added.
+                {t("allLead")}
               </p>
               <ul className="ps-summary ps-all-list">
                 {plan.ready.map((row) => {
@@ -140,15 +144,18 @@ export default function PublishAllModal({
                   return (
                     <li key={row.id} className={current ? "ps-all-current" : undefined}>
                       {warned && (
-                        <span className="ps-held" title="Has a warning or a problem: Publish ready leaves it out">
+                        <span className="ps-held" title={t("heldTitle")}>
                           ⚠{" "}
                         </span>
                       )}
-                      <b>{row.name}</b> <span className="ps-mono-inline">{row.catalogNumber}</span>
+                      <b>
+                        <bdi>{row.name}</bdi>
+                      </b>{" "}
+                      <bdi className="ps-mono-inline">{row.catalogNumber}</bdi>
                       <span className="ps-muted">
                         {" · "}
-                        {row.source !== "db" ? "new" : rev.next ? `revision ${rev.now} → ${rev.next} (shape changed)` : `revision stays ${rev.now}`}
-                        {toOnshape.length > 0 ? ` · to Onshape: ${toOnshape.map((f) => FIELD_LABELS[f] ?? f).join(", ")}` : ""}
+                        {row.source !== "db" ? t("isNew") : rev.next ? t("revisionChange", { now: rev.now, next: rev.next }) : t("revisionStays", { now: rev.now })}
+                        {toOnshape.length > 0 ? ` · ${t("toOnshape", { fields: toOnshape.map((f) => FIELD_LABELS[f] ?? f).join(", ") })}` : ""}
                       </span>
                     </li>
                   );
@@ -156,11 +163,11 @@ export default function PublishAllModal({
               </ul>
               {plan.skipped.length > 0 && (
                 <>
-                  <div className="publish-checks-title">Skipped ({plan.skipped.length})</div>
+                  <div className="publish-checks-title">{t("skipped", { n: plan.skipped.length })}</div>
                   <ul className="ps-summary ps-skipped">
                     {plan.skipped.map(({ row, why }) => (
                       <li key={row.id}>
-                        {row.name} <span className="ps-mono-inline">{row.catalogNumber}</span>
+                        <bdi>{row.name}</bdi> <bdi className="ps-mono-inline">{row.catalogNumber}</bdi>
                         <div className="ps-muted ps-note">{why}</div>
                       </li>
                     ))}
@@ -168,28 +175,28 @@ export default function PublishAllModal({
                 </>
               )}
               {(checking || checks.length > 0) && (
-                <div className="publish-checks" aria-label="Catalog numbers to check before publishing">
-                  <div className="publish-checks-title">Catalog numbers</div>
+                <div className="publish-checks" aria-label={t("numbersCheckLabel")}>
+                  <div className="publish-checks-title">{t("numbersTitle")}</div>
                   <ul>
                     {checks.map((c, i) => (
                       <li key={i} className={`publish-check publish-check-${c.kind}`}>
                         {c.text}
                       </li>
                     ))}
-                    {checking && <li className="publish-check publish-check-note">Checking whether these catalog numbers are already used in the database...</li>}
+                    {checking && <li className="publish-check publish-check-note">{t("numbersChecking")}</li>}
                   </ul>
                   {needsAck && (
                     <label className="publish-checks-ack">
                       <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} disabled={running} />
-                      I understand, publish anyway
+                      {t("publishAnyway")}
                     </label>
                   )}
                 </div>
               )}
               {run && (
                 <div className="publish-progress" role="status" aria-live="polite">
-                  <span className="ps-spinner" aria-hidden="true" /> {run.index + 1} of {run.total}: {run.name}, {run.step}…
-                  {run.stopping && " (stopping after this part)"}
+                  <span className="ps-spinner" aria-hidden="true" /> {t("progress", { i: run.index + 1, total: run.total, name: run.name, step: run.step })}
+                  {run.stopping && ` ${t("stoppingAfter")}`}
                 </div>
               )}
             </>
@@ -198,16 +205,16 @@ export default function PublishAllModal({
           <div className="publish-modal-actions">
             {done ? (
               <button type="button" className="publish-btn-primary" autoFocus onClick={onCancel}>
-                Close
+                {tCommon("close")}
               </button>
             ) : running ? (
-              <button type="button" className="publish-btn-secondary" onClick={onStop} disabled={run.stopping} title="Stop after the part being published">
-                {run.stopping ? "Stopping..." : "Stop"}
+              <button type="button" className="publish-btn-secondary" onClick={onStop} disabled={run.stopping} title={t("stopTitle")}>
+                {run.stopping ? t("stopping") : t("stop")}
               </button>
             ) : (
               <>
-                <button type="button" className="publish-btn-secondary" onClick={onCancel} title="Close (Esc)">
-                  Cancel
+                <button type="button" className="publish-btn-secondary" onClick={onCancel} title={t("closeEsc")}>
+                  {tCommon("cancel")}
                 </button>
                 {offerReady && (
                   <button
@@ -215,13 +222,13 @@ export default function PublishAllModal({
                     className="publish-btn-secondary"
                     disabled={!canPublishReady}
                     onClick={() => onPublish(true)}
-                    title="Publish only the parts with no warning or problem (no tick needed); the ⚠ ones stay as they are"
+                    title={t("publishReadyTitle")}
                   >
-                    Publish ready ({readyCount})
+                    {t("publishReady", { n: readyCount })}
                   </button>
                 )}
-                <button type="button" className="publish-btn-primary" autoFocus disabled={!canPublish} onClick={() => onPublish(false)} title="Publish them all (Ctrl+Enter)">
-                  Publish {plan.ready.length}
+                <button type="button" className="publish-btn-primary" autoFocus disabled={!canPublish} onClick={() => onPublish(false)} title={t("publishThemAllTitle")}>
+                  {t("publishN", { n: plan.ready.length })}
                 </button>
               </>
             )}

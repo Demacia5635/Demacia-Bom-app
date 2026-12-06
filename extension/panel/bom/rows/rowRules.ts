@@ -5,6 +5,9 @@
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { CATALOG_NUMBER_FORMAT } from "../../../../shared/util/parts/catalogNumbers";
+import { tCommon } from "../../i18n/texts/common";
+import { tRows } from "../../i18n/texts/rows";
+import { subscribeLanguage } from "../../i18n/language";
 
 /** Cells the user may edit (saved to the database on Publish BOM). */
 export const EDITABLE_FIELDS = [
@@ -20,25 +23,31 @@ export const EDITABLE_FIELDS = [
   "markedStandard",
 ];
 
-/** The table's column name for each editable cell (for lists of changes). */
-export const FIELD_LABELS: Record<string, string> = {
-  name: "Name",
-  description: "Description",
-  catalogNumber: "Catalog No.",
-  engineer: "Engineer",
-  material: "Material",
-  price: "Price",
-  comments: "Comments",
-  wantStl: "STL",
-  wantParasolid: "Parasolid",
-  markedStandard: "Standard part",
-};
+/**
+ * The table's column name for each editable cell (for lists of changes), in
+ * the language at the time it is read (each one is a getter).
+ */
+export const FIELD_LABELS: Record<string, string> = {};
+for (const [field, label] of Object.entries({
+  name: () => tRows("labelName"),
+  description: () => tRows("labelDescription"),
+  catalogNumber: () => tRows("labelCatalogNumber"),
+  engineer: () => tRows("labelEngineer"),
+  material: () => tRows("labelMaterial"),
+  price: () => tRows("labelPrice"),
+  comments: () => tRows("labelComments"),
+  wantStl: () => "STL",
+  wantParasolid: () => "Parasolid",
+  markedStandard: () => tRows("labelMarkedStandard"),
+})) {
+  Object.defineProperty(FIELD_LABELS, field, { get: label, enumerable: true });
+}
 
 /** An edited cell's value as shown in a list of changes. */
 export function describeFieldValue(field: string, value: unknown): string {
-  if (BOOLEAN_FIELDS.has(field)) return value ? "yes" : "no";
+  if (BOOLEAN_FIELDS.has(field)) return tCommon(value ? "yes" : "no");
   const text = String(value ?? "").trim();
-  return text === "" ? "(empty)" : text;
+  return text === "" ? tCommon("empty") : text;
 }
 
 /**
@@ -46,7 +55,7 @@ export function describeFieldValue(field: string, value: unknown): string {
  * its own material (mass, appearance). Shown when it's edited and in the
  * Publish dialog's Changes list.
  */
-export const MATERIAL_IN_ONSHAPE_NOTE = "Also change the material in Onshape's Part Studio. The BOM doesn't change the model.";
+export let MATERIAL_IN_ONSHAPE_NOTE = tRows("materialInOnshape");
 
 /** Parts whose material this edit changed (from `before` to `after`, by row ID). */
 export function materialEditedParts(before: AssemblyBomRow[], after: AssemblyBomRow[]): AssemblyBomRow[] {
@@ -155,7 +164,7 @@ export function revisionChange(row: AssemblyBomRow, currentShape?: string): { fr
   if (!currentShape || !saved || currentShape === saved) return null;
   const current = String(row.revision ?? "");
   const n = /^\d+$/.test(current) ? Number(current) : null;
-  return { from: current || "1", to: `${n !== null ? n + 1 : "next"} (shape changed)` };
+  return { from: current || "1", to: n !== null ? tRows("revisionShapeChanged", { n: n + 1 }) : tRows("revisionNextShapeChanged") };
 }
 
 /** Engineer written for Onshape Standard Content (screws, nuts, washers...) and parts marked standard. */
@@ -258,7 +267,13 @@ export function fillCatalogNumberFromName(row: AssemblyBomRow): AssemblyBomRow {
 }
 
 /** The Catalog No. cell's tooltip while it holds a number the name filled in (the user's wording, 2026-12-05). */
-export const FILLED_FROM_NAME_NOTE = "Filled from the name; saved when you publish.";
+export let FILLED_FROM_NAME_NOTE = tRows("filledFromName");
+
+// The two notes above are read as values: they follow a language switch.
+subscribeLanguage(() => {
+  MATERIAL_IN_ONSHAPE_NOTE = tRows("materialInOnshape");
+  FILLED_FROM_NAME_NOTE = tRows("filledFromName");
+});
 
 /** The catalog number is still the one the name filled in, not published yet. */
 export function isFilledFromName(row: AssemblyBomRow): boolean {

@@ -9,6 +9,7 @@ import { recordImageSrc } from "../../../shared/util/parts/recordImage";
 import { fetchBomsByIds } from "../../../shared/util/api/records";
 import ImageLightbox from "../../../shared/components/ImageLightbox";
 import { bomPath } from "../../util/bomTrail";
+import { strings } from "./boms.strings";
 
 interface BomRowProps {
   bom: BomSummary;
@@ -24,6 +25,7 @@ const BomRow: React.FC<BomRowProps> = ({
   trail = [],
   onImageClick,
 }) => {
+  const t = strings.useT();
   const navigate = useNavigate();
   const theme = useThemeClasses();
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
@@ -114,17 +116,17 @@ const BomRow: React.FC<BomRowProps> = ({
         >
           <div
             className="w-12 h-12 rounded-lg overflow-hidden border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-950 flex items-center justify-center shrink-0 hover:opacity-80 transition-opacity"
-            style={{ marginLeft: `${level * 16}px` }}
-            title="Click to enlarge image"
+            style={{ marginInlineStart: `${level * 16}px` }}
+            title={t("clickToEnlarge")}
           >
             {imageSrc ? (
               <AuthenticatedImage
                 src={imageSrc}
-                alt={bom.name || "BOM"}
+                alt={bom.name || t("bomAlt")}
                 className="w-full h-full object-cover"
               />
             ) : (
-              <span className={`${theme.textMuted} text-[10px] font-mono`}>NO IMG</span>
+              <span className={`${theme.textMuted} text-[10px] font-mono`}>{t("noImg")}</span>
             )}
           </div>
         </td>
@@ -136,21 +138,21 @@ const BomRow: React.FC<BomRowProps> = ({
                 type="button"
                 onClick={handleToggleExpand}
                 className="p-2 -m-1 sm:p-1 sm:m-0 rounded hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
-                title="Toggle Subassemblies"
+                title={t("toggleSubassemblies")}
               >
-                {loading ? "⏳" : isExpanded ? "▼" : "▶"}
+                {loading ? "⏳" : isExpanded ? "▼" : <span className="inline-block rtl:-scale-x-100">▶</span>}
               </button>
             ) : (
               <span className="w-5" /> // Alignment spacer when no arrow
             )}
             <span className="min-w-0">
-              <span className="break-words">{bom.name || "Unnamed BOM"}</span>
+              <span className="break-words">{bom.name || t("unnamed")}</span>
               {bom.engineer && <span className={`sm:hidden block text-xs font-normal ${theme.textMuted}`}>{bom.engineer}</span>}
             </span>
           </div>
         </td>
         <td className={`py-3 px-2 sm:px-4 text-sm hidden sm:table-cell ${theme.textMuted}`}>
-          {bom.engineer || "N/A"}
+          {bom.engineer || t("notAvailable")}
         </td>
       </tr>
 
@@ -170,6 +172,7 @@ const BomRow: React.FC<BomRowProps> = ({
 
 /** `emptyText`: shown when there are no rows (e.g. a search found nothing). */
 const BomTable: React.FC<{ boms: BomSummary[]; emptyText?: string }> = ({ boms, emptyText }) => {
+  const t = strings.useT();
   const theme = useThemeClasses();
   const [enlargedImageSrc, setEnlargedImageSrc] = useState<string | null>(null);
 
@@ -193,19 +196,19 @@ const BomTable: React.FC<{ boms: BomSummary[]; emptyText?: string }> = ({ boms, 
 
   return (
     <div className={`${theme.cardWithText} border rounded-xl overflow-hidden shadow-md`}>
-      <table className="w-full text-left border-collapse">
+      <table className="w-full text-start border-collapse">
         <thead>
           <tr className={`${theme.tableHeader} border-b ${theme.border} text-xs font-semibold uppercase tracking-wider`}>
-            <th className="py-3.5 px-2 sm:px-4 w-16 sm:w-24">Image</th>
-            <th className="py-3.5 px-2 sm:px-4">Assembly Name</th>
-            <th className="py-3.5 px-2 sm:px-4 hidden sm:table-cell">Engineer</th>
+            <th className="py-3.5 px-2 sm:px-4 w-16 sm:w-24">{t("image")}</th>
+            <th className="py-3.5 px-2 sm:px-4">{t("assemblyName")}</th>
+            <th className="py-3.5 px-2 sm:px-4 hidden sm:table-cell">{t("engineer")}</th>
           </tr>
         </thead>
         <tbody>
           {rootBoms.length === 0 && (
             <tr>
               <td colSpan={3} className={`py-8 text-center text-sm ${theme.textMuted}`}>
-                {emptyText ?? "No BOMs published yet. Publish one from the BOM extension in Onshape."}
+                {emptyText ?? t("empty")}
               </td>
             </tr>
           )}

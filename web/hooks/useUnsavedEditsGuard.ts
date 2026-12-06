@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { hasUnsavedEdits } from "../util/saveTracker";
+import { strings } from "./hooks.strings";
 
 /** The question before leaving the page in the app (a sidebar link) with unsaved edits. */
-export const LEAVE_WITH_UNSAVED_EDITS = "Some edits aren't saved yet. Leave this page anyway?";
+export const leaveWithUnsavedEdits = (): string => strings.t("leaveUnsaved");
 
 /**
  * While an edit is waiting to be saved, being saved or failed

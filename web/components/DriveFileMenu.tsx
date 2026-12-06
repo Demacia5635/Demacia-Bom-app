@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { openInDrive } from "../../shared/util/parts/driveLinks";
 import { closeMenuOnOutsideEvents } from "../../shared/table/hooks/useRowContextMenu";
+import { strings } from "./components.strings";
 
 interface DriveMenuState {
   x: number;
   y: number;
   fileId: string;
+  /** "" when the element names none ("file"). */
   label: string;
 }
 
@@ -29,7 +31,7 @@ export default function DriveFileMenu() {
         return;
       }
       e.preventDefault();
-      setMenu({ x: e.clientX, y: e.clientY, fileId, label: el?.getAttribute("data-drive-file-label") || "file" });
+      setMenu({ x: e.clientX, y: e.clientY, fileId, label: el?.getAttribute("data-drive-file-label") || "" });
     };
     document.addEventListener("contextmenu", onContextMenu);
     return () => document.removeEventListener("contextmenu", onContextMenu);
@@ -52,17 +54,19 @@ export default function DriveFileMenu() {
 
 /** "Open <label> in Google Drive"; greyed out without a file. */
 export function DriveMenuItem({ label, fileId, onDone }: { label: string; fileId: string | null | undefined; onDone: () => void }) {
+  const t = strings.useT();
+  const shown = label || t("driveFile");
   return (
     <button
       type="button"
       disabled={!fileId}
-      title={fileId ? undefined : `No ${label} saved for this part`}
+      title={fileId ? undefined : t("driveNone", { label: shown })}
       onClick={() => {
         if (fileId) openInDrive(fileId);
         onDone();
       }}
     >
-      Open {label} in Google Drive
+      {t("driveOpen", { label: shown })}
     </button>
   );
 }

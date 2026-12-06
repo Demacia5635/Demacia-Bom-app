@@ -8,6 +8,9 @@ import { isPurchasedPart, type PartModel, type WorkOrderModel, type WorkOrderPar
 import { checkCatalogTree } from "../../../../shared/util/parts/catalogNumbers";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
+import { isolate } from "../../../../shared/i18n/language";
+import { strings } from "../bom.strings";
+import { catalogProblemText } from "../../../../shared/util/parts/parts.strings";
 
 /**
  * A made part's manufacturing method from the files it keeps (the STL /
@@ -41,6 +44,7 @@ interface WorkOrderFormProps {
 }
 
 export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkOrderFormProps) {
+    const t = strings.useT();
     const { isLight } = useThemeSync();
     const theme = useThemeClasses();
     const navigate = useNavigate();
@@ -70,11 +74,9 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
         const { root, names } = catalogTree(tree);
         const problems = checkCatalogTree(root);
         if (problems.length === 0) return;
-        const shown = problems.slice(0, 5).map((p) => `• "${names.get(p.id) ?? p.id}": ${p.message}`);
-        const more = problems.length > 5 ? `\n…and ${problems.length - 5} more.` : "";
-        throw new Error(
-            `Catalog numbers need fixing before a work order can be made (the BOM extension marks them in red):\n${shown.join("\n")}${more}`
-        );
+        const shown = problems.slice(0, 5).map((p) => `• "${isolate(names.get(p.id) ?? p.id)}": ${catalogProblemText(p)}`);
+        const more = problems.length > 5 ? `\n${t("andMore", { count: problems.length - 5 })}` : "";
+        throw new Error(`${t("catalogNeedsFixing")}\n${shown.join("\n")}${more}`);
     }
 
     /**
@@ -106,10 +108,10 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                 // Catalog numbers were checked for the whole tree first (checkCatalogNumbers).
                 // Non-purchased parts need a material and an engineer.
                 if (!material) {
-                    throw new Error(`Missing material for manufactured part "${partRecord?.name || partID}" (Catalog: ${catalogNumber}).`);
+                    throw new Error(t("missingMaterial", { name: isolate(partRecord?.name || partID), catalog: isolate(catalogNumber) }));
                 }
                 if (!engineer) {
-                    throw new Error(`Missing engineer for manufactured part "${partRecord?.name || partID}" (Catalog: ${catalogNumber}).`);
+                    throw new Error(t("missingEngineer", { name: isolate(partRecord?.name || partID), catalog: isolate(catalogNumber) }));
                 }
             }
 
@@ -142,7 +144,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
             // work orders keep their Date.now() ids (and addresses).
             const id = crypto.randomUUID();
             if (!bomId || bomId === "undefined") {
-                throw new Error("Assembly ID is missing or undefined.");
+                throw new Error(t("assemblyIdMissing"));
             }
             // The whole assembly once (shared/util/bom/bomTree.ts), for both steps below.
             const tree = await loadBomTree(bomId);
@@ -170,7 +172,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
 
             navigate(`/workOrder/${id}`);
         } catch (err: any) {
-            setError(errorNote("The work order wasn't created", err, "Creating a work order"));
+            setError(errorNote(t("workOrderNotCreated"), err, "Creating a work order"));
         } finally {
             setLoading(false);
             onBusyChange?.(false);
@@ -188,7 +190,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
             className={`max-w-xl mx-auto border rounded-2xl p-4 sm:p-6 space-y-5 transition-colors duration-200 ${formBg}`}
         >
             <h2 className={`text-xl font-bold tracking-tight mb-4 ${theme.textHeading}`}>
-                Work Order Details
+                {t("workOrderDetails")}
             </h2>
 
             {error && (
@@ -204,7 +206,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                         htmlFor="name"
                         className={`block text-xs font-semibold uppercase tracking-wider ${theme.textLabel}`}
                     >
-                        Name
+                        {t("name")}
                     </label>
                     <input
                         type="text"
@@ -212,7 +214,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                         name="name"
                         value={formData.name}
                         onChange={handleChange}
-                        placeholder="Enter work order name"
+                        placeholder={t("namePlaceholder")}
                         required
                         className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all ${inputBg}`}
                     />
@@ -223,7 +225,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                         htmlFor="workOrderOwner"
                         className={`block text-xs font-semibold uppercase tracking-wider ${theme.textLabel}`}
                     >
-                        Work Order Owner
+                        {t("owner")}
                     </label>
                     <input
                         type="text"
@@ -231,7 +233,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                         name="workOrderOwner"
                         value={formData.workOrderOwner}
                         onChange={handleChange}
-                        placeholder="Enter owner name"
+                        placeholder={t("ownerPlaceholder")}
                         required
                         className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all ${inputBg}`}
                     />
@@ -244,7 +246,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                     htmlFor="description"
                     className={`block text-xs font-semibold uppercase tracking-wider ${theme.textLabel}`}
                 >
-                    Description
+                    {t("description")}
                 </label>
                 <textarea
                     id="description"
@@ -252,7 +254,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                     rows={2}
                     value={formData.description}
                     onChange={handleChange}
-                    placeholder="Provide a detailed description"
+                    placeholder={t("descriptionPlaceholder")}
                     className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all resize-none ${inputBg}`}
                 />
             </div>
@@ -263,7 +265,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                     htmlFor="comments"
                     className={`block text-xs font-semibold uppercase tracking-wider ${theme.textLabel}`}
                 >
-                    Comments
+                    {t("comments")}
                 </label>
                 <textarea
                     id="comments"
@@ -271,7 +273,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                     rows={3}
                     value={formData.comments}
                     onChange={handleChange}
-                    placeholder="Add any extra notes or comments"
+                    placeholder={t("commentsPlaceholder")}
                     className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all resize-none ${inputBg}`}
                 />
             </div>
@@ -285,7 +287,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                         disabled={loading}
                         className={`w-full font-semibold py-2.5 px-4 rounded-lg text-xs tracking-wide transition-all shadow-md focus:outline-none focus:ring-2 ${cancelBtnClass}`}
                     >
-                        Cancel
+                        {t("cancel")}
                     </button>
                 </div>
                 <div className="pt-2">
@@ -294,7 +296,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                         disabled={loading}
                         className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold py-2.5 px-4 rounded-lg text-xs tracking-wide transition-all shadow-md focus:outline-none focus:ring-2 focus:ring-blue-400"
                     >
-                        {loading ? "Validating Parts..." : "Submit Work Order"}
+                        {loading ? t("validating") : t("submit")}
                     </button>
                 </div>
             </div>

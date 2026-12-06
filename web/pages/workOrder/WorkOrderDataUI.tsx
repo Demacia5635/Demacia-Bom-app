@@ -7,6 +7,7 @@ import { CatalogNumber } from "../../components/CopyButton";
 import HeaderTotals from "../../components/HeaderTotals";
 import { Link } from "react-router-dom";
 import type { Progress } from "../../util/workOrders/workOrderProgress";
+import { strings } from "./workOrder.strings";
 
 interface WorkOrderDataUIProps {
     workOrder: WorkOrderModel;
@@ -18,6 +19,7 @@ interface WorkOrderDataUIProps {
 
 /** The work-order page's header: the work order, with its assembly's image and catalog number. */
 const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, deleteButton }) => {
+    const t = strings.useT();
     // Kept with the id it was loaded for: another work order's BOM is never shown.
     const [loadedBom, setLoadedBom] = useState<{ bomID: string; bom: BomModel } | null>(null);
     const bomData = workOrder?.bomID && loadedBom?.bomID === workOrder.bomID ? loadedBom.bom : null;
@@ -40,25 +42,25 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, de
             className="mb-3"
             // The parent BOM's image; the work order's own until the BOM has loaded.
             imageSrc={recordImageSrc(bomData) || recordImageSrc(workOrder)}
-            imageAlt={workOrder.name || "Work Order Thumbnail"}
-            title={workOrder.name || "Unnamed Assembly"}
+            imageAlt={workOrder.name || t("thumbnailAlt")}
+            title={workOrder.name || t("unnamedAssembly")}
             description={workOrder.description}
             facts={[
                 // Not stored on the work order: the assembly's.
-                { label: "Catalog No", value: <CatalogNumber value={bomData?.catalogNumber} onHover={false} /> },
-                { label: "Owner", value: workOrder.workOrderOwner || "N/A" },
-                { label: "Parts", value: workOrder.parts?.length || 0 },
+                { label: t("factCatalogNumber"), value: <CatalogNumber value={bomData?.catalogNumber} onHover={false} /> },
+                { label: t("factOwner"), value: workOrder.workOrderOwner || t("notAvailable") },
+                { label: t("factParts"), value: workOrder.parts?.length || 0 },
             ]}
             middle={totals && (
                 <HeaderTotals
                     inline
                     items={[
-                        { value: totals.parts, label: totals.parts === 1 ? "part" : "parts" },
-                        { value: totals.quantity, label: "pieces" },
+                        { value: totals.parts, label: totals.parts === 1 ? t("totalPartOne") : t("totalPartMany") },
+                        { value: totals.quantity, label: t("totalPieces") },
                         {
                             value: `${totals.progress.finished}/${totals.progress.total}${totals.progress.total > 0 ? ` (${totals.progress.percent}%)` : ""}`,
-                            label: "finished",
-                            title: "Finished parts, made and bought (bought ones when their status is Finished); untracked parts left out",
+                            label: t("totalFinished"),
+                            title: t("totalFinishedTitle"),
                         },
                     ]}
                 />
@@ -71,7 +73,7 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, de
                             to={`/bom/${encodeURIComponent(workOrder.bomID)}`}
                             className="inline-flex h-8 items-center justify-center px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-sm whitespace-nowrap"
                         >
-                            Open BOM
+                            {t("openBom")}
                         </Link>
                     )}
                     {deleteButton}

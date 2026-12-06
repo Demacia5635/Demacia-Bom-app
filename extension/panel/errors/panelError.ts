@@ -12,6 +12,7 @@
 import { ApiRequestError } from "../../../shared/util/api/ApiService";
 import { describeError, unexpectedMessage, type ErrorDescription } from "../../../shared/util/api/friendlyError";
 import { PANEL_RELEASE } from "../app/panelUpdate";
+import { tApp } from "../i18n/texts/app";
 
 export type { ErrorDescription };
 
@@ -46,12 +47,12 @@ export function describePanelError(err: unknown, action: string, item?: string):
     if (code !== "NOT_ALLOWED") {
       if (status === 0 || code === "RATE_LIMITED" || status === 429) {
         return status === 0 && code !== "RATE_LIMITED"
-          ? expected("Onshape could not be reached. Check your internet connection, then try again.")
-          : expected("Onshape is limiting how many requests we send. Wait a minute, then try again.");
+          ? expected(tApp("onshapeOffline"))
+          : expected(tApp("onshapeRateLimited"));
       }
       if (status === 401 || status === 403)
-        return expected("Onshape refused the request (no permission). Make sure you're signed in to Onshape in this browser and can open this document.");
-      if (status === 404) return expected("Onshape could not find an item: it may have been deleted, moved or changed since it was loaded. Refresh, then try again.");
+        return expected(tApp("onshapeRefused"));
+      if (status === 404) return expected(tApp("onshapeNotFound"));
     }
     const detail = [`Onshape ${code || status}`, action, item, PANEL_RELEASE].filter(Boolean).join(" · ");
     return { expected: false, message: unexpectedMessage(), detail };

@@ -13,6 +13,8 @@ import { cellText, type CellPos } from "./cellGrid";
 import { useGrid, type CellChange, type GridSelectionInfo } from "./grid/useGrid";
 import HeaderMenu, { BLANK } from "./grid/HeaderMenu";
 import StatusBar from "./grid/StatusBar";
+import { strings } from "./table.strings";
+import { isolate } from "../i18n/language";
 
 /** What a page can ask of its Table (the apiRef prop), e.g. from its right-click menu. */
 export interface TableApi {
@@ -84,6 +86,12 @@ export interface ColumnConfig<T extends RowData = any> {
      * An edit there changes only the first row; the page applies it to the rest.
      */
     mergeKey?: (row: T) => string | undefined;
+    /**
+     * How a value is shown, without changing it (e.g. a stored "new" shown as
+     * "חדש" in Hebrew): the cell, its tooltip, a select's choices and the ▾
+     * filter's list. Editing, sorting, filtering, copying and saving use the value.
+     */
+    display?: (value: string, row?: T) => string;
 }
 
 interface TableParam<T extends RowData> {
@@ -520,17 +528,22 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
     const selectedRowNums = new Set<number>();
     renderedRows.forEach((_r, i) => { if (grid.rowInSelection(i)) selectedRowNums.add(i); });
 
+    const t = strings.useT();
     return (
         <div className="table-root" onClick={closeContextMenu}>
             {newRowFunction &&
                 <div className="table-controls">
-                    <button onClick={() => handleAddRow()}>+ Add Item</button>
+                    <button onClick={() => handleAddRow()}>{t("addItem")}</button>
                 </div>
             }
 
             <div
                 className={`table-wrapper ${stickyHeader ? 'table-wrapper-sticky' : ''}`}
                 ref={wrapperRef}
+                // The grid keeps its columns left to right in Hebrew too (frozen
+                // columns, scrolling and the fill handle are laid out that way);
+                // each text cell takes its own direction (dir="auto").
+                dir="ltr"
                 role="grid"
                 aria-rowcount={renderedRows.length + 1}
                 aria-colcount={columns.length + 1}
@@ -556,8 +569,8 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                 className={`table-th row-num row-num-corner ${stickyHeader ? 'th-sticky' : ''}`}
                                 onMouseDown={(e) => { e.preventDefault(); wrapperRef.current?.focus({ preventScroll: true }); }}
                                 onClick={() => { (document.activeElement as HTMLElement | null)?.blur?.(); wrapperRef.current?.focus({ preventScroll: true }); grid.selectAll(); }}
-                                title="Select all (Ctrl+A)"
-                                aria-label="Select all"
+                                title={t("selectAll")}
+                                aria-label={t("selectAllShort")}
                             />
                             {columns.map((col, index) => {
                                 const sorted = sortConfig?.key === col.key ? sortConfig.direction : null;
@@ -579,16 +592,16 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                     >
                                         <div className="th-content-wrapper">
                                             <span className="th-side" aria-hidden="true">
-                                                <span className="grid-drag-handle" draggable onMouseDown={() => setIsHandleDragging(true)} onMouseUp={() => setIsHandleDragging(false)} title="Drag to move the column">⋮⋮</span>
+                                                <span className="grid-drag-handle" draggable onMouseDown={() => setIsHandleDragging(true)} onMouseUp={() => setIsHandleDragging(false)} title={t("dragColumn")}>⋮⋮</span>
                                             </span>
                                             <button
                                                 type="button"
                                                 className="th-title"
                                                 onMouseDown={(e) => e.preventDefault()}
                                                 onClick={(e) => grid.selectColumn(e, index)}
-                                                title={`${col.label} — click to select the column`}
+                                                title={t("selectColumn", { label: isolate(col.label) })}
                                             >
-                                                <span className="th-text">{col.label}</span>
+                                                <span className="th-text" dir="auto">{col.label}</span>
                                             </button>
                                             <span className="th-side th-side-right">
                                                 {sorted && <span className="sort-indicator" aria-hidden="true">{sorted === 'asc' ? '↑' : '↓'}</span>}
@@ -598,9 +611,9 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                                         className={`th-filter-btn${filtered ? ' active' : ''}${headerMenu?.key === col.key ? ' open' : ''}`}
                                                         onMouseDown={(e) => e.stopPropagation()}
                                                         onClick={(e) => openHeaderMenu(e, col.key)}
-                                                        aria-label={`Sort and filter ${col.label}`}
+                                                        aria-label={t("sortFilterOf", { label: isolate(col.label) })}
                                                         aria-haspopup="dialog"
-                                                        title={filtered ? 'Filtered — sort and filter' : 'Sort and filter'}
+                                                        title={filtered ? t("filteredSortFilter") : t("sortFilter")}
                                                     >
                                                         {filtered ? (
                                                             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11l-4.2 5v4.5l-2.6 1V8L2.5 3Z" fill="currentColor" /></svg>
@@ -631,7 +644,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                         className={`table-td row-num${selectedRowNums.has(rowIndex) ? ' row-num-on' : ''}`}
                                         onMouseDown={(e) => grid.onRowHeaderMouseDown(e, rowIndex)}
                                         onMouseEnter={() => grid.onCellMouseEnter(rowIndex, 0)}
-                                        title="Select the row"
+                                        title={t("selectRow")}
                                     >
                                         {rowIndex + 1}
                                     </td>
@@ -681,7 +694,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                         {visibleData.length === 0 && (
                             <tr>
                                 <td colSpan={columns.length + 1} className="table-empty">
-                                    {filterSets ? 'No items match' : 'No items in table'}
+                                    {filterSets ? t("noMatch") : t("noItems")}
                                 </td>
                             </tr>
                         )}
@@ -695,6 +708,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
             <div
                 ref={bottomScrollRef}
                 className="table-hscroll overflow-x-auto sticky bottom-0 z-20"
+                dir="ltr"
                 style={{ height: '14px', marginTop: '2px' }}
             >
                 <div style={{ width: `${tableWidth}px`, height: '1px' }} />
@@ -721,6 +735,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                     allowed={columnFilters.get(menuColumn.key) ?? null}
                     sortDirection={sortConfig?.key === menuColumn.key ? sortConfig.direction : null}
                     numeric={menuColumn.type === 'number'}
+                    display={menuColumn.display ? (v) => menuColumn.display!(v) : undefined}
                     onSort={(direction) => setSortConfig(direction ? { key: menuColumn.key, direction } : null)}
                     onFilter={(allowed) => setColumnFilters((m) => {
                         const next = new Map(m);
@@ -734,15 +749,15 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
 
             {contextMenu.visible && (
                 <div ref={contextMenuRef} className="context-menu" style={{ top: contextMenu.y, left: contextMenu.x }} onClick={(e) => e.stopPropagation()}>
-                    <button onClick={() => { if (contextMenu.columnIndex > 0) moveColumn(contextMenu.columnIndex, contextMenu.columnIndex - 1); closeContextMenu(); }} disabled={contextMenu.columnIndex === 0}>Move Left</button>
-                    <button onClick={() => { if (contextMenu.columnIndex < columns.length - 1) moveColumn(contextMenu.columnIndex, contextMenu.columnIndex + 1); closeContextMenu(); }} disabled={contextMenu.columnIndex === columns.length - 1}>Move Right</button>
+                    <button onClick={() => { if (contextMenu.columnIndex > 0) moveColumn(contextMenu.columnIndex, contextMenu.columnIndex - 1); closeContextMenu(); }} disabled={contextMenu.columnIndex === 0}>{t("moveLeft")}</button>
+                    <button onClick={() => { if (contextMenu.columnIndex < columns.length - 1) moveColumn(contextMenu.columnIndex, contextMenu.columnIndex + 1); closeContextMenu(); }} disabled={contextMenu.columnIndex === columns.length - 1}>{t("moveRight")}</button>
                     {storageKey && (
                         <>
                             <button onClick={() => setShowColumnsList((open) => !open)} aria-expanded={showColumnsList}>
-                                Columns… {showColumnsList ? "▴" : "▾"}
+                                {t("columns")} {showColumnsList ? "▴" : "▾"}
                             </button>
                             {showColumnsList && (
-                                <div role="group" aria-label="Shown columns" className="max-h-64 overflow-y-auto px-2 pb-1">
+                                <div role="group" aria-label={t("shownColumns")} className="max-h-64 overflow-y-auto px-2 pb-1">
                                     {allColumns.map((col) => {
                                         const shown = !hiddenColumns.has(col.key);
                                         return (
@@ -754,13 +769,13 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                                     disabled={shown && columns.length === 1}
                                                     onChange={() => toggleColumn(col.key)}
                                                 />
-                                                {col.label}
+                                                <bdi>{col.label}</bdi>
                                             </label>
                                         );
                                     })}
                                 </div>
                             )}
-                            <button onClick={resetColumns}>Reset columns</button>
+                            <button onClick={resetColumns}>{t("resetColumns")}</button>
                         </>
                     )}
                 </div>

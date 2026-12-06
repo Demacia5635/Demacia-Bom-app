@@ -24,6 +24,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 | [3.9.1](v3.9.1.md) | 2026-12-06 | Extension panel 6.1.3 (Publish all in Part Studios) |
 | [3.9.2](v3.9.2.md) | 2026-12-06 | Extension panel 6.1.4 (Publish ready, no double publish, no false catalog warning) |
 | [3.10.0](v3.10.0.md) | 2026-12-06 | Errors in plain words, no blank pages, extension panel 6.1.5 |
+| [4.0.0](v4.0.0.md) | 2026-12-06 | Website in Hebrew (ENG / עבר), Tutorials page, header right-click fixed, extension panel 6.1.6 + 6.1.7 |
 | [3.7.2](v3.7.2.md) | 2026-12-06 | One extension version in the top bar, plain-language extension notes |
 | [3.7.1](v3.7.1.md) | 2026-12-06 | Extension 6.0.0 shown in the top bar |
 | [3.7.0](v3.7.0.md) | 2026-12-05 | Six colour themes |

@@ -2,6 +2,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { AuthenticatedImage } from "../../shared/components/AuthenticatedImage";
 import ImageLightbox from "../../shared/components/ImageLightbox";
 import { useThemeClasses } from "../hooks/useThemeClasses";
+import { strings } from "./components.strings";
 
 interface RecordHeaderCardProps {
   /** Image src ("" for none); a click shows it large. */
@@ -30,6 +31,7 @@ interface RecordHeaderCardProps {
 
 /** The card at the top of a BOM or work-order page: image, title, facts, actions and comments. */
 export default function RecordHeaderCard({ imageSrc, imageAlt, title, description, facts, middle, actions, comments, className = "", compact = false, above, below }: RecordHeaderCardProps) {
+  const t = strings.useT();
   const theme = useThemeClasses();
   const [enlargedImageSrc, setEnlargedImageSrc] = useState<string | null>(null);
 
@@ -41,16 +43,16 @@ export default function RecordHeaderCard({ imageSrc, imageAlt, title, descriptio
             <div
               onClick={() => setEnlargedImageSrc(imageSrc || "FAILED")}
               className={`w-10 h-10 shrink-0 ${theme.imageBox} border rounded-lg overflow-hidden flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity`}
-              title="Click to enlarge image"
+              title={t("clickToEnlarge")}
             >
-              {imageSrc ? <AuthenticatedImage src={imageSrc} alt={imageAlt} className="w-full h-full object-cover" /> : <span className={`${theme.textMuted} text-[9px] font-mono`}>NO IMG</span>}
+              {imageSrc ? <AuthenticatedImage src={imageSrc} alt={imageAlt} className="w-full h-full object-cover" /> : <span className={`${theme.textMuted} text-[9px] font-mono`}>{t("noImgShort")}</span>}
             </div>
             <div className="min-w-0">
               {above}
               <h1 className={`text-lg leading-tight font-bold tracking-tight truncate ${theme.textHeading}`} title={[title, description].filter(Boolean).join(" — ")}>{title}</h1>
             </div>
           </div>
-          <div className={`hidden md:flex items-center gap-x-5 text-xs ${theme.textMuted} min-w-0 overflow-hidden lg:border-l ${theme.border} lg:pl-4 lg:self-stretch`}>
+          <div className={`hidden md:flex items-center gap-x-5 text-xs ${theme.textMuted} min-w-0 overflow-hidden lg:border-s ${theme.border} lg:ps-4 lg:self-stretch`}>
             {facts.map((fact) => (
               <p key={fact.label} className="whitespace-nowrap">
                 {fact.label}: <span className={`${theme.textValue} font-medium`}>{fact.value}</span>
@@ -74,12 +76,12 @@ export default function RecordHeaderCard({ imageSrc, imageAlt, title, descriptio
         <div
           onClick={() => setEnlargedImageSrc(imageSrc || "FAILED")}
           className={`w-20 h-20 sm:w-28 sm:h-28 shrink-0 ${theme.imageBox} border rounded-xl overflow-hidden flex items-center justify-center shadow-inner cursor-pointer hover:opacity-80 transition-opacity`}
-          title="Click to enlarge image"
+          title={t("clickToEnlarge")}
         >
           {imageSrc ? (
             <AuthenticatedImage src={imageSrc} alt={imageAlt} className="w-full h-full object-cover" />
           ) : (
-            <span className={`${theme.textMuted} text-xs font-mono`}>NO IMAGE</span>
+            <span className={`${theme.textMuted} text-xs font-mono`}>{t("noImageCaps")}</span>
           )}
         </div>
 
@@ -106,7 +108,7 @@ export default function RecordHeaderCard({ imageSrc, imageAlt, title, descriptio
 
       <div className={`flex flex-col items-start lg:items-end gap-3 self-stretch lg:self-auto shrink-0 border-t lg:border-t-0 ${theme.border} pt-4 lg:pt-0`}>
         {actions}
-        {comments && <p className={`text-xs ${theme.textMuted} italic max-w-xs text-left lg:text-right`}>{comments}</p>}
+        {comments && <p className={`text-xs ${theme.textMuted} italic max-w-xs text-start lg:text-end`}>{comments}</p>}
       </div>
 
       <ImageLightbox src={enlargedImageSrc} onClose={() => setEnlargedImageSrc(null)} />

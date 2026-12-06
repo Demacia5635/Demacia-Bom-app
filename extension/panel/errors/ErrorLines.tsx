@@ -13,9 +13,10 @@ export default function ErrorLines({ text, icon = false }: { text: string; icon?
     <>
       {lines.map((line, i) =>
         line.startsWith(TECH_LINE) ? (
-          <span key={i} className="panel-error-tech">
+          // The technical line stays English and left to right, in Hebrew too.
+          <bdi key={i} dir="ltr" className="panel-error-tech">
             {line.slice(TECH_LINE.length)}
-          </span>
+          </bdi>
         ) : (
           <span key={i} className="panel-error-words">
             {icon && i === 0 && <AlertTriangle className="panel-error-icon" aria-hidden="true" />}

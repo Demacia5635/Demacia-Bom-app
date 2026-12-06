@@ -73,11 +73,16 @@ import { applyTableEdit } from "./rows/tableEdit";
 import { usePartSizes } from "./hooks/usePartSizes";
 import { usePublishShapes } from "./hooks/usePublishShapes";
 import { buildPublishPreview, listPublishChanges, listPublishChecks, type SavedRecords } from "./publish/publishSummary";
+import { useLanguage } from "../i18n/language";
+import { counted } from "../i18n/texts";
+import { tBom as t } from "../i18n/texts/bomPage";
 
 
 export default function BomPage() {
   const context = useOnshapeContext();
   const client = useOnshapeClient({ context });
+  /** ENG / עבר: redraws in the new language; the memos that build text list it. */
+  const lang = useLanguage();
 
   const [rows, setRows] = useState<AssemblyBomRow[]>([]);
   /**
@@ -294,10 +299,11 @@ export default function BomPage() {
   /** Tree mode: the assembly tree diagram instead of the table (remembered in this browser). */
   const [treeMode, setTreeMode] = usePersistentToggle("treeMode");
   const topAssembly = useMemo(() => {
-    const name = assemblyNameOf(rootOnshapeBom) || rootBomDB?.name || "Assembly";
+    const name = assemblyNameOf(rootOnshapeBom) || rootBomDB?.name || t("assembly");
     const number = rootOnshapeBom?.partNumber || rootBomDB?.catalogNumber || catalogNumberInName(name) || "";
     return { name, number };
-  }, [rootOnshapeBom, rootBomDB]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+  }, [rootOnshapeBom, rootBomDB, lang]);
 
   // Tree mode's diagram: the rows as loaded from Onshape, with edits not published yet.
   const treeInput = useMemo(
@@ -311,7 +317,8 @@ export default function BomPage() {
         : null,
     [treeMode, rows, topAssembly, rootKey]
   );
-  const workOrderProblems = useMemo(() => findWorkOrderProblems(rows, topAssembly, onshapeUserName), [rows, topAssembly, onshapeUserName]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+  const workOrderProblems = useMemo(() => findWorkOrderProblems(rows, topAssembly, onshapeUserName), [rows, topAssembly, onshapeUserName, lang]);
   const topProblem = workOrderProblems.get(TOP_ASSEMBLY_ID)?.get("catalogNumber");
   const problemCount = useMemo(
     () => Array.from(workOrderProblems.values()).reduce((n, byField) => n + byField.size, 0),
@@ -340,7 +347,7 @@ export default function BomPage() {
       const editsLocked = loading || publishing || subtreeLoads > 0;
       const { nextRows, edited, blocked, unmarkedNow } = applyTableEdit(rows, newData, editsLocked);
       if (blocked && editsLocked) {
-        client.showMessageBubble("Wait until the refresh, publish or loading has finished, then edit again.");
+        client.showMessageBubble(t("editWait"));
       }
 
       if (edited) recordEdit(rows);
@@ -370,7 +377,7 @@ export default function BomPage() {
           })
           .catch((err: any) => {
             if (!mountedRef.current) return;
-            client.showMessageBubble(`Couldn't load the parts of "${row.name}": ${err?.message || err}. Press Refresh BOM.`);
+            client.showMessageBubble(t("subtreeFailed", { name: row.name, error: String(err?.message || err) }));
           })
           .finally(() => setSubtreeLoads((n) => n - 1));
       }
@@ -390,7 +397,7 @@ export default function BomPage() {
   const combineGroups = useCallback(
     (keys: string[]) => {
       if (loading || publishing || subtreeLoads > 0) {
-        client.showMessageBubble("Wait until the refresh, publish or loading has finished, then combine again.");
+        client.showMessageBubble(t("combineWait"));
         return;
       }
       recordEdit(rows);
@@ -443,13 +450,15 @@ export default function BomPage() {
    * Same item rules as handlePublish (a part used in several places once;
    * Standard Content gets no STL / Parasolid).
    */
-  const publishPreview = useMemo(() => (publishOpen ? buildPublishPreview(rows, rootIsPublished) : null), [publishOpen, rows, rootIsPublished]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+  const publishPreview = useMemo(() => (publishOpen ? buildPublishPreview(rows, rootIsPublished) : null), [publishOpen, rows, rootIsPublished, lang]);
 
   /** Parts' shapes read when the Publish dialog opens (usePublishShapes.ts). */
   const { publishShapes, setPublishShapes, shapesProgress } = usePublishShapes(publishReady, currentRows);
 
   /** Every edited cell of the items Publish will save, for the dialog's "Changes" list. */
-  const publishChanges = useMemo(() => (publishOpen ? listPublishChanges(rows, publishShapes) : []), [publishOpen, rows, publishShapes]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+  const publishChanges = useMemo(() => (publishOpen ? listPublishChanges(rows, publishShapes) : []), [publishOpen, rows, publishShapes, lang]);
 
   /** "Hide standard parts" / "Hide standard assemblies" (remembered in this browser). */
   const [hideStandardParts, setHideStandardParts] = usePersistentToggle("hideStandardParts");
@@ -522,16 +531,18 @@ export default function BomPage() {
   const rowMenuProblem = rowMenu && rowMenuField ? workOrderProblems.get(rowMenu.row.id)?.get(rowMenuField) : undefined;
   const rowMenuFix = useMemo(
     () => (rowMenu && rowMenuField && rowMenuProblem ? suggestFix(rowMenu.row, rowMenuField, rows, onshapeUserName) : null),
-    [rowMenu, rowMenuField, rowMenuProblem, rows, onshapeUserName]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+    [rowMenu, rowMenuField, rowMenuProblem, rows, onshapeUserName, lang]
   );
   const applyRowMenuFix = useCallback(() => {
     if (rowMenu && rowMenuFix) applyFix(rowMenu.row, rowMenuFix.field, rowMenuFix.value);
   }, [rowMenu, rowMenuFix, applyFix]);
+  /** Copies `text`, then says so (`copied`) or that it couldn't (`failed`). */
   const copyText = useCallback(
-    (text: string, what: string) => {
+    (text: string, copied: string, failed: string) => {
       navigator.clipboard.writeText(text).then(
-        () => client.showMessageBubble(`${what} copied.`),
-        () => client.showMessageBubble(`Couldn't copy the ${what.toLowerCase()}.`)
+        () => client.showMessageBubble(copied),
+        () => client.showMessageBubble(failed)
       );
     },
     [client]
@@ -549,7 +560,8 @@ export default function BomPage() {
         // eslint-disable-next-line react/refs
         revertRow
       ),
-    [workOrderProblems, onshapeUserName, showSize, revertRow]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+    [workOrderProblems, onshapeUserName, showSize, revertRow, lang]
   );
   /** Items with edits (each counted once, wherever it's used). */
   const editedItemCount = useMemo(() => new Set(rows.filter((r) => r.modified?.length).map((r) => r.id)).size, [rows]);
@@ -618,7 +630,8 @@ export default function BomPage() {
   /** What the Publish dialog asks about: catalog numbers shared in this tree, and ones already used in the database. */
   const publishChecks = useMemo(
     () => (publishOpen ? listPublishChecks(sameNumberGroups, savedRecords, rows, rootBomDB) : []),
-    [publishOpen, sameNumberGroups, savedRecords, rows, rootBomDB]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+    [publishOpen, sameNumberGroups, savedRecords, rows, rootBomDB, lang]
   );
 
   /**
@@ -631,7 +644,8 @@ export default function BomPage() {
       publishOpen && savedRecords && savedRecords !== "failed" && publishShapes !== null
         ? readyParts(rows, { groups: sameNumberGroups, savedRecords, rootBomDB, problems: workOrderProblems, shapes: publishShapes })
         : null,
-    [publishOpen, savedRecords, publishShapes, rows, sameNumberGroups, rootBomDB, workOrderProblems]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+    [publishOpen, savedRecords, publishShapes, rows, sameNumberGroups, rootBomDB, workOrderProblems, lang]
   );
   /** The ready-parts run's progress line, while it runs. */
   const [readyStatus, setReadyStatus] = useState<string | null>(null);
@@ -652,20 +666,20 @@ export default function BomPage() {
         for (const [i, part] of parts.entries()) {
           // The row as it is now (edits are locked while this runs).
           const row = currentTreeRef.current.rows.find((r) => r.id === part.id) ?? part;
-          setReadyStatus(`${i + 1} of ${parts.length}: ${row.name}`);
+          setReadyStatus(t("readyStep", { i: i + 1, n: parts.length, name: row.name }));
           try {
             const result = await publishPart(row, {
               server: context.server,
               defaultEngineer: onshapeUserName,
               fromBom: true,
-              onStep: (step) => setReadyStatus(`${i + 1} of ${parts.length}: ${row.name}, ${step.charAt(0).toLowerCase()}${step.slice(1)}…`),
+              onStep: (step) => setReadyStatus(t("readyStepDoing", { i: i + 1, n: parts.length, name: row.name, step: `${step.charAt(0).toLowerCase()}${step.slice(1)}` })),
             });
             saveRows(currentTreeRef.current.rows.map((use) => (use.id === row.id ? withPublished(use, row, result.row) : use)));
             ok++;
-            if (result.problems.length > 0) notes.push(`"${row.name}": not everything was saved (${result.problems[0]}).`);
+            if (result.problems.length > 0) notes.push(t("readyNotSaved", { name: row.name, problem: result.problems[0] }));
           } catch (err) {
             failed.push(
-              `"${row.name}": ${err instanceof PublishPartError ? err.message : errorLine("Publish failed", describePanelError(err, "Publish ready parts", String(row.catalogNumber || row.name || "")))}`
+              `"${row.name}": ${err instanceof PublishPartError ? err.message : errorLine(t("publishFailed"), describePanelError(err, "Publish ready parts", String(row.catalogNumber || row.name || "")))}`
             );
           }
         }
@@ -676,19 +690,19 @@ export default function BomPage() {
       if (failed.length > 0) {
         console.warn("[publish ready parts] failed:", failed, notes);
         // Shown inside the dialog, which stays open.
-        setPublishError(`Published ${ok} of ${parts.length} ready parts; ${failed.length} failed. First: ${failed[0]}${failed.length > 1 ? " (the others are in the console)" : ""}`);
+        setPublishError(t("readyFailed", { ok, total: parts.length, failed: failed.length, first: failed[0] }) + (failed.length > 1 ? t("othersInConsole") : ""));
         return;
       }
       setPublishOpen(false);
-      showToast(`Published ${ok} part${ok === 1 ? "" : "s"}. The BOM itself wasn't saved: Publish BOM saves its lines and quantities.`);
-      if (notes.length > 0) showToast(`Not everything was saved: ${notes[0]} Publish it again to retry.`);
+      showToast(ok === 1 ? t("readyDoneOne") : t("readyDoneMany", { n: ok }));
+      if (notes.length > 0) showToast(t("readyNotes", { note: notes[0] }));
     });
 
   /** Publish from the dialog: the parts it said it would combine are combined first, then everything is published. */
   const handlePublishWithChecks = useCallback(
     (values: PublishBomFormValues) => {
       if (serverDownRef.current) {
-        setPublishError("The server is being updated or waking up. Publish when it's back (the banner at the top goes away).");
+        setPublishError(t("serverDownPublish"));
         return;
       }
       const keys = sameNumberGroups.filter((g) => g.combinable).map((g) => g.key);
@@ -734,7 +748,7 @@ export default function BomPage() {
       ? [...merged.conflicts.filter((c) => c.kind === "gone"), ...publishConflicts(merged.rows)]
       : merged.conflicts;
     if (conflicts.length > 0) setEditConflicts(conflicts);
-    else if (merged.kept > 0 && !options.forPublish) showToast(`Refreshed. Kept your ${merged.kept} unpublished edit${merged.kept === 1 ? "" : "s"}.`);
+    else if (merged.kept > 0 && !options.forPublish) showToast(merged.kept === 1 ? t("refreshedKeptOne") : t("refreshedKeptMany", { n: merged.kept }));
     return { ok: true, conflicts: conflicts.length > 0 };
   }, [loadTree, saveRows]);
   const refreshDiscardingEdits = useCallback(async () => {
@@ -745,7 +759,7 @@ export default function BomPage() {
     const merged = mergeEdits(before, loaded.rows);
     if (merged.kept > 0) {
       recordEdit(merged.rows);
-      showToast(`Discarded ${merged.kept} edit${merged.kept === 1 ? "" : "s"}. Ctrl+Z brings them back.`);
+      showToast(merged.kept === 1 ? t("discardedOne") : t("discardedMany", { n: merged.kept }));
     }
   }, [loadTree, recordEdit]);
   const applyConflictChoices = useCallback(
@@ -841,13 +855,13 @@ export default function BomPage() {
   if (!rootKey) {
     return (
       <div className="p-8 text-center text-zinc-400">
-        Waiting for Onshape to provide document context...
+        {t("waitingContext")}
       </div>
     );
   }
 
   // Onshape first; the database only for what Onshape doesn't have.
-  const displayName = assemblyNameOf(rootOnshapeBom) || rootBomDB?.name || "Assembly";
+  const displayName = assemblyNameOf(rootOnshapeBom) || rootBomDB?.name || t("assembly");
   const pendingEditCount = rows.reduce((n, r) => n + (r.modified?.length ?? 0), 0);
 
   return (
@@ -886,7 +900,7 @@ export default function BomPage() {
 
         {error && (
           <div className="mb-6 panel-error-alert" role="alert">
-            <p className="font-semibold">Couldn&apos;t load the BOM</p>
+            <p className="font-semibold">{t("loadFailed")}</p>
             <p className="panel-error-block">
               <ErrorLines text={errorText(describePanelError(error, "Loading the BOM"))} icon />
             </p>
@@ -895,7 +909,7 @@ export default function BomPage() {
 
         {loading && rows.length === 0 ? (
           <div className="assembly-bom-progress p-8 text-center text-zinc-400">
-            <p>{loadProgress ? "Resolving assembly tree..." : "Reading the BOM from Onshape..."}</p>
+            <p>{loadProgress ? t("resolvingTree") : t("readingBom")}</p>
             {loadProgress && loadProgress.total > 0 && (
               <>
                 <ProgressBar
@@ -904,10 +918,10 @@ export default function BomPage() {
                   trackClassName="mt-3 h-1.5 w-full max-w-xs mx-auto rounded-full bg-zinc-800 overflow-hidden"
                 />
                 <p className="mt-2 text-xs">
-                  {Math.min(loadProgress.done, loadProgress.total)} of {loadProgress.total} items
+                  {t("itemsProgress", { done: Math.min(loadProgress.done, loadProgress.total), total: loadProgress.total })}
                 </p>
                 {loadProgress.current && (
-                  <p className="mt-1 text-xs text-zinc-500 truncate">{loadProgress.current}</p>
+                  <p className="mt-1 text-xs text-zinc-500 truncate"><bdi>{loadProgress.current}</bdi></p>
                 )}
               </>
             )}
@@ -917,7 +931,7 @@ export default function BomPage() {
           {loading && (
             <div className="assembly-bom-refreshing mb-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-400">
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate">Refreshing from Onshape...</span>
+                <span className="truncate">{t("refreshingFromOnshape")}</span>
                 {loadProgress && loadProgress.total > 0 && (
                   <span className="shrink-0">
                     {Math.min(loadProgress.done, loadProgress.total)} / {loadProgress.total}
@@ -931,13 +945,13 @@ export default function BomPage() {
             <div className="assembly-bom-refreshing mb-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs text-zinc-400">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate">
-                  {publishPhase === "save" ? "Saving to the database" : "Uploading the files (nothing saved yet)"}
-                  {publishProgress.active.length > 1 ? ` - ${publishProgress.active.length} items at once` : ""}
+                  {publishPhase === "save" ? t("savingToDatabase") : t("uploadingFiles")}
+                  {publishProgress.active.length > 1 ? t("itemsAtOnce", { n: publishProgress.active.length }) : ""}
                   {timeLeftSuffix(publishProgress.secondsLeft)}
                 </span>
                 <span className="shrink-0">
                   {publishProgress.failed > 0 && (
-                    <span className="text-amber-400 mr-2">{publishProgress.failed} problems</span>
+                    <span className="text-amber-400 me-2">{t("problemsCount", { n: publishProgress.failed })}</span>
                   )}
                   {publishProgress.done} / {publishProgress.total}
                 </span>
@@ -946,15 +960,15 @@ export default function BomPage() {
               <div className="mt-1">
                 {publishPhase === "upload" ? (
                   <button type="button" className="bom-toolbar-btn" onClick={() => setConfirmStop(true)}>
-                    ■ Stop publishing
+                    {t("stopPublishingButton")}
                   </button>
                 ) : (
-                  <span className="font-semibold">Saving… can&apos;t stop now</span>
+                  <span className="font-semibold">{t("savingCantStop")}</span>
                 )}
               </div>
               {publishProgress.active.map((item, i) => (
                 <div key={i} className="mt-1 truncate text-zinc-500">
-                  {item.name}: {item.step}
+                  <bdi>{item.name}</bdi>: {item.step}
                 </div>
               ))}
             </div>
@@ -964,28 +978,27 @@ export default function BomPage() {
               className="assembly-bom-saved-copy mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-400"
               role="status"
             >
-              <strong>Saved copy from {describeAge(cachedAt)}.</strong> Onshape may have changed since. Publish BOM reloads it
-              first, keeping your edits (or press Refresh BOM).
+              <strong>{t("savedCopyFrom", { age: describeAge(cachedAt) })}</strong> {t("savedCopyNote")}
             </div>
           )}
           <SameNumberNotice groups={sameNumberGroups} onCombine={combineGroups} />
-          <div className="bom-view-switch" role="group" aria-label="View">
+          <div className="bom-view-switch" role="group" aria-label={t("view")}>
             <button
               type="button"
               className={`bom-toolbar-btn ${treeMode ? "" : "bom-view-switch-active"}`}
               aria-pressed={!treeMode}
               onClick={() => setTreeMode(false)}
             >
-              Table
+              {t("table")}
             </button>
             <button
               type="button"
               className={`bom-toolbar-btn ${treeMode ? "bom-view-switch-active" : ""}`}
               aria-pressed={treeMode}
               onClick={() => setTreeMode(true)}
-              title="The assembly tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images)"
+              title={t("treeTitle")}
             >
-              Tree
+              {t("tree")}
             </button>
           </div>
           {treeMode && treeInput ? (
@@ -995,7 +1008,7 @@ export default function BomPage() {
                 viewportClassName="in-panel"
               />
             ) : (
-              <p className="p-4 text-center text-xs text-zinc-400">Nothing loaded yet: press Refresh BOM.</p>
+              <p className="p-4 text-center text-xs text-zinc-400">{t("nothingLoaded")}</p>
             )
           ) : (
           <>
@@ -1071,7 +1084,7 @@ export default function BomPage() {
                 openExternal(rowMenu.row.isAssembly ? bomPageUrl(rowMenu.row.id) : partPageUrl(recordIdOf(rowMenu.row)))
               }
               onCopyOnshapeLink={() =>
-                copyText(rowMenu.row.onshapeURL || buildOnshapeElementURL(context.server, keyOf(rowMenu.row)), "Onshape link")
+                copyText(rowMenu.row.onshapeURL || buildOnshapeElementURL(context.server, keyOf(rowMenu.row)), t("linkCopied"), t("linkCopyFailed"))
               }
               onClose={closeRowMenu}
             />
@@ -1085,18 +1098,18 @@ export default function BomPage() {
           <PublishCheckingModal
             steps={[
               {
-                text: "Checking Onshape for changes… Your unpublished edits are kept.",
+                text: t("checkingOnshape"),
                 state: publishStage === "checking" ? "running" : "done",
                 ...(publishStage === "checking" && loadProgress
                   ? { done: loadProgress.done, total: loadProgress.total, current: loadProgress.current }
                   : {}),
               },
               {
-                text: "Checking which catalog numbers are already used in the database...",
+                text: t("checkingNumbers"),
                 state: publishStage === "checking" ? "waiting" : savedRecords === null ? "running" : "done",
               },
               {
-                text: "Checking parts' shapes for revision changes…",
+                text: t("checkingShapes"),
                 state: publishStage === "checking" ? "waiting" : publishShapes === null ? "running" : "done",
                 ...(shapesProgress ? { done: shapesProgress.done, total: shapesProgress.total } : {}),
               },
@@ -1139,7 +1152,7 @@ export default function BomPage() {
             preparing={null}
             blockedReason={
               !publishPreparing && (publishCheckFailed || cachedAt !== null)
-                ? "Couldn't check Onshape for changes, so this can't be published yet. Close this dialog and try Publish BOM again."
+                ? t("publishBlocked")
                 : null
             }
           />
@@ -1147,14 +1160,11 @@ export default function BomPage() {
 
         {confirmRevertAll && (
           <ConfirmModal
-            title="Revert all edits?"
+            title={t("revertTitle")}
             message={
-              <p>
-                Every edited cell of {editedItemCount} items goes back to its saved value (or, for items not saved
-                yet, to what was loaded). You can undo this with {SHORTCUTS.undo}.
-              </p>
+              <p>{t("revertMessage", { n: editedItemCount, key: SHORTCUTS.undo })}</p>
             }
-            confirmLabel="Revert all"
+            confirmLabel={t("revertAll")}
             onCancel={() => setConfirmRevertAll(false)}
             onConfirm={() => {
               setConfirmRevertAll(false);
@@ -1165,32 +1175,29 @@ export default function BomPage() {
 
         {discardEdits && (
           <ConfirmModal
-            title="Keep your unpublished edits?"
+            title={t("keepTitle")}
             message={
               <>
-                <p>
-                  You have unpublished edits to {discardEdits.length} item{discardEdits.length === 1 ? "" : "s"}:
-                </p>
-                <ul className="mt-2 list-disc pl-5 text-sm text-zinc-300">
+                <p>{counted(t, discardEdits.length, "keepLeadOne", "keepLeadMany")}</p>
+                <ul className="mt-2 list-disc ps-5 text-sm text-zinc-300">
                   {discardEdits.slice(0, 5).map((name, i) => (
-                    <li key={i} className="truncate">{name}</li>
+                    <li key={i} className="truncate">
+                      <bdi>{name}</bdi>
+                    </li>
                   ))}
-                  {discardEdits.length > 5 && <li>…and {discardEdits.length - 5} more</li>}
+                  {discardEdits.length > 5 && <li>{t("andMore", { n: discardEdits.length - 5 })}</li>}
                 </ul>
-                <p>
-                  Refresh BOM reloads everything from Onshape and puts your edits back. If Onshape changed the same
-                  cell, you choose which to keep. Discarding them can be undone with Ctrl+Z.
-                </p>
+                <p>{t("keepBody")}</p>
               </>
             }
-            confirmLabel="Refresh, keep my edits"
+            confirmLabel={t("keepConfirm")}
             onCancel={cancelDiscard}
             onConfirm={() => {
               setDiscardEdits(null);
               void refreshKeepingEdits();
             }}
             secondary={{
-              label: "Discard and refresh",
+              label: t("discardAndRefresh"),
               onClick: () => {
                 setDiscardEdits(null);
                 void refreshDiscardingEdits();
@@ -1200,10 +1207,10 @@ export default function BomPage() {
         )}
         {confirmStop && publishPhase === "upload" && (
           <ConfirmModal
-            title="Stop publishing?"
-            message={<p>Nothing is saved yet; the files uploaded so far are deleted.</p>}
-            confirmLabel="Stop"
-            cancelLabel="Keep publishing"
+            title={t("stopTitle")}
+            message={<p>{t("stopMessage")}</p>}
+            confirmLabel={t("stop")}
+            cancelLabel={t("keepPublishing")}
             onCancel={() => setConfirmStop(false)}
             onConfirm={() => {
               setConfirmStop(false);

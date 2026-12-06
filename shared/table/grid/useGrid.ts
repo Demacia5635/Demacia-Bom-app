@@ -42,6 +42,9 @@ import {
   type CellRange,
 } from "../cellGrid";
 import { emptyHistory, record, redo, undo, type CellChange, type EditHistory } from "./editHistory";
+import { strings } from "../table.strings";
+
+const { t } = strings;
 
 export type { CellChange };
 
@@ -193,11 +196,11 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
       const at = active ?? refused ?? cells[0]?.pos;
       if (tried > 1 && at) {
         // A bulk write (paste, fill, Ctrl+Enter, "Set … for N selected"): say what happened.
-        const skipped = [locked && `${locked} locked`, refusedCount && `${refusedCount} not in ${refusedCount === 1 ? "its" : "their"} list`].filter(Boolean).join(", ");
+        const skipped = [locked && t("reasonLocked", { n: locked }), refusedCount && t(refusedCount === 1 ? "reasonNotInListOne" : "reasonNotInListMany", { n: refusedCount })].filter(Boolean).join(", ");
         const set = tried - locked - refusedCount; // cells that now hold the value (some may have had it already)
-        onNote(at, skipped ? `Set ${set}, skipped ${locked + refusedCount} (${skipped}).` : `Set ${set}.`);
+        onNote(at, skipped ? t("noteSetSkipped", { set, skipped: locked + refusedCount, reasons: skipped }) : t("noteSet", { set }));
       } else if (refused) {
-        onNote(refused, "Some values didn't fit their column and were left as they were.");
+        onNote(refused, t("noteRefused"));
       }
       return { set: tried - locked - refusedCount, locked, refused: refusedCount };
     },
@@ -212,7 +215,7 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
       if (!row || !col || !canEdit(pos.row, pos.col)) return true;
       const value = valueFromText(col, text, row);
       if (value === undefined) {
-        onNote(pos, col.type === "number" ? (col.key === "quantity" || col.key === "revision" ? "Enter a whole number." : "Enter a number, like 12 or 1.5.") : "Choose one of the list's values.");
+        onNote(pos, col.type === "number" ? (col.key === "quantity" || col.key === "revision" ? t("wholeNumber") : t("number")) : t("chooseFromList"));
         return false;
       }
       commitChanges([{ rowId: row.id, key: col.key, value }]);
@@ -460,7 +463,7 @@ export function useGrid<T extends RowData>({ rows, columns, data, setData, wrapp
     (pos: CellPos, mode: "enter" | "edit", text?: string) => {
       if (!canEdit(pos.row, pos.col)) {
         const col = columns[pos.col];
-        if (col && col.type !== "button" && col.type !== "image") onNote(pos, "This cell can't be changed.");
+        if (col && col.type !== "button" && col.type !== "image") onNote(pos, t("cantChange"));
         return;
       }
       const col = columns[pos.col];

@@ -3,11 +3,14 @@ import { Link } from "react-router-dom";
 import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import type { WorkOrderModel } from "../../../shared/util/misc/models";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
+import { localeOf } from "../../../shared/i18n/language";
+import { strings } from "./bom.strings";
 
-const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "2-digit" });
+/** dd/mm/yy in Israel time, in the language's locale; "" for no / a bad date. */
 const formatDate = (iso: string | undefined) => {
   const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? DATE.format(d) : "";
+  if (!d || Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat(localeOf(), { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "2-digit" }).format(d);
 };
 
 /**
@@ -16,6 +19,7 @@ const formatDate = (iso: string | undefined) => {
  * older server ignores it, so the list is also filtered here.
  */
 export default function BomWorkOrders({ bomId }: { bomId: string }) {
+  const t = strings.useT();
   const theme = useThemeClasses();
   const [workOrders, setWorkOrders] = useState<WorkOrderModel[] | null>(null);
 
@@ -36,13 +40,13 @@ export default function BomWorkOrders({ bomId }: { bomId: string }) {
 
   if (!workOrders) return null;
   return (
-    <section aria-label="Work orders for this assembly" className="print:hidden">
+    <section aria-label={t("workOrdersAria")} className="print:hidden">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h2 className={`text-xs font-semibold uppercase tracking-wide ${theme.textLabel}`}>
-          Work orders ({workOrders.length})
+          {t("workOrdersCount", { count: workOrders.length })}
         </h2>
         {workOrders.length === 0 && (
-          <span className={theme.textMuted}>None yet. "Create Work Order" makes one.</span>
+          <span className={theme.textMuted}>{t("workOrdersNone")}</span>
         )}
         {workOrders.map((wo) => (
           <Link
@@ -50,10 +54,10 @@ export default function BomWorkOrders({ bomId }: { bomId: string }) {
             to={`/workOrder/${encodeURIComponent(wo.id)}`}
             className={`inline-flex items-baseline gap-1.5 rounded-full border px-2.5 py-0.5 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
           >
-            <span className="font-medium">{wo.name || "Unnamed work order"}</span>
+            <span className="font-medium">{wo.name ? <bdi>{wo.name}</bdi> : t("unnamedWorkOrder")}</span>
             {(wo.workOrderOwner || wo.createdAt) && (
               <span className={`text-xs ${theme.textMuted}`}>
-                {[wo.workOrderOwner, formatDate(wo.createdAt)].filter(Boolean).join(" · ")}
+                <bdi>{[wo.workOrderOwner, formatDate(wo.createdAt)].filter(Boolean).join(" · ")}</bdi>
               </span>
             )}
           </Link>

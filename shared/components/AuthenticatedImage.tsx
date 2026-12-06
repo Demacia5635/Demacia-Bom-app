@@ -8,6 +8,7 @@ import {
 } from "../util/parts/images";
 import { isDataImage } from "../util/parts/imageSources";
 import { describeError } from "../util/api/friendlyError";
+import { strings } from "./components.strings";
 
 /** A failed Onshape picture's status (the bridge's failures arrive as 503, the shell's rate limit as 429). */
 class OnshapeImageError extends Error {
@@ -22,8 +23,8 @@ class OnshapeImageError extends Error {
 /** Why a picture failed, in plain words, for its tooltip: Onshape busy or unreachable is expected; anything else isn't. */
 function pictureFailure(err: unknown): string {
   const status = err instanceof OnshapeImageError ? err.status : undefined;
-  if (status === 429) return "Onshape is busy right now. Reload to try the picture again.";
-  if (status === 0 || status === 503) return "Couldn't reach Onshape (offline, or the extension isn't answering).";
+  if (status === 429) return strings.t("onshapeBusy");
+  if (status === 0 || status === 503) return strings.t("onshapeUnreachable");
   // The panel's address holds Onshape IDs: no page in the technical line.
   const d = describeError(err, "Loading a picture", { page: "" });
   return d.detail ? `${d.message}
@@ -46,6 +47,7 @@ interface AuthenticatedImageProps extends React.ImgHTMLAttributes<HTMLImageEleme
  * our client secret is never sent with an image.
  */
 export function AuthenticatedImage({ src, alt, className, ...props }: AuthenticatedImageProps) {
+  const t = strings.useT();
   // Both kept with the src they belong to, so a new src never shows the previous
   // image (its object URL is revoked by the cleanup below) or its failure.
   const [loaded, setLoaded] = useState<{ src: string; url: string } | null>(null);
@@ -114,13 +116,13 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
   // No saved image for this record (rather than "Loading..." forever), or one
   // that isn't ours to load.
   if (!src || (!publicUrl && !isInline && !isOnshape)) {
-    return <span className="text-zinc-600 text-sm">No image</span>;
+    return <span className="text-zinc-600 text-sm">{t("noImage")}</span>;
   }
 
   if (publicUrl) {
     return error ? (
       // Still in Drive, so it can still be opened there.
-      <span className="text-zinc-600 text-sm" {...driveFileAttrs(driveFileIdFromSrc(src), "image")}>Image Load Failed</span>
+      <span className="text-zinc-600 text-sm" {...driveFileAttrs(driveFileIdFromSrc(src), "image")}>{t("imageFailed")}</span>
     ) : (
       <img
         src={publicUrl}
@@ -139,13 +141,13 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
   if (error) {
     return (
       <span className="text-zinc-600 text-sm" title={failed?.why || undefined}>
-        Image Load Failed
+        {t("imageFailed")}
       </span>
     );
   }
 
   if (!imageSrc) {
-    return <span className="text-zinc-600 text-sm">Loading...</span>;
+    return <span className="text-zinc-600 text-sm">{t("loading")}</span>;
   }
 
   return <img src={imageSrc} alt={alt} className={className} {...props} />;

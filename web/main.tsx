@@ -7,6 +7,10 @@ import SlowRequestNotice from '../shared/components/SlowRequestNotice';
 import { confirmSession } from './auth/auth';
 // The "being updated" screen hears every request (util/serverStatus.ts).
 import { handleSiteUpdated } from './util/serverStatus';
+import { applyLanguage } from '../shared/i18n/language';
+
+// English or Hebrew (right-to-left) on <html>, before the first paint.
+applyLanguage();
 
 // Signed in with a team Google account (util/auth.ts): the token goes with every
 // request, and the server records who saved from it. Check a stored one on load.

@@ -11,6 +11,9 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import ProgressBar from "../header/ProgressBar";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
+import { useLanguage } from "../../../i18n/language";
+import { tBomUi as t } from "../../../i18n/texts/bomComponents";
+import { tCommon } from "../../../i18n/texts/common";
 
 interface CheckingStep {
   text: string;
@@ -24,6 +27,7 @@ interface CheckingStep {
 
 export default function PublishCheckingModal({ steps, onCancel }: { steps: CheckingStep[]; onCancel: () => void }) {
   useReturnFocus();
+  useLanguage();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -37,9 +41,9 @@ export default function PublishCheckingModal({ steps, onCancel }: { steps: Check
 
   return createPortal(
     <div className="publish-modal-overlay" onClick={onCancel}>
-      <div className="publish-modal publish-checking-modal" role="dialog" aria-modal="true" aria-label="Checking Onshape for changes" onClick={(e) => e.stopPropagation()}>
+      <div className="publish-modal publish-checking-modal" role="dialog" aria-modal="true" aria-label={t("checkingOnshape")} onClick={(e) => e.stopPropagation()}>
         <div className="publish-modal-header">
-          <h2>Checking Onshape for changes</h2>
+          <h2>{t("checkingOnshape")}</h2>
         </div>
         <div className="publish-modal-form">
           <div className="publish-progress" role="status" aria-live="polite">
@@ -49,7 +53,7 @@ export default function PublishCheckingModal({ steps, onCancel }: { steps: Check
                 <div key={step.text} className={`publish-checking-step publish-checking-${step.state}`}>
                   <span className="flex items-center gap-2">
                     {step.state === "done" ? (
-                      <Check size={14} className="shrink-0" aria-label="Done" />
+                      <Check size={14} className="shrink-0" aria-label={t("stepDone")} />
                     ) : step.state === "running" ? (
                       <LoaderCircle size={14} className="animate-spin shrink-0" aria-hidden="true" />
                     ) : (
@@ -57,7 +61,7 @@ export default function PublishCheckingModal({ steps, onCancel }: { steps: Check
                     )}
                     <span className="min-w-0 flex-1">{step.text}</span>
                     {counted && (
-                      <span className="shrink-0 tabular-nums">
+                      <span className="shrink-0 tabular-nums" dir="ltr">
                         {Math.min(step.done ?? 0, step.total ?? 0)} / {step.total}
                       </span>
                     )}
@@ -71,8 +75,8 @@ export default function PublishCheckingModal({ steps, onCancel }: { steps: Check
             })}
           </div>
           <div className="publish-modal-actions">
-            <button type="button" className="publish-btn-secondary" onClick={onCancel} title="Close (Esc)">
-              Cancel
+            <button type="button" className="publish-btn-secondary" onClick={onCancel} title={t("closeEsc")}>
+              {tCommon("cancel")}
             </button>
           </div>
         </div>

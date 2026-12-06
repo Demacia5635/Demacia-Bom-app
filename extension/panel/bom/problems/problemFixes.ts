@@ -8,6 +8,8 @@
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { catalogNumberInName, isLockedRow } from "../rows/rowRules";
+import { counted } from "../../i18n/texts";
+import { tProblems } from "../../i18n/texts/problems";
 
 export interface SuggestedFix {
   /** What the menu says, e.g. "Use 2714-1003 (from the name)". */
@@ -42,7 +44,7 @@ export function suggestFix(
   if (field === "catalogNumber") {
     const fromName = catalogNumberInName(String(row.name ?? ""));
     if (fromName && fromName !== String(row.catalogNumber ?? "").trim()) {
-      return { label: `Use ${fromName} (from the name)`, field, value: fromName };
+      return { label: tProblems("fixFromName", { value: fromName }), field, value: fromName };
     }
     return null;
   }
@@ -50,13 +52,13 @@ export function suggestFix(
     const best = mostUsedMaterial(rows);
     if (!best) return null;
     return {
-      label: `Use ${best.material} (used by ${best.count} part${best.count === 1 ? "" : "s"} here)`,
+      label: counted(tProblems, best.count, "fixMaterialOne", "fixMaterialMany", { value: best.material }),
       field,
       value: best.material,
     };
   }
   if (field === "engineer" && defaultEngineer.trim()) {
-    return { label: `Use ${defaultEngineer.trim()} (Default engineer)`, field, value: defaultEngineer.trim() };
+    return { label: tProblems("fixDefaultEngineer", { value: defaultEngineer.trim() }), field, value: defaultEngineer.trim() };
   }
   return null;
 }

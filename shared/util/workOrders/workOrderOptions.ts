@@ -2,6 +2,10 @@
  * The choices for a work-order line's Manufacturing method, Priority and
  * status: the website's columns, filters and bulk menu offer them, and the
  * server accepts only them (POST /db/workOrder/id/:id/part).
+ *
+ * These are the stored values: they never change, and code compares them. The
+ * website shows them in the language picked with optionLabel
+ * (workOrders.strings.ts, kept apart because the server imports this file).
  */
 export const MANUFACTURING_METHODS = ['Manual', 'Milled', 'Lathed', 'CNC', 'Printed', 'Externally produced', 'Purchased'];
 export const PRIORITIES = ['High', 'Medium', 'Low', 'Untracked', 'Finished'];

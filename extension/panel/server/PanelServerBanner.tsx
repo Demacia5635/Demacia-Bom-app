@@ -7,18 +7,21 @@
 import { useEffect, useState } from "react";
 import { usePanelServerDown, type PanelServerDown } from "./panelServerStatus";
 import { adminName } from "../../../shared/util/api/friendlyError";
+import { useLanguage } from "../i18n/language";
+import { tApp } from "../i18n/texts/app";
 
-const TITLES: Record<PanelServerDown, string> = {
-  updating: "The server is being updated",
-  waking: "Waking up the server",
-  database: "The database is reconnecting",
-};
+const TITLES = {
+  updating: "serverUpdating",
+  waking: "serverWaking",
+  database: "serverDatabase",
+} as const satisfies Record<PanelServerDown, string>;
 
 const TAKING_LONG_MS = 2 * 60_000;
 
 export default function PanelServerBanner() {
   const { down, since } = usePanelServerDown();
   const [now, setNow] = useState(() => Date.now());
+  useLanguage();
 
   useEffect(() => {
     if (!down) return;
@@ -33,15 +36,13 @@ export default function PanelServerBanner() {
     <div role="alert" aria-live="polite" className="panel-server-banner">
       <p className="panel-server-banner-title">
         <span className="panel-server-banner-dot" aria-hidden="true" />
-        {TITLES[down]}
-        {down === "waking" ? " (about 30–60 seconds)" : ""}
+        {tApp(TITLES[down])}
+        {down === "waking" ? tApp("serverWakingTime") : ""}
       </p>
-      <p className="panel-server-banner-warning">
-        Please don&apos;t make changes or publish until it&apos;s back; they may not be saved.
-      </p>
-      <p className="panel-server-banner-muted">Checking again every few seconds… Publish BOM is off until then.</p>
+      <p className="panel-server-banner-warning">{tApp("serverDontChange")}</p>
+      <p className="panel-server-banner-muted">{tApp("serverChecking")}</p>
       {takingLong && (
-        <p className="panel-server-banner-muted">Taking longer than usual. If it doesn&apos;t come back in a few minutes, tell {adminName()}.</p>
+        <p className="panel-server-banner-muted">{tApp("serverTakingLong", { admin: adminName() })}</p>
       )}
     </div>
   );

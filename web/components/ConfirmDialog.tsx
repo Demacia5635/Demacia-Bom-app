@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useThemeSync } from "../hooks/useThemeSync";
+import { strings } from "./components.strings";
 
 /**
  * A yes/no question over the page: [<confirm>] [Cancel]. Esc, Cancel or a
@@ -28,6 +29,7 @@ export default function ConfirmDialog({
   secondaryLabel?: string;
   onSecondary?: () => void;
 }) {
+  const t = strings.useT();
   const { isLight } = useThemeSync();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const onCancelRef = useRef(onCancel);
@@ -84,7 +86,7 @@ export default function ConfirmDialog({
             disabled={busy}
             className={`rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50 ${isLight ? "border-zinc-300 text-zinc-700 hover:bg-zinc-100" : "border-zinc-700 text-zinc-200 hover:bg-zinc-800"}`}
           >
-            Cancel
+            {t("cancel")}
           </button>
         </div>
       </div>

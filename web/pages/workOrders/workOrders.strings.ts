@@ -1,0 +1,90 @@
+import { defineStrings } from "../../../shared/i18n/language";
+
+/** The work orders list: search, filters, the table and each order's progress. */
+export const strings = defineStrings(
+  {
+    title: "Work Orders",
+    intro: "Manage and search work orders by name, catalog #, BOM, or owner.",
+    results: "Results:",
+    searchAria: "Search work orders",
+    searchPlaceholder: "Search by work order name, catalog #, BOM name, or owner…   ( / )",
+    clear: "Clear",
+    owner: "Owner",
+    allOwners: "All owners",
+    unfinishedOnly: "Only with unfinished parts",
+    sort: "Sort",
+    oldestFirst: "Oldest first",
+    newestFirst: "Newest first",
+    nameAZ: "Name (A–Z)",
+    loadFailed: "Couldn't load the work orders",
+    loading: "Loading work orders…",
+    noMatch: "No work orders match the search and filters.",
+    noneAvailable: "No work orders available.",
+    tryAgain: "Try searching with a different term or clearing filters.",
+
+    // Table
+    colImage: "Image",
+    colName: "Work Order Name",
+    colCatalog: "Catalog Number",
+    colBomName: "BOM Name",
+    colOwner: "Owner",
+    clickToEnlarge: "Click to enlarge image",
+    workOrderAlt: "Work Order",
+    noImg: "NO IMG",
+    unnamed: "Unnamed Work Order",
+    notAvailable: "N/A",
+
+    // Progress
+    progressUnavailable: "⚠ Progress unavailable: {error}",
+    piecesFinished: "{finished} of {total} pieces finished",
+    finishedParts: "Finished parts",
+    finishedOfTotal: "{finished}/{total} finished ({percent}%)",
+    nothingToFollow: "No parts to follow (all untracked)",
+
+    // Summary line: "2 in manufacturing · 1 to buy · 19 bought"
+    statusCount: "{count} {status}",
+    toBuy: "{count} to buy",
+    boughtCount: "{count} bought",
+  },
+  {
+    title: "הזמנות עבודה",
+    intro: "ניהול וחיפוש הזמנות עבודה לפי שם, מק״ט, BOM או אחראי.",
+    results: "תוצאות:",
+    searchAria: "חיפוש הזמנות עבודה",
+    searchPlaceholder: "חיפוש לפי שם הזמנת העבודה, מק״ט, שם ה־BOM או אחראי…   ( / )",
+    clear: "ניקוי",
+    owner: "אחראי",
+    allOwners: "כל האחראים",
+    unfinishedOnly: "רק עם חלקים שלא הסתיימו",
+    sort: "מיון",
+    oldestFirst: "הישנות קודם",
+    newestFirst: "החדשות קודם",
+    nameAZ: "שם (A–Z)",
+    loadFailed: "לא הצלחנו לטעון את הזמנות העבודה",
+    loading: "טוען הזמנות עבודה…",
+    noMatch: "אין הזמנות עבודה שמתאימות לחיפוש ולסינון.",
+    noneAvailable: "אין הזמנות עבודה.",
+    tryAgain: "נסו לחפש מילה אחרת או לנקות את הסינון.",
+
+    colImage: "תמונה",
+    colName: "שם הזמנת העבודה",
+    colCatalog: "מק״ט",
+    colBomName: "שם ה־BOM",
+    colOwner: "אחראי",
+    clickToEnlarge: "לחצו להגדלת התמונה",
+    workOrderAlt: "הזמנת עבודה",
+    noImg: "אין תמונה",
+    unnamed: "הזמנת עבודה ללא שם",
+    notAvailable: "אין",
+
+    progressUnavailable: "⚠ ההתקדמות לא זמינה: {error}",
+    piecesFinished: "{finished} מתוך {total} יחידות הסתיימו",
+    finishedParts: "חלקים שהסתיימו",
+    finishedOfTotal: "{finished}/{total} הסתיימו ({percent}%)",
+    nothingToFollow: "אין חלקים למעקב (כולם Untracked)",
+
+    statusCount: "{status}: {count}",
+    toBuy: "לקנייה: {count}",
+    boughtCount: "נקנו: {count}",
+  }
+);

@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
 import { useThemeSync } from "../../../hooks/useThemeSync";
-import { MANUFACTURING_METHODS, PRIORITIES } from "../table/workOrderOptions";
+import { MANUFACTURING_METHODS, optionLabel, PRIORITIES } from "../table/workOrderOptions";
+import { strings } from "../workOrder.strings";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
 import { isFinishedRow, isPurchasedRow, toggleIn, type WorkOrderFilterState } from "./useWorkOrderFilters";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 
-/** The filter card above the work-order table; `children` go at its bottom right (the PDF export). */
+/** The filter card above the work-order table; `children` go at its bottom end (the PDF export). */
 export default function WorkOrderFilters({ rows, filters, shownCount, children }: {
     rows: WorkOrderTableRow[];
     filters: WorkOrderFilterState;
     shownCount: number;
     children?: ReactNode;
 }) {
+    const t = strings.useT();
     const { isLight } = useThemeSync();
     const theme = useThemeClasses();
     const chipOn = "bg-blue-600 border-blue-600 text-white";
@@ -22,7 +24,7 @@ export default function WorkOrderFilters({ rows, filters, shownCount, children }
     return (
         <div className={`mb-3 rounded-xl border p-3 space-y-2 text-xs ${theme.card}`}>
             <div className="flex flex-wrap items-center gap-1.5">
-                <span className={`w-36 shrink-0 font-semibold ${theme.textLabel}`}>Manufacturing method</span>
+                <span className={`w-36 shrink-0 font-semibold ${theme.textLabel}`}>{t("filterMethod")}</span>
                 {MANUFACTURING_METHODS.map((m) => {
                     const count = rows.filter((r) => r.manufacturingMethod === m).length;
                     return (
@@ -33,13 +35,13 @@ export default function WorkOrderFilters({ rows, filters, shownCount, children }
                             aria-pressed={filters.methodFilter.includes(m)}
                             className={`rounded-full border px-2.5 py-0.5 transition-colors ${filters.methodFilter.includes(m) ? chipOn : chipOff} ${count === 0 ? "opacity-50" : ""}`}
                         >
-                            {m} <span className="opacity-70">{count}</span>
+                            {optionLabel(m)} <span className="opacity-70">{count}</span>
                         </button>
                     );
                 })}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-                <span className={`w-36 shrink-0 font-semibold ${theme.textLabel}`}>Priority</span>
+                <span className={`w-36 shrink-0 font-semibold ${theme.textLabel}`}>{t("filterPriority")}</span>
                 {PRIORITIES.map((p) => {
                     const count = rows.filter((r) => r.Priority === p).length;
                     return (
@@ -50,7 +52,7 @@ export default function WorkOrderFilters({ rows, filters, shownCount, children }
                             aria-pressed={filters.priorityFilter.includes(p)}
                             className={`rounded-full border px-2.5 py-0.5 transition-colors ${filters.priorityFilter.includes(p) ? chipOn : chipOff} ${count === 0 ? "opacity-50" : ""}`}
                         >
-                            {p} <span className="opacity-70">{count}</span>
+                            {optionLabel(p)} <span className="opacity-70">{count}</span>
                         </button>
                     );
                 })}
@@ -63,7 +65,7 @@ export default function WorkOrderFilters({ rows, filters, shownCount, children }
                             checked={filters.hidePurchased}
                             onChange={(e) => filters.setHidePurchased(e.target.checked)}
                         />
-                        Hide purchased & standard parts ({rows.filter(isPurchasedRow).length})
+                        {t("hidePurchased", { n: rows.filter(isPurchasedRow).length })}
                     </label>
                     <label className={`flex items-center gap-2 cursor-pointer ${theme.textLabel}`}>
                         <input
@@ -71,12 +73,12 @@ export default function WorkOrderFilters({ rows, filters, shownCount, children }
                             checked={filters.hideFinished}
                             onChange={(e) => filters.setHideFinished(e.target.checked)}
                         />
-                        Hide finished parts ({rows.filter(isFinishedRow).length})
+                        {t("hideFinished", { n: rows.filter(isFinishedRow).length })}
                     </label>
                 </div>
                 <div className="flex items-center gap-3">
                     <span className={theme.textLabel}>
-                        Showing {shownCount} of {rows.length} parts
+                        {t("showingOf", { shown: shownCount, total: rows.length })}
                     </span>
                     {filters.rowFilter && (
                         <button
@@ -84,7 +86,7 @@ export default function WorkOrderFilters({ rows, filters, shownCount, children }
                             onClick={filters.clear}
                             className="font-semibold text-blue-500 hover:underline"
                         >
-                            Clear filters
+                            {t("clearFilters")}
                         </button>
                     )}
                     {children}

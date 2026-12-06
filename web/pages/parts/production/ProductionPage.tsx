@@ -140,7 +140,7 @@ export default function ProductionPage() {
                         {o.name || o.id}
                       </Link>
                       {o.owner && <span className={theme.textMuted}>{o.owner}</span>}
-                      <span className={`ml-auto ${theme.textMuted}`}>{o.madeParts ?? 0} made · {o.purchased?.lines ?? 0} bought</span>
+                      <span className={`ms-auto ${theme.textMuted}`}>{o.madeParts ?? 0} made · {o.purchased?.lines ?? 0} bought</span>
                     </li>
                   ))}
                 </ul>
@@ -168,7 +168,7 @@ function OrderCard({ order: o }: { order: ProductionOrder }) {
       <div className="flex items-baseline gap-2">
         <span className="font-semibold break-words min-w-0">{o.name || o.id}</span>
         {o.owner && <span className={`text-xs ${theme.textMuted}`}>{o.owner}</span>}
-        {!o.error && <span className="ml-auto text-sm font-bold tabular-nums">{percent}%</span>}
+        {!o.error && <span className="ms-auto text-sm font-bold tabular-nums">{percent}%</span>}
       </div>
 
       {o.error ? (

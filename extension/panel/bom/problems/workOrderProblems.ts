@@ -4,8 +4,10 @@
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { checkCatalogTree, type CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
+import { catalogProblemText } from "../../../../shared/util/parts/parts.strings";
 import { isLockedRow, STANDARD_PART_ENGINEER } from "../rows/rowRules";
-import { findSameNumberGroups } from "../rows/sameParts";
+import { findSameNumberGroups, quoted } from "../rows/sameParts";
+import { tProblems } from "../../i18n/texts/problems";
 
 /** Row ID used for the top assembly (which has no row) in the problem list. */
 export const TOP_ASSEMBLY_ID = "__top__";
@@ -24,7 +26,7 @@ export function findWorkOrderProblems(
   /** Used by Publish BOM for a made part not in the database yet without an engineer ("" if none). */
   defaultEngineer: string,
   /** What else to do about one number on different parts (the BOM table offers "Combine anyway"). */
-  sameNumberHint = 'press "Combine anyway" above the table if they are the same part'
+  sameNumberHint = tProblems("sameNumberHint")
 ): Map<string, Map<string, string>> {
   const problems = new Map<string, Map<string, string>>();
   const add = (id: string, key: string, text: string) => {
@@ -36,7 +38,7 @@ export function findWorkOrderProblems(
   // Items the server wouldn't look up: shown from Onshape only (their saved data is unknown).
   for (const r of rows) {
     if (r.lookupProblem) {
-      add(r.id, "name", `Couldn't read this item's saved data (the server said: ${r.lookupProblem}). It's shown from Onshape only; publishing it may fail too.`);
+      add(r.id, "name", tProblems("lookupProblem", { problem: r.lookupProblem }));
     }
   }
 
@@ -57,32 +59,31 @@ export function findWorkOrderProblems(
   for (const group of findSameNumberGroups(rows)) {
     if (group.kind !== "conflict") continue;
     for (const item of group.items) {
-      const others = group.items.filter((o) => o !== item).map((o) => `"${o.name}"${o.isAssembly ? " (assembly)" : ""}`);
+      const others = group.items.filter((o) => o !== item).map((o) => `${quoted(o.name)}${o.isAssembly ? tProblems("assemblyTag") : ""}`);
       add(
         item.id,
         "catalogNumber",
-        `${group.catalogNumber} is also used by ${others.join(", ")}. Give each its own catalog number in Onshape` +
-          (group.combinable && sameNumberHint ? `, or ${sameNumberHint}.` : ".")
+        tProblems("alsoUsedBy", { number: group.catalogNumber, others: others.join(", ") }) +
+          (group.combinable && sameNumberHint ? tProblems("orHint", { hint: sameNumberHint }) : ".")
       );
     }
   }
-  for (const p of checkCatalogTree(root)) add(p.id, "catalogNumber", p.message);
+  // In the language shown (Web's parts.strings.ts; the server keeps p.message, in English).
+  for (const p of checkCatalogTree(root)) add(p.id, "catalogNumber", catalogProblemText(p));
 
   // Made parts also need a material and an engineer.
   const seen = new Set<string>();
   for (const part of rows) {
     if (part.isAssembly || isLockedRow(part) || seen.has(part.id)) continue;
     seen.add(part.id);
-    if (!String(part.material ?? "").trim()) add(part.id, "material", "Work orders need a material for made parts.");
+    if (!String(part.material ?? "").trim()) add(part.id, "material", tProblems("needMaterial"));
     const engineer = String(part.engineer ?? "").trim();
     // Only a part not in the database yet gets the default engineer on Publish.
     if ((!engineer || engineer === STANDARD_PART_ENGINEER) && (part.source === "db" || !defaultEngineer)) {
       add(
         part.id,
         "engineer",
-        part.source === "db"
-          ? "Work orders need an engineer for made parts."
-          : "Work orders need an engineer for made parts (or fill Default engineer when publishing)."
+        part.source === "db" ? tProblems("needEngineer") : tProblems("needEngineerOrDefault")
       );
     }
   }

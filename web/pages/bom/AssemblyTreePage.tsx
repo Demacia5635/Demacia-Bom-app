@@ -13,22 +13,25 @@ import { loadBomTree, type BomTree } from "../../../shared/util/bom/bomTree";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { treeInputFromBomTree } from "../../../shared/tree/assemblyTreeLayout";
 import AssemblyTreeView from "../../../shared/tree/AssemblyTreeView";
+import { isolate } from "../../../shared/i18n/language";
+import { strings } from "./bom.strings";
 
 /** A BOM page's address (HashRouter). */
 const bomHref = (id: string) => `#/bom/${encodeURIComponent(id)}`;
 
 export default function AssemblyTreePage() {
+  const t = strings.useT();
   const { bomId = "" } = useParams();
   const theme = useThemeClasses();
   const [tree, setTree] = useState<BomTree | null>(null);
   const [error, setError] = useState<unknown>(null);
 
-  useDocumentTitle(tree ? `Tree: ${tree.root.catalogNumber || tree.root.name || bomId}` : null);
+  useDocumentTitle(tree ? t("treeDocTitle", { name: isolate(tree.root.catalogNumber || tree.root.name || bomId) }) : null);
 
   useEffect(() => {
     let cancelled = false;
     loadBomTree(bomId)
-      .then((t) => { if (!cancelled) setTree(t); })
+      .then((loaded) => { if (!cancelled) setTree(loaded); })
       .catch((err) => { if (!cancelled) setError(err); });
     return () => {
       cancelled = true;
@@ -43,23 +46,23 @@ export default function AssemblyTreePage() {
     <div className={`min-h-screen p-4 sm:p-6 ${theme.page}`}>
       <div className="space-y-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{tree ? number || name || bomId : "Assembly tree"}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{tree ? <bdi>{number || name || bomId}</bdi> : t("assemblyTree")}</h1>
           {tree && (
             <p className={`text-xs ${theme.textMuted}`}>
-              {name ? `${name} · ` : ""}
-              <Link to={`/bom/${encodeURIComponent(bomId)}`} className="underline">BOM table</Link>
+              {name ? <><bdi>{name}</bdi> · </> : ""}
+              <Link to={`/bom/${encodeURIComponent(bomId)}`} className="underline">{t("bomTable")}</Link>
             </p>
           )}
         </div>
 
-        {error != null && <ErrorBanner title="Couldn't load the assembly tree" error={error} />}
-        {!tree && !error && <p className={theme.textMuted}>Loading…</p>}
+        {error != null && <ErrorBanner title={t("treeLoadFailed")} error={error} />}
+        {!tree && !error && <p className={theme.textMuted}>{t("loading")}</p>}
 
         {input && (
           <AssemblyTreeView
             input={input}
             boxHref={bomHref}
-            boxLinkHint="Open its BOM"
+            boxLinkHint={t("openItsBom")}
           />
         )}
       </div>

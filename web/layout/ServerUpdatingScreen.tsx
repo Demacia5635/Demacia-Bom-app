@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { useThemeClasses } from "../hooks/useThemeClasses";
 import { useServerDown, type ServerDown } from "../util/serverStatus";
+import { strings } from "./layout.strings";
 
-const TEXT: Record<ServerDown, { title: string; line: string }> = {
-  updating: { title: "The server is being updated", line: "Back in a moment: this page will continue by itself." },
-  waking: { title: "Waking up the server", line: "It sleeps when nobody's using it. This takes about 30–60 seconds." },
-  database: { title: "The database is reconnecting", line: "Back in a moment: this page will continue by itself." },
-  siteUpdated: { title: "The website was just updated", line: "Reload the page to get the new version." },
+type Key = keyof typeof strings.en;
+
+const TEXT: Record<ServerDown, { title: Key; line: Key }> = {
+  updating: { title: "updatingTitle", line: "updatingLine" },
+  waking: { title: "wakingTitle", line: "wakingLine" },
+  database: { title: "databaseTitle", line: "databaseLine" },
+  siteUpdated: { title: "siteUpdatedTitle", line: "siteUpdatedLine" },
 };
 
 const TAKING_LONG_MS = 2 * 60_000;
@@ -18,6 +21,7 @@ const TAKING_LONG_MS = 2 * 60_000;
  * reloads). Above any open dialog, so nothing can be edited meanwhile.
  */
 export default function ServerUpdatingScreen() {
+  const t = strings.useT();
   const theme = useThemeClasses();
   const { down, since } = useServerDown();
   const [now, setNow] = useState(() => Date.now());
@@ -41,18 +45,18 @@ export default function ServerUpdatingScreen() {
             <span className="relative inline-flex h-4 w-4 rounded-full bg-blue-500" />
           </span>
         )}
-        <h2 id="server-down-title" className="text-lg font-bold">{text.title}</h2>
-        <p className="text-sm">{text.line}</p>
-        <p className="text-sm font-semibold text-amber-500">Please don&apos;t make changes until it&apos;s back; they may not be saved.</p>
+        <h2 id="server-down-title" className="text-lg font-bold">{t(text.title)}</h2>
+        <p className="text-sm">{t(text.line)}</p>
+        <p className="text-sm font-semibold text-amber-500">{t("dontChange")}</p>
         {down === "siteUpdated" ? (
           <button type="button" onClick={() => window.location.reload()} className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold">
-            Reload
+            {t("reload")}
           </button>
         ) : (
-          <p className={`text-xs ${theme.textMuted}`}>Checking again every few seconds…</p>
+          <p className={`text-xs ${theme.textMuted}`}>{t("checkingAgain")}</p>
         )}
         {takingLong && (
-          <p className={`text-xs ${theme.textLabel}`}>Taking longer than usual. If it doesn&apos;t come back in a few minutes, tell Eyal.</p>
+          <p className={`text-xs ${theme.textLabel}`}>{t("takingLong")}</p>
         )}
       </div>
     </div>

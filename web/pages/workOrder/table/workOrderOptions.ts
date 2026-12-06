@@ -1,5 +1,7 @@
 /** The choices in the work order's Manufacturing method, Priority and status columns (and filters); the server accepts only these. */
 export { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, PRIORITIES } from '../../../../shared/util/workOrders/workOrderOptions';
+/** A choice as shown, in the language picked (the stored value never changes). */
+export { optionLabel } from '../../../../shared/util/workOrders/workOrders.strings';
 
 /**
  * A bought item's status as shown: stored values from before bought items

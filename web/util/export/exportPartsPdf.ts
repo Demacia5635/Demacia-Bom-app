@@ -1,4 +1,6 @@
 import { fetchImageBlob } from "../../../shared/util/api/ApiService";
+import { getLanguage, isRtl } from "../../../shared/i18n/language";
+import { strings } from "../util.strings";
 
 /** One line of the exported parts list. */
 interface PdfPartRow {
@@ -76,25 +78,26 @@ async function loadThumbnails(srcs: string[], onProgress?: (loaded: number, tota
 }
 
 function buildHtml(options: PartsPdfOptions, thumbnails: Map<string, string>): string {
+    const { t } = strings;
     const totalQty = options.rows.reduce((sum, r) => sum + (Number(r.quantity) || 0), 0);
     const body = options.rows.map((row, i) => {
         const img = thumbnails.get(row.imageSrc);
         return `<tr>
   <td class="num">${i + 1}</td>
-  <td class="img">${img ? `<img src="${img}" alt="">` : `<div class="noimg">No image</div>`}</td>
-  <td class="name">${escapeHtml(row.name || "Unnamed part")}</td>
-  <td class="cat">${row.catalogNumber?.trim() ? escapeHtml(row.catalogNumber.trim()) : `<span class="none">—</span>`}</td>
-  <td class="size">${row.size?.trim() ? escapeHtml(row.size.trim()) : `<span class="none">—</span>`}</td>
+  <td class="img">${img ? `<img src="${img}" alt="">` : `<div class="noimg">${escapeHtml(t("pdfNoImage"))}</div>`}</td>
+  <td class="name"><bdi>${escapeHtml(row.name || t("pdfUnnamed"))}</bdi></td>
+  <td class="cat">${row.catalogNumber?.trim() ? `<bdi dir="ltr">${escapeHtml(row.catalogNumber.trim())}</bdi>` : `<span class="none">—</span>`}</td>
+  <td class="size">${row.size?.trim() ? `<bdi dir="ltr">${escapeHtml(row.size.trim())}</bdi>` : `<span class="none">—</span>`}</td>
   <td class="qty">${escapeHtml(String(row.quantity ?? ""))}</td>
   <td class="done"><span class="box"></span></td>
 </tr>`;
     }).join("\n");
 
     const subtitles = (options.subtitleLines ?? []).filter(Boolean)
-        .map((line) => `<div class="sub">${escapeHtml(line)}</div>`).join("");
+        .map((line) => `<div class="sub"><bdi>${escapeHtml(line)}</bdi></div>`).join("");
 
     return `<!doctype html>
-<html><head><meta charset="utf-8">
+<html dir="${isRtl() ? "rtl" : "ltr"}" lang="${getLanguage()}"><head><meta charset="utf-8">
 <title>${escapeHtml(options.title)}</title>
 <style>
   @page { size: A4 portrait; margin: 12mm; }
@@ -105,10 +108,10 @@ function buildHtml(options: PartsPdfOptions, thumbnails: Map<string, string>): s
   .summary { font-size: 10pt; font-weight: 600; margin: 3mm 0 4mm; }
   table { width: 100%; border-collapse: collapse; }
   thead { display: table-header-group; }
-  th { text-align: left; font-size: 9pt; text-transform: uppercase; letter-spacing: .04em; color: #444; background: #f0f0f0; border-bottom: 1.5pt solid #333; padding: 2mm 3mm; }
+  th { text-align: start; font-size: 9pt; text-transform: uppercase; letter-spacing: .04em; color: #444; background: #f0f0f0; border-bottom: 1.5pt solid #333; padding: 2mm 3mm; }
   td { border-bottom: .5pt solid #ccc; padding: 2mm 3mm; vertical-align: middle; }
   tr { break-inside: avoid; page-break-inside: avoid; }
-  td.num { width: 9mm; color: #777; font-size: 9pt; text-align: right; }
+  td.num { width: 9mm; color: #777; font-size: 9pt; text-align: end; }
   td.img { width: 34mm; }
   td.img img { display: block; width: 30mm; height: 30mm; object-fit: contain; border: .5pt solid #ddd; border-radius: 1.5mm; }
   .noimg { width: 30mm; height: 30mm; border: .5pt dashed #bbb; border-radius: 1.5mm; display: flex; align-items: center; justify-content: center; font-size: 8pt; color: #999; }
@@ -126,11 +129,11 @@ function buildHtml(options: PartsPdfOptions, thumbnails: Map<string, string>): s
   td.done .box { display: inline-block; width: 7mm; height: 7mm; border: 1pt solid #333; border-radius: 1mm; }
 </style></head>
 <body>
-  <h1>${escapeHtml(options.title)}</h1>
+  <h1><bdi>${escapeHtml(options.title)}</bdi></h1>
   ${subtitles}
-  <div class="summary">${options.rows.length} part${options.rows.length === 1 ? "" : "s"} · total quantity ${totalQty}</div>
+  <div class="summary">${escapeHtml(options.rows.length === 1 ? t("pdfSummaryOne", { total: totalQty }) : t("pdfSummaryMany", { count: options.rows.length, total: totalQty }))}</div>
   <table>
-    <thead><tr><th class="num">#</th><th>Image</th><th>Name</th><th class="cat">Catalogue #</th><th class="size">Size</th><th class="qty">Qty</th><th class="done">Done</th></tr></thead>
+    <thead><tr><th class="num">#</th><th>${escapeHtml(t("pdfImage"))}</th><th>${escapeHtml(t("pdfName"))}</th><th class="cat">${escapeHtml(t("pdfCatalog"))}</th><th class="size">${escapeHtml(t("pdfSize"))}</th><th class="qty">${escapeHtml(t("pdfQty"))}</th><th class="done">${escapeHtml(t("pdfDone"))}</th></tr></thead>
     <tbody>
 ${body}
     </tbody>

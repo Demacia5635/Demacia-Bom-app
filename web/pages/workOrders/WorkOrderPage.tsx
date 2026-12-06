@@ -9,6 +9,7 @@ import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { useSearchShortcut } from "../../hooks/useSearchShortcut";
 import { SkeletonList } from "../../components/Skeleton";
 import { hasUnfinishedParts, loadWorkOrderSummaries, type WorkOrderSummary } from "./workOrderSummary";
+import { strings } from "./workOrders.strings";
 
 type SortOrder = "oldest" | "newest" | "name";
 const SORT_KEY = "workOrders:sort";
@@ -23,6 +24,7 @@ function readSort(): SortOrder {
 
 
 function WorkOrdersPage() {
+    const t = strings.useT();
     const theme = useThemeClasses();
     const [searchQuery, setSearchQuery] = useState("");
     const [workOrders, setWorkOrders] = useState<WorkOrderRow[]>([]);
@@ -117,19 +119,19 @@ function WorkOrdersPage() {
             <div className="max-w-6xl mx-auto space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>Work Orders</h1>
-                        <p className={`text-xs ${theme.textMuted}`}>Manage and search work orders by name, catalog #, BOM, or owner.</p>
+                        <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>{t("title")}</h1>
+                        <p className={`text-xs ${theme.textMuted}`}>{t("intro")}</p>
                     </div>
                     <div className="flex items-center gap-4">
                         <div className={`text-xs ${theme.textMuted} font-mono`}>
-                            Results: <span className={`${theme.textValue} font-bold`}>{filteredWorkOrders.length}</span>
+                            {t("results")} <span className={`${theme.textValue} font-bold`}>{filteredWorkOrders.length}</span>
                         </div>
                         
                     </div>
                 </div>
 
                 <div className="relative">
-                    <div className={`absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none ${theme.textMuted}`}>
+                    <div className={`absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none ${theme.textMuted}`}>
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
@@ -140,17 +142,17 @@ function WorkOrdersPage() {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         onKeyDown={onSearchKeyDown}
-                        aria-label="Search work orders"
+                        aria-label={t("searchAria")}
                         aria-keyshortcuts="/"
-                        placeholder="Search by work order name, catalog #, BOM name, or owner…   ( / )"
-                        className={`w-full border rounded-xl pl-10 pr-10 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-md ${theme.input}`}
+                        placeholder={t("searchPlaceholder")}
+                        className={`w-full border rounded-xl ps-10 pe-10 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-md ${theme.input}`}
                     />
                     {searchQuery && (
                         <button
                             onClick={() => setSearchQuery("")}
-                            className={`absolute inset-y-0 right-0 pr-3.5 flex items-center ${theme.textMuted} ${theme.hoverHeading} text-xs font-semibold`}
+                            className={`absolute inset-y-0 end-0 pe-3.5 flex items-center ${theme.textMuted} ${theme.hoverHeading} text-xs font-semibold`}
                         >
-                            Clear
+                            {t("clear")}
                         </button>
                     )}
                 </div>
@@ -158,43 +160,43 @@ function WorkOrdersPage() {
                 {/* Owner, unfinished and sort (QW14). */}
                 <div className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-xs ${theme.textLabel}`}>
                     <label className="flex items-center gap-2">
-                        Owner
+                        {t("owner")}
                         <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value)} className={`border rounded-lg px-2 py-1 ${theme.input}`}>
-                            <option value="">All owners</option>
+                            <option value="">{t("allOwners")}</option>
                             {owners.map((o) => <option key={o} value={o}>{o}</option>)}
                         </select>
                     </label>
                     {summaries && (
                         <label className="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" checked={unfinishedOnly} onChange={(e) => setUnfinishedOnly(e.target.checked)} />
-                            Only with unfinished parts
+                            {t("unfinishedOnly")}
                         </label>
                     )}
-                    <label className="flex items-center gap-2 sm:ml-auto">
-                        Sort
+                    <label className="flex items-center gap-2 sm:ms-auto">
+                        {t("sort")}
                         <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as SortOrder)} className={`border rounded-lg px-2 py-1 ${theme.input}`}>
-                            <option value="oldest">Oldest first</option>
-                            <option value="newest">Newest first</option>
-                            <option value="name">Name (A–Z)</option>
+                            <option value="oldest">{t("oldestFirst")}</option>
+                            <option value="newest">{t("newestFirst")}</option>
+                            <option value="name">{t("nameAZ")}</option>
                         </select>
                     </label>
                 </div>
             </div>
 
-            {error != null && <ErrorBanner title="Couldn't load the work orders" className="max-w-6xl mx-auto p-4 rounded-lg text-sm" error={error} />}
+            {error != null && <ErrorBanner title={t("loadFailed")} className="max-w-6xl mx-auto p-4 rounded-lg text-sm" error={error} />}
 
             <div className="max-w-6xl mx-auto">
                 {loading ? (
-                    <SkeletonList label="Loading work orders…" />
+                    <SkeletonList label={t("loading")} />
                 ) : filteredWorkOrders.length > 0 ? (
                     <WorkOrderTable workOrders={filteredWorkOrders} summaries={summaries} />
                 ) : (
                     <div className={`${theme.card} border rounded-xl p-12 text-center space-y-2`}>
                         <p className={`${theme.textMuted} text-sm font-medium`}>
-                            {searchQuery || ownerFilter || unfinishedOnly ? "No work orders match the search and filters." : "No work orders available."}
+                            {searchQuery || ownerFilter || unfinishedOnly ? t("noMatch") : t("noneAvailable")}
                         </p>
                         <p className={`${textSubdued} text-xs`}>
-                            Try searching with a different term or clearing filters.
+                            {t("tryAgain")}
                         </p>
                     </div>
                 )}

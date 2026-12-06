@@ -1,6 +1,7 @@
 import { errorLine } from "../util/errorToast";
 import { useEffect, useState } from "react";
 import { ApiRequestError, fetchFromApi, setAuthHooks } from "../../shared/util/api/ApiService";
+import { strings } from "./auth.strings";
 
 /**
  * Website sign-in with a team Google account. The Google ID token (from the
@@ -109,7 +110,7 @@ export async function signInWithGoogleCredential(credential: string): Promise<Si
 
 /** The server puts the refused email beside the code (not in `fields`); ApiRequestError keeps only known keys, so read it from the message as a fallback. */
 function emailFromError(err: ApiRequestError): string {
-  return /[^\s<>"]+@[^\s<>"]+/.exec(err.message)?.[0] ?? "This account";
+  return /[^\s<>"]+@[^\s<>"]+/.exec(err.message)?.[0] ?? strings.t("thisAccount");
 }
 
 /** Checks the stored token with the server (on load): dropped if it's no longer good. */

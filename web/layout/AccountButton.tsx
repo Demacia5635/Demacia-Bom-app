@@ -4,6 +4,8 @@ import { LogOut, ShieldCheck } from "lucide-react";
 import { useThemeSync } from "../hooks/useThemeSync";
 import { isAdmin, signInWithGoogleCredential, signOut, useSession } from "../auth/auth";
 import { GOOGLE_SIGNIN_CLIENT_ID, renderGoogleButton } from "../auth/googleSignIn";
+import { fillInNodes } from "../components/fillInNodes";
+import { strings } from "./layout.strings";
 
 /** Under Tailwind's `sm`: Google's button shrinks to its icon. */
 const NARROW = "(max-width: 639px)";
@@ -22,6 +24,7 @@ export default function AccountButton() {
 
 /** "Sign in with Google" (Google's own button), for the top bar and the sign-in cards. */
 export function SignInButton({ wide = false }: { wide?: boolean }) {
+  const t = strings.useT();
   const { isLight } = useThemeSync();
   const holder = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState<{ kind: "not-allowed"; email: string } | { kind: "error"; message: string } | null>(null);
@@ -62,13 +65,13 @@ export function SignInButton({ wide = false }: { wide?: boolean }) {
       {note && (
         <div
           role="alert"
-          className={`absolute ${wide ? "left-0" : "right-0"} top-full mt-2 w-64 rounded-lg border p-3 text-xs shadow-xl z-50 ${
+          className={`absolute ${wide ? "start-0" : "end-0"} top-full mt-2 w-64 rounded-lg border p-3 text-xs shadow-xl z-50 ${
             isLight ? "bg-white border-zinc-200 text-zinc-800" : "bg-gray-900 border-gray-700 text-gray-100"
           }`}
         >
           {note.kind === "not-allowed" ? (
             <>
-              <p className="text-red-500 font-semibold break-words">{note.email} isn&apos;t on the team list. Ask Eyal to add it.</p>
+              <p className="text-red-500 font-semibold break-words">{fillInNodes(t("notOnTeamList"), { email: <bdi dir="ltr">{note.email}</bdi> })}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -78,14 +81,14 @@ export function SignInButton({ wide = false }: { wide?: boolean }) {
                 }}
                 className="mt-2 font-semibold text-blue-500 hover:underline"
               >
-                Use another account
+                {t("useAnotherAccount")}
               </button>
             </>
           ) : (
             <>
-              <p className="text-red-500 break-words">Couldn&apos;t sign in: {note.message}</p>
+              <p className="text-red-500 break-words">{t("couldNotSignIn", { message: note.message })}</p>
               <button type="button" onClick={() => setNote(null)} className="mt-2 font-semibold text-blue-500 hover:underline">
-                Close
+                {t("close")}
               </button>
             </>
           )}
@@ -96,6 +99,7 @@ export function SignInButton({ wide = false }: { wide?: boolean }) {
 }
 
 function AccountMenu() {
+  const t = strings.useT();
   const session = useSession();
   const { isLight } = useThemeSync();
   const [open, setOpen] = useState(false);
@@ -132,7 +136,7 @@ function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         title={`${user.name} (${user.email})`}
-        className={`flex items-center gap-2 rounded-full pl-0.5 pr-0.5 sm:pr-2.5 py-0.5 transition-colors ${hover}`}
+        className={`flex items-center gap-2 rounded-full ps-0.5 pe-0.5 sm:pe-2.5 py-0.5 transition-colors ${hover}`}
       >
         {user.picture ? (
           <img src={user.picture} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full object-cover" />
@@ -140,21 +144,21 @@ function AccountMenu() {
           <span className="w-7 h-7 rounded-full bg-blue-600 text-white text-sm font-bold flex items-center justify-center">{initial}</span>
         )}
         {/* "Hello, Noa"; phones keep just the picture. */}
-        <span className="hidden sm:inline text-sm font-medium max-w-[12rem] truncate">Hello, {firstName}</span>
+        <span className="hidden sm:inline text-sm font-medium max-w-[12rem] truncate">{fillInNodes(t("hello"), { name: <bdi>{firstName}</bdi> })}</span>
       </button>
       {open && (
         <div
           role="menu"
-          className={`absolute right-0 top-full mt-2 w-60 rounded-lg border p-1 shadow-xl z-50 ${
+          className={`absolute end-0 top-full mt-2 w-60 rounded-lg border p-1 shadow-xl z-50 ${
             isLight ? "bg-white border-zinc-200 text-zinc-900" : "bg-gray-900 border-gray-700 text-gray-100"
           }`}
         >
           <div className="px-3 py-2">
-            <div className="text-sm font-semibold truncate">{user.name}</div>
-            <div className={`text-xs truncate ${isLight ? "text-zinc-500" : "text-gray-400"}`}>{user.email}</div>
+            <div className="text-sm font-semibold truncate"><bdi>{user.name}</bdi></div>
+            <div className={`text-xs truncate ${isLight ? "text-zinc-500" : "text-gray-400"}`}><bdi dir="ltr">{user.email}</bdi></div>
             {isAdmin(session) && (
               <div className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-500">
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> Admin
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> {t("admin")}
               </div>
             )}
           </div>
@@ -165,9 +169,9 @@ function AccountMenu() {
               setOpen(false);
               signOut();
             }}
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-left ${hover}`}
+            className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-start ${hover}`}
           >
-            <LogOut className="w-4 h-4" aria-hidden="true" /> Sign out
+            <LogOut className="w-4 h-4" aria-hidden="true" /> {t("signOut")}
           </button>
         </div>
       )}

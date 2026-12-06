@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { type BomModel, type WorkOrderModel } from "../../../shared/util/misc/models";
 import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import ConfirmDialog from "../../components/ConfirmDialog";
-import { EXISTING_ORDER_BODY, existingOrderQuestion, liveOrdersOf } from "./workOrderForm/existingWorkOrders";
+import { existingOrderBody, existingOrderQuestion, liveOrdersOf } from "./workOrderForm/existingWorkOrders";
 import { createPortal } from "react-dom";
 import { WorkOrderForm } from "./workOrderForm/WorkOrderForm";
 import { recordImageSrc } from "../../../shared/util/parts/recordImage";
@@ -12,14 +12,16 @@ import { CatalogNumber } from "../../components/CopyButton";
 import HeaderTotals from "../../components/HeaderTotals";
 import { useSession } from "../../auth/auth";
 import { safeOnshapeUrl } from "../../../shared/util/misc/openExternal";
+import { isolate, localeOf } from "../../../shared/i18n/language";
+import { strings } from "./bom.strings";
 
-const PUBLISHED = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-/** "21/11/26, 14:05" in Israel time, or "" for no / a bad date. */
+/** "21/11/26, 14:05" in Israel time (in the language's locale), or "" for no / a bad date. */
 function formatPublished(iso: string | undefined): string {
   const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? PUBLISHED.format(d) : "";
+  if (!d || Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat(localeOf(), {
+    timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(d);
 }
 
 // Header buttons: one height (h-8), text centred both ways (also on <a> and <Link>).
@@ -29,6 +31,7 @@ const ACTION_BUTTON = "inline-flex h-8 items-center justify-center px-3 bg-blue-
 /** `totals`: distinct parts and the total quantity for one assembly (when the tree has loaded). */
 /** The BOM page's header, one slim row; `above` (the breadcrumb) over the title, `below` (Used in, work orders) under it. */
 const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantity: number }; above?: React.ReactNode; below?: React.ReactNode }> = ({ bom, totals, above, below }) => {
+  const t = strings.useT();
   const [isCreatingWO, setCreatingWO] = useState(false);
   // Signed out: no work orders (only looking at the BOM).
   const session = useSession();
@@ -66,27 +69,27 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
         above={above}
         below={below}
         imageSrc={recordImageSrc(bom)}
-        imageAlt={bom.name || "BOM Thumbnail"}
-        title={bom.name || "Unnamed Assembly"}
+        imageAlt={bom.name || t("bomThumbnail")}
+        title={bom.name || t("unnamedAssembly")}
         description={bom.description}
         facts={[
-          { label: "Catalog No", value: <CatalogNumber value={bom.catalogNumber} onHover={false} /> },
-          { label: "Engineer", value: bom.engineer || "N/A" },
+          { label: t("catalogNo"), value: <CatalogNumber value={bom.catalogNumber} onHover={false} /> },
+          { label: t("engineer"), value: bom.engineer ? <bdi>{bom.engineer}</bdi> : t("notAvailable") },
           // When the BOM was last saved, and by whom once the server records it (QW22).
-          ...(publishedAt ? [{ label: "Last published", value: bom.updatedBy ? `${publishedAt} by ${bom.updatedBy}` : publishedAt }] : []),
+          ...(publishedAt ? [{ label: t("lastPublished"), value: bom.updatedBy ? t("publishedBy", { date: isolate(publishedAt), name: isolate(bom.updatedBy) }) : publishedAt }] : []),
         ]}
         actions={
           <>
             {/* Work orders are for signed-in team members. */}
             {session && (
               <button onClick={() => void startCreate()} disabled={checking} className={`${ACTION_BUTTON} disabled:opacity-60`}>
-                Create Work Order
+                {t("createWorkOrder")}
               </button>
             )}
             {/* Only a real Onshape link (https on onshape.com) is followed. */}
             {onshapeHref && (
               <a href={onshapeHref} target="_blank" rel="noopener noreferrer" className={ACTION_BUTTON}>
-                Open Onshape CAD
+                {t("openOnshapeCad")}
               </a>
             )}
           </>
@@ -95,8 +98,8 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
           <HeaderTotals
             inline
             items={[
-              { value: totals.parts, label: totals.parts === 1 ? "part" : "parts", title: "Distinct parts in the whole assembly (a bought sub-assembly counts as one)" },
-              { value: totals.quantity, label: "total quantity", title: "Pieces of all parts for one assembly" },
+              { value: totals.parts, label: totals.parts === 1 ? t("partOne") : t("partMany"), title: t("partsTitle") },
+              { value: totals.quantity, label: t("totalQuantity"), title: t("totalQuantityTitle") },
             ]}
           />
         )}
@@ -106,16 +109,16 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
       {existing && (
         <ConfirmDialog
           title={existingOrderQuestion(existing)}
-          confirmLabel="Open work order"
+          confirmLabel={t("openWorkOrder")}
           onConfirm={() => navigate(`/workOrder/${encodeURIComponent(existing[0].id)}`)}
-          secondaryLabel="Create another anyway"
+          secondaryLabel={t("createAnother")}
           onSecondary={() => {
             setExisting(null);
             setCreatingWO(true);
           }}
           onCancel={() => setExisting(null)}
         >
-          {EXISTING_ORDER_BODY}
+          {existingOrderBody()}
         </ConfirmDialog>
       )}
 

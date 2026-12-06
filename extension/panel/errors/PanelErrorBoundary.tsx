@@ -7,6 +7,8 @@
 import { Component, type ReactNode } from "react";
 import ErrorLines from "./ErrorLines";
 import { describePanelError, errorText } from "./panelError";
+import { useLanguage } from "../i18n/language";
+import { tApp } from "../i18n/texts/app";
 
 export default class PanelErrorBoundary extends Component<{ children: ReactNode }, { failed: unknown }> {
   state = { failed: null as unknown };
@@ -21,20 +23,26 @@ export default class PanelErrorBoundary extends Component<{ children: ReactNode 
 
   render() {
     if (!this.state.failed) return this.props.children;
-    return (
-      <div className="p-4" role="alert">
-        <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
-        <p className="text-sm mb-3 panel-error-alert">
-          <ErrorLines text={errorText(describePanelError(this.state.failed, "Showing the panel"))} icon />
-        </p>
-        <button
-          type="button"
-          onClick={() => location.reload()}
-          className="px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white"
-        >
-          Reload the panel
-        </button>
-      </div>
-    );
+    return <Crashed error={this.state.failed} />;
   }
+}
+
+/** What the boundary shows (a function, so the language switch redraws it). */
+function Crashed({ error }: { error: unknown }) {
+  useLanguage();
+  return (
+    <div className="p-4" role="alert">
+      <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
+      <p className="text-sm mb-3 panel-error-alert">
+        <ErrorLines text={errorText(describePanelError(error, "Showing the panel"))} icon />
+      </p>
+      <button
+        type="button"
+        onClick={() => location.reload()}
+        className="px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white"
+      >
+        {tApp("reloadPanel")}
+      </button>
+    </div>
+  );
 }

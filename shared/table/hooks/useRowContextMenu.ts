@@ -15,6 +15,16 @@ interface RowContextMenu<Row> {
  * one of its items or Escape, the table gets focus back. On a merged cell (rowSpan, e.g. a CNC job's Links) the menu
  * is for the row at the height clicked, not the group's first row.
  */
+/**
+ * The table row a right-click is on, or null: outside any row, or on the
+ * header row, whose own menu (Move Left / Right, Columns…, Reset columns) must
+ * get the event instead.
+ */
+export function bodyRowOf(target: Pick<Element, "closest">): Element | null {
+  if (target.closest("thead")) return null;
+  return target.closest(".table-tr, tr");
+}
+
 export function useRowContextMenu<Row>() {
   const [menu, setMenu] = useState<RowContextMenu<Row> | null>(null);
   /** The table (its grid) the menu was opened on, to give the keyboard back to. */
@@ -50,7 +60,7 @@ export function useRowContextMenu<Row>() {
   /** `rowOf` finds the row a <tr> shows (by the data-row-id Table puts on it). */
   const openFor = (e: MouseEvent<HTMLElement>, rowOf: (tr: Element) => Row | undefined) => {
     const target = e.target as HTMLElement;
-    let rowEl = target.closest(".table-tr, tr");
+    let rowEl = bodyRowOf(target);
     if (!rowEl) return;
 
     e.preventDefault();

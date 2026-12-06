@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { createPortal } from "react-dom";
 import { AuthenticatedImage } from "./AuthenticatedImage";
+import { strings } from "./components.strings";
 
 const MAX_ZOOM = 4;
 
@@ -85,20 +86,22 @@ function Viewer({ start, onClose, images }: { start: string; onClose: () => void
     }
   };
 
+  const t = strings.useT();
   const arrowButton = "absolute top-1/2 -translate-y-1/2 px-3 py-2 rounded-full bg-zinc-800/80 hover:bg-zinc-700 text-zinc-100 text-lg";
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Enlarged image"
+      aria-label={t("enlarged")}
       className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
       onClick={onClose}
     >
-      <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
+      {/* Left to right in Hebrew too: ‹ (and ←) is the previous picture. */}
+      <div dir="ltr" className="relative max-w-4xl max-h-[90vh] flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
         <div className="absolute -top-10 right-0 flex items-center gap-2">
           {zoom > 1 && (
             <button type="button" onClick={() => setZoomClamped(1)} className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-semibold shadow-md">
-              {Math.round(zoom * 100)}% · Reset
+              {Math.round(zoom * 100)}% · {t("reset")}
             </button>
           )}
           <button
@@ -106,13 +109,13 @@ function Viewer({ start, onClose, images }: { start: string; onClose: () => void
             onClick={onClose}
             className="px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg text-xs font-semibold shadow-md"
           >
-            <span aria-hidden="true">✕</span> Close
+            <span aria-hidden="true">✕</span> {t("close")}
           </button>
         </div>
         {current === "FAILED" ? (
           <div className="w-96 max-w-full h-96 bg-zinc-900 border border-zinc-700 rounded-xl flex flex-col items-center justify-center text-zinc-400 gap-2 shadow-2xl">
-            <span className="text-xl font-bold">Image Failed to Load</span>
-            <span className="text-xs font-mono text-zinc-500">NO IMAGE AVAILABLE</span>
+            <span className="text-xl font-bold">{t("viewerFailed")}</span>
+            <span className="text-xs font-mono text-zinc-500">{t("viewerNoImage")}</span>
           </div>
         ) : (
           <div
@@ -127,7 +130,7 @@ function Viewer({ start, onClose, images }: { start: string; onClose: () => void
             <div style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transition: pinching ? "none" : "transform 80ms" }}>
               <AuthenticatedImage
                 src={current}
-                alt="Enlarged Preview"
+                alt={t("enlargedAlt")}
                 draggable={false}
                 className="max-w-full max-h-[85vh] object-contain rounded-xl border border-zinc-700 shadow-2xl"
               />
@@ -136,8 +139,8 @@ function Viewer({ start, onClose, images }: { start: string; onClose: () => void
         )}
         {list && (
           <>
-            <button type="button" aria-label="Previous image" onClick={() => step(-1)} className={`${arrowButton} left-1 sm:-left-14`}>‹</button>
-            <button type="button" aria-label="Next image" onClick={() => step(1)} className={`${arrowButton} right-1 sm:-right-14`}>›</button>
+            <button type="button" aria-label={t("previous")} onClick={() => step(-1)} className={`${arrowButton} left-1 sm:-left-14`}>‹</button>
+            <button type="button" aria-label={t("next")} onClick={() => step(1)} className={`${arrowButton} right-1 sm:-right-14`}>›</button>
             <span className="mt-2 text-xs text-zinc-300 tabular-nums" aria-live="polite">{index + 1} / {list.length}</span>
           </>
         )}

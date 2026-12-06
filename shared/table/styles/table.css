@@ -594,7 +594,7 @@ body.light-theme-active .table-td.cell-frozen-last { box-shadow: 6px 0 8px -6px 
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .table-header-menu > button:hover:not(:disabled) { background: var(--tbl-hover); }
@@ -644,14 +644,14 @@ body.light-theme-active .table-td.cell-frozen-last { box-shadow: 6px 0 8px -6px 
   background-color: transparent !important;
   color: var(--tbl-text) !important;
   font-size: 0.85rem !important;
-  text-align: left !important;
+  text-align: start !important;
   cursor: pointer !important;
 }
 .context-menu button:hover:not(:disabled) { background-color: var(--tbl-accent) !important; color: #fff !important; }
 .context-menu button:disabled { color: var(--tbl-empty) !important; cursor: not-allowed !important; }
 .context-menu label { color: var(--tbl-text); }
 /* "Set Status for N selected ▸": its list opens in place, indented, scrolling if long. */
-.context-menu .bulk-set-list { max-height: 40vh; overflow-y: auto; margin: 2px 0 4px 10px; padding-left: 4px; border-left: 2px solid var(--tbl-line); }
+.context-menu .bulk-set-list { max-height: 40vh; overflow-y: auto; margin-block: 2px 4px; margin-inline: 10px 0; padding-inline-start: 4px; border-inline-start: 2px solid var(--tbl-line); }
 .context-menu .bulk-set-list button { padding: 5px 10px !important; }
 
 /* The Drive menu can open over the image viewer (ImageLightbox). */

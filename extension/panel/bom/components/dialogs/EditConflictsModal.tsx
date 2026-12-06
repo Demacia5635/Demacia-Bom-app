@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditConflict } from "../../rows/mergeEdits";
 import { describeFieldValue, FIELD_LABELS } from "../../rows/rowRules";
+import { useLanguage } from "../../../i18n/language";
+import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
 /**
  * After Refresh BOM kept the user's edits (mergeEdits.ts): the ones that
@@ -21,6 +23,7 @@ export default function EditConflictsModal({
   /** The conflicts the user chose to take Onshape's value for. */
   onDone: (takeOnshape: EditConflict[]) => void;
 }) {
+  useLanguage();
   const [onshapeChosen, setOnshapeChosen] = useState<Set<number>>(() => new Set());
   const done = () => onDone(conflicts.filter((_, i) => onshapeChosen.has(i)));
 
@@ -47,25 +50,25 @@ export default function EditConflictsModal({
 
   return createPortal(
     <div className="publish-modal-overlay">
-      <div className="publish-modal" role="alertdialog" aria-modal="true" aria-label="Edits that clash with Onshape">
+      <div className="publish-modal" role="alertdialog" aria-modal="true" aria-label={t("ecLabel")}>
         <div className="publish-modal-header">
-          <h2>{beforePublish ? "Names and materials that differ from Onshape" : "Kept your edits. Some clash with Onshape"}</h2>
+          <h2>{beforePublish ? t("ecTitleBefore") : t("ecTitle")}</h2>
           <p>
             {beforePublish
-              ? "Before publishing, the BOM was read from Onshape again. These names and materials differ from Onshape's; choose which to publish:"
-              : "Refresh BOM put your unpublished edits back on the fresh data. Check these:"}
+              ? t("ecLeadBefore")
+              : t("ecLead")}
           </p>
         </div>
         {changed.length > 0 && (
           <div className="publish-progress">
-            <strong>{beforePublish ? `Differs from Onshape (${changed.length})` : `Onshape changed the same cell (${changed.length})`}</strong>
+            <strong>{beforePublish ? t("ecDiffers", { n: changed.length }) : t("ecSameCell", { n: changed.length })}</strong>
             {changed.length > 1 && (
-              <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label="Apply to all">
+              <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label={t("ecApplyAll")}>
                 <button type="button" className="bom-toolbar-btn" onClick={() => chooseAll(false)}>
-                  Keep mine for all
+                  {t("ecKeepAll")}
                 </button>
                 <button type="button" className="bom-toolbar-btn" onClick={() => chooseAll(true)}>
-                  Take Onshape&apos;s for all
+                  {t("ecTakeAll")}
                 </button>
               </div>
             )}
@@ -73,15 +76,15 @@ export default function EditConflictsModal({
               {changed.map(({ c, i }) => (
                 <li key={i} className="break-words">
                   <div>
-                    <span className="font-semibold">{c.item}</span> · {FIELD_LABELS[c.field] ?? c.field}
+                    <bdi className="font-semibold">{c.item}</bdi> · {FIELD_LABELS[c.field] ?? c.field}
                   </div>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input type="radio" name={`conflict-${i}`} checked={!onshapeChosen.has(i)} onChange={() => choose(i, false)} />
-                    Keep mine: {describeFieldValue(c.field, c.mine)}
+                    {t("ecKeep", { value: describeFieldValue(c.field, c.mine) })}
                   </label>
                   <label className="flex items-center gap-1.5 cursor-pointer">
                     <input type="radio" name={`conflict-${i}`} checked={onshapeChosen.has(i)} onChange={() => choose(i, true)} />
-                    Take Onshape&apos;s: {describeFieldValue(c.field, c.onshape)}
+                    {t("ecTake", { value: describeFieldValue(c.field, c.onshape) })}
                   </label>
                 </li>
               ))}
@@ -90,11 +93,12 @@ export default function EditConflictsModal({
         )}
         {gone.length > 0 && (
           <div className="publish-progress">
-            <strong>No longer in the assembly ({gone.length})</strong>: these edits couldn&apos;t be kept.
+            <strong>{t("ecGone", { n: gone.length })}</strong>
+            {t("ecGoneTail")}
             <ul className="mt-1 space-y-0.5 max-h-40 overflow-y-auto">
               {gone.map((c, i) => (
                 <li key={i} className="break-words">
-                  <span className="font-semibold">{c.item}</span> · {FIELD_LABELS[c.field] ?? c.field}: {describeFieldValue(c.field, c.mine)}
+                  <bdi className="font-semibold">{c.item}</bdi> · {FIELD_LABELS[c.field] ?? c.field}: <bdi>{describeFieldValue(c.field, c.mine)}</bdi>
                 </li>
               ))}
             </ul>
@@ -102,7 +106,7 @@ export default function EditConflictsModal({
         )}
         <div className="publish-modal-actions">
           <button type="button" className="publish-btn-primary" onClick={done} autoFocus>
-            {beforePublish ? "Continue to Publish" : "Done"}
+            {beforePublish ? t("ecContinue") : t("ecDone")}
           </button>
         </div>
       </div>

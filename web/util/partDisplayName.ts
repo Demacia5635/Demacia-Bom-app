@@ -7,6 +7,7 @@
  * `1/2" Hex Clamping Shaft Collar (Heavy Duty, Purple)` (51 characters) then
  * showed as "Part JJD". Only an actual id is rejected now.
  */
+import { strings } from "./util.strings";
 
 /** Onshape object ids are 24 hex characters. */
 const ONSHAPE_ID = "[0-9a-f]{24}";
@@ -43,7 +44,7 @@ export function partDisplayName(record: any, entityID: string): string {
     // Only an id: show its last part (Onshape's part id) rather than the whole thing.
     if (entityID && entityID.includes("_")) {
         const segments = entityID.split("_");
-        return `Part ${segments[segments.length - 1]}`;
+        return strings.t("partFallback", { id: segments[segments.length - 1] });
     }
     return entityID;
 }

@@ -1,0 +1,134 @@
+import { useSyncExternalStore } from "react";
+
+/**
+ * The language picked (ENG / עבר), one place for the website and the hosted
+ * extension panel (same origin, so the same stored value): kept per browser
+ * under LANGUAGE_KEY, the same in every open tab, and applied to <html> as
+ * lang + dir (Hebrew is right-to-left).
+ *
+ * Each app keeps its own dictionaries (createTranslator); this module only
+ * stores the choice, applies the direction and formats.
+ */
+export type Language = "en" | "he";
+
+export const LANGUAGE_KEY = "demacia-bom:language";
+
+const listeners = new Set<(lang: Language) => void>();
+let current: Language | null = null;
+
+function stored(): Language {
+  try {
+    return localStorage.getItem(LANGUAGE_KEY) === "he" ? "he" : "en";
+  } catch {
+    return "en"; // no storage (blocked, or not a browser)
+  }
+}
+
+/** The language now: memory, else storage, else English. */
+export function getLanguage(): Language {
+  if (current === null) current = stored();
+  return current;
+}
+
+/** Right-to-left (Hebrew). */
+export const isRtl = (lang: Language = getLanguage()): boolean => lang === "he";
+
+/** <html lang> and dir for the language (call before the first paint). */
+export function applyLanguage(lang: Language = getLanguage()): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = isRtl(lang) ? "rtl" : "ltr";
+}
+
+function notify(lang: Language): void {
+  for (const fn of listeners) fn(lang);
+}
+
+/** Picks a language: kept for next time, applied to the page, and every listener told. */
+export function setLanguage(lang: Language): void {
+  current = lang;
+  try {
+    localStorage.setItem(LANGUAGE_KEY, lang);
+  } catch {
+    /* not kept */
+  }
+  applyLanguage(lang);
+  notify(lang);
+}
+
+let watchingOtherTabs = false;
+function watchOtherTabs(): void {
+  if (watchingOtherTabs || typeof window === "undefined") return;
+  watchingOtherTabs = true;
+  // Another tab (or the panel) picked a language.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== LANGUAGE_KEY) return;
+    const next = stored();
+    if (next === current) return;
+    current = next;
+    applyLanguage(next);
+    notify(next);
+  });
+}
+
+/** Called on every change, here or in another tab. Returns the unsubscribe. */
+export function subscribeLanguage(fn: (lang: Language) => void): () => void {
+  watchOtherTabs();
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+/** The language, redrawing the component when it changes. */
+export function useLanguage(): Language {
+  return useSyncExternalStore((cb) => subscribeLanguage(() => cb()), getLanguage, () => "en");
+}
+
+/** The locale for dates and numbers (day/month order, Latin digits in both). */
+export const localeOf = (lang: Language = getLanguage()): string => (lang === "he" ? "he-IL" : "en-GB");
+
+/**
+ * A value kept whole inside a sentence of the other direction (a column name,
+ * catalog number or email in a Hebrew text): Unicode isolates, for plain text
+ * (a title, a toast) where a <bdi> can't go.
+ */
+export const isolate = (value: string | number): string => `⁨${value}⁩`;
+
+/** Puts {name} values into a text. */
+export function fillIn(text: string, vars?: Record<string, string | number>): string {
+  if (!vars) return text;
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
+}
+
+/**
+ * A t(key, vars) for one dictionary, in the language at call time. The Hebrew
+ * dictionary must have every key (the type checks it); a key missing at run
+ * time (or an empty text) falls back to English, then to the key itself.
+ */
+export function createTranslator<K extends string>(en: Record<K, string>, he: Record<K, string>) {
+  return (key: K, vars?: Record<string, string | number>): string => {
+    const text = (getLanguage() === "he" ? he[key] : undefined) || en[key] || key;
+    return fillIn(text, vars);
+  };
+}
+
+/**
+ * One area's texts: `t` (call time) and `useT()` (a component that calls it
+ * redraws when the language changes). `he` must have every key of `en`.
+ * Convention: each area keeps them in a `<area>.strings.ts` file exporting
+ * `strings = defineStrings(en, he)`; a test checks every such file (both
+ * languages, every key, the same {placeholders}).
+ */
+export function defineStrings<K extends string>(en: Record<K, string>, he: Record<K, string>) {
+  const t = createTranslator(en, he);
+  return {
+    en,
+    he,
+    t,
+    useT: () => {
+      useLanguage();
+      return t;
+    },
+  };
+}

@@ -9,10 +9,12 @@ import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { matchesSearch, searchPattern } from "../../util/search";
 import { useSearchShortcut } from "../../hooks/useSearchShortcut";
 import { SkeletonList } from "../../components/Skeleton";
+import { strings } from "./boms.strings";
 
 export type BomSummary = Omit<BomModel, 'description' | 'comments' | 'onshapeURL' | 'onshapeID' | 'parts' | 'subAssemblies' | 'createdAt'>;
 
 export default function BomsPage() {
+  const t = strings.useT();
   const { isLight } = useThemeSync();
 
   const [boms, setBoms] = useState<BomSummary[]>([]);
@@ -58,8 +60,8 @@ export default function BomsPage() {
   if (loading) {
     return (
       <div className={`p-4 sm:p-8 max-w-7xl mx-auto min-h-screen transition-colors duration-200 ${isLight ? "bg-zinc-50" : "bg-zinc-950 text-zinc-100"}`}>
-        <h1 className={`text-2xl font-bold mb-6 ${textHeading}`}>Boms</h1>
-        <SkeletonList label="Loading BOMs…" />
+        <h1 className={`text-2xl font-bold mb-6 ${textHeading}`}>{t("title")}</h1>
+        <SkeletonList label={t("loading")} />
       </div>
     );
   }
@@ -67,11 +69,11 @@ export default function BomsPage() {
   return (
     <div className={`p-4 sm:p-8 max-w-7xl mx-auto min-h-screen transition-colors duration-200 ${isLight ? "bg-zinc-50" : "bg-zinc-950 text-zinc-100"}`}>
       <div className="flex justify-between items-center mb-6">
-        <h1 className={`text-2xl font-bold ${textHeading}`}>Boms</h1>
+        <h1 className={`text-2xl font-bold ${textHeading}`}>{t("title")}</h1>
       </div>
 
       <div className="relative mb-6">
-        <div className={`absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none ${theme.textMuted}`}>
+        <div className={`absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none ${theme.textMuted}`}>
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
@@ -82,29 +84,29 @@ export default function BomsPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={onSearchKeyDown}
-          aria-label="Search BOMs"
+          aria-label={t("search")}
           aria-keyshortcuts="/"
-          placeholder="Search by name or catalog #…   ( / )"
-          className={`w-full border rounded-xl pl-10 pr-16 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-md ${theme.input}`}
+          placeholder={t("searchPlaceholder")}
+          className={`w-full border rounded-xl ps-10 pe-16 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-md ${theme.input}`}
         />
         {searchQuery && (
           <button
             onClick={() => setSearchQuery("")}
-            className={`absolute inset-y-0 right-0 pr-3.5 flex items-center ${theme.textMuted} ${theme.hoverHeading} text-xs font-semibold`}
+            className={`absolute inset-y-0 end-0 pe-3.5 flex items-center ${theme.textMuted} ${theme.hoverHeading} text-xs font-semibold`}
           >
-            Clear
+            {t("clear")}
           </button>
         )}
       </div>
 
       {error && (
-        <ErrorBanner title="Error Loading BOMs" className="mb-6 p-4 rounded-lg">
+        <ErrorBanner title={t("loadError")} className="mb-6 p-4 rounded-lg">
           <ErrorText error={error} action="Error Loading BOMs" />
         </ErrorBanner>
       )}
 
       {/* After a failed load the error says why; an empty table would only add "no BOMs". */}
-      {!error && <BomTable boms={shownBoms} emptyText={pattern ? `No BOMs match "${searchQuery.trim()}"` : undefined} />}
+      {!error && <BomTable boms={shownBoms} emptyText={pattern ? t("noMatch", { query: searchQuery.trim() }) : undefined} />}
     </div>
   );
 }

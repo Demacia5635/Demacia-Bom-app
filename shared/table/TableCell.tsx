@@ -5,6 +5,7 @@ import CellEditor from "./grid/CellEditor";
 import type { EditingCell, EditMove } from "./grid/useGrid";
 import { TREE_INDENT } from "./tableLayout";
 import type { RenderRow } from "./visibleRows";
+import { strings } from "./table.strings";
 
 /** What a collapsed assembly hides: problem parts and unsaved edits anywhere under it. */
 export interface HiddenBelow {
@@ -81,11 +82,16 @@ export default function TableCell<T extends RowData>({
     const cellProblem = col.problem?.(row);
     const modified = col.isModified?.(row) ?? false;
     const placeholder = col.placeholder?.(row);
+    const t = strings.useT();
 
+    // What the cell shows (the column's `display`, e.g. a translated word); the value itself is unchanged.
     const text = (() => {
         if (col.type === "number" && col.blankZero && (value === 0 || value === "0" || value == null || value === "")) return "";
-        return isEmpty(value) ? "" : String(value);
+        if (isEmpty(value)) return "";
+        return col.display ? col.display(String(value), row) : String(value);
     })();
+    // Free text takes its own direction (a Hebrew name, or `90°, 1/8"`), whatever the page's.
+    const textDir = col.type === "string" || col.type === "select" ? "auto" : undefined;
 
     const content = (() => {
         if (editing) {
@@ -96,6 +102,7 @@ export default function TableCell<T extends RowData>({
                     initial={editing.text}
                     mode={editing.mode}
                     options={col.rowOptions?.(row) ?? col.options}
+                    optionLabel={col.display ? (o) => col.display!(o, row) : undefined}
                     onText={onEditorText}
                     onFinish={onFinishEdit}
                 />
@@ -105,7 +112,7 @@ export default function TableCell<T extends RowData>({
             case "image":
                 return (
                     <span className="cell-thumb">
-                        <AuthenticatedImage src={value as string} alt={col.label || "Image"} className="w-full h-full object-cover" />
+                        <AuthenticatedImage src={value as string} alt={col.label || t("image")} className="w-full h-full object-cover" />
                     </span>
                 );
             case "button":
@@ -117,7 +124,7 @@ export default function TableCell<T extends RowData>({
                         title={col.buttonTitle}
                         className="cell-btn"
                     >
-                        {col.buttonText || "Action"}
+                        {col.buttonText || t("action")}
                     </button>
                 );
             case "boolean":
@@ -133,17 +140,17 @@ export default function TableCell<T extends RowData>({
                     />
                 );
             case "select": {
-                if (!text) return cellProblem ? <span className="cell-missing"><WarnIcon />Missing</span> : <span className="cell-empty">{placeholder ?? "—"}</span>;
+                if (!text) return cellProblem ? <span className="cell-missing"><WarnIcon />{t("missing")}</span> : <span className="cell-empty">{placeholder ?? "—"}</span>;
                 const tone = col.valueClass?.(value as string | number);
                 return (
-                    <span className={tone ? `cell-pill ${tone}` : "cell-text"}>
+                    <span className={tone ? `cell-pill ${tone}` : "cell-text"} dir={textDir}>
                         {cellProblem && <WarnIcon />}{text}
                     </span>
                 );
             }
             default:
-                if (!text) return cellProblem ? <span className="cell-missing"><WarnIcon />Missing</span> : <span className="cell-empty">{placeholder ?? "—"}</span>;
-                return <span className="cell-text">{cellProblem && <WarnIcon />}{text}</span>;
+                if (!text) return cellProblem ? <span className="cell-missing"><WarnIcon />{t("missing")}</span> : <span className="cell-empty">{placeholder ?? "—"}</span>;
+                return <span className="cell-text" dir={textDir}>{cellProblem && <WarnIcon />}{text}</span>;
         }
     })();
 
@@ -191,16 +198,16 @@ export default function TableCell<T extends RowData>({
                         className="expand-toggle"
                         onClick={(e) => onToggleExpand(row.id, e)}
                         disabled={filtering}
-                        aria-label={row.open ? "Collapse" : "Expand"}
+                        aria-label={row.open ? t("collapse") : t("expand")}
                         aria-expanded={row.open}
-                        title={filtering ? "Clear the search to expand or collapse" : undefined}
+                        title={filtering ? t("clearSearchToExpand") : undefined}
                     >
                         <Chevron open={row.open} />
                     </button>
                 )}
                 {treeColumn && !isRowParent && <span className="expand-placeholder" />}
                 {content}
-                {treeColumn && isRowParent && !editing && <span className="tree-count" title={`${childCount} items under it`}>{childCount}</span>}
+                {treeColumn && isRowParent && !editing && <span className="tree-count" title={t("itemsUnder", { n: childCount })}>{childCount}</span>}
                 {treeColumn && hidden && hidden.problems.length > 0 && !editing && (
                     <button
                         type="button"
@@ -209,19 +216,20 @@ export default function TableCell<T extends RowData>({
                         onMouseEnter={(e) => {
                             e.stopPropagation();
                             const n = hidden.problems.length;
-                            onShowProblem(e.currentTarget, `${n === 1 ? "1 part" : `${n} parts`} inside need${n === 1 ? "s" : ""} fixing:\n${hidden.problems.map((p) => `• ${p.name}: ${p.text}`).join("\n")}\nClick to show ${n === 1 ? "it" : "them"}.`);
+                            const list = hidden.problems.map((p) => `• ${p.name}: ${p.text}`).join("\n");
+                            onShowProblem(e.currentTarget, n === 1 ? t("problemsInsideOne", { list }) : t("problemsInsideMany", { n, list }));
                         }}
                         onMouseLeave={onHideProblem}
-                        aria-label={`${hidden.problems.length} problems inside`}
+                        aria-label={t("problemsInsideLabel", { n: hidden.problems.length })}
                     >
                         <WarnIcon />{hidden.problems.length}
                     </button>
                 )}
                 {treeColumn && hidden && hidden.edits > 0 && !editing && (
-                    <span className="tree-badge edit" title={`${hidden.edits} unsaved edit${hidden.edits === 1 ? "" : "s"} inside`}>✎ {hidden.edits}</span>
+                    <span className="tree-badge edit" title={hidden.edits === 1 ? t("editsInsideOne") : t("editsInsideMany", { n: hidden.edits })}>✎ {hidden.edits}</span>
                 )}
             </div>
-            {fillHandle && <span className="fill-handle" onMouseDown={onFillHandleMouseDown} title="Drag to fill" aria-hidden="true" />}
+            {fillHandle && <span className="fill-handle" onMouseDown={onFillHandleMouseDown} title={t("dragToFill")} aria-hidden="true" />}
         </td>
     );
 }

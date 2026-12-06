@@ -4,6 +4,7 @@ import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import { bomPath } from "../../util/bomTrail";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { AssemblyThumb } from "./BomBreadcrumbs";
+import { strings } from "./bom.strings";
 
 interface UsedInEntry {
   id: string;
@@ -22,6 +23,7 @@ interface UsedInEntry {
  * doesn't have the route yet (an older server answers 404).
  */
 export default function BomUsedIn({ bomId }: { bomId: string }) {
+  const t = strings.useT();
   const theme = useThemeClasses();
   const [parents, setParents] = useState<UsedInEntry[] | null>(null);
 
@@ -37,19 +39,19 @@ export default function BomUsedIn({ bomId }: { bomId: string }) {
 
   if (!parents) return null;
   return (
-    <section aria-label="Used in" className="print:hidden">
+    <section aria-label={t("usedIn")} className="print:hidden">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <h2 className={`text-xs font-semibold uppercase tracking-wide ${theme.textLabel}`}>Used in ({parents.length})</h2>
-        {parents.length === 0 && <span className={theme.textMuted}>No other assembly uses this one.</span>}
+        <h2 className={`text-xs font-semibold uppercase tracking-wide ${theme.textLabel}`}>{t("usedInCount", { count: parents.length })}</h2>
+        {parents.length === 0 && <span className={theme.textMuted}>{t("usedInNone")}</span>}
         {parents.map((p) => (
           <Link
             key={p.id}
             to={bomPath(p.id)}
-            className={`inline-flex items-center gap-1.5 rounded-full border pl-0.5 pr-2.5 py-0.5 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border ps-0.5 pe-2.5 py-0.5 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
           >
             <AssemblyThumb record={p} />
-            <span className="font-medium">{p.name || p.id}</span>
-            {p.quantity != null && p.quantity !== 1 && <span className={`text-xs ${theme.textMuted}`}>×{p.quantity}</span>}
+            <bdi className="font-medium">{p.name || p.id}</bdi>
+            {p.quantity != null && p.quantity !== 1 && <span className={`text-xs ${theme.textMuted}`}><bdi>×{p.quantity}</bdi></span>}
           </Link>
         ))}
       </div>

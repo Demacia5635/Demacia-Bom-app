@@ -9,6 +9,8 @@
  * - records not yet converted may still hold an old manual text ("B"),
  *   shown as it is.
  */
+import { strings } from "./util.strings";
+
 interface RevisionSource {
   revision?: number | string | null;
   isStandardContent?: boolean;
@@ -33,5 +35,5 @@ export function revisionLabel(record: RevisionSource | null | undefined): string
 /** "Rev 3" for a card or a summary line; "" for standard parts. */
 export function revisionTag(record: RevisionSource | null | undefined): string {
   const label = revisionLabel(record);
-  return label && label !== "—" ? `Rev ${label}` : "";
+  return label && label !== "—" ? strings.t("revTag", { revision: label }) : "";
 }

@@ -2,6 +2,7 @@ import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom
 import { lazy } from 'react';
 import MainLayout from './layout/MainLayout';
 import AdminGate from './auth/AdminGate';
+import EnglishOnly from './components/EnglishOnly';
 import SignInGate from './auth/SignInGate';
 
 // Each page is loaded when first opened (MainLayout shows "Loading..." meanwhile),
@@ -26,6 +27,7 @@ const StalePage = lazy(() => import('./pages/admin/stale/StalePage'));
 const DeletesPage = lazy(() => import('./pages/admin/deletes/DeletesPage'));
 const ChangeLogPage = lazy(() => import('./pages/info/changeLog/ChangeLogPage'));
 const AssemblyTreePage = lazy(() => import('./pages/bom/AssemblyTreePage'));
+const TutorialsPage = lazy(() => import('./pages/info/tutorials/TutorialsPage'));
 
 // A new id in the address is a new page (key): nothing of the previous BOM or
 // work order stays in its state, so the pages don't reset it by hand.
@@ -67,7 +69,7 @@ export default function App() {
           {/* Data health: problems in the saved parts and BOMs - unlisted too. */}
           <Route path="/health" element={<SignInGate what="the data health page"><HealthPage /></SignInGate>} />
           {/* Unlocks the admin pages in this browser's sidebar - unlisted until then. */}
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin" element={<EnglishOnly><AdminPage /></EnglishOnly>} />
           {/* Admin pages (sidebar's ADMIN section); their data needs the admin secret. */}
           <Route path="/server" element={<AdminGate needsSecret><ServerPage /></AdminGate>} />
           <Route path="/production" element={<AdminGate needsSecret><ProductionPage /></AdminGate>} />
@@ -78,6 +80,7 @@ export default function App() {
           <Route path="/deletes" element={<AdminGate needsSecret><DeletesPage /></AdminGate>} />
           <Route path="/changes" element={<AdminGate needsSecret><ChangeLogPage /></AdminGate>} />
           <Route path="/whatsnew" element={<WhatsNewPage />} />
+          <Route path="/tutorials" element={<SignInGate what="the tutorials"><TutorialsPage /></SignInGate>} />
           <Route path="/whatsnew/extension" element={<ExtensionNotesPage />} />
           {/* A mistyped address goes to Home, and the address bar says so. */}
           <Route path="*" element={<Navigate to="/home" replace />} />

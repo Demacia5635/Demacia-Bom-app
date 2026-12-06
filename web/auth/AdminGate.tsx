@@ -6,6 +6,7 @@ import { adminSecretError, enterTabSecret, useAdminAccess, useHasTabSecret } fro
 import { useSession } from "./auth";
 import { GOOGLE_SIGNIN_CLIENT_ID } from "./googleSignIn";
 import { SignInButton } from "../layout/AccountButton";
+import EnglishOnly from "../components/EnglishOnly";
 
 /**
  * An admin page (the sidebar's ADMIN section): for the admin account (signed
@@ -13,9 +14,17 @@ import { SignInButton } from "../layout/AccountButton";
  * a member, "Only the admin account can open this page." The backup: a
  * browser unlocked with the admin secret at #/admin opens it too, and when
  * the page's data is admin-only (`needsSecret`, adminFetch), a tab without
- * the secret asks for it first.
+ * the secret asks for it first. In English, left to right, in any language.
  */
-export default function AdminGate({ children, needsSecret = false }: { children: ReactNode; needsSecret?: boolean }) {
+export default function AdminGate(props: { children: ReactNode; needsSecret?: boolean }) {
+  return (
+    <EnglishOnly>
+      <AdminGateBody {...props} />
+    </EnglishOnly>
+  );
+}
+
+function AdminGateBody({ children, needsSecret = false }: { children: ReactNode; needsSecret?: boolean }) {
   const theme = useThemeClasses();
   const session = useSession();
   const { admin, unlocked } = useAdminAccess();

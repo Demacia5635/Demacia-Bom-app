@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchFromApi } from "../../../../shared/util/api/ApiService";
+import { tBom } from "../../i18n/texts/bomPage";
 
 type ServerState = "checking" | "slow" | "ok" | "down";
 
@@ -31,14 +32,14 @@ export function useServerStatus(): { status: ServerStatus; check: () => void } {
       .then(
         (r) =>
           r?.connected === false
-            ? { state: "down" as const, detail: "The server is up, but its database isn't connected." }
+            ? { state: "down" as const, detail: tBom("serverNoDatabase") }
             : { state: "ok" as const, detail: "" },
         (err: { message?: string; statusCode?: number }) => ({
           state: "down" as const,
           detail:
             err?.statusCode === 503
-              ? "The server is up, but its database isn't connected."
-              : err?.message || "The server didn't answer.",
+              ? tBom("serverNoDatabase")
+              : err?.message || tBom("serverNoAnswer"),
         })
       )
       .then((next) => {

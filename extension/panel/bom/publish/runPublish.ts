@@ -46,6 +46,8 @@ import {
   type PreparedRow,
   type PublishRowContext,
 } from "./publishTree";
+import { tPublish } from "../../i18n/texts/publish";
+import { counted } from "../../i18n/texts";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
@@ -176,7 +178,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
     const onshapeUrlOf = (k: OnshapeKey) => buildOnshapeElementURL(server, k);
 
     try {
-      const rootTrack = track(values.name, "Checking which models changed", ROOT_FILL);
+      const rootTrack = track(values.name, tPublish("stepModels"), ROOT_FILL);
       // Current model versions: files made from an unchanged model are kept,
       // not exported again (one request per document). Unknown -> export.
       const versions = await computeModelVersions(rows, createLimiter(REFRESH_CONCURRENCY)).catch(
@@ -206,19 +208,16 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       };
       const stopForNewer = (newer: string[]) => {
         const names = newer.slice(0, 3).map((n) => `"${n}"`).join(", ");
-        const more = newer.length > 3 ? ` and ${newer.length - 3} more` : "";
-        const message =
-          `Not published: someone published ${names}${more} again after this copy was loaded, ` +
-          `so publishing now would overwrite their changes. Nothing was changed. ` +
-          `Close this dialog, press Refresh BOM to load the latest, then publish again.`;
+        const more = newer.length > 3 ? tPublish("andMore", { n: newer.length - 3 }) : "";
+        const message = tPublish("newerMany", { names, more });
         // Shown inside the dialog, which stays open.
         setPublishError(message);
         client.showMessageBubble(message);
-        notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" stopped`, message);
+        notifyPublishEnded(startedAt, tPublish("endedStopped", { name: values.name }), message);
         reportOperation({ failed: true, errorCode: "NEWER_PUBLISHED", error: message, items: total });
         return null; // marks the operation failed on /tele
       };
-      rootTrack.step("Checking for newer publishes");
+      rootTrack.step(tPublish("stepNewerMany"));
       const newerAtStart = await newerPublishes();
       rootTrack.stepDone();
       if (newerAtStart.length > 0) return stopForNewer(newerAtStart);
@@ -256,7 +255,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
                 stopped = true;
                 return;
               }
-              const progress = track(row.name, "Starting", row.id);
+              const progress = track(row.name, tPublish("stepStarting"), row.id);
               // Prepared: its save is still to come. Failed: it won't be saved (done with it).
               let itemDone = true;
               try {
@@ -264,7 +263,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
                 itemDone = false;
               } catch (err: any) {
                 if (isPublishStopped(err)) stopped = true;
-                else prepareFailures.push({ row, reason: `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err, "Publish BOM", String(row.catalogNumber || row.name || ""))}` });
+                else prepareFailures.push({ row, reason: tPublish("itemFailed", { name: String(row.name ?? ""), step: lowerFirst(progress.current()), error: describePublishError(err, "Publish BOM", String(row.catalogNumber || row.name || "")) }) });
               } finally {
                 progress.finish(itemDone);
               }
@@ -278,10 +277,10 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       let rootAvatar: string | null = null;
       if (!stopped && !publishStopRef.current && !rootUnchanged) {
         rootTrack.plan(1);
-        rootTrack.step("Making its thumbnail");
+        rootTrack.step(tPublish("stepThumbnail"));
         rootAvatar = await syncBomThumbnailToDrive(rootKey, values.name, staging);
         rootTrack.stepDone();
-        if (!rootAvatar) problems.push(`Thumbnail of "${values.name}"`);
+        if (!rootAvatar) problems.push(tPublish("thumbnailOf", { name: values.name }));
       }
       if (publishStopRef.current) stopped = true;
 
@@ -289,10 +288,10 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       if (stopped) {
         rootTrack.finish(false);
         const aborted = await abortStaging(staging).catch(() => null);
-        const deleted = aborted ? `${aborted.trashed} uploaded file${aborted.trashed === 1 ? " was" : "s were"} deleted` : "the uploaded files will be deleted later";
-        const message = `Publish stopped: nothing was saved; ${deleted}.`;
+        const deleted = aborted ? counted(tPublish, aborted.trashed, "filesDeletedOne", "filesDeletedMany") : tPublish("filesDeletedLater");
+        const message = tPublish("stoppedNothingSaved", { deleted });
         client.showMessageBubble(message);
-        notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" stopped`, message);
+        notifyPublishEnded(startedAt, tPublish("endedStopped", { name: values.name }), message);
         reportOperation({ failed: true, errorCode: "STOPPED", error: message, items: total });
         setPublishOpen(false);
         return null; // marks the operation failed on /tele
@@ -302,7 +301,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       setPublishPhase("save");
       done = 0;
       report();
-      rootTrack.step("Checking for newer publishes");
+      rootTrack.step(tPublish("stepNewerMany"));
       const newerBeforeSave = await newerPublishes();
       if (newerBeforeSave.length > 0) {
         await abortStaging(staging).catch(() => null);
@@ -310,7 +309,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       }
 
       // The top assembly is saved last, once everything it links to is (see below).
-      rootTrack.step("Waiting for the items inside it");
+      rootTrack.step(tPublish("stepWaiting"));
 
       // Children are saved before their parents, so a saved assembly never links
       // to a record that doesn't exist. An assembly with a child that wasn't
@@ -341,13 +340,13 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
               try {
                 const blocked = row.isAssembly && !row.markedStandard ? blockedBy(row.id) : [];
                 if (blocked.length > 0) {
-                  failSave(row, `"${row.name}" not saved: "${blocked[0].name}" inside it wasn't saved`);
+                  failSave(row, tPublish("blockedInside", { name: String(row.name ?? ""), inner: String(blocked[0].name ?? "") }));
                   continue;
                 }
                 await prepared.get(row.id)!.commit(progress);
                 published.add(row.id);
               } catch (err: any) {
-                failSave(row, `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err, "Publish BOM", String(row.catalogNumber || row.name || ""))}`);
+                failSave(row, tPublish("itemFailed", { name: String(row.name ?? ""), step: lowerFirst(progress.current()), error: describePublishError(err, "Publish BOM", String(row.catalogNumber || row.name || "")) }));
               } finally {
                 progress.finish(true);
               }
@@ -367,7 +366,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       const settleStaging = async (extraToDelete: string[]) => {
         const unusedUploads = [...prepared.values()].filter((p) => !published.has(p.row.id)).flatMap((p) => p.uploaded);
         await deleteReplaced(unusedUploads);
-        await finishStaging(staging).catch((err) => problems.push(`Moving the new files to their folders: ${describePublishError(err, "Moving files")}`));
+        await finishStaging(staging).catch((err) => problems.push(tPublish("movingFiles", { error: describePublishError(err, "Moving files") })));
         await deleteReplaced([...[...prepared.values()].filter((p) => published.has(p.row.id)).flatMap((p) => p.toDelete), ...extraToDelete]);
       };
 
@@ -411,19 +410,18 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
         // failure (a skip is always recorded after the failure that caused it).
         const others = problems.length - saveFailures.length;
         const message =
-          `"${values.name}" was not saved, because ${notSaved.size} item${notSaved.size === 1 ? "" : "s"} in it ` +
-          `could not be saved. First: ${saveFailures[0]}` +
-          (others > 0 ? ` ${others} other problem${others === 1 ? "" : "s"} (see the console).` : "") +
-          ` The items that were saved are kept.`;
+          counted(tPublish, notSaved.size, "rootNotSavedOne", "rootNotSavedMany", { name: values.name, first: saveFailures[0] }) +
+          (others > 0 ? counted(tPublish, others, "otherProblemOne", "otherProblemsMany") : "") +
+          tPublish("savedItemsKept");
         console.warn("[publish] problems:", problems);
         // Shown inside the dialog, which stays open.
         setPublishError(message);
         client.showMessageBubble(message);
-        notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" stopped`, message);
+        notifyPublishEnded(startedAt, tPublish("endedStopped", { name: values.name }), message);
         reportOperation({ failed: true, errorCode: "ITEMS_NOT_SAVED", error: message, items: total, problems: problems.length });
         return null; // marks the operation failed on /tele
       }
-      rootTrack.step(isUpdate ? "Replacing the saved assembly" : "Saving the assembly");
+      rootTrack.step(tPublish(isUpdate ? "stepReplaceAssembly" : "stepSaveAssembly"));
       const rootLinks = buildLinkArrays(rootRowId);
       const rootToDelete: string[] = [];
       const savedRoot = await upsertBomById(rootID, {
@@ -446,7 +444,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
         onshapeURL: onshapeUrlOf(rootKey),
       });
       // The new files move to their folders; the files they replaced go.
-      rootTrack.step("Tidying the files on Drive");
+      rootTrack.step(tPublish("stepTidy"));
       await settleStaging(rootToDelete);
       rootTrack.finish(true);
 
@@ -461,20 +459,15 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
         treeSavedAtRef.current
       );
 
-      client.showMessageBubble(`"${values.name}" was published to the database.`);
+      client.showMessageBubble(tPublish("publishedToDb", { name: values.name }));
       if (problems.length > 0) {
         console.warn("[publish] problems:", problems);
-        client.showMessageBubble(
-          `${problems.length} item${problems.length === 1 ? "" : "s"} could not be fully saved ` +
-            `(first: ${problems[0]}). Publish BOM again to retry.`
-        );
+        client.showMessageBubble(counted(tPublish, problems.length, "notFullySavedOne", "notFullySavedMany", { first: problems[0] }));
       }
       notifyPublishEnded(
         startedAt,
-        `"${values.name}" was published`,
-        problems.length > 0
-          ? `${problems.length} item${problems.length === 1 ? "" : "s"} could not be fully saved; see the panel.`
-          : "Everything was saved to the database."
+        tPublish("endedPublished", { name: values.name }),
+        problems.length > 0 ? counted(tPublish, problems.length, "seePanelOne", "seePanelMany") : tPublish("allSaved")
       );
       reportOperation({ items: total, problems: problems.length });
       setPublishOpen(false);
@@ -484,14 +477,16 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       // steps, so say which step it was on.
       const at = Array.from(active.values()).find((a) => a.name === values.name);
       const message =
-        `Publish failed${at ? ` while ${lowerFirst(at.step)}` : ""}: ${describePublishError(err, "Publish BOM")}`;
+        at
+          ? tPublish("publishFailedWhile", { step: lowerFirst(at.step), error: describePublishError(err, "Publish BOM") })
+          : tPublish("publishFailed", { error: describePublishError(err, "Publish BOM") });
       console.warn("[publish] failed:", err);
       // Nothing half-staged is left: files a saved record uses move to their
       // folders, the rest go to the trash (the server's abort does both).
       void abortStaging(staging).catch(() => {});
       setPublishError(message);
       client.showMessageBubble(message);
-      notifyPublishEnded(startedAt, `Publish BOM of "${values.name}" failed`, message);
+      notifyPublishEnded(startedAt, tPublish("endedFailed", { name: values.name }), message);
       reportOperation({ failed: true, errorCode: errorCodeOf(err), error: message, items: total, problems: problems.length });
       return null; // marks the operation failed on /tele
     } finally {

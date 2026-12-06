@@ -7,6 +7,9 @@ import type { ColumnConfig, RowData } from "../../../shared/table/Table";
 import { downloadDriveFile } from "../../../shared/util/api/ApiService";
 import { openOnshape, safeOnshapeUrl } from "../../../shared/util/misc/openExternal";
 import { driveFileIdFromSrc } from "../../../shared/util/parts/driveLinks";
+import { strings } from "./partColumns.strings";
+
+const { t } = strings;
 
 interface FileRow {
   name?: string;
@@ -35,7 +38,7 @@ export function fileDownloadColumns<Row extends RowData & FileRow>(blocked: (row
     key,
     label,
     type: "button",
-    buttonText: "Download",
+    buttonText: t("download"),
     isDisabled: (row: Row) => blocked(row) || !row[key],
     onButtonClick: (row: Row) => {
       const fileId = row[key];
@@ -43,7 +46,7 @@ export function fileDownloadColumns<Row extends RowData & FileRow>(blocked: (row
       void downloadDriveFile(fileId, `${row.name || "part"}.${extension}`);
     },
   });
-  return [column("exportSTL", "Export STL", "stl"), column("exportParasolid", "Export Parasolid", "x_t")];
+  return [column("exportSTL", t("exportStl"), "stl"), column("exportParasolid", t("exportParasolid"), "x_t")];
 }
 
 /**
@@ -56,7 +59,7 @@ export function driveFileOfCell<Row extends FileRow & { avatar?: string }>(
   row: Row,
   blocked: (row: Row) => boolean = () => false,
 ): { label: string; fileId: string | null } | null {
-  if (colKey === "avatar") return { label: "image", fileId: driveFileIdFromSrc(row.avatar) };
+  if (colKey === "avatar") return { label: t("image"), fileId: driveFileIdFromSrc(row.avatar) };
   if (colKey === "exportSTL") return { label: "STL", fileId: blocked(row) ? null : row.exportSTL || null };
   if (colKey === "exportParasolid") return { label: "Parasolid", fileId: blocked(row) ? null : row.exportParasolid || null };
   return null;

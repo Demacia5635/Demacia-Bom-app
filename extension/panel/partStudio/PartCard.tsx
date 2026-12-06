@@ -10,8 +10,11 @@ import type { UsedInBom } from "../bom/api/bomApi";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { isLockedRow, isStandardRow, STANDARD_PART_ENGINEER } from "../bom/rows/rowRules";
 import { cardChanges, cardStatus, formatMass, revisionNote, type CardFacts, type CardStatus } from "./partCards";
+import { useLanguage } from "../i18n/language";
+import { counted } from "../i18n/texts";
+import { tPs as t } from "../i18n/texts/partStudio";
 
-const STATUS_LABEL: Record<CardStatus, string> = { new: "New", changed: "Changed", current: "Up to date" };
+const STATUS_KEY = { new: "statusNew", changed: "statusChanged", current: "statusCurrent" } as const satisfies Record<CardStatus, string>;
 
 /** The text fields a card edits (as the table's columns). */
 export type CardField = "name" | "catalogNumber" | "description" | "material" | "engineer";
@@ -39,6 +42,7 @@ export interface PartCardProps {
 }
 
 export default function PartCard({ row, facts, problems, blocked, suppressed = false, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
+  useLanguage(); // redraws on ENG / עבר
   const status = cardStatus(row, facts);
   const changes = cardChanges(row, facts);
   const edited = new Set(row.modified ?? []);
@@ -100,7 +104,7 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
             label=""
             value={String(row.catalogNumber ?? "")}
             mono
-            placeholder={standard ? "—" : "No catalog number"}
+            placeholder={standard ? "—" : t("noCatalogNumber")}
             locked={locked}
             edited={edited.has("catalogNumber")}
             problem={problems?.get("catalogNumber")}
@@ -109,25 +113,25 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
         </div>
         <div className="ps-badges">
           {suppressed ? (
-            <span className="ps-pill ps-pill-suppressed" title="A helper part that never goes into an assembly: no problems are shown for it. Unsuppress it from ⋯.">
-              Suppressed
+            <span className="ps-pill ps-pill-suppressed" title={t("suppressedTitle")}>
+              {t("suppressedPill")}
             </span>
           ) : (
             <span
               className={`ps-pill ps-pill-${status}`}
-              title={row.source === "db" ? `Saved${row.revision && row.revision !== "—" ? `, revision ${row.revision}` : ""}` : "Not in the database yet"}
+              title={row.source === "db" ? (row.revision && row.revision !== "—" ? t("savedRevisionTitle", { revision: row.revision }) : t("savedTitle")) : t("notInDatabase")}
             >
-              {STATUS_LABEL[status]}
+              {t(STATUS_KEY[status])}
             </span>
           )}
-          {standard && <span className="ps-pill ps-pill-standard" title="Bought, not made: no files, revision or engineer">Standard</span>}
+          {standard && <span className="ps-pill ps-pill-standard" title={t("standardTitle")}>{t("standard")}</span>}
         </div>
       </div>
 
       <div className="ps-fields">
-        {field("material", "Material", { list: materials })}
+        {field("material", t("material"), { list: materials })}
         <EditableField
-          label="Engineer"
+          label={t("engineer")}
           value={standard ? STANDARD_PART_ENGINEER : String(row.engineer ?? "")}
           list={engineers}
           // Only a part not saved yet gets the default engineer on Publish (as the table).
@@ -137,21 +141,25 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
           problem={problems?.get("engineer")}
           onChange={(v) => onEdit("engineer", v)}
         />
-        <ReadOnlyField label="Revision" value={revision.now} note={revision.next ? `→ ${revision.next}${row.source === "db" ? " (shape changed)" : ""} on Publish` : undefined} />
-        <ReadOnlyField label="Mass" value={row.massUnknown ? "—" : formatMass(row.mass)} title={row.massUnknown ? "Onshape couldn't give its mass just now" : "From Onshape"} />
-        <ReadOnlyField label="Size" value={row.size === undefined ? "…" : row.size || "—"} title="From Onshape" />
-        {field("description", "Description", { wide: true })}
+        <ReadOnlyField
+          label={t("revision")}
+          value={revision.now}
+          note={revision.next ? t(row.source === "db" ? "revisionOnPublishShape" : "revisionOnPublish", { next: revision.next }) : undefined}
+        />
+        <ReadOnlyField label={t("mass")} value={row.massUnknown ? "—" : formatMass(row.mass)} title={row.massUnknown ? t("massUnknownTitle") : t("fromOnshape")} />
+        <ReadOnlyField label={t("size")} value={row.size === undefined ? "…" : row.size || "—"} title={t("fromOnshape")} />
+        {field("description", t("description"), { wide: true })}
         <div className={`ps-field ps-wide${edited.has("wantStl") || edited.has("wantParasolid") || edited.has("markedStandard") ? " ps-edited" : ""}`}>
-          <span className="ps-label">Files</span>
+          <span className="ps-label">{t("files")}</span>
           <span className="ps-ticks">
-            <label title={standard ? "Bought parts keep no files" : "Keep an STL of this part"}>
+            <label title={standard ? t("noFilesForBought") : t("keepStl")}>
               <input type="checkbox" checked={!standard && !!row.wantStl} disabled={locked || standard} onChange={(e) => onEdit("wantStl", e.target.checked)} /> STL
             </label>
-            <label title={standard ? "Bought parts keep no files" : "Keep a Parasolid of this part"}>
+            <label title={standard ? t("noFilesForBought") : t("keepParasolid")}>
               <input type="checkbox" checked={!standard && !!row.wantParasolid} disabled={locked || standard} onChange={(e) => onEdit("wantParasolid", e.target.checked)} /> Parasolid
             </label>
-            <label title="A bought part (a bearing, a motor...): no files, revision or engineer">
-              <input type="checkbox" checked={!!row.markedStandard} disabled={busy || !!row.isStandardContent} onChange={(e) => onEdit("markedStandard", e.target.checked)} /> Standard
+            <label title={t("standardTickTitle")}>
+              <input type="checkbox" checked={!!row.markedStandard} disabled={busy || !!row.isStandardContent} onChange={(e) => onEdit("markedStandard", e.target.checked)} /> {t("standard")}
             </label>
           </span>
         </div>
@@ -168,25 +176,29 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
       {!suppressed && status === "changed" && (changes.length > 0 || facts.modelChanged) && (
         <div className="ps-changes">
           <button type="button" className="ps-link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? "▾" : "▸"} Since it was published:{" "}
-            {changes.length > 0 ? `${changes.length} change${changes.length === 1 ? "" : "s"}` : "its Part Studio changed"}
+            {open ? "▾" : "▸"} {t("sincePublished")}{" "}
+            {changes.length > 0 ? counted(t, changes.length, "changesOne", "changesMany") : t("studioChanged")}
           </button>
           {open && (
             <ul>
               {changes.map((c) => (
                 <li key={c.field} title={c.note}>
-                  <span className="ps-muted">{c.label}:</span> <s>{c.from}</s> → <b>{c.to}</b>
+                  <span className="ps-muted">{c.label}:</span>{" "}
+                  <s>
+                    <bdi>{c.from}</bdi>
+                  </s>{" "}
+                  → <b><bdi>{c.to}</bdi></b>
                 </li>
               ))}
-              {facts.modelChanged && !standard && <li className="ps-muted">Its files are made again on Publish.</li>}
+              {facts.modelChanged && !standard && <li className="ps-muted">{t("filesMadeAgain")}</li>}
             </ul>
           )}
         </div>
       )}
 
       <div className="ps-card-foot">
-        <span className="ps-used ps-muted" title={usedIn?.map((b) => `${b.name || "(no name)"} ${b.catalogNumber}`.trim()).join("\n")}>
-          {usedIn === null ? "" : usedIn.length ? `In ${usedIn.map((b) => b.name || b.catalogNumber || "a BOM").join(", ")}` : "In no BOM yet"}
+        <span className="ps-used ps-muted" title={usedIn?.map((b) => `${b.name || t("noName")} ${b.catalogNumber}`.trim()).join("\n")}>
+          {usedIn === null ? "" : usedIn.length ? t("usedIn", { list: usedIn.map((b) => b.name || b.catalogNumber || t("aBom")).join(", ") }) : t("inNoBom")}
         </span>
         {publishing !== null ? (
           <span className="ps-publishing" role="status">
@@ -198,17 +210,17 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
             type="button"
             className="ps-btn-primary"
             disabled={busy || !!blocked || status === "current"}
-            title={blocked ?? (status === "current" ? "Already up to date" : "Publish to BOM: saves this part's record, so every BOM that uses it shows it")}
+            title={blocked ?? (status === "current" ? t("alreadyCurrent") : t("publishToBomTitle"))}
             onClick={onPublish}
           >
-            Publish to BOM
+            {t("publishToBom")}
           </button>
         )}
         <button
           type="button"
           className="ps-btn-icon"
-          aria-label={`More for ${row.name}`}
-          title="More"
+          aria-label={t("moreFor", { name: row.name })}
+          title={t("more")}
           onClick={(e) => {
             e.stopPropagation();
             const r = e.currentTarget.getBoundingClientRect();
@@ -269,7 +281,7 @@ function EditableField({
             className="ps-input"
             value={draft}
             list={list ? listId : undefined}
-            aria-label={label || (mono ? "Catalog number" : "Name")}
+            aria-label={label || (mono ? t("catalogNumber") : t("name"))}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
             onKeyDown={(e) => {
@@ -294,14 +306,14 @@ function EditableField({
           type="button"
           className="ps-value"
           disabled={locked}
-          title={problem ?? (locked ? undefined : "Click to edit")}
+          title={problem ?? (locked ? undefined : t("clickToEdit"))}
           onClick={() => {
             setDraft(value);
             setEditing(true);
           }}
         >
-          {value || <span className="ps-placeholder">{placeholder ?? "—"}</span>}
-          {edited && <span className="ps-pen" aria-label="Differs from the saved part">✎</span>}
+          {value ? <bdi>{value}</bdi> : <span className="ps-placeholder">{placeholder ?? "—"}</span>}
+          {edited && <span className="ps-pen" aria-label={t("differsFromSaved")}>✎</span>}
         </button>
       )}
     </div>
@@ -313,7 +325,7 @@ function ReadOnlyField({ label, value, note, title }: { label: string; value: st
     <div className="ps-field" title={title}>
       <span className="ps-label">{label}</span>
       <span className="ps-value ps-ro">
-        {value}
+        <bdi>{value}</bdi>
         {note && <span className="ps-muted ps-note"> {note}</span>}
       </span>
     </div>

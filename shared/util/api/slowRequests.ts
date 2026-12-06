@@ -8,6 +8,10 @@
  * call site. Requests the user isn't waiting on (table images, telemetry) are
  * ignored.
  */
+import { strings } from "./api.strings";
+
+const { t } = strings;
+
 type Target = "server" | "onshape";
 
 export interface PendingRequest {
@@ -33,23 +37,23 @@ function describe(url: string, method: string): PendingRequest | null {
 
   if (/(^|\.)onshape\.com$/.test(u.hostname)) {
     if (/\/shadedviews|\/thumbnails\//.test(path)) return null; // images show their own "Loading..."
-    let label = "Talking to Onshape";
-    if (/\/bom(\/|$)/.test(path)) label = "Reading the BOM from Onshape";
-    else if (/\/stl$/.test(path)) label = "Exporting an STL from Onshape";
-    else if (/\/parasolid$/.test(path)) label = "Exporting a Parasolid from Onshape";
-    else if (/\/metadata\//.test(path)) label = method === "GET" ? "Reading properties from Onshape" : "Saving properties to Onshape";
-    else if (/\/users\/sessioninfo/.test(path)) label = "Checking your Onshape sign-in";
+    let label = t("onshape");
+    if (/\/bom(\/|$)/.test(path)) label = t("onshapeBom");
+    else if (/\/stl$/.test(path)) label = t("onshapeStl");
+    else if (/\/parasolid$/.test(path)) label = t("onshapeParasolid");
+    else if (/\/metadata\//.test(path)) label = method === "GET" ? t("onshapeReadProps") : t("onshapeSaveProps");
+    else if (/\/users\/sessioninfo/.test(path)) label = t("onshapeSignIn");
     return { target: "onshape", label, startedAt: now };
   }
 
   if (!path.startsWith("/api/")) return null;
   if (path.startsWith("/api/telemetry")) return null; // background, nobody waits on it
   if (method === "GET" && path.startsWith("/api/drive/file/id/")) return null; // images
-  let label = "Waiting for the server";
-  if (path.startsWith("/api/drive/file/")) label = method === "DELETE" ? "Removing an old file from Google Drive" : "Uploading a file to Google Drive";
-  else if (path.startsWith("/api/db/part")) label = method === "GET" ? "Loading parts from the database" : "Saving a part to the database";
-  else if (path.startsWith("/api/db/bom")) label = method === "GET" ? "Loading assemblies from the database" : "Saving an assembly to the database";
-  else if (path.startsWith("/api/db/workOrder")) label = method === "GET" ? "Loading work orders" : "Saving the work order";
+  let label = t("server");
+  if (path.startsWith("/api/drive/file/")) label = method === "DELETE" ? t("driveRemove") : t("driveUpload");
+  else if (path.startsWith("/api/db/part")) label = method === "GET" ? t("partsLoad") : t("partSave");
+  else if (path.startsWith("/api/db/bom")) label = method === "GET" ? t("bomsLoad") : t("bomSave");
+  else if (path.startsWith("/api/db/workOrder")) label = method === "GET" ? t("workOrdersLoad") : t("workOrderSave");
   return { target: "server", label, startedAt: now };
 }
 

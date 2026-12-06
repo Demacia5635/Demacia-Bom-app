@@ -13,6 +13,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { AuthenticatedImage } from "../components/AuthenticatedImage";
 import ImageLightbox from "../components/ImageLightbox";
+import { strings } from "../components/components.strings";
 import {
   BOX_IMAGE,
   BOX_IMAGE_GAP,
@@ -42,11 +43,11 @@ interface TreeSettings {
 }
 const SETTINGS_KEY = "demacia-bom:assembly-tree";
 const DEFAULT_SETTINGS: TreeSettings = { hidePurchased: true, longNames: false, assemblyImages: false, partImages: false };
-const SETTING_LABELS: [keyof TreeSettings, string][] = [
-  ["hidePurchased", "Hide standard parts"],
-  ["longNames", "Long names"],
-  ["assemblyImages", "Assembly images"],
-  ["partImages", "Part images"],
+const SETTING_LABELS: [keyof TreeSettings, "hideStandard" | "longNames" | "assemblyImages" | "partImages"][] = [
+  ["hidePurchased", "hideStandard"],
+  ["longNames", "longNames"],
+  ["assemblyImages", "assemblyImages"],
+  ["partImages", "partImages"],
 ];
 
 function readSettings(): TreeSettings {
@@ -92,6 +93,7 @@ interface AssemblyTreeViewProps {
 }
 
 export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewportClassName = "" }: AssemblyTreeViewProps) {
+  const t = strings.useT();
   const [settings, setSettings] = useState<TreeSettings>(readSettings);
   const [zoom, setZoom] = useState<number | null>(null); // null: fit the width on load
   const [enlarged, setEnlarged] = useState<string | null>(null);
@@ -184,23 +186,23 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
     setEnlarged(src);
   };
 
-  const counts = `${layout.boxes.length} assemblies, ${layout.parts.length} parts${settings.hidePurchased ? " (standard parts hidden)" : ""}`;
+  const counts = t(settings.hidePurchased ? "countsHidden" : "counts", { assemblies: layout.boxes.length, parts: layout.parts.length });
 
   return (
     <div className="assembly-tree-view space-y-2">
       <div className="assembly-tree-controls flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
-        <span className="assembly-tree-counts mr-auto">{counts}</span>
+        <span className="assembly-tree-counts" style={{ marginInlineEnd: "auto" }}>{counts}</span>
         {SETTING_LABELS.map(([key, label]) => (
-          <label key={key} className="flex items-center gap-1.5 mr-1 cursor-pointer select-none">
+          <label key={key} className="flex items-center gap-1.5 cursor-pointer select-none" style={{ marginInlineEnd: 4 }}>
             <input type="checkbox" checked={settings[key]} onChange={(e) => setSetting(key, e.target.checked)} />
-            {label}
+            {t(label)}
           </label>
         ))}
         <span className="flex items-center gap-1">
-          <button type="button" className="tree-btn" onClick={() => setZoom(clampZoom(scale / 1.25))} aria-label="Zoom out">−</button>
+          <button type="button" className="tree-btn" onClick={() => setZoom(clampZoom(scale / 1.25))} aria-label={t("zoomOut")}>−</button>
           <span className="w-10 text-center tabular-nums">{Math.round(scale * 100)}%</span>
-          <button type="button" className="tree-btn" onClick={() => setZoom(clampZoom(scale * 1.25))} aria-label="Zoom in">+</button>
-          <button type="button" className="tree-btn" onClick={() => setZoom(fitZoom())}>Fit</button>
+          <button type="button" className="tree-btn" onClick={() => setZoom(clampZoom(scale * 1.25))} aria-label={t("zoomIn")}>+</button>
+          <button type="button" className="tree-btn" onClick={() => setZoom(fitZoom())}>{t("fit")}</button>
           {!fitsAtFullSize && (
             <button type="button" className="tree-btn" onClick={() => setZoom(1)}>100%</button>
           )}
@@ -211,6 +213,8 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
 
       <div
         ref={viewport}
+        // The drawing stays left to right in Hebrew (its layout and drag-to-scroll are measured that way).
+        dir="ltr"
         className={`table-theme-vars assembly-tree-viewport ${viewportClassName}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -229,7 +233,7 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
               const props = {
                 className: `assembly-tree-box${b.root ? " is-root" : ""}${b.bought ? " is-bought" : ""}${b.missing ? " is-missing" : ""}${href ? "" : " is-static"}`,
                 style: { left: b.x + PAD, top: b.y + PAD, width: b.w, height: b.h, padding: `${BOX_PAD_Y}px ${BOX_PAD_X}px`, gap: BOX_IMAGE_GAP },
-                title: [b.catalogNumber, b.name, b.bought ? "Bought whole" : "", b.missing ? "Not in the database" : href ? boxLinkHint ?? "" : ""]
+                title: [b.catalogNumber, b.name, b.bought ? t("boughtWhole") : "", b.missing ? t("notInDatabase") : href ? boxLinkHint ?? "" : ""]
                   .filter(Boolean)
                   .join("\n"),
               };
@@ -237,17 +241,17 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
                 <>
                   <span className="assembly-tree-box-text">
                     <span className="assembly-tree-number">
-                      {b.catalogNumber || b.name || "No catalog #"}
+                      {b.catalogNumber || b.name || t("noCatalog")}
                       {b.quantity > 1 && <span className="assembly-tree-qty"> {quantityText(b.quantity)}</span>}
                     </span>
-                    {b.catalogNumber && b.name && <span className="assembly-tree-name">{b.name}</span>}
-                    {b.missing && <span className="assembly-tree-name">Not in the database</span>}
+                    {b.catalogNumber && b.name && <span className="assembly-tree-name" dir="auto">{b.name}</span>}
+                    {b.missing && <span className="assembly-tree-name">{t("notInDatabase")}</span>}
                   </span>
                   {b.imageSrc && (
                     <span
                       className="assembly-tree-image"
                       style={{ width: BOX_IMAGE, height: BOX_IMAGE }}
-                      title="Click to enlarge image"
+                      title={t("clickToEnlarge")}
                       onClick={(e) => enlarge(e, b.imageSrc)}
                     >
                       <AuthenticatedImage src={b.imageSrc} alt="" loading="lazy" draggable={false} />
@@ -277,7 +281,7 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
                   <span
                     className="assembly-tree-image"
                     style={{ width: PART_IMAGE, height: PART_IMAGE, marginLeft: PART_IMAGE_GAP }}
-                    title="Click to enlarge image"
+                    title={t("clickToEnlarge")}
                     onClick={(e) => enlarge(e, p.imageSrc)}
                   >
                     <AuthenticatedImage src={p.imageSrc} alt="" loading="lazy" draggable={false} />
