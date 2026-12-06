@@ -7,7 +7,7 @@ const v = (name: string) => `⁨{${name}}⁩`;
 export const tPublish = texts(
   {
     // publishErrors.ts
-    retry: ["Press Publish BOM again to retry.", "לחצו שוב על פרסום BOM כדי לנסות שוב."],
+    retry: ["Press Publish BOM again to retry.", "לחצו שוב על פרסום בום כדי לנסות שוב."],
     retryPart: ["Publish it again to retry.", "פרסמו אותו שוב כדי לנסות שוב."],
     onshapeRateLimited: ["Onshape is limiting how many requests we send.", "Onshape מגביל את מספר הבקשות שאנחנו שולחים."],
     waitThen: ["Wait a minute, then {retry}", "חכו דקה, ואז {retry}"],
@@ -20,20 +20,20 @@ export const tPublish = texts(
     ],
     onshapeNotFound: [
       "Onshape could not find an item: it may have been deleted, moved or changed since the BOM was loaded.",
-      "Onshape לא מצא פריט: ייתכן שהוא נמחק, הועבר או השתנה מאז שה-BOM נטען.",
+      "Onshape לא מצא פריט: ייתכן שהוא נמחק, הועבר או השתנה מאז שהבום נטען.",
     ],
-    refreshBomThen: ["Press Refresh BOM, then publish again.", "לחצו על רענון BOM, ואז פרסמו שוב."],
+    refreshBomThen: ["Press Refresh BOM, then publish again.", "לחצו על רענון בום, ואז פרסמו שוב."],
     refreshThen: ["Press Refresh, then publish again.", "לחצו על רענון, ואז פרסמו שוב."],
     savedSameMoment: ["Someone else saved the same item at the same moment.", "מישהו אחר שמר את אותו פריט באותו רגע."],
-    serverNotFound: ["The BOM server could not find a saved record.", "שרת ה-BOM לא מצא רשומה שמורה."],
+    serverNotFound: ["The BOM server could not find a saved record.", "שרת הבום לא מצא רשומה שמורה."],
     serverUnreachable: [
       "The BOM server could not be reached (you may be offline, or it may be starting up).",
-      "לא ניתן היה להתחבר לשרת ה-BOM (ייתכן שאין חיבור לאינטרנט, או שהשרת עולה כרגע).",
+      "לא ניתן היה להתחבר לשרת הבום (ייתכן שאין חיבור לאינטרנט, או שהשרת עולה כרגע).",
     ],
     checkConnectionWaitThen: ["Check your internet connection, wait a few seconds, then {retry}", "בדקו את החיבור לאינטרנט, חכו כמה שניות, ואז {retry}"],
 
     // Buttons named in messages
-    refreshBomButton: ["Refresh BOM", "רענון BOM"],
+    refreshBomButton: ["Refresh BOM", "רענון בום"],
     refreshButton: ["Refresh", "רענון"],
 
     // publishPart.ts
@@ -75,10 +75,10 @@ export const tPublish = texts(
     andMore: [" and {n} more", ` ועוד ${v("n")}`],
     newerMany: [
       "Not published: someone published {names}{more} again after this copy was loaded, so publishing now would overwrite their changes. Nothing was changed. Close this dialog, press Refresh BOM to load the latest, then publish again.",
-      "לא פורסם: מישהו פרסם שוב את {names}{more} אחרי שהעותק הזה נטען, ופרסום עכשיו היה דורס את השינויים שלו. שום דבר לא השתנה. סגרו את החלון, לחצו על רענון BOM כדי לטעון את המצב העדכני, ואז פרסמו שוב.",
+      "לא פורסם: מישהו פרסם שוב את {names}{more} אחרי שהעותק הזה נטען, ופרסום עכשיו היה דורס את השינויים שלו. שום דבר לא השתנה. סגרו את החלון, לחצו על רענון בום כדי לטעון את המצב העדכני, ואז פרסמו שוב.",
     ],
-    endedStopped: ['Publish BOM of "{name}" stopped', `פרסום ה-BOM של "${v("name")}" נעצר`],
-    endedFailed: ['Publish BOM of "{name}" failed', `פרסום ה-BOM של "${v("name")}" נכשל`],
+    endedStopped: ['Publish BOM of "{name}" stopped', `פרסום הבום של "${v("name")}" נעצר`],
+    endedFailed: ['Publish BOM of "{name}" failed', `פרסום הבום של "${v("name")}" נכשל`],
     endedPublished: ['"{name}" was published', `"${v("name")}" פורסמה`],
     itemFailed: ['"{name}" failed while {step}: {error}', `"${v("name")}" נכשל בזמן {step}: {error}`],
     filesDeletedOne: ["{n} uploaded file was deleted", `${v("n")} קובץ שהועלה נמחק`],
@@ -100,11 +100,11 @@ export const tPublish = texts(
     publishedToDb: ['"{name}" was published to the database.', `"${v("name")}" פורסמה למסד הנתונים.`],
     notFullySavedOne: [
       "{n} item could not be fully saved (first: {first}). Publish BOM again to retry.",
-      `${v("n")} פריט לא נשמר במלואו (הראשון: {first}). פרסמו את ה-BOM שוב כדי לנסות שוב.`,
+      `${v("n")} פריט לא נשמר במלואו (הראשון: {first}). פרסמו את הבום שוב כדי לנסות שוב.`,
     ],
     notFullySavedMany: [
       "{n} items could not be fully saved (first: {first}). Publish BOM again to retry.",
-      `${v("n")} פריטים לא נשמרו במלואם (הראשון: {first}). פרסמו את ה-BOM שוב כדי לנסות שוב.`,
+      `${v("n")} פריטים לא נשמרו במלואם (הראשון: {first}). פרסמו את הבום שוב כדי לנסות שוב.`,
     ],
     seePanelOne: ["{n} item could not be fully saved; see the panel.", `${v("n")} פריט לא נשמר במלואו; פרטים בחלונית.`],
     seePanelMany: ["{n} items could not be fully saved; see the panel.", `${v("n")} פריטים לא נשמרו במלואם; פרטים בחלונית.`],
@@ -113,7 +113,7 @@ export const tPublish = texts(
     publishFailedWhile: ["Publish failed while {step}: {error}", "הפרסום נכשל בזמן {step}: {error}"],
 
     // publishSummary.ts
-    revisionLabel: ["Revision", "רוויזיה"],
+    revisionLabel: ["Revision", "גרסה"],
     checkCopies: [
       "{number}: the {n} parts named {names} will be combined into one part.",
       `${v("number")}: ${v("n")} החלקים בשם {names} יאוחדו לחלק אחד.`,

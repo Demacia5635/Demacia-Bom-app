@@ -71,7 +71,7 @@ export const tApp = texts(
       "Please don't make changes or publish until it's back; they may not be saved.",
       "נא לא לבצע שינויים או לפרסם עד שהשרת יחזור; ייתכן שהם לא יישמרו.",
     ],
-    serverChecking: ["Checking again every few seconds… Publish BOM is off until then.", "בודקים שוב כל כמה שניות… פרסום BOM כבוי עד אז."],
+    serverChecking: ["Checking again every few seconds… Publish BOM is off until then.", "בודקים שוב כל כמה שניות… פרסום בום כבוי עד אז."],
     serverTakingLong: [
       "Taking longer than usual. If it doesn't come back in a few minutes, tell {admin}.",
       "זה לוקח יותר זמן מהרגיל. אם השרת לא חוזר בתוך כמה דקות, ספרו ל⁨{admin}⁩.",

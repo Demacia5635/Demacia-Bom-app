@@ -16,7 +16,7 @@ export const tRows = texts(
     labelMarkedStandard: ["Standard part", "חלק סטנדרטי"],
     materialInOnshape: [
       "Also change the material in Onshape's Part Studio. The BOM doesn't change the model.",
-      "שנו את החומר גם ב-Part Studio של Onshape. ה-BOM לא משנה את המודל.",
+      "שנו את החומר גם ב-Part Studio של Onshape. הבום לא משנה את המודל.",
     ],
     filledFromName: ["Filled from the name; saved when you publish.", "מולא מהשם; יישמר בפרסום."],
     revisionShapeChanged: ["{n} (shape changed)", `${v("n")} (הצורה השתנתה)`],

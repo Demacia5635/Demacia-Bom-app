@@ -17,7 +17,7 @@ describe("publishing and checks in Hebrew", () => {
     setLanguage("he");
     const x = explainPublishError({ source: "onshape", onshapeStatus: 429, message: "slow down" });
     expect(x.cause).toBe("Onshape מגביל את מספר הבקשות שאנחנו שולחים.");
-    expect(x.next).toContain("לחצו שוב על פרסום BOM");
+    expect(x.next).toContain("לחצו שוב על פרסום בום");
     expect(rowRules.FIELD_LABELS.material).toBe("חומר");
     expect(rowRules.FIELD_LABELS.wantStl).toBe("STL");
     expect(rowRules.describeFieldValue("wantStl", true)).toBe("כן");
