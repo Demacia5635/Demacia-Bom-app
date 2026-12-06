@@ -64,7 +64,14 @@ export default function buildAssemblyBomColumns(
       cellTitle: (row: AssemblyBomRow) => (isFilledFromName(row) ? FILLED_FROM_NAME_NOTE : undefined),
     },
     // Set by the server when a publish changes the part's data: read-only here.
-    { key: "revision", label: t("colRevision"), type: "string", isDisabled: () => true },
+    {
+      key: "revision",
+      label: t("colRevision"),
+      type: "string",
+      isDisabled: () => true,
+      // "new" (not in the database yet, rowRules revisionLabel) is row data: only its shown text is translated.
+      display: (v: string) => (v === "new" ? t("revisionNew") : v),
+    },
     {
       ...editable("engineer", t("colEngineer"), "string"),
       // Only items not in the database yet get the default engineer on Publish.

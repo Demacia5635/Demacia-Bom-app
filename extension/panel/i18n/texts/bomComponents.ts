@@ -120,6 +120,7 @@ export const tBomUi = texts(
     colSize: ["Size", "מידות"],
     colDescription: ["Description", "תיאור"],
     colCatalogNo: ["Catalog No.", "מק״ט"],
+    revisionNew: ["new", "חדש"],
     colRevision: ["Revision", "רוויזיה"],
     colEngineer: ["Engineer", "מהנדס"],
     colQuantity: ["Quantity", "כמות"],
