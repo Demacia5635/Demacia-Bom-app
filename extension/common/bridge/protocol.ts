@@ -91,6 +91,22 @@ export type ErrorCode =
   | "SIGN_IN_FAILED"
   | "NOT_ON_TEAM";
 
+/**
+ * Protocol 1's messages, as a typed list: documentation of the permanent
+ * contract with the installed 6.0.0 shell (shellMain.ts and client.ts don't
+ * use these types). Never change or remove a message; only add new ones.
+ */
+
+/** Requests the panel sends over the port (each with an `id`). */
+export type BridgeRequest =
+  | { type: "onshape"; method: "GET" | "POST"; path: string; body?: unknown; timeoutMs?: number; accept?: "json" | "binary" }
+  | { type: "image"; path: string }
+  | { type: "notify"; title: string; body: string }
+  | { type: "openTab"; url: string }
+  | { type: "copy"; text: string }
+  | { type: "session.get" | "session.signIn" | "session.signOut" | "session.refresh" }
+  | { type: "shellOptions.get" };
+
 /** The reply to an onshape / image request. HTTP errors are ok, with their status. */
 export interface FetchReply {
   status: number;
@@ -98,6 +114,11 @@ export interface FetchReply {
   retryAfter?: number;
   body: ArrayBuffer;
 }
+
+/** Pushed by the shell (no id). */
+export type BridgePush =
+  | { type: "location"; location: PanelLocation | null }
+  | { type: "session"; session: Session | null };
 
 /** Default and longest waits for a request (exports take longer). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
