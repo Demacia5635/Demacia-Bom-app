@@ -15,6 +15,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
+| [6.1.5](6.1.5/v6.1.5.md) | 2026-12-06 (hosted panel) | Errors in plain words ("send a screenshot to Eyal"), no blank panel on a crash |
 | [6.1.4](6.1.4/v6.1.4.md) | 2026-12-06 (hosted panel) | Publish ready (only parts without problems); no double publishing; no false "saved from another Onshape part" warning |
 | [6.1.3](6.1.3/v6.1.3.md) | 2026-12-06 (hosted panel) | Publish all in Part Studios, card-wide X on suppressed parts, themes in Part Studios |
 | [6.1.2](6.1.2/v6.1.2.md) | 2026-12-06 (hosted panel) | Part Studio pictures load more reliably; a failed picture shows why on hover |
