@@ -1,18 +1,20 @@
 /* The Part Studio cards (the approved mockup, 2026-12-06). The panel's
    colours: zinc greys, blue accent, green / orange / red status; dark by
-   default, light with body.light-theme-active. Everything is under ps- so the
-   BOM page is untouched. */
+   default, light with body.light-theme-active. The dark greys are Tailwind's
+   zinc variables, which the extra themes (Dim, Ocean, Violet, Midnight:
+   shared/theme/themes.css) re-point, so they apply here as on the BOM page.
+   Everything is under ps- so the BOM page is untouched. */
 .ps-page,
 .ps-publish-modal {
-  --ps-bg: #09090b;
-  --ps-card: #18181b;
-  --ps-card-hover: #1f1f23;
-  --ps-field: #27272a;
-  --ps-border: #27272a;
-  --ps-border-strong: #3f3f46;
-  --ps-text: #f4f4f5;
-  --ps-muted: #a1a1aa;
-  --ps-faint: #71717a;
+  --ps-bg: var(--color-zinc-950, #09090b);
+  --ps-card: var(--color-zinc-900, #18181b);
+  --ps-card-hover: color-mix(in srgb, var(--color-zinc-900, #18181b) 50%, var(--color-zinc-800, #27272a));
+  --ps-field: var(--color-zinc-800, #27272a);
+  --ps-border: var(--color-zinc-800, #27272a);
+  --ps-border-strong: var(--color-zinc-700, #3f3f46);
+  --ps-text: var(--color-zinc-100, #f4f4f5);
+  --ps-muted: var(--color-zinc-400, #a1a1aa);
+  --ps-faint: var(--color-zinc-500, #71717a);
   --ps-accent: #3b82f6;
   --ps-accent-text: #ffffff;
   --ps-green: #22c55e;
