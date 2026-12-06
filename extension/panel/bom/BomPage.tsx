@@ -65,6 +65,8 @@ import { runPublish } from "./publish/runPublish";
 import { publishPart, PublishPartError } from "./publish/publishPart";
 import { readyParts, withPublished } from "./publish/publishReadyParts";
 import { createRunGate } from "../partStudio/runGate";
+import ErrorLines from "../errors/ErrorLines";
+import { describePanelError, errorLine, errorText } from "../errors/panelError";
 import { loadTree as loadTreeInto, type LoadTreeOptions } from "./load/loadTree";
 import { useBomShortcuts } from "./hooks/useBomShortcuts";
 import { applyTableEdit } from "./rows/tableEdit";
@@ -662,7 +664,9 @@ export default function BomPage() {
             ok++;
             if (result.problems.length > 0) notes.push(`"${row.name}": not everything was saved (${result.problems[0]}).`);
           } catch (err) {
-            failed.push(`"${row.name}": ${err instanceof PublishPartError ? err.message : `Publish failed: ${(err as Error)?.message || err}`}`);
+            failed.push(
+              `"${row.name}": ${err instanceof PublishPartError ? err.message : errorLine("Publish failed", describePanelError(err, "Publish ready parts", String(row.catalogNumber || row.name || "")))}`
+            );
           }
         }
       }).catch(() => {});
@@ -882,9 +886,10 @@ export default function BomPage() {
 
         {error && (
           <div className="mb-6 p-4 bg-red-900/50 border border-red-500 rounded-lg text-red-200">
-            <p className="font-semibold">Error Loading BOM Data</p>
-            <p>{error.message}</p>
-            {error.statusCode && <p className="text-sm">HTTP Status Code: {error.statusCode}</p>}
+            <p className="font-semibold">Couldn&apos;t load the BOM</p>
+            <p className="panel-error-block">
+              <ErrorLines text={errorText(describePanelError(error, "Loading the BOM"))} />
+            </p>
           </div>
         )}
 

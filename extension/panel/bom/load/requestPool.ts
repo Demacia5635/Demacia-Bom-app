@@ -10,6 +10,7 @@ import type { OnshapeBomTable } from "./onshapeBom";
 import { keyString, recordId } from "../models/onshapeKeys";
 import { normalizeCatalogNumber } from "../rows/sameParts";
 import { createPartResolver, type ResolvePart } from "./partResolver";
+import { describePanelError, errorText } from "../../errors/panelError";
 
 /** Runs a network request, possibly waiting for a free slot first. */
 export type Limiter = <T>(request: () => Promise<T>) => Promise<T>;
@@ -76,7 +77,7 @@ export async function recordLookup<T>(request: Promise<T>): Promise<{ record: T 
     if (e?.statusCode === 404) return { record: null };
     if (e?.statusCode === 400) {
       console.warn("[load] database lookup refused:", e?.message);
-      return { record: null, problem: e?.message || "The server refused to look this item up" };
+      return { record: null, problem: errorText(describePanelError(err, "Looking up a saved record")) };
     }
     throw err;
   }

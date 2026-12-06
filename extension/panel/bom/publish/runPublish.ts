@@ -264,7 +264,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
                 itemDone = false;
               } catch (err: any) {
                 if (isPublishStopped(err)) stopped = true;
-                else prepareFailures.push({ row, reason: `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err)}` });
+                else prepareFailures.push({ row, reason: `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err, "Publish BOM", String(row.catalogNumber || row.name || ""))}` });
               } finally {
                 progress.finish(itemDone);
               }
@@ -347,7 +347,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
                 await prepared.get(row.id)!.commit(progress);
                 published.add(row.id);
               } catch (err: any) {
-                failSave(row, `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err)}`);
+                failSave(row, `"${row.name}" failed while ${lowerFirst(progress.current())}: ${describePublishError(err, "Publish BOM", String(row.catalogNumber || row.name || ""))}`);
               } finally {
                 progress.finish(true);
               }
@@ -367,7 +367,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       const settleStaging = async (extraToDelete: string[]) => {
         const unusedUploads = [...prepared.values()].filter((p) => !published.has(p.row.id)).flatMap((p) => p.uploaded);
         await deleteReplaced(unusedUploads);
-        await finishStaging(staging).catch((err) => problems.push(`Moving the new files to their folders: ${describePublishError(err)}`));
+        await finishStaging(staging).catch((err) => problems.push(`Moving the new files to their folders: ${describePublishError(err, "Moving files")}`));
         await deleteReplaced([...[...prepared.values()].filter((p) => published.has(p.row.id)).flatMap((p) => p.toDelete), ...extraToDelete]);
       };
 
@@ -484,7 +484,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       // steps, so say which step it was on.
       const at = Array.from(active.values()).find((a) => a.name === values.name);
       const message =
-        `Publish failed${at ? ` while ${lowerFirst(at.step)}` : ""}: ${describePublishError(err)}`;
+        `Publish failed${at ? ` while ${lowerFirst(at.step)}` : ""}: ${describePublishError(err, "Publish BOM")}`;
       console.warn("[publish] failed:", err);
       // Nothing half-staged is left: files a saved record uses move to their
       // folders, the rest go to the trash (the server's abort does both).

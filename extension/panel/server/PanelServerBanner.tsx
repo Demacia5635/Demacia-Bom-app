@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { usePanelServerDown, type PanelServerDown } from "./panelServerStatus";
+import { adminName } from "../../../shared/util/api/friendlyError";
 
 const TITLES: Record<PanelServerDown, string> = {
   updating: "The server is being updated",
@@ -40,7 +41,7 @@ export default function PanelServerBanner() {
       </p>
       <p className="panel-server-banner-muted">Checking again every few seconds… Publish BOM is off until then.</p>
       {takingLong && (
-        <p className="panel-server-banner-muted">Taking longer than usual. If it doesn&apos;t come back in a few minutes, tell Eyal.</p>
+        <p className="panel-server-banner-muted">Taking longer than usual. If it doesn&apos;t come back in a few minutes, tell {adminName()}.</p>
       )}
     </div>
   );

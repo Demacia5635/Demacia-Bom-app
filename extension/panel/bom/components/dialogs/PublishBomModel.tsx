@@ -7,6 +7,7 @@ import { timeLeftSuffix } from "../../publish/publishTree";
 import { SHORTCUTS } from "../../hooks/shortcuts";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
 import type AssemblyBomRow from "../../models/assemblyBomRow";
+import ErrorLines from "../../../errors/ErrorLines";
 
 export interface PublishBomFormValues {
   name: string;
@@ -408,7 +409,7 @@ export default function PublishBomModal({
           )}
           {!submitting && error && (
             <div className="publish-progress publish-progress-failed" role="alert">
-              {error}
+              <ErrorLines text={error} />
             </div>
           )}
 

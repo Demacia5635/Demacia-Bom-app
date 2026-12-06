@@ -1,107 +1,84 @@
 /**
  * Turns an error thrown while publishing into plain words: what likely went
  * wrong and what to do next. Errors come from the BOM server (ApiService:
- * `{ message, statusCode? }`, no status = never reached it) or from Onshape
+ * ApiRequestError, no status = never reached it) or from Onshape
  * (onshapeDirect: `source: "onshape"`, `onshapeStatus` 0 = never reached it).
+ *
+ * 6.1.5 (the user's request): the expected ones say what to do, with no raw
+ * details; anything else is "Something went wrong. Take a screenshot of this
+ * and send it to <admin>." with a technical line (panelError.ts).
  */
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
+import { describePanelError, errorText, isOnshapeError, onshapeStatusOf } from "../../errors/panelError";
+
 interface PublishErrorExplanation {
-  /** The likely cause, as a sentence. */
+  /** True when it says what to do; false: "Something went wrong…". */
+  expected: boolean;
+  /** The likely cause, as a sentence (for an unexpected one: "Something went wrong…"). */
   cause: string;
-  /** What the user should do next, as a sentence. */
+  /** What the user should do next, as a sentence ("" when the cause says it). */
   next: string;
-  /** The raw message, for the details in parentheses. */
+  /** The technical line ("" for an expected one). */
   detail: string;
 }
 
 const RETRY = "Press Publish BOM again to retry.";
 
-export function explainPublishError(err: unknown): PublishErrorExplanation {
-  const e = (err ?? {}) as { message?: unknown; statusCode?: unknown; source?: unknown; onshapeStatus?: unknown };
-  const detail = typeof e.message === "string" && e.message ? e.message : String(err);
+/** The server's refusals whose own message says what happened and that nothing was saved. */
+const REFUSALS: [code: string, wording: RegExp][] = [
+  ["ASSEMBLY_PUBLISHED_ELSEWHERE", /already published from another/i],
+  ["CATALOG_NUMBER_TAKEN", /catalog number .* already used/i],
+  ["ASSEMBLY_NAME_TAKEN", /give them catalog numbers/i],
+];
 
-  if (e.source === "onshape") {
-    // The extension's allow-list refused it (onshapeDirect): Onshape was never asked. Approved wording (2026-12-02).
-    if ((e as { code?: unknown }).code === "NOT_ALLOWED")
-      return { cause: "The extension doesn't allow this Onshape request.", next: "This needs a panel fix: tell Eyal.", detail };
-    const status = typeof e.onshapeStatus === "number" ? e.onshapeStatus : 0;
-    if (status === 0)
-      return { cause: "Onshape could not be reached.", next: `Check your internet connection, then ${lowerFirst(RETRY)}`, detail };
-    if (status === 401 || status === 403)
-      return {
-        cause: "Onshape refused the request (no permission).",
-        next: "Make sure you are signed in to Onshape in this browser and can edit this document, then publish again.",
-        detail,
-      };
-    if (status === 404)
-      return {
-        cause: "Onshape could not find an item: it may have been deleted, moved or changed since the BOM was loaded.",
-        next: "Press Refresh BOM, then publish again.",
-        detail,
-      };
-    if (status === 429)
-      return { cause: "Onshape is limiting how many requests we send.", next: `Wait a minute, then ${lowerFirst(RETRY)}`, detail };
-    return { cause: `Onshape returned an error (${status}).`, next: RETRY, detail };
-  }
+const said = (cause: string, next = ""): PublishErrorExplanation => ({ expected: true, cause, next, detail: "" });
 
-  const status = typeof e.statusCode === "number" ? e.statusCode : 0;
-  // The server refused the save for a reason it explains (5.0.0+). Its message
-  // already says what to do and that nothing was saved: shown as it is.
-  const code = typeof (e as { code?: unknown }).code === "string" ? (e as { code: string }).code : "";
-  if (status === 409) {
-    const refusal =
-      code === "ASSEMBLY_PUBLISHED_ELSEWHERE" || /already published from another/i.test(detail)
-        ? "ASSEMBLY_PUBLISHED_ELSEWHERE"
-        : code === "CATALOG_NUMBER_TAKEN" || /catalog number .* already used/i.test(detail)
-          ? "CATALOG_NUMBER_TAKEN"
-          : code === "ASSEMBLY_NAME_TAKEN" || /give them catalog numbers/i.test(detail)
-            ? "ASSEMBLY_NAME_TAKEN"
-            : null;
-    if (refusal) return { cause: detail, next: "", detail: refusal };
-  }
-  if (status === 0) {
-    // A request to our server that never got an answer (fetchFromApi throws an
-    // ApiRequestError without a status) is the server being unreachable; any
-    // other Error is the extension's own.
-    if (err instanceof Error && !(err instanceof ApiRequestError))
-      return { cause: "Something went wrong in the extension.", next: RETRY, detail };
-    return {
-      cause: "The BOM server could not be reached (you may be offline, or it may be starting up).",
-      next: `Check your internet connection, wait a few seconds, then ${lowerFirst(RETRY)}`,
-      detail,
-    };
-  }
-  if (status === 401 || status === 403)
-    return {
-      cause: "The BOM server refused the extension's access key.",
-      next: "Update the extension to the latest version; if it keeps happening, tell the team.",
-      detail,
-    };
-  if (status === 404)
-    return {
-      cause: "The BOM server could not find a saved record, or this action.",
-      next: "Press Refresh BOM, then publish again. If it keeps happening, update the extension.",
-      detail,
-    };
-  if (status === 409)
-    return { cause: "Someone else saved the same item at the same moment.", next: RETRY, detail };
-  if (status >= 400 && status < 500)
-    return {
-      cause: "The BOM server rejected the save because a value isn't valid.",
-      next: "Fix the value named in the details, then publish again.",
-      detail,
-    };
-  return {
-    cause: `The BOM server failed while saving (${status}).`,
-    next: `${RETRY} If it keeps failing, tell the team.`,
-    detail,
+/** `action` and `item` go into the technical line of an unexpected error. */
+export function explainPublishError(err: unknown, action = "Publish", item?: string): PublishErrorExplanation {
+  const unexpected = (): PublishErrorExplanation => {
+    const d = describePanelError(err, action, item);
+    return d.expected ? said(d.message) : { expected: false, cause: d.message, next: "", detail: d.detail };
   };
+
+  if (isOnshapeError(err)) {
+    const { status, code } = onshapeStatusOf(err);
+    if (code === "NOT_ALLOWED") return unexpected();
+    if (code === "RATE_LIMITED" || status === 429) return said("Onshape is limiting how many requests we send.", `Wait a minute, then ${lowerFirst(RETRY)}`);
+    if (status === 0) return said("Onshape could not be reached.", `Check your internet connection, then ${lowerFirst(RETRY)}`);
+    if (status === 401 || status === 403)
+      return said(
+        "Onshape refused the request (no permission).",
+        "Make sure you are signed in to Onshape in this browser and can edit this document, then publish again."
+      );
+    if (status === 404)
+      return said("Onshape could not find an item: it may have been deleted, moved or changed since the BOM was loaded.", "Press Refresh BOM, then publish again.");
+    return unexpected();
+  }
+
+  const e = (err ?? {}) as { message?: unknown; statusCode?: unknown; code?: unknown };
+  const status = typeof e.statusCode === "number" ? e.statusCode : 0;
+  const code = typeof e.code === "string" ? e.code : "";
+  const message = typeof e.message === "string" ? e.message : "";
+
+  if (status === 409) {
+    const refusal = REFUSALS.find(([c, wording]) => code === c || wording.test(message));
+    if (refusal && message) return said(message);
+    if (!code || code === "CONFLICT") return said("Someone else saved the same item at the same moment.", RETRY);
+  }
+  if (status === 404) return said("The BOM server could not find a saved record.", "Press Refresh BOM, then publish again.");
+  if (status === 0 && !(err instanceof Error && !(err instanceof ApiRequestError)) && code !== "NOT_JSON" && code !== "NO_SECRET") {
+    // A request to our server that never got an answer (ApiRequestError, or
+    // the older plain object, without a status); any other Error is the panel's own.
+    return said("The BOM server could not be reached (you may be offline, or it may be starting up).", `Check your internet connection, wait a few seconds, then ${lowerFirst(RETRY)}`);
+  }
+  return unexpected();
 }
 
-/** One line: cause, next step, and the raw message in parentheses. */
-export function describePublishError(err: unknown): string {
-  const { cause, next, detail } = explainPublishError(err);
-  return `${[cause, next].filter(Boolean).join(" ")} (Details: ${detail})`;
+/** One string: cause and next step; an unexpected one with its technical line (shown by ErrorLines). */
+export function describePublishError(err: unknown, action?: string, item?: string): string {
+  const x = explainPublishError(err, action, item);
+  const words = [x.cause, x.next].filter(Boolean).join(" ");
+  return errorText({ expected: x.expected, message: words, detail: x.detail });
 }
 
 /** "Saving the assembly" -> "saving the assembly", to use mid-sentence. */
