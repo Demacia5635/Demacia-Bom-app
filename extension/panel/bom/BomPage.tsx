@@ -885,7 +885,7 @@ export default function BomPage() {
         )}
 
         {error && (
-          <div className="mb-6 p-4 bg-red-900/50 border border-red-500 rounded-lg text-red-200">
+          <div className="mb-6 panel-error-alert" role="alert">
             <p className="font-semibold">Couldn&apos;t load the BOM</p>
             <p className="panel-error-block">
               <ErrorLines text={errorText(describePanelError(error, "Loading the BOM"))} />

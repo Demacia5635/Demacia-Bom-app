@@ -46,8 +46,7 @@ body.light-theme-active .bom-toolbar-note,
 body.light-theme-active .publish-modal-header p,
 body.light-theme-active .publish-progress-step,
 body.light-theme-active .publish-preview-note { color: var(--color-zinc-600, #52525b); }
-body.light-theme-active .assembly-bom-unpublished-hint,
-body.light-theme-active .publish-progress-failed { color: #b45309; }
+body.light-theme-active .assembly-bom-unpublished-hint { color: #b45309; }
 
 body.light-theme-active .publish-modal-overlay { background: color-mix(in srgb, var(--color-zinc-900, #18181b) 35%, transparent); }
 body.light-theme-active .publish-modal {
@@ -95,3 +94,7 @@ body.light-theme-active .panel-server-banner { background: #fffbeb; border-color
 body.light-theme-active .panel-server-banner-title { color: var(--color-zinc-900, #18181b); }
 body.light-theme-active .panel-server-banner-warning { color: #b45309; }
 body.light-theme-active .panel-server-banner-muted { color: var(--color-zinc-600, #52525b); }
+
+/* Error boxes: red with ⚠ (panel.css), after .publish-progress so they win. */
+body.light-theme-active .publish-progress.publish-progress-failed,
+body.light-theme-active .panel-error-alert { color: #b91c1c; background: #fef2f2; border-color: #fca5a5; }

@@ -24,7 +24,7 @@ export default class PanelErrorBoundary extends Component<{ children: ReactNode 
     return (
       <div className="p-4" role="alert">
         <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
-        <p className="text-sm mb-3 panel-error-block">
+        <p className="text-sm mb-3 panel-error-alert">
           <ErrorLines text={errorText(describePanelError(this.state.failed, "Showing the panel"))} />
         </p>
         <button
