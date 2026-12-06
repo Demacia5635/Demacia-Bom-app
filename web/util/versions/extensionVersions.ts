@@ -11,17 +11,30 @@ export interface ExtensionVersions {
   firefox?: string;
 }
 
+/** Compares "6.0.10" and "6.0.9" part by part, as numbers (> 0: a is newer). */
+function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = b.split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/** The newest of the published versions (version, chrome, firefox); undefined when none. */
+export function latestExtensionVersion(v: ExtensionVersions | null): string | undefined {
+  const all = [v?.version, v?.chrome, v?.firefox].filter((x): x is string => !!x);
+  return all.reduce<string | undefined>((best, x) => (best === undefined || compareVersions(x, best) > 0 ? x : best), undefined);
+}
+
 /**
- * "extension 5.0.0" when the browsers have the same version, "extension
- * Chrome 5.0.0 / Firefox 5.1.0" when they differ; "" when nothing is known.
+ * "extension 6.0.0": always one version, the newest one published for any
+ * browser; "" when nothing is known.
  */
 export function extensionVersionLabel(v: ExtensionVersions | null): string {
-  if (!v) return "";
-  const chrome = v.chrome || v.version;
-  const firefox = v.firefox;
-  if (chrome && firefox && chrome !== firefox) return `extension Chrome ${chrome} / Firefox ${firefox}`;
-  const one = chrome || firefox;
-  return one ? `extension ${one}` : "";
+  const latest = latestExtensionVersion(v);
+  return latest ? `extension ${latest}` : "";
 }
 
 let loading: Promise<ExtensionVersions | null> | null = null;
