@@ -22,7 +22,7 @@ export const strings = defineStrings(
     notAvailable: "N/A",
   },
   {
-    title: "BOMs",
+    title: "בומים",
     loading: "טוען בומים…",
     search: "חיפוש בומים",
     searchPlaceholder: "חיפוש לפי שם או מק״ט…   ( / )",
@@ -35,7 +35,7 @@ export const strings = defineStrings(
     empty: "עוד לא פורסמו בומים. פרסמו אחד מתוסף הבום ב־Onshape.",
     clickToEnlarge: "לחצו להגדלת התמונה",
     toggleSubassemblies: "הצגה או הסתרה של תתי־ההרכבות",
-    bomAlt: "BOM",
+    bomAlt: "בום",
     noImg: "אין תמונה",
     unnamed: "בום ללא שם",
     notAvailable: "אין",

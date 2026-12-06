@@ -81,7 +81,7 @@ export const strings = defineStrings(
     piecesFinished: "{finished} מתוך {total} יחידות הסתיימו",
     finishedParts: "חלקים שהסתיימו",
     finishedOfTotal: "{finished}/{total} הסתיימו ({percent}%)",
-    nothingToFollow: "אין חלקים למעקב (כולם Untracked)",
+    nothingToFollow: "אין חלקים למעקב (כולם לא במעקב)",
 
     statusCount: "{status}: {count}",
     toBuy: "לקנייה: {count}",
