@@ -4,6 +4,7 @@ import partRoutes from './partRoutes';
 import bomRoutes from './bomRoutes';
 import workOrderRoutes from './workOrderRoutes';
 import { getDataHealth } from '../controllers/admin/dataHealth';
+import { getSuppressedParts, setSuppressedPart } from '../controllers/parts/suppressedParts';
 
 const router = express.Router();
 
@@ -14,5 +15,8 @@ router.get('/health', getDataHealth);
 router.use('/part', partRoutes);
 router.use('/bom', bomRoutes);
 router.use('/workOrder', workOrderRoutes);
+// Suppressed Part Studio parts (extension 6.1.1), shared team-wide. Members only.
+router.get('/suppressed', getSuppressedParts);
+router.post('/suppressed', setSuppressedPart);
 
 export default router;
