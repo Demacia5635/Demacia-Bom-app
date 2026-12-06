@@ -7,6 +7,7 @@
  *
  * Telemetry never breaks the panel: every failure here is swallowed.
  */
+import { toEnglish } from "../i18n/texts";
 import { apiUrl } from "../../../src/util/backendHost";
 import { authHeader } from "../../../shared/util/api/ApiService";
 import { isFirefox, telemetryAllowedNow } from "./telemetryConsent";
@@ -269,7 +270,7 @@ export async function withOperation<T>(action: string, fn: () => Promise<T>): Pr
     return result;
   } catch (err: any) {
     ok = false;
-    error = String(err?.message || err).slice(0, 500);
+    error = String(err?.message || err);
     errorCode = errorCodeOf(err);
     throw err;
   } finally {
@@ -279,6 +280,8 @@ export async function withOperation<T>(action: string, fn: () => Promise<T>): Pr
     if (!ok) {
       error ||= String(op.report.error ?? "").slice(0, 500);
       errorCode ||= op.report.errorCode ?? "";
+      // In English whatever language the panel shows, so /tele groups one failure under one text.
+      error = toEnglish(error).slice(0, 500);
     }
     if (Object.keys(op.counts).length > 0 || !ok) queue.push(toEvent(op, ok, error, ok ? "" : errorCode));
     scheduleFlush();

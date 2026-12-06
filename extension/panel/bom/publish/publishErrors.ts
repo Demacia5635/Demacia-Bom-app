@@ -8,6 +8,7 @@
  * details; anything else is "Something went wrong. Take a screenshot of this
  * and send it to <admin>." with a technical line (panelError.ts).
  */
+import { lowerFirst } from "../../i18n/texts";
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
 import { describePanelError, errorText, isOnshapeError, onshapeStatusOf } from "../../errors/panelError";
 import { tPublish as t } from "../../i18n/texts/publish";
@@ -81,4 +82,4 @@ export function describePublishError(err: unknown, action?: string, item?: strin
 }
 
 /** "Saving the assembly" -> "saving the assembly", to use mid-sentence. */
-export const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+export { lowerFirst };

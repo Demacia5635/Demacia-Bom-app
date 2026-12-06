@@ -158,3 +158,34 @@ describe("usage is sent only with the panel's Google session", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("telemetry is in English whatever the panel shows", () => {
+  afterEach(async () => {
+    const { setLanguage } = await import("../../../../shared/i18n/language");
+    setLanguage("en");
+    requests.length = 0;
+  });
+
+  it("a Part Studio publish failure shown in Hebrew is recorded in English", async () => {
+    const { setLanguage } = await import("../../../../shared/i18n/language");
+    const { tPublish } = await import("../../../../extension/panel/i18n/texts/publish");
+    const { lowerFirst } = await import("../../../../extension/panel/bom/publish/publishErrors");
+    const make = () => tPublish("partFailed", { name: "Plate", step: lowerFirst(tPublish("stepTidy")), error: "boom" });
+    const english = make();
+    setLanguage("he");
+    const hebrew = make();
+    expect(hebrew).not.toBe(english);
+
+    // Thrown (Publish part) and reported (Publish BOM): both arrive in English.
+    await withOperation("Publish part", async () => {
+      throw new Error(hebrew);
+    }).catch(() => null);
+    await withOperation("Publish BOM", async () => {
+      reportOperation({ failed: true, errorCode: "STOPPED", error: hebrew });
+      return null;
+    });
+    await flush();
+    const events = requests.flatMap((r) => r.events);
+    expect(events.map((e) => e.error)).toEqual([english, english]);
+  });
+});
