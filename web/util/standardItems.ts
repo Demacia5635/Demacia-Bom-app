@@ -17,11 +17,11 @@ import { isPurchasedPart, type BomModel, type PartModel } from "../../shared/uti
 const STANDARD_PART_ENGINEER = "Standard Part";
 
 
-export function isStandardPart(part: PartModel): boolean {
+function isStandardPart(part: PartModel): boolean {
     return isPurchasedPart(part) || !!part.markedStandard || part.engineer === STANDARD_PART_ENGINEER;
 }
 
-export interface StandardSplit {
+interface StandardSplit {
     /** Ids of standard parts. */
     standardPartIds: Set<string>;
     /** Ids of standard BOMs (bought sub-assemblies). */

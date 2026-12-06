@@ -12,7 +12,7 @@ export type RenderRow<T extends RowData = RowData> = T & { level: number; open: 
 /** A row's value in a column (rows are typed per page; columns name fields by key). */
 const valueOf = (row: RowData, key: string): unknown => (row as unknown as Record<string, unknown>)[key];
 
-export interface FilterSets {
+interface FilterSets {
   matches: Set<string>;
   ancestors: Set<string>;
 }

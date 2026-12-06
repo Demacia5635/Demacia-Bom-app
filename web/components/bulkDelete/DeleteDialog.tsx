@@ -5,7 +5,7 @@ import { readTabSecret, writeTabSecret } from "../../auth/adminUnlock";
 import { isSecretRejected, type DeleteOutcome } from "./bulkDelete";
 import { isAdmin, useSession } from "../../auth/auth";
 
-export interface DeleteItem {
+interface DeleteItem {
   id: string;
   name: string;
   /** Shown beside the name (a catalog #, a size). */

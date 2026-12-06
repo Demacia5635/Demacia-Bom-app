@@ -5,13 +5,13 @@
  * itself isn't deployed.
  */
 
-export interface ExtensionNote {
+interface ExtensionNote {
   /** [6, 0, 0] */
   version: number[];
   text: string;
 }
 
-export interface ExtensionNotes {
+interface ExtensionNotes {
   /** Released versions, newest first. */
   versions: ExtensionNote[];
   /** The next version's notes (vNEXT.md), if any; `planned` from its title ("planned 6.0.0"). */

@@ -5,7 +5,7 @@ import { useThemeSync } from "./useThemeSync";
  * dark), so pages don't each repeat `isLight ? "..." : "..."` for the same
  * look. One-off classes stay in their component.
  */
-export interface ThemeClasses {
+interface ThemeClasses {
   /** Page background and text. */
   page: string;
   /** Headings. */

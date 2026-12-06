@@ -10,7 +10,7 @@ import { DRIVE_FILE_ID, isDataImage } from "./imageSources";
  * Anything else (a URL, a path) gives "": callers show their "No image"
  * placeholder, so a planted URL is never fetched by the people viewing it.
  */
-export interface RecordWithImage {
+interface RecordWithImage {
   driveFileId?: string;
   avatarID?: string;
   imageUrl?: string;

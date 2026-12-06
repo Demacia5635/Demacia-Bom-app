@@ -22,7 +22,7 @@ function readSort(): SortOrder {
 }
 
 
-export function WorkOrdersPage() {
+function WorkOrdersPage() {
     const theme = useThemeClasses();
     const [searchQuery, setSearchQuery] = useState("");
     const [workOrders, setWorkOrders] = useState<WorkOrderRow[]>([]);

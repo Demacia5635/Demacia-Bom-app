@@ -11,14 +11,14 @@ import { ApiRequestError, fetchFromApi, setAuthHooks } from "../../shared/util/a
  * sites, and browsers block those cookies.
  */
 
-export interface SessionUser {
+interface SessionUser {
   email: string;
   name: string;
   picture?: string;
   role: "member" | "admin";
 }
 
-export interface Session {
+interface Session {
   token: string;
   expiresAt: string;
   user: SessionUser;
@@ -86,13 +86,10 @@ export function useSession(): Session | null {
   }, []);
   return session;
 }
-
-/** Signed in with a team account (member or admin). */
-export const isSignedIn = (s: Session | null): s is Session => !!s;
 /** Signed in as the admin account (ADMIN_EMAIL on the server). */
 export const isAdmin = (s: Session | null): boolean => s?.user.role === "admin";
 
-export type SignInResult = { ok: true; user: SessionUser } | { ok: false; reason: "not-allowed"; email: string } | { ok: false; reason: "error"; message: string };
+type SignInResult = { ok: true; user: SessionUser } | { ok: false; reason: "not-allowed"; email: string } | { ok: false; reason: "error"; message: string };
 
 /** Sends Google's ID token to the server; signed in when the email is on the team list. */
 export async function signInWithGoogleCredential(credential: string): Promise<SignInResult> {

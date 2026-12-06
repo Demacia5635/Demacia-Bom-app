@@ -23,7 +23,7 @@ export interface StaleOrder {
   parts: StalePart[];
 }
 
-export interface PartChanges {
+interface PartChanges {
   partID: string;
   name: string;
   /** Each change in words: "rev 2 → 4", "qty 4 → 6", "added to the BOM", … */

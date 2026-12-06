@@ -14,17 +14,17 @@ export interface Progress {
   percent: number;
 }
 
-export function makeProgress(finished: number, total: number): Progress {
+function makeProgress(finished: number, total: number): Progress {
   return { finished, total, percent: total > 0 ? Math.round((finished / total) * 100) : 100 };
 }
 
 /** A line as the work-order page has it. */
-export interface ProgressLine {
+interface ProgressLine {
   statusCode?: string;
   Priority?: string;
 }
 
-export function isLineFinished(line: ProgressLine): boolean {
+function isLineFinished(line: ProgressLine): boolean {
   return line.statusCode === "Finished Manufacturing" || line.statusCode === "Finished" || line.Priority === "Finished";
 }
 
@@ -35,7 +35,7 @@ export function progressOfLines(lines: ProgressLine[]): Progress {
 }
 
 /** What a server summary / production order carries (older servers lack `progress`). */
-export interface ProgressCounts {
+interface ProgressCounts {
   progress?: Progress;
   madeParts?: number;
   finishedParts?: number;

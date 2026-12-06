@@ -9,7 +9,7 @@
  * - records not yet converted may still hold an old manual text ("B"),
  *   shown as it is.
  */
-export interface RevisionSource {
+interface RevisionSource {
   revision?: number | string | null;
   isStandardContent?: boolean;
   markedStandard?: boolean;
@@ -17,7 +17,7 @@ export interface RevisionSource {
 }
 
 /** Standard (bought) for revisions: no revision of its own. */
-export function isStandardForRevision(record: RevisionSource | null | undefined): boolean {
+function isStandardForRevision(record: RevisionSource | null | undefined): boolean {
   return !!record?.isStandardContent || !!record?.markedStandard || !!record?.vendor?.trim();
 }
 

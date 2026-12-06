@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { AuthenticatedImage } from "../../shared/components/AuthenticatedImage";
 import { useThemeClasses } from "../hooks/useThemeClasses";
 
-export interface RecordCardItem {
+interface RecordCardItem {
   id: string;
   image: string;
   name: string;

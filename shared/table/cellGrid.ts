@@ -28,8 +28,6 @@ export function rangeOf(a: CellPos, b: CellPos): CellRange {
   };
 }
 
-export const rangeSize = (r: CellRange) => (r.bottom - r.top + 1) * (r.right - r.left + 1);
-
 export const inRange = (r: CellRange, row: number, col: number) =>
   row >= r.top && row <= r.bottom && col >= r.left && col <= r.right;
 

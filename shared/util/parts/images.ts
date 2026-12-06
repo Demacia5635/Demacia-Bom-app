@@ -22,7 +22,7 @@ export function setOnshapeImageListener(listener: ((url: string, ok: boolean) =>
  * Optional store for Onshape images (the Chrome extension keeps them until the
  * model changes; the website doesn't use Onshape images).
  */
-export interface OnshapeImageCache {
+interface OnshapeImageCache {
   get(url: string): Promise<Blob | null>;
   put(url: string, blob: Blob): Promise<void>;
 }

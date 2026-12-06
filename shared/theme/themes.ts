@@ -46,7 +46,7 @@ export function themeInfo(id: ThemeId): ThemeInfo {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
 
-export interface ApplyThemeOptions {
+interface ApplyThemeOptions {
   /** The panel's original dark look has no body class; pass false there. Default true (the website's dark-theme-active). */
   darkClass?: boolean;
 }

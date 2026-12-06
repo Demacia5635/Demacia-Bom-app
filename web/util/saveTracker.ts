@@ -6,7 +6,7 @@
  * or in flight) until its save ends; failed until a later save of it works.
  */
 
-export type SaveState = "idle" | "saving" | "saved" | "error";
+type SaveState = "idle" | "saving" | "saved" | "error";
 
 const SAVED_SHOWN_MS = 3000;
 const pending = new Set<string>();

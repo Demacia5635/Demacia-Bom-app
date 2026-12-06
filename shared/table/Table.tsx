@@ -14,8 +14,6 @@ import { useGrid, type CellChange, type GridSelectionInfo } from "./grid/useGrid
 import HeaderMenu, { BLANK } from "./grid/HeaderMenu";
 import StatusBar from "./grid/StatusBar";
 
-export type { CellChange, GridSelectionInfo };
-
 /** What a page can ask of its Table (the apiRef prop), e.g. from its right-click menu. */
 export interface TableApi {
     /**
@@ -150,7 +148,7 @@ const ROW_NUM_WIDTH = 44;
 
 const valueOf = (row: RowData, key: string): unknown => (row as unknown as Record<string, unknown>)[key];
 
-export function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, minLastColWidth = 120, defaultColWidth = 120, removeTopRow = false, initialSort, stickyHeader = false, frozenColumns = 0, rowFilter, hideRow, onSelectionChange, onCellsChange, isCellEditable, rowTone, history = true, statusBar = true, storageKey, apiRef }: TableParam<T>) {
+function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, minLastColWidth = 120, defaultColWidth = 120, removeTopRow = false, initialSort, stickyHeader = false, frozenColumns = 0, rowFilter, hideRow, onSelectionChange, onCellsChange, isCellEditable, rowTone, history = true, statusBar = true, storageKey, apiRef }: TableParam<T>) {
     // The remembered layout, read once (table/tableLayout.ts).
     const [savedLayout] = useState(() => readTableLayout(storageKey));
     const [hiddenColumns, setHiddenColumns] = useState<ReadonlySet<string>>(() => new Set(savedLayout.hidden ?? []));

@@ -7,7 +7,7 @@ import { ApiRequestError } from "../../../shared/util/api/ApiService";
  */
 
 /** The server takes at most this many ids per delete. */
-export const DELETE_BATCH = 200;
+const DELETE_BATCH = 200;
 
 export interface DeleteOutcome {
   /** Deleted id → files moved to the Drive trash with it (0 when it is a file itself). */
@@ -21,7 +21,7 @@ export interface DeleteOutcome {
 }
 
 /** One batch's answer, in the page's terms. */
-export interface BatchResult {
+interface BatchResult {
   deleted: [id: string, files: number][];
   refused: [id: string, reason: string][];
 }

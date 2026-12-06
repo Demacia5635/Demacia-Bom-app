@@ -9,7 +9,7 @@
  */
 const LRM = "‎";
 
-export interface PartListLine {
+interface PartListLine {
   catalogNumber?: string;
   name?: string;
   quantity?: number;
@@ -25,7 +25,7 @@ export function partListLine({ catalogNumber, name, quantity }: PartListLine): s
 }
 
 /** The date as the team writes it (Israel time), e.g. "23/11/2026". */
-export function listDate(date: Date): string {
+function listDate(date: Date): string {
   return date.toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem" });
 }
 

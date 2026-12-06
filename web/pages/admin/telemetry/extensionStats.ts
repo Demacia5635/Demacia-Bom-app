@@ -19,7 +19,7 @@ export interface StatsEvent {
   browser?: string;
 }
 
-export const PUBLISH_ACTION = "Publish BOM";
+const PUBLISH_ACTION = "Publish BOM";
 
 /** -1 / 0 / 1 for "4.10.0" vs "4.9.2" (numeric parts; anything else compares as 0). */
 export function compareVersions(a: string, b: string): number {
@@ -32,7 +32,7 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-export interface VersionRow {
+interface VersionRow {
   version: string;
   browser: string;
   users: string[];
@@ -65,7 +65,7 @@ export function versionsInUse(events: StatsEvent[]): VersionRow[] {
   return rows.sort((a, b) => (a.version === "?" ? 1 : b.version === "?" ? -1 : compareVersions(b.version, a.version)) || a.browser.localeCompare(b.browser));
 }
 
-export interface PublishStats {
+interface PublishStats {
   total: number;
   ok: number;
   /** Share that succeeded, 0–1 (null with none). */
@@ -94,7 +94,7 @@ export function publishStats(events: StatsEvent[]): PublishStats {
   };
 }
 
-export interface ErrorRow {
+interface ErrorRow {
   /** The errorCode, else the error text (shortened), else "No code (older version)". */
   key: string;
   coded: boolean;

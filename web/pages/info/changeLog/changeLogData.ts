@@ -97,7 +97,7 @@ export function idsInChange(c: AuditChange): string[] {
   return ids;
 }
 
-export interface ChangeLine {
+interface ChangeLine {
   /** What changed, in words ("material", "Bracket · status", "parts"). */
   label: string;
   /** "Aluminum → Steel" shown as before (struck) and after; or one text when there's no before / after pair. */

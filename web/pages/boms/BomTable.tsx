@@ -169,7 +169,7 @@ const BomRow: React.FC<BomRowProps> = ({
 };
 
 /** `emptyText`: shown when there are no rows (e.g. a search found nothing). */
-export const BomTable: React.FC<{ boms: BomSummary[]; emptyText?: string }> = ({ boms, emptyText }) => {
+const BomTable: React.FC<{ boms: BomSummary[]; emptyText?: string }> = ({ boms, emptyText }) => {
   const theme = useThemeClasses();
   const [enlargedImageSrc, setEnlargedImageSrc] = useState<string | null>(null);
 

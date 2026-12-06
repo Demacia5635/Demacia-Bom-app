@@ -2,9 +2,9 @@ import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import { runDeleteBatches, type DeleteOutcome } from "../../../components/bulkDelete/bulkDelete";
 import { adminSecretHeader } from "../../../auth/adminUnlock";
 
-export { adminErrorMessage, chunks, DELETE_BATCH, isSecretRejected, type DeleteOutcome } from "../../../components/bulkDelete/bulkDelete";
+export { adminErrorMessage, chunks } from "../../../components/bulkDelete/bulkDelete";
 
-export interface DeleteReply {
+interface DeleteReply {
   deleted: { id: string; name?: string; catalogNumber?: string; filesTrashed?: string[] }[];
   refused: { id: string; reason: string }[];
 }

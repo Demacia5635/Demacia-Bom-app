@@ -44,7 +44,7 @@ function subAssembliesOf(boms: BomModel[], parts: PartModel[]): BomModel[] {
  * page) it lists the bought items instead: standard parts and standard
  * sub-assemblies (util/standardItems.ts).
  */
-export function PartsSearchPage({ standard = false }: { standard?: boolean }) {
+function PartsSearchPage({ standard = false }: { standard?: boolean }) {
     const { isLight } = useThemeSync();
     const theme = useThemeClasses();
     const navigate = useNavigate();

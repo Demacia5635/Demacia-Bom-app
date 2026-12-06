@@ -4,7 +4,7 @@
  * and the server checks it again (POST /db/workOrder/id/:id/cncGroup).
  * A part here is its size ("25 × 8 × 6 mm") and material.
  */
-export interface CncPart {
+interface CncPart {
   size?: string;
   material?: string;
 }
@@ -18,13 +18,13 @@ export function partSides(size: string | undefined): number[] | null {
 }
 
 /** Two sides count as the same within this (3 and 3.0001 match; 3 and 3.1 don't). */
-export const SIDE_TOLERANCE_MM = 0.05;
+const SIDE_TOLERANCE_MM = 0.05;
 
 /** Whether these sides include one of `mm` (within SIDE_TOLERANCE_MM). */
 export const hasSide = (sides: number[], mm: number) => sides.some((s) => Math.abs(s - mm) <= SIDE_TOLERANCE_MM);
 
 /** A shared side counts only under this (a plate's thickness): strictly less, so 9.99 counts and 10 doesn't. */
-export const MAX_SHARED_SIDE_MM = 10;
+const MAX_SHARED_SIDE_MM = 10;
 
 /** Whether a side is small enough to be a plate's thickness. */
 export const isThickness = (mm: number) => mm <= MAX_SHARED_SIDE_MM + SIDE_TOLERANCE_MM;

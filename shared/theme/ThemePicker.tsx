@@ -12,7 +12,7 @@
 import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { THEMES, themeInfo, type ThemeId, type ThemeInfo } from "./themes";
 
-export interface ThemePickerProps {
+interface ThemePickerProps {
   value: ThemeId;
   onChange: (id: ThemeId) => void;
   themes?: readonly ThemeInfo[];

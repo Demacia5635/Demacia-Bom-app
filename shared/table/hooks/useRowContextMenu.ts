@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
-export interface RowContextMenu<Row> {
+interface RowContextMenu<Row> {
   x: number;
   y: number;
   row: Row;

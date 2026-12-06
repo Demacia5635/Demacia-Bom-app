@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { BomTree } from "../../../shared/util/bom/bomTree";
 import type { BomModel, PartModel } from "../../../shared/util/misc/models";
-import { BOX_BORDER, BOX_H, BOX_H_IMAGE, BOX_IMAGE, BOX_IMAGE_GAP, BOX_LINE_NAME, BOX_LINE_NUMBER, BOX_PAD_X, BOX_PAD_Y, BOX_W, fitZoomFor, layoutTree, PART_IMAGE, PART_IMAGE_GAP, type LayoutOptions, type TreeLayout } from "../../../shared/tree/assemblyTreeLayout";
+import { BOX_BORDER, BOX_H, BOX_H_IMAGE, BOX_IMAGE, BOX_IMAGE_GAP, BOX_LINE_NAME, BOX_LINE_NUMBER, BOX_PAD_X, BOX_PAD_Y, BOX_W, fitZoomFor, layoutTreeInput, PART_IMAGE, treeInputFromBomTree, PART_IMAGE_GAP, type LayoutOptions, type TreeLayout } from "../../../shared/tree/assemblyTreeLayout";
+
+/** The website's diagram of a database tree (as AssemblyTreePage builds it). */
+const layoutTree = (tree: Parameters<typeof treeInputFromBomTree>[0], options: LayoutOptions = {}): TreeLayout => layoutTreeInput(treeInputFromBomTree(tree), options);
 
 const bom = (id: string, subs: string[], parts: string[], extra: Partial<BomModel> = {}): BomModel => ({
   id,

@@ -9,14 +9,14 @@
  * - priority moved away from "Finished" while the status is finished → the
  *   status steps back: "In manufacturing" (made) / "To buy" (bought).
  */
-export interface StatusAndPriority {
+interface StatusAndPriority {
   statusCode: string;
   Priority: string;
 }
 
-export const DEFAULT_PRIORITY = "Medium";
+const DEFAULT_PRIORITY = "Medium";
 
-export function finishedStatusFor(bought: boolean): string {
+function finishedStatusFor(bought: boolean): string {
   return bought ? "Finished" : "Finished Manufacturing";
 }
 

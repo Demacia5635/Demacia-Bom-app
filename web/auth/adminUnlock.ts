@@ -14,7 +14,7 @@ const UNLOCKED_KEY = "bom-admin-unlocked";
 const TAB_SECRET_KEY = "bom-admin-secret";
 const CHANGE_EVENT = "bom-admin-unlock-change";
 
-export function isAdminUnlocked(): boolean {
+function isAdminUnlocked(): boolean {
   try {
     return localStorage.getItem(UNLOCKED_KEY) === "1";
   } catch {

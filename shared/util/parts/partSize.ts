@@ -27,7 +27,7 @@ export function formatPartSize(box: BoundingBox | null | undefined): string {
 }
 
 /** localStorage key of the "Show size" checkbox on the website's BOM and work-order pages. */
-export const SHOW_SIZE_STORAGE_KEY = "showPartSize";
+const SHOW_SIZE_STORAGE_KEY = "showPartSize";
 
 export function readShowSize(): boolean {
   try {
