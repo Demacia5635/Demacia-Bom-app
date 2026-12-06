@@ -8,8 +8,11 @@
  * useThemeSync, the panel in its own theme module) and applies it.
  * Keyboard: the button opens it; arrow keys move between themes and choose;
  * Enter or Esc closes it and puts focus back on the button.
+ * Narrow hosts (the extension panel, 360-440 px): when one row doesn't fit,
+ * the circles wrap to rows of 3, and the popover is moved to stay inside the
+ * window (its triangle still points at the button).
  */
-import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { THEMES, themeInfo, type ThemeId, type ThemeInfo } from "./themes";
 
 interface ThemePickerProps {
@@ -19,6 +22,9 @@ interface ThemePickerProps {
   /** Classes for the trigger button (to match the host's other icon buttons). */
   buttonClassName?: string;
 }
+
+/** The least room kept between the popover and the window's edges (px). */
+const EDGE = 8;
 
 const circle = (t: ThemeInfo): CSSProperties => ({
   background: `conic-gradient(${t.swatch.background} 0 50%, ${t.swatch.surface} 50% 80%, ${t.swatch.accent} 80% 100%)`,
@@ -30,11 +36,18 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const popRef = useRef<HTMLDivElement>(null);
   const labelId = useId();
+  // Fitting a narrow window: rows of 3, and a sideways move (px) to stay inside it.
+  const [compact, setCompact] = useState(false);
+  const [shift, setShift] = useState(0);
+  const [measure, setMeasure] = useState(0);
 
   const close = (focusButton: boolean) => {
     setOpen(false);
     setHovered(null);
+    setCompact(false);
+    setShift(0);
     if (focusButton) buttonRef.current?.focus();
   };
 
@@ -46,6 +59,33 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("keydown", onKey, true);
     return () => { window.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey, true); };
+  }, [open]);
+
+  // Fit the window: first wrap if one row is too wide, then move it inside
+  // (from where it would be with no move). Again after the window is resized.
+  useLayoutEffect(() => {
+    const el = popRef.current;
+    if (!open || !el) return;
+    const r = el.getBoundingClientRect();
+    if (!compact && r.width > window.innerWidth - 2 * EDGE) {
+      setCompact(true);
+      return;
+    }
+    const left = r.left - shift;
+    const right = r.right - shift;
+    const move = left < EDGE ? EDGE - left : right > window.innerWidth - EDGE ? window.innerWidth - EDGE - right : 0;
+    if (move !== shift) setShift(move);
+  }, [open, compact, measure]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open) return;
+    const onResize = () => {
+      setCompact(false);
+      setShift(0);
+      setMeasure((n) => n + 1);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, [open]);
 
   // Focus the chosen theme when it opens.
@@ -96,25 +136,28 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
 
       {open && (
         <div
+          ref={popRef}
           role="dialog"
           aria-labelledby={labelId}
           className="absolute right-0 top-full mt-3 z-50 w-max rounded-xl border shadow-2xl p-3 transition-colors duration-150"
-          style={pop}
+          style={{ ...pop, maxWidth: `calc(100vw - ${2 * EDGE}px)`, ...(shift ? { transform: `translateX(${shift}px)` } : {}) }}
         >
           {/* The triangle pointing up at the button (a square turned 45°, same colours as the box). */}
           <span
             aria-hidden="true"
-            className="absolute -top-[7px] right-[11px] w-3 h-3 rotate-45 border-l border-t transition-colors duration-150"
-            style={{ background: shown.surface, borderColor: shown.border }}
+            className="absolute -top-[7px] w-3 h-3 rotate-45 border-l border-t transition-colors duration-150"
+            // Moved back by the popover's own move, so it stays under the button.
+            style={{ right: Math.max(EDGE, 11 + shift), background: shown.surface, borderColor: shown.border }}
           />
           <div id={labelId} className="text-xs font-semibold uppercase tracking-wider mb-2 px-1" style={{ color: shown.muted }}>
             Theme
           </div>
-          <div role="radiogroup" aria-labelledby={labelId} className="flex items-stretch gap-1" onMouseLeave={() => setHovered(null)}>
+          <div role="radiogroup" aria-labelledby={labelId} className={compact ? "grid grid-cols-3 gap-1" : "flex items-stretch gap-1"} onMouseLeave={() => setHovered(null)}>
             {themes.map((t, i) => {
               const checked = t.id === value;
               // A thin divider between the light looks and the dark ones.
-              const divider = i > 0 && themes[i - 1].base !== t.base;
+              // (Not in rows of 3: it would split a row.)
+              const divider = !compact && i > 0 && themes[i - 1].base !== t.base;
               return (
                 <Fragment key={t.id}>
                   {divider && <span aria-hidden="true" className="w-px mx-1 self-stretch" style={{ background: shown.border }} />}
