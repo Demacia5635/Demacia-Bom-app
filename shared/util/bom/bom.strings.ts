@@ -7,7 +7,7 @@ export const strings = defineStrings(
     notSaved: "Assembly {id} isn't saved in the database. Publish the BOM again.",
   },
   {
-    containsItself: "ההרכבה \u2068{id}\u2069 מכילה את עצמה (דרך \u2068{path}\u2069). תקנו את ה-BOM ופרסמו אותו שוב.",
-    notSaved: "ההרכבה \u2068{id}\u2069 לא שמורה במסד הנתונים. פרסמו את ה-BOM שוב.",
+    containsItself: "ההרכבה \u2068{id}\u2069 מכילה את עצמה (דרך \u2068{path}\u2069). תקנו את הבום ופרסמו אותו שוב.",
+    notSaved: "ההרכבה \u2068{id}\u2069 לא שמורה במסד הנתונים. פרסמו את הבום שוב.",
   }
 );
