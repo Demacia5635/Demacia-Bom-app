@@ -140,7 +140,7 @@ export const strings = defineStrings(
     colLastUpdated: "עודכן לאחרונה",
     colOwner: "אחראי ייצור",
     colCatalogNumber: "מק״ט",
-    colRevision: "רוויזיה",
+    colRevision: "גרסה",
     colQuantity: "כמות להרכבה",
     colStatus: "סטטוס",
     colArrival: "תאריך הגעה משוער",

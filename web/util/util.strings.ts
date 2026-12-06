@@ -41,7 +41,7 @@ export const strings = defineStrings(
     copied: "הועתק {what}: \u2068{text}\u2069",
     copyFailed: "לא הצלחנו להעתיק את ה{what}. סמנו אותו ולחצו Ctrl+C.",
     partFallback: "חלק \u2068{id}\u2069",
-    revTag: "רוויזיה {revision}",
+    revTag: "גרסה {revision}",
     extensionLabel: "תוסף {version}",
     pdfNoImage: "אין תמונה",
     pdfUnnamed: "חלק ללא שם",

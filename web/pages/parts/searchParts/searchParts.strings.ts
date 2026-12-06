@@ -107,7 +107,7 @@ export const strings = defineStrings(
     partNamePlaceholder: "הזינו את שם החלק",
     catalogNumber: "מק״ט",
     catalogPlaceholder: "למשל PN-1002",
-    revision: "רוויזיה",
+    revision: "גרסה",
     revisionTitle: "נקבעת על ידי השרת: עולה באחת בכל פעם שהנתונים של החלק משתנים.",
     engineer: "מהנדס",
     engineerPlaceholder: "שם המהנדס",

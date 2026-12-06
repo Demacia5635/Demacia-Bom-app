@@ -151,7 +151,7 @@ export const strings = defineStrings(
     colSize: "מידות",
     colDescription: "תיאור",
     colCatalog: "מק״ט",
-    colRevision: "רוויזיה",
+    colRevision: "גרסה",
     colEngineer: "מהנדס",
     colQuantity: "כמות",
     colMaterial: "חומר",
