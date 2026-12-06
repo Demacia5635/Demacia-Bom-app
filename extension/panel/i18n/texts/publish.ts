@@ -94,8 +94,8 @@ export const tPublish = texts(
       '"{name}" was not saved, because {n} items in it could not be saved. First: {first}',
       `"${v("name")}" לא נשמרה, כי ${v("n")} פריטים בתוכה לא נשמרו. הראשון: {first}`,
     ],
-    otherProblemOne: [" {n} other problem (see the console).", ` עוד ${v("n")} בעיה (ראו ב-console).`],
-    otherProblemsMany: [" {n} other problems (see the console).", ` עוד ${v("n")} בעיות (ראו ב-console).`],
+    otherProblemOne: [" {n} other problem (see the console).", ` עוד ${v("n")} בעיה (נמצאת בקונסול).`],
+    otherProblemsMany: [" {n} other problems (see the console).", ` עוד ${v("n")} בעיות (נמצאות בקונסול).`],
     savedItemsKept: [" The items that were saved are kept.", " הפריטים שנשמרו נשארים שמורים."],
     publishedToDb: ['"{name}" was published to the database.', `"${v("name")}" פורסמה למסד הנתונים.`],
     notFullySavedOne: [

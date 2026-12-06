@@ -17,7 +17,7 @@ export const tBom = texts(
     readyStepDoing: ["{i} of {n}: {name}, {step}…", "⁨{i}⁩ מתוך ⁨{n}⁩: ⁨{name}⁩, {step}…"],
     readyNotSaved: ['"{name}": not everything was saved ({problem}).', "\"⁨{name}⁩\": לא הכול נשמר (⁨{problem}⁩)."],
     readyFailed: ["Published {ok} of {total} ready parts; {failed} failed. First: {first}", "פורסמו ⁨{ok}⁩ מתוך ⁨{total}⁩ החלקים המוכנים; ⁨{failed}⁩ נכשלו. הראשון: {first}"],
-    othersInConsole: [" (the others are in the console)", " (השאר בקונסול)"],
+    othersInConsole: [" (the others are in the console)", " (השאר נמצאים בקונסול)"],
     readyDoneOne: ["Published 1 part. The BOM itself wasn't saved: Publish BOM saves its lines and quantities.", "פורסם חלק אחד. הבום עצמו לא נשמר: פרסום בום שומר את השורות והכמויות שלו."],
     readyDoneMany: ["Published {n} parts. The BOM itself wasn't saved: Publish BOM saves its lines and quantities.", "פורסמו ⁨{n}⁩ חלקים. הבום עצמו לא נשמר: פרסום בום שומר את השורות והכמויות שלו."],
     readyNotes: ["Not everything was saved: {note} Publish it again to retry.", "לא הכול נשמר: {note} כדי לנסות שוב, פרסמו אותו שוב."],
