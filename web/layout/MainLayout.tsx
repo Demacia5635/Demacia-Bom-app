@@ -1,5 +1,7 @@
-import { Suspense, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Suspense, useEffect, useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import ErrorBoundary from "../components/ErrorBoundary";
+import { loadAdminName } from "../../shared/util/api/friendlyError";
 import { Appbar } from "./Appbar";
 import { Sidebar } from "./Sidebar";
 import Toasts from "../components/Toasts";
@@ -14,6 +16,9 @@ export default function MainLayout() {
     const { isLight } = useThemeSync();
     // Closing or reloading the tab with unsaved edits asks first.
     useUnsavedEditsGuard();
+    // Who error messages say to send a screenshot to (the server's ADMIN_NAME).
+    useEffect(() => { void loadAdminName(); }, []);
+    const { pathname } = useLocation();
 
     // Every page has the sidebar (the old in-Onshape "/onshape" page didn't).
     const isSidebar = true;
@@ -30,9 +35,12 @@ export default function MainLayout() {
             )}
             <main className="flex-1 p-0 sm:p-6 items-center justify-center w-full min-w-0">
                 {/* Pages load on first visit (App.tsx): the bar and sidebar stay meanwhile. */}
-                <Suspense fallback={<div className="p-8 text-center text-sm opacity-60">Loading...</div>}>
-                    <Outlet />
-                </Suspense>
+                {/* A page that fails while drawn shows a message, not a blank page; a new page starts fresh. */}
+                <ErrorBoundary key={pathname}>
+                    <Suspense fallback={<div className="p-8 text-center text-sm opacity-60">Loading...</div>}>
+                        <Outlet />
+                    </Suspense>
+                </ErrorBoundary>
             </main>
             <Toasts />
             {/* The server is updating / waking up / reconnecting: a notice over the page (util/serverStatus.ts). */}

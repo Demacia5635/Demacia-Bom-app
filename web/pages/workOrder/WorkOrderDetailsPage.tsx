@@ -1,3 +1,4 @@
+import { errorNote, showErrorToast } from "../../util/errorToast";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useParams } from "react-router-dom";
 import { fetchFromApi } from "../../../shared/util/api/ApiService";
@@ -31,7 +32,7 @@ import BulkSetMenu from "./table/BulkSetMenu";
 import { DriveMenuItem } from "../../components/DriveFileMenu";
 import { driveFileOfCell } from "../shared/partColumns";
 import { formatIsraelTime, useWorkOrderRows } from "./table/useWorkOrderRows";
-import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
+import ErrorBanner, { ErrorText } from "../../components/ErrorBanner";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { showToast } from "../../../shared/util/misc/toast";
 import { usePartInAddress } from "../../hooks/usePartInAddress";
@@ -152,7 +153,7 @@ export default function WorkOrderDetailsPage() {
                 onOrderDeleted();
                 return;
             }
-            setSaveError(`Couldn't save the change to "${name || rowPartMapRef.current.get(rowId)}": ${err?.message || err}`);
+            setSaveError(errorNote(`Couldn't save the change to "${name || rowPartMapRef.current.get(rowId)}"`, err, "Saving a work-order change"));
         },
     });
     const queueSave = (rowId: string, changes: Record<string, unknown>, name?: string) => {
@@ -365,7 +366,7 @@ export default function WorkOrderDetailsPage() {
                 return;
             }
             console.error("Failed to fetch part data for modal portal", err);
-            showToast(`Couldn't load "${row.name || partId}": ${err?.message || "an unexpected error occurred."}`, "error");
+            showErrorToast(`Couldn't load "${row.name || partId}"`, err, "Opening a part");
         }
     };
 
@@ -403,7 +404,7 @@ export default function WorkOrderDetailsPage() {
             {workOrderData && deletion && <DeletionBanner workOrder={workOrderData} deletion={deletion} onChange={setDeletion} />}
             {error && (
                 <ErrorBanner title="Error Loading Work Order Data" className="mb-6 p-4 rounded-lg">
-                    <ApiErrorText error={error} />
+                    <ErrorText error={error} action="Error Loading Work Order Data" />
                 </ErrorBanner>
             )}
 

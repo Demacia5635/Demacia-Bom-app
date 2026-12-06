@@ -1,3 +1,4 @@
+import { errorNote } from "../../../util/errorToast";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import { trackSaveEnd, trackSaveStart } from "../../../util/saveTracker";
@@ -84,7 +85,7 @@ export function useCncGroups(
               onDeletedRef.current();
               return false;
           }
-          onErrorRef.current(`Couldn't save the CNC merge: ${err?.message || err}`);
+          onErrorRef.current(errorNote("Couldn't save the CNC merge", err, "Saving a CNC merge"));
           // Someone changed the groups meanwhile: show theirs instead of ours.
           if (err?.statusCode === 409) {
               const reloadSeq = ++cncRequestSeqRef.current;

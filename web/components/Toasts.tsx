@@ -23,6 +23,7 @@ export default function Toasts() {
           className={`pointer-events-auto max-w-sm text-left rounded-lg px-4 py-2.5 text-sm shadow-lg whitespace-pre-line ${KIND_CLASS[t.kind]}`}
         >
           {t.message}
+          {t.detail && <span className="block mt-1 text-[11px] font-mono opacity-70 break-all">{t.detail}</span>}
         </button>
       ))}
     </div>

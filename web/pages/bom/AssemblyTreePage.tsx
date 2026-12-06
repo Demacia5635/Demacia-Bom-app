@@ -21,7 +21,7 @@ export default function AssemblyTreePage() {
   const { bomId = "" } = useParams();
   const theme = useThemeClasses();
   const [tree, setTree] = useState<BomTree | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   useDocumentTitle(tree ? `Tree: ${tree.root.catalogNumber || tree.root.name || bomId}` : null);
 
@@ -29,7 +29,7 @@ export default function AssemblyTreePage() {
     let cancelled = false;
     loadBomTree(bomId)
       .then((t) => { if (!cancelled) setTree(t); })
-      .catch((err) => { if (!cancelled) setError(err?.message || String(err)); });
+      .catch((err) => { if (!cancelled) setError(err); });
     return () => {
       cancelled = true;
     };
@@ -52,7 +52,7 @@ export default function AssemblyTreePage() {
           )}
         </div>
 
-        {error && <ErrorBanner title="Couldn't load the assembly tree">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner title="Couldn't load the assembly tree" error={error} />}
         {!tree && !error && <p className={theme.textMuted}>Loading…</p>}
 
         {input && (

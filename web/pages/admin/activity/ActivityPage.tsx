@@ -49,7 +49,7 @@ export default function ActivityPage() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const url = useCallback((before?: string | null) => {
@@ -69,7 +69,7 @@ export default function ActivityPage() {
         setNext(r.next ?? null);
         setError(null);
       })
-      .catch((err) => { if (!cancelled) setError(err?.message || String(err)); })
+      .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
@@ -96,7 +96,7 @@ export default function ActivityPage() {
       setEvents((shown) => [...shown, ...(r.events ?? []).filter((e) => !shown.some((s) => s.id === e.id))]);
       setNext(r.next ?? null);
     } catch (err) {
-      setError((err as Error)?.message || String(err));
+      setError(err);
     } finally {
       setLoadingMore(false);
     }
@@ -170,7 +170,7 @@ export default function ActivityPage() {
           />
         </div>
 
-        {error && <ErrorBanner title="Couldn't load the activity" className="p-3 rounded-lg text-sm">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner title="Couldn't load the activity" className="p-3 rounded-lg text-sm" error={error} />}
         {loading && events.length === 0 && <p className={`text-sm ${theme.textMuted}`}>Loading…</p>}
         {!loading && shown.length === 0 && (
           <p className={`text-sm ${theme.textMuted}`}>{events.length === 0 ? "Nothing recorded yet." : "Nothing matches the filters in what's loaded."}</p>

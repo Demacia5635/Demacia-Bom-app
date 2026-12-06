@@ -71,7 +71,7 @@ export default function ServerPage() {
   useDocumentTitle("Server");
   const [status, setStatus] = useState<ServerStatus | null>(null);
   const [answeredIn, setAnsweredIn] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [checks, setChecks] = useState(0);
 
@@ -85,7 +85,7 @@ export default function ServerPage() {
         setAnsweredIn(performance.now() - started);
         setError(null);
       })
-      .catch((err) => { if (!cancelled) setError(err?.message || String(err)); })
+      .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
@@ -121,7 +121,7 @@ export default function ServerPage() {
           </button>
         </div>
 
-        {error && <ErrorBanner title="Couldn't reach the server" className="p-3 rounded-lg text-sm">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner title="Couldn't reach the server" className="p-3 rounded-lg text-sm" error={error} />}
 
         {status && (
           <>

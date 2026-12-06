@@ -25,7 +25,7 @@ export default function StalePage() {
   const theme = useThemeClasses();
   useDocumentTitle("Stale work orders");
   const [orders, setOrders] = useState<StaleOrder[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [reloads, setReloads] = useState(0);
   const [showFinished, setShowFinished] = useState(false);
@@ -39,7 +39,7 @@ export default function StalePage() {
         setOrders(r ?? []);
         setError(null);
       })
-      .catch((err) => { if (!cancelled) setError(err?.message || String(err)); })
+      .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
@@ -91,7 +91,7 @@ export default function StalePage() {
           </div>
         )}
 
-        {error && <ErrorBanner title="Couldn't check the work orders" className="p-3 rounded-lg text-sm">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner title="Couldn't check the work orders" className="p-3 rounded-lg text-sm" error={error} />}
         {loading && !orders && <p className={`text-sm ${theme.textMuted}`}>Checking every work order against its BOM…</p>}
         {orders && shown.length === 0 && <p className="text-sm text-green-500">No work order here has changed parts.</p>}
 

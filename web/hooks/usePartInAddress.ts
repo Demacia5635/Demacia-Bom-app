@@ -1,3 +1,4 @@
+import { showErrorToast } from "../util/errorToast";
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { fetchFromApi } from "../../shared/util/api/ApiService";
@@ -42,10 +43,8 @@ export function usePartInAddress(openPart: PartModel | null, setOpenPart: (part:
       .catch((err: any) => {
         loadingRef.current = null;
         writeAddress(null);
-        showToast(
-          err?.statusCode === 404 ? "That part isn't saved in the database (yet)." : `Couldn't open the part: ${err?.message || err}`,
-          err?.statusCode === 404 ? "info" : "error"
-        );
+        if (err?.statusCode === 404) showToast("That part isn't saved in the database (yet).", "info");
+        else showErrorToast("Couldn't open the part", err, "Opening a part from the address");
       });
     // Only once, for the address the page was opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps

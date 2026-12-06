@@ -1,22 +1,33 @@
 import type { ReactNode } from "react";
-import type { ApiError } from "../../shared/util/api/ApiService";
+import { describeError } from "../../shared/util/api/friendlyError";
 
 /**
  * The red error box. `className` sets its size and spacing (padding, corners,
  * margins, text size), which differ between pages; `title` is a bold first line;
- * `onDismiss` adds a "Dismiss" button on the right.
+ * `onDismiss` adds a "Dismiss" button on the right. With `error` (what was
+ * thrown) it says what happened in plain words (describeError: the server's
+ * message for expected problems, "send a screenshot" plus a small technical
+ * line otherwise); `action` names what was being done, for that line.
  */
-export default function ErrorBanner({ title, className = "p-4 rounded-lg", onDismiss, children }: {
+export default function ErrorBanner({ title, className = "p-4 rounded-lg", onDismiss, error, action, children }: {
   title?: string;
   className?: string;
   onDismiss?: () => void;
+  error?: unknown;
+  action?: string;
   children?: ReactNode;
 }) {
   const box = `bg-red-900/50 border border-red-500 text-red-200 ${className}`;
+  const body = (
+    <>
+      {error !== undefined && error !== null && <ErrorText error={error} action={action ?? title ?? ""} />}
+      {children}
+    </>
+  );
   if (onDismiss) {
     return (
       <div className={`flex items-start justify-between gap-3 ${box}`}>
-        <span>{children}</span>
+        <span>{body}</span>
         <button type="button" onClick={onDismiss} className="shrink-0 text-xs font-semibold hover:underline">
           Dismiss
         </button>
@@ -26,17 +37,18 @@ export default function ErrorBanner({ title, className = "p-4 rounded-lg", onDis
   return (
     <div className={box}>
       {title && <p className="font-semibold">{title}</p>}
-      {children}
+      {body}
     </div>
   );
 }
 
-/** A failed request's message, with its HTTP status when there is one. */
-export function ApiErrorText({ error }: { error: ApiError }) {
+/** A failure in plain words, with its small technical line when it was unexpected. */
+export function ErrorText({ error, action = "" }: { error: unknown; action?: string }) {
+  const d = describeError(error, action);
   return (
     <>
-      <p>{error.message}</p>
-      {error.statusCode && <p className="text-sm">HTTP Status Code: {error.statusCode}</p>}
+      <p>{d.message}</p>
+      {d.detail && <p className="mt-1 text-[11px] font-mono opacity-60 break-all select-all">{d.detail}</p>}
     </>
   );
 }

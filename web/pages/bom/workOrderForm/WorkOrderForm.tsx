@@ -1,3 +1,4 @@
+import { errorNote } from "../../../util/errorToast";
 import { useState, type FormEvent, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useThemeSync } from "../../../hooks/useThemeSync";
@@ -165,13 +166,11 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
             await fetchFromApi(`/db/workOrder/id/${encodeURIComponent(id)}`, {
                 method: "POST",
                 body: JSON.stringify(payload),
-            }).catch((err: any) => {
-                throw new Error(`Failed to create the work order: ${err?.message || err}`);
             });
 
             navigate(`/workOrder/${id}`);
         } catch (err: any) {
-            setError(err.message || "An unexpected error occurred during work order creation.");
+            setError(errorNote("The work order wasn't created", err, "Creating a work order"));
         } finally {
             setLoading(false);
             onBusyChange?.(false);

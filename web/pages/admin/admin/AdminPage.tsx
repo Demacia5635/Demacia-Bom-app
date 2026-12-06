@@ -4,6 +4,7 @@
  *
  * Route /admin - deliberately not linked anywhere until unlocked.
  */
+import { errorNote } from "../../../util/errorToast";
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
@@ -15,7 +16,7 @@ import { isAdmin, useSession } from "../../../auth/auth";
 function unlockError(err: unknown): string {
   if (err instanceof ApiRequestError && err.statusCode === 404) return "Wrong admin secret.";
   if (err instanceof ApiRequestError && err.statusCode === 429) return err.message || "Too many wrong admin secrets. Try again in 15 minutes.";
-  return `Couldn't check it: ${(err as Error)?.message || err}`;
+  return errorNote("Couldn't check it", err, "Checking the admin secret");
 }
 
 export default function AdminPage() {
