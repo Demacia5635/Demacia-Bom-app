@@ -236,7 +236,7 @@ describe("POST /id/:id (creating a work order)", () => {
     /** The body exactly as WorkOrderForm.tsx handleSubmit sends it. */
     const formBody = (id: string, lines: unknown[], extra: Rec = {}) => ({
         id, name: "Climber", bomID: "bom-1", workOrderOwner: "Dana", description: "For the regional",
-        parts: lines, avatarID: "avatar-1", comments: "", createdAt: now, updatedAt: now, ...extra,
+        parts: lines, avatarID: "1AvatarDriveFileId_abcdefghij", comments: "", createdAt: now, updatedAt: now, ...extra,
     });
     const create = (id: string, body: unknown) => post(`/db/workOrder/id/${id}`, body);
     const order = (id: string) => orders.find((o) => o.id === id);
@@ -321,6 +321,12 @@ describe("POST /id/:id (creating a work order)", () => {
         }
         expect((await create("wo-x", formBody("wo-x", [], { name: 5 }))).status).toBe(400);
         expect((await create("wo-x", formBody("wo-x", [], { name: "x".repeat(200), description: "x".repeat(4000) }))).status).toBe(201);
+    });
+    it("refuses an avatarID that's a URL (security review L9)", async () => {
+        const r = await create("wo-x", formBody("wo-x", [], { avatarID: "https://evil.example.com/a.png" }));
+        expect(r.status).toBe(400);
+        expect((await r.json()).fields).toEqual(["avatarID"]);
+        expect(order("wo-x")).toBeUndefined();
     });
     it("a save of an existing work order ignores parts (not checked, not written)", async () => {
         const r = await create("wo-1", { name: "Drivetrain 2", parts: [{ partID: "intruder", statusCode: "Done-ish" }] });

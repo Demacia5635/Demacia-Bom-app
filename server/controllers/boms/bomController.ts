@@ -10,6 +10,7 @@ import { scheduleOrganizeAfterSave } from '../../services/drive/driveOrganizer';
 import { cleanUpdateBody, updatedByOf, upsertByID } from '../shared/upsert';
 import { makeGetByIds } from '../shared/getByIds';
 import { makeListAll } from '../shared/listAll';
+import { imageFieldError } from "../../lib/imageFields";
 
 interface OnshapeID {
     documentID: string;
@@ -188,6 +189,9 @@ export async function upsertBomByID(
         // worked out before saving.
         // The whole stored BOM: for the dropped parts and the audit log.
         const before = await Bom.findOne({ id }).lean<Record<string, any>>();
+        // Image fields: a Drive file ID, a data: image or empty (security review L9).
+        const imageProblem = imageFieldError(fields, before);
+        if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
         // A new BOM's ID must look like Onshape's (security review H2).
         if (!before && !RECORD_ID.test(id)) {
             return res.status(400).json({ message: "A new BOM's ID must be documentID_wvmType_wvmID_elementID_bomID (Onshape IDs)", fields: ["id"] });
