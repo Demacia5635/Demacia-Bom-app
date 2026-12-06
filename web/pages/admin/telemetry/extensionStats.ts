@@ -17,6 +17,8 @@ export interface StatsEvent {
   items?: number;
   problems?: number;
   browser?: string;
+  /** The hosted panel only: the installed shell's version; `version` is then the panel's. */
+  shell?: string;
 }
 
 const PUBLISH_ACTION = "Publish BOM";
@@ -35,6 +37,8 @@ export function compareVersions(a: string, b: string): number {
 interface VersionRow {
   version: string;
   browser: string;
+  /** The shell those users have installed, when the panel reported it. */
+  shell: string;
   users: string[];
   latest: boolean;
 }
@@ -56,22 +60,23 @@ export function versionsInUse(events: StatsEvent[], published?: string): Version
   for (const [user, e] of newest) {
     const version = e.version || "?";
     const browser = e.browser || "";
-    const key = `${version}|${browser}`;
-    if (!groups.has(key)) groups.set(key, { version, browser, users: [], latest: false });
+    const shell = e.shell || "";
+    const key = `${version}|${browser}|${shell}`;
+    if (!groups.has(key)) groups.set(key, { version, browser, shell, users: [], latest: false });
     groups.get(key)!.users.push(user);
   }
   const rows = [...groups.values()];
   const known = rows.map((r) => r.version).filter((v) => v !== "?");
   const top = published || known.reduce<string | null>((best, v) => (best === null || compareVersions(v, best) > 0 ? v : best), null);
   if (published && !rows.some((r) => r.version !== "?" && compareVersions(r.version, published) === 0)) {
-    rows.push({ version: published, browser: "", users: [], latest: true });
+    rows.push({ version: published, browser: "", shell: "", users: [], latest: true });
   }
   for (const r of rows) {
     // A build newer than the release (a test version) isn't old either.
     r.latest = top !== null && r.version !== "?" && compareVersions(r.version, top) >= 0;
     r.users.sort();
   }
-  return rows.sort((a, b) => (a.version === "?" ? 1 : b.version === "?" ? -1 : compareVersions(b.version, a.version)) || a.browser.localeCompare(b.browser));
+  return rows.sort((a, b) => (a.version === "?" ? 1 : b.version === "?" ? -1 : compareVersions(b.version, a.version)) || a.browser.localeCompare(b.browser) || a.shell.localeCompare(b.shell));
 }
 
 interface PublishStats {

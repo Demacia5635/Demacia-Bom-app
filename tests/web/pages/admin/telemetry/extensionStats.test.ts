@@ -43,6 +43,18 @@ describe("versionsInUse", () => {
     ]);
   });
 
+  it("keeps the panel's users apart by the shell they have installed", () => {
+    const rows = versionsInUse(
+      [ev({ user: "noa", version: "6.1.1", browser: "chrome", shell: "6.0.0" }), ev({ user: "amit", version: "6.1.0", browser: "chrome", shell: "6.0.0" }), ev({ user: "dana", version: "5.1.0", browser: "firefox" })],
+      "6.1.1"
+    );
+    expect(rows.map((r) => [r.version, r.shell, r.users.join(","), r.latest])).toEqual([
+      ["6.1.1", "6.0.0", "noa", true],
+      ["6.1.0", "6.0.0", "amit", false],
+      ["5.1.0", "", "dana", false],
+    ]);
+  });
+
   it("doesn't call a test build newer than the release old", () => {
     const rows = versionsInUse([ev({ user: "dev", version: "6.1.0" })], "6.0.0");
     expect(rows.map((r) => [r.version, r.latest])).toEqual([["6.1.0", true], ["6.0.0", true]]);
