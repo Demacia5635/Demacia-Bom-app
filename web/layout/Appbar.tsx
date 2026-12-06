@@ -5,6 +5,8 @@ import AccountButton from "./AccountButton";
 import { useSession } from "../auth/auth";
 import { extensionVersionLabel, useExtensionVersions } from "../util/versions/extensionVersions";
 import ThemePicker from "../../shared/theme/ThemePicker";
+import LanguageSwitch from "./LanguageSwitch";
+import { strings } from "./layout.strings";
 
 // The running build's version (vite.config.ts). Not defined in the extension's
 // build, which doesn't use this bar.
@@ -14,6 +16,7 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
     const { isLight, theme, setTheme } = useThemeSync();
     const extensionLabel = extensionVersionLabel(useExtensionVersions());
     const session = useSession();
+    const t = strings.useT();
 
     const headerBg = isLight 
         ? "bg-white border-zinc-200 text-zinc-900 shadow-sm" 
@@ -28,20 +31,22 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
 
     return (
         <header className={`print:hidden h-12 border-b px-2 sm:px-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sticky top-0 z-35 transition-colors duration-200 ${headerBg}`}>
-            <div className="flex items-center">
+            <div className="flex items-center gap-1 min-w-0">
                 {isSidebar && (
                     <button
                         onClick={onOpenDrawer}
-                        aria-label="Open Sidebar"
+                        aria-label={t("openSidebar")}
                         className={`p-2 sm:p-1 rounded-md transition-colors focus:outline-none ${buttonHover}`}>
                         <SidebarIcon className="w-5 h-5" />
                     </button>
                 )}
+                {/* ENG | עבר, for every page (Hebrew is right-to-left). */}
+                <LanguageSwitch hoverClassName={buttonHover} />
                 {/* How to use each page (signed-in members only). Phones: the icon alone. */}
                 {session && (
-                    <Link to="/tutorials" title="Tutorials" className={`ml-1 flex items-center gap-1.5 p-2 sm:px-2 sm:py-1 rounded-md text-sm font-medium transition-colors ${buttonHover}`}>
+                    <Link to="/tutorials" title={t("tutorials")} className={`flex items-center gap-1.5 p-2 sm:px-2 sm:py-1 rounded-md text-sm font-medium transition-colors ${buttonHover}`}>
                         <BookOpen className="w-4 h-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">Tutorials</span>
+                        <span className="hidden sm:inline">{t("tutorials")}</span>
                     </Link>
                 )}
             </div>
@@ -51,14 +56,14 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
                 {APP_VERSION && (
                     <span className={`text-xs font-medium tracking-normal ${versionColor}`}>
                         {/* Opens "What's new" (every website version's update log). */}
-                        <Link to="/whatsnew" title="What's new" className="hover:underline hover:text-blue-500">
+                        <Link to="/whatsnew" title={t("whatsNew")} className="hover:underline hover:text-blue-500">
                             v{APP_VERSION}
                         </Link>
                         {/* The extension's version, on wider screens (phones: on the What's new page): opens its release notes. */}
                         {extensionLabel && (
                             <span className="hidden sm:inline">
                                 {" · "}
-                                <Link to="/whatsnew/extension" title="What's new in the extension" className="hover:underline hover:text-blue-500">
+                                <Link to="/whatsnew/extension" title={t("whatsNewExtension")} className="hover:underline hover:text-blue-500">
                                     {extensionLabel}
                                 </Link>
                             </span>

@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { isRtl, setLanguage, useLanguage, type Language } from "../../../../shared/i18n/language";
+import { isRtl, useLanguage, type Language } from "../../../../shared/i18n/language";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { INTRO, SECTIONS, type TutorialMedia } from "./tutorialsContent";
 
@@ -51,31 +51,19 @@ const jump = (id: string) => (e: React.MouseEvent) => {
 /**
  * #/tutorials (signed-in members only; the top bar links it): how to use every
  * feature of each non-admin page of the website and of the extension panel,
- * in English or Hebrew (shared/i18n/language.ts; Hebrew right-to-left).
+ * in the language picked in the top bar (shared/i18n/language.ts; Hebrew is
+ * right-to-left, set on <html>).
  */
 export default function TutorialsPage() {
   const theme = useThemeClasses();
   const lang = useLanguage();
   const he = isRtl(lang);
   const card = `rounded-xl border px-5 py-4 shadow-sm space-y-4 ${theme.cardWithText}`;
-  const tab = (active: boolean) =>
-    `px-3 py-1 text-sm font-semibold rounded-md ${active ? "bg-blue-600 text-white" : `${theme.textMuted} hover:underline`}`;
 
   return (
     <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
-      <div dir={he ? "rtl" : "ltr"} lang={lang} className="max-w-3xl mx-auto space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>{INTRO[lang].title}</h1>
-          {/* The switch keeps its own order whatever the page's direction. */}
-          <div dir="ltr" role="group" aria-label="Language" className="flex gap-1">
-            <button type="button" className={tab(!he)} aria-pressed={!he} onClick={() => setLanguage("en")}>
-              ENG
-            </button>
-            <button type="button" className={tab(he)} aria-pressed={he} onClick={() => setLanguage("he")} lang="he">
-              עבר
-            </button>
-          </div>
-        </div>
+      <div className="max-w-3xl mx-auto space-y-4">
+        <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>{INTRO[lang].title}</h1>
         <p className={`text-sm ${theme.textValue}`}>
           <Rich text={INTRO[lang].text} />
         </p>

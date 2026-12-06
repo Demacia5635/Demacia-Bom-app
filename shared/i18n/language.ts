@@ -105,3 +105,23 @@ export function createTranslator<K extends string>(en: Record<K, string>, he: Re
     return fillIn(text, vars);
   };
 }
+
+/**
+ * One area's texts: `t` (call time) and `useT()` (a component that calls it
+ * redraws when the language changes). `he` must have every key of `en`.
+ * Convention: each area keeps them in a `<area>.strings.ts` file exporting
+ * `strings = defineStrings(en, he)`; a test checks every such file (both
+ * languages, every key, the same {placeholders}).
+ */
+export function defineStrings<K extends string>(en: Record<K, string>, he: Record<K, string>) {
+  const t = createTranslator(en, he);
+  return {
+    en,
+    he,
+    t,
+    useT: () => {
+      useLanguage();
+      return t;
+    },
+  };
+}
