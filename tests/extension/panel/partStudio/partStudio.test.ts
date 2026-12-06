@@ -106,6 +106,16 @@ describe("what stops or warns before Publish", () => {
     const row = testRow({ id: "here", recordId: "elsewhere", source: "db", catalogNumber: "2603-1101" });
     expect(partPublishChecks(row, null)).toEqual([expect.objectContaining({ kind: "warning", text: expect.stringMatching(/replaces that saved part/) })]);
   });
+
+  it("doesn't warn when the record already points at this part, though its id keeps an older part ID", () => {
+    // The live 2714-3006: saved as RBJD, Onshape renamed the part RRJD, onshapeID followed (2026-12-06).
+    const base = `${"d".repeat(24)}_w_${"4".repeat(24)}_614c58fc23e70ef3fefcffb5`;
+    const row = testRow({ id: `${base}_RRJD`, recordId: `${base}_RBJD`, recordKey: `${base}_RRJD`, source: "db", catalogNumber: "2714-3006" });
+    expect(partPublishChecks(row, null)).toEqual([]);
+    // Saved under another part of the same Part Studio: that is another source.
+    const other = { ...row, recordKey: `${base}_RqZD` };
+    expect(partPublishChecks(other, null)).toEqual([expect.objectContaining({ kind: "warning", text: expect.stringMatching(/replaces that saved part/) })]);
+  });
 });
 
 describe("suppressed helper parts", () => {

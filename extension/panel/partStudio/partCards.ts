@@ -119,13 +119,26 @@ export function publishBlocker(row: AssemblyBomRow, rows: AssemblyBomRow[], supp
 }
 
 /**
+ * Whether the record found for this part is saved under another Onshape part.
+ * Its id keeps the part ID it was first saved under, which Onshape can change
+ * later (the record then already points here: 2714-3006 is RBJD in its id
+ * but RRJD in onshapeID, 2026-12-06), so compare where it is saved now
+ * (row.recordKey, from onshapeID). A record with no onshapeID can't be
+ * placed: it still warns.
+ */
+function savedElsewhere(row: AssemblyBomRow): boolean {
+  if (!row.recordId || row.recordId === row.id) return false;
+  return row.recordKey === undefined || row.recordKey !== row.id;
+}
+
+/**
  * What the Publish dialog asks before saving one part: its number already
  * used by another saved item (the BOM's own check), or its record found by
  * catalog number under another Onshape part (publishing moves it here).
  */
 export function partPublishChecks(row: AssemblyBomRow, savedRecords: SavedRecords | "failed" | null): PublishCheck[] {
   const checks = listPublishChecks([], savedRecords, [row], null);
-  if (row.recordId && row.recordId !== row.id) {
+  if (savedElsewhere(row)) {
     checks.push({
       kind: "warning",
       text: `${row.catalogNumber} is already saved from another Onshape part (another Part Studio, document or workspace). Publishing replaces that saved part with this one.`,
