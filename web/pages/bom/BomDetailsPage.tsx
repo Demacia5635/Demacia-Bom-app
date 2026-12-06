@@ -36,17 +36,15 @@ import RecordCardList, { CardViewToggle } from "../../components/RecordCardList"
 import { usePhoneCards } from "../../hooks/usePhoneCards";
 import { revisionLabel } from "../../util/partRevision";
 import { readOnlyColumns, useSession } from "../../auth/auth";
-import { gramsToKg, kgToGrams } from "../../util/mass";
+import { kgToGrams } from "../../util/mass";
+import { BOM_SAVED_PART_FIELDS } from "../../util/partEditFields";
 import { Network } from "lucide-react";
 
 /** The table columns without Size, for when "Show size" is off. */
 const COLUMNS_WITHOUT_SIZE = BomColumns.filter((c) => c.key !== "size");
 
-/** Part fields the table edits and saves (only the changed ones are sent). */
-const SAVED_PART_FIELDS = [
-  "name", "catalogNumber", "description", "engineer",
-  "material", "mass", "price", "comments", "vendor",
-] as const satisfies readonly (keyof BomTableRow)[];
+/** Part fields the table edits and saves (only the changed ones are sent); never mass or size (Onshape's). */
+const SAVED_PART_FIELDS = BOM_SAVED_PART_FIELDS satisfies readonly (keyof BomTableRow)[];
 
 /**
  * How the BOM's sub-assemblies are shown:
@@ -297,8 +295,6 @@ export default function BomDetailsPage() {
         const partId = newRow.entityID;
         // Kept in the loaded tree too, so switching views shows the edit.
         const edits = Object.fromEntries(changed.map((k) => [k, newRow[k]])) as Partial<PartModel>;
-        // The table shows mass in grams; the part keeps kilograms.
-        if ("mass" in edits) edits.mass = gramsToKg(Number(edits.mass));
         partEditsRef.current.set(partId, { ...partEditsRef.current.get(partId), ...edits });
         queuePartSave(partId, edits, newRow.name);
       }

@@ -16,8 +16,8 @@ const BomColumns: ColumnConfig<BomTableRow>[] = [
   { key: "engineer", label: "Engineer", type: "string", isDisabled: isReadOnlyBomRow },
   { key: "quantity", label: "Quantity", type: "number", isDisabled: () => true },
   { key: "material", label: "Material", type: "string", isDisabled: isReadOnlyBomRow },
-  // 0 means not set: shown as "—".
-  { key: "mass", label: "Mass (g)", type: "number", isDisabled: isReadOnlyBomRow, blankZero: true, placeholder: () => "—" },
+  // From Onshape only (saved by Publish BOM), like size: never edited here. 0 means not set: shown as "—".
+  { key: "mass", label: "Mass (g)", type: "number", isDisabled: () => true, blankZero: true, placeholder: () => "—" },
   { key: "price", label: "Price ($)", type: "number", isDisabled: isReadOnlyBomRow, blankZero: true, placeholder: () => "—" },
   { key: "comments", label: "Comments", type: "string", isDisabled: isReadOnlyBomRow },
   

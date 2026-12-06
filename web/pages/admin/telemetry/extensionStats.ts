@@ -39,8 +39,13 @@ interface VersionRow {
   latest: boolean;
 }
 
-/** Each user's version (and browser) from their newest event; newest version first. */
-export function versionsInUse(events: StatsEvent[]): VersionRow[] {
+/**
+ * Each user's version (and browser) from their newest event; newest version
+ * first. `published` is the released version (public/extension-version.json):
+ * it's the latest (shown even when nobody is on it yet, with no users), and
+ * everything below it is old. Without it, the newest version seen counts.
+ */
+export function versionsInUse(events: StatsEvent[], published?: string): VersionRow[] {
   const newest = new Map<string, StatsEvent>();
   for (const e of events) {
     const user = e.user || "(unknown)";
@@ -57,9 +62,13 @@ export function versionsInUse(events: StatsEvent[]): VersionRow[] {
   }
   const rows = [...groups.values()];
   const known = rows.map((r) => r.version).filter((v) => v !== "?");
-  const top = known.reduce<string | null>((best, v) => (best === null || compareVersions(v, best) > 0 ? v : best), null);
+  const top = published || known.reduce<string | null>((best, v) => (best === null || compareVersions(v, best) > 0 ? v : best), null);
+  if (published && !rows.some((r) => r.version !== "?" && compareVersions(r.version, published) === 0)) {
+    rows.push({ version: published, browser: "", users: [], latest: true });
+  }
   for (const r of rows) {
-    r.latest = r.version === top;
+    // A build newer than the release (a test version) isn't old either.
+    r.latest = top !== null && r.version !== "?" && compareVersions(r.version, top) >= 0;
     r.users.sort();
   }
   return rows.sort((a, b) => (a.version === "?" ? 1 : b.version === "?" ? -1 : compareVersions(b.version, a.version)) || a.browser.localeCompare(b.browser));

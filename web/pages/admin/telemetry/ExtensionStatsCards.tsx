@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
+import { latestExtensionVersion, useExtensionVersions } from "../../../util/versions/extensionVersions";
 import { commonErrors, publishStats, versionsInUse, type StatsEvent } from "./extensionStats";
 
 function formatMs(ms: number | null): string {
@@ -21,7 +22,9 @@ function formatWhen(iso: string): string {
  */
 export default function ExtensionStatsCards({ allEvents, events }: { allEvents: StatsEvent[]; events: StatsEvent[] }) {
   const theme = useThemeClasses();
-  const versions = useMemo(() => versionsInUse(allEvents), [allEvents]);
+  // "Latest" is the released version (public/extension-version.json), not the newest seen.
+  const published = latestExtensionVersion(useExtensionVersions());
+  const versions = useMemo(() => versionsInUse(allEvents, published), [allEvents, published]);
   const publish = useMemo(() => publishStats(events), [events]);
   const errors = useMemo(() => commonErrors(events), [events]);
   const head = `text-xs font-semibold uppercase tracking-wide ${theme.textMuted}`;
@@ -31,7 +34,7 @@ export default function ExtensionStatsCards({ allEvents, events }: { allEvents: 
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
       <section className={`border rounded-xl p-4 space-y-2 ${theme.card}`}>
         <h2 className={head}>Extension versions in use</h2>
-        {versions.length === 0 ? (
+        {allEvents.length === 0 ? (
           <p className={`text-sm ${theme.textMuted}`}>No events in this range.</p>
         ) : (
           <ul className="space-y-1.5 text-sm">
@@ -46,7 +49,7 @@ export default function ExtensionStatsCards({ allEvents, events }: { allEvents: 
                   {v.version !== "?" && <span className="ml-1 font-sans font-normal">{v.latest ? "latest" : "old"}</span>}
                 </span>
                 {v.browser && <span className={`shrink-0 text-xs ${theme.textMuted}`}>{v.browser}</span>}
-                <span className="min-w-0 break-words">{v.users.join(", ")}</span>
+                <span className={`min-w-0 break-words ${v.users.length ? "" : theme.textMuted}`}>{v.users.length ? v.users.join(", ") : "nobody yet"}</span>
               </li>
             ))}
           </ul>
