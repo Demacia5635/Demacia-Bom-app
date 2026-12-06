@@ -235,23 +235,6 @@ export async function upsertBomByID(
     }
 }
 
-async function deleteBomByID(
-    req: Request<{ id: string }>,
-    res: Response,
-    next: NextFunction
-) {
-    try {
-        const id = req.params.id;
-        const deleted = await Bom.findOneAndDelete({ id: id });
-        
-        if (!deleted)
-            return res.status(404).json({ message: `Bom ${id} not found`});
-        return res.status(204).json();
-    } catch (err) {
-        return next(err);
-    }
-}
-
 export async function getBomByOnshapeKey(
     req: Request<OnshapeID>,
     res: Response,
@@ -281,21 +264,6 @@ export async function upsertBomByOnshapeKey(
             onshapeID: req.params
         }
         return upsertBomByID(delegateReq, res, next);
-    } catch (err) {
-        return next(err);
-    }
-}
-
-export async function deleteBomByOnshapeKey(
-    req: Request<OnshapeID>,
-    res: Response,
-    next: NextFunction
-) {
-    try {
-        const id = formID(req.params);
-        const delegateReq = req as unknown as Request<{ id: string }>;
-        delegateReq.params = { id: id };
-        return deleteBomByID(delegateReq, res, next);
     } catch (err) {
         return next(err);
     }

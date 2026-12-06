@@ -6,8 +6,9 @@ const router = express.Router();
 
 /**
  * Deleting BOMs is turned off (the user's decision, 2026-11-21): no BOM may
- * be deleted yet. To turn it back on, route DELETE to
- * bomController.deleteBomByID / deleteBomByOnshapeKey again (both still exist).
+ * be deleted yet. The delete handlers were moved out of the repository to the
+ * main folder's git-ignored unused/server/controllers/boms/bomController.ts;
+ * unused/README.md says how to wire them back.
  */
 function bomDeleteTurnedOff(req: Request, res: Response) {
     res.setHeader('Allow', 'GET, POST');
