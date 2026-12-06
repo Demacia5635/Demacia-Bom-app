@@ -3,14 +3,15 @@ import { type ForwardRefExoticComponent, type RefAttributes } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useThemeSync } from "../hooks/useThemeSync";
 import { hasUnsavedEdits } from "../util/saveTracker";
-import { LEAVE_WITH_UNSAVED_EDITS } from "../hooks/useUnsavedEditsGuard";
+import { leaveWithUnsavedEdits } from "../hooks/useUnsavedEditsGuard";
 import { useAdminAccess } from "../auth/adminUnlock";
 import { useSession } from "../auth/auth";
 import { usePendingDeletes } from "../util/workOrders/pendingDeletes";
+import { strings } from "./layout.strings";
 
 type NavIcon = ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>;
 
-/** The unlisted pages, at the bottom of the sidebar once this browser is unlocked (#/admin). */
+/** The unlisted pages, at the bottom of the sidebar once this browser is unlocked (#/admin). English, like the admin pages. */
 const ADMIN_ITEMS: { label: string; path: string; icon: NavIcon }[] = [
     { label: 'Activity', path: '/activity', icon: History },
     { label: 'Change Log', path: '/changes', icon: ScrollText },
@@ -27,6 +28,7 @@ const ADMIN_ITEMS: { label: string; path: string; icon: NavIcon }[] = [
 ];
 
 export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
+    const t = strings.useT();
     const navigate = useNavigate();
     const location = useLocation();
     const { isLight } = useThemeSync();
@@ -36,18 +38,18 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
     const pendingDeletes = usePendingDeletes(isOpen && adminAllowed);
 
     const navItems: { label: string; path: string; icon: NavIcon }[] = [
-        { label: 'Home', path: '/home', icon: HomeIcon },
-        { label: 'Search Parts', path: '/partSearch', icon: SearchIcon },
-        { label: 'Standard Parts', path: '/standardParts', icon: Package },
+        { label: t('navHome'), path: '/home', icon: HomeIcon },
+        { label: t('navSearchParts'), path: '/partSearch', icon: SearchIcon },
+        { label: t('navStandardParts'), path: '/standardParts', icon: Package },
         // Work orders are for signed-in team members.
-        ...(session ? [{ label: 'Work Orders', path: '/workorders', icon: ClipboardList }] : []),
+        ...(session ? [{ label: t('navWorkOrders'), path: '/workorders', icon: ClipboardList }] : []),
         // Problems in the saved data: for every signed-in member (not admin-only).
-        ...(session ? [{ label: 'Data Health', path: '/health', icon: HeartPulse }] : []),
+        ...(session ? [{ label: t('navDataHealth'), path: '/health', icon: HeartPulse }] : []),
     ];
 
     const handleNavigation = (path: string) => {
         // Edits still on their way (or failed): ask before leaving the page.
-        if (path !== location.pathname && hasUnsavedEdits() && !window.confirm(LEAVE_WITH_UNSAVED_EDITS)) return;
+        if (path !== location.pathname && hasUnsavedEdits() && !window.confirm(leaveWithUnsavedEdits())) return;
         navigate(path);
         onClose();
     };
@@ -88,11 +90,11 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                 {/* Header */}
                 <div className={`h-12 flex items-center justify-between px-4 border-b ${headerBg}`}>
                     <span className="font-semibold text-xs uppercase tracking-wider">
-                        Navigation
+                        {t("navigation")}
                     </span>
                     <button
                         onClick={onClose}
-                        aria-label="Close Sidebar"
+                        aria-label={t("closeSidebar")}
                         className={`p-1 rounded-md transition-colors ${closeBtnHover}`}>
                         <X className="w-5 h-5" />
                     </button>
@@ -118,7 +120,7 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
 
                 {/* Admin pages (this browser unlocked them at #/admin): at the bottom. */}
                 {adminAllowed && (
-                    <nav aria-label="Admin pages" className={`px-2 pt-2 pb-3 space-y-1 border-t ${isLight ? "border-zinc-200" : "border-gray-800"}`}>
+                    <nav aria-label="Admin pages" lang="en" className={`px-2 pt-2 pb-3 space-y-1 border-t ${isLight ? "border-zinc-200" : "border-gray-800"}`}>
                         <div className={`px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider ${isLight ? "text-zinc-400" : "text-gray-500"}`}>Admin</div>
                         {ADMIN_ITEMS.map((item) => {
                             const Icon = item.icon;

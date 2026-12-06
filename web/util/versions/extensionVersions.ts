@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { strings } from "../util.strings";
 
 /**
  * The extension's current versions, as the website publishes them in
@@ -38,7 +39,7 @@ export function latestExtensionVersion(v: ExtensionVersions | null): string | un
  */
 export function extensionVersionLabel(v: ExtensionVersions | null): string {
   const latest = latestExtensionVersion(v);
-  return latest ? `extension ${latest}` : "";
+  return latest ? strings.t("extensionLabel", { version: latest }) : "";
 }
 
 let loading: Promise<ExtensionVersions | null> | null = null;

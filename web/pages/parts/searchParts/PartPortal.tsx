@@ -20,6 +20,8 @@ import { revisionLabel } from "../../../util/partRevision";
 import { useSession } from "../../../auth/auth";
 import { kgToGrams } from "../../../util/mass";
 import { PART_PORTAL_FIELDS } from "../../../util/partEditFields";
+import { localeOf } from "../../../../shared/i18n/language";
+import { strings } from "./searchParts.strings";
 
 /**
  * The fields this form edits. Everything else (files, Onshape IDs, …) belongs to
@@ -29,6 +31,7 @@ const EDITABLE_FIELDS = PART_PORTAL_FIELDS;
 
 /** `onSaved`: called with the part as saved, so the page behind can show the new values. */
 const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => void }> = ({ part, onSaved }) => {
+    const t = strings.useT();
     const { isLight } = useThemeSync();
     const theme = useThemeClasses();
     const navigate = useNavigate();
@@ -41,9 +44,9 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
     const locked = isPurchasedPart(part) || !session;
     /** Why the card can't be edited (shown at the top), or null. */
     const lockNote = !session
-        ? "Sign in with your team Google account to edit parts."
+        ? t("signInToEdit")
         : isPurchasedPart(part)
-            ? "Standard part: edit it in Onshape (bought parts can't be changed here)."
+            ? t("standardLocked")
             : null;
     const [formData, setFormData] = useState<PartModel>({ ...part });
     const [isSaving, setIsSaving] = useState(false);
@@ -100,7 +103,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
             }
             setSaved(true);
         } catch (err: any) {
-            setSaveError(errorNote("The part wasn't saved", err, "Saving a part"));
+            setSaveError(errorNote(strings.t("partNotSaved"), err, "Saving a part"));
         } finally {
             setIsSaving(false);
         }
@@ -123,11 +126,11 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                 setLinkedBoms(matchingBoms);
                 setIsBomModalOpen(true);
             } else {
-                showToast("This part is not currently linked to any BOM assemblies.", "info");
+                showToast(strings.t("notLinked"), "info");
             }
         } catch (err) {
             console.error("Failed to fetch BOM list for linked assembly lookup:", err);
-            showToast("Could not retrieve linked BOMs. Check console for details.", "error");
+            showToast(strings.t("linkedFailed"), "error");
         } finally {
             setIsCheckingBoms(false);
         }
@@ -155,23 +158,23 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                     <div 
                         onClick={() => setEnlargedImageSrc(avatarUrl || "FAILED")}
                         className={`w-24 h-24 shrink-0 border rounded-xl overflow-hidden flex items-center justify-center shadow-inner cursor-pointer hover:opacity-80 transition-opacity ${theme.imageBox}`}
-                        title="Click to enlarge image"
+                        title={t("clickToEnlarge")}
                     >
                         {avatarUrl ? (
                             <AuthenticatedImage
                                 src={avatarUrl}
-                                alt={formData.name || "Part Avatar"}
+                                alt={formData.name || t("partAvatar")}
                                 className="w-full h-full object-cover"
                             />
                         ) : (
-                            <span className={`text-[10px] font-mono ${isLight ? "text-zinc-500" : "text-zinc-600"}`}>NO IMAGE</span>
+                            <span className={`text-[10px] font-mono ${isLight ? "text-zinc-500" : "text-zinc-600"}`}>{t("noImage")}</span>
                         )}
                     </div>
 
                     <div className="flex-1 space-y-2">
                         <div className="space-y-1">
                             <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                                Part Name
+                                {t("partName")}
                             </label>
                             <input
                                 type="text"
@@ -179,7 +182,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                                 value={formData.name || ""}
                                 onChange={handleChange}
                                 disabled={locked}
-                                placeholder="Enter Part Name"
+                                placeholder={t("partNamePlaceholder")}
                                 className={`w-full border rounded-lg px-3.5 py-2 text-lg font-bold focus:outline-none focus:ring-2 ${nameBg}`}
                             />
                         </div>
@@ -204,8 +207,8 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider flex items-center ${labelColor}`}>
-                            Catalog Number
-                            {formData.catalogNumber && <CopyButton text={formData.catalogNumber} what="catalog number" onHover={false} />}
+                            {t("catalogNumber")}
+                            {formData.catalogNumber && <CopyButton text={formData.catalogNumber} what={t("catalogNumberWhat")} onHover={false} />}
                         </label>
                         <input
                             type="text"
@@ -213,18 +216,18 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             value={formData.catalogNumber || ""}
                             disabled={locked}
                             onChange={handleChange}
-                            placeholder="e.g. PN-1002"
+                            placeholder={t("catalogPlaceholder")}
                             className={`w-full border rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Revision
+                            {t("revision")}
                         </label>
                         {/* Kept by the server: raised each time the part's data changes. */}
                         <div
-                            title="Set by the server: it goes up by one each time this part's data changes."
+                            title={t("revisionTitle")}
                             className={`px-3 py-1.5 text-xs font-semibold tabular-nums ${theme.textValue}`}
                         >
                             {revisionLabel(formData) || "—"}
@@ -233,7 +236,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Engineer
+                            {t("engineer")}
                         </label>
                         <input
                             type="text"
@@ -241,7 +244,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             value={formData.engineer || ""}
                             disabled={locked}
                             onChange={handleChange}
-                            placeholder="Engineer name"
+                            placeholder={t("engineerPlaceholder")}
                             className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
@@ -251,7 +254,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Material
+                            {t("material")}
                         </label>
                         <input
                             type="text"
@@ -259,27 +262,27 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             value={formData.material || ""}
                             disabled={locked}
                             onChange={handleChange}
-                            placeholder="e.g. Aluminum 6061"
+                            placeholder={t("materialPlaceholder")}
                             className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
                         />
                     </div>
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Mass (g)
+                            {t("mass")}
                         </label>
                         {/* From Onshape only (saved by Publish BOM): shown, never edited here. */}
                         <div
-                            title="From Onshape: Publish BOM in the extension saves it."
+                            title={t("massTitle")}
                             className={`px-3 py-1.5 text-xs tabular-nums ${theme.textValue}`}
                         >
-                            {kgToGrams(part.mass) ? kgToGrams(part.mass).toLocaleString("en-US") : "—"}
+                            {kgToGrams(part.mass) ? kgToGrams(part.mass).toLocaleString(localeOf()) : "—"}
                         </div>
                     </div>
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Price ($)
+                            {t("price")}
                         </label>
                         <input
                             type="number"
@@ -298,7 +301,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Onshape CAD URL
+                            {t("onshapeUrl")}
                         </label>
                         <button
                             type="button"
@@ -306,13 +309,13 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             onClick={() => openOnshape(onshapeLinkFor(part))}
                             className="mx-auto px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                            Open Onshape
+                            {t("openOnshape")}
                         </button>
                     </div>
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            STL Model Link
+                            {t("stlLink")}
                         </label>
                         <button
                             type="button"
@@ -321,13 +324,13 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             onClick={() => part.stlLink && downloadDriveFile(part.stlLink, `${part.name || "part"}.stl`)}
                             className="mx-auto px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                            Download STL
+                            {t("downloadStl")}
                         </button>
                     </div>
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Parasolid Model Link
+                            {t("parasolidLink")}
                         </label>
                         <button
                             type="button"
@@ -336,13 +339,13 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             onClick={() => part.parasolidLink && downloadDriveFile(part.parasolidLink, `${part.name || "part"}.x_t`)}
                             className="mx-auto px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                            Download Parasolid
+                            {t("downloadParasolid")}
                         </button>
                     </div>
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                            Linked Assembly / BOM
+                            {t("linkedAssembly")}
                         </label>
                         <button
                             type="button"
@@ -350,7 +353,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             disabled={isCheckingBoms}
                             className="mx-auto px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                            {isCheckingBoms ? "Checking..." : "View Linked BOM ↗"}
+                            {isCheckingBoms ? t("checking") : t("viewLinkedBom")}
                         </button>
                     </div>
                 </div>
@@ -358,7 +361,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                 {/* Expanded Description Section */}
                 <div className={`border rounded-xl p-4 space-y-1.5 ${cardBg}`}>
                     <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                        Description
+                        {t("description")}
                     </label>
                     <textarea
                         name="description"
@@ -366,7 +369,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         value={formData.description || ""}
                         onChange={handleChange}
                         disabled={locked}
-                        placeholder="Detailed description of the part..."
+                        placeholder={t("descriptionPlaceholder")}
                         className={`w-full border rounded-lg p-3 text-xs ${isLight ? "placeholder-zinc-500" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-y ${fieldBg} ${theme.textValue}`}
                     />
                 </div>
@@ -374,7 +377,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                 {/* Expanded Comments Section */}
                 <div className={`border rounded-xl p-4 space-y-1.5 ${cardBg}`}>
                     <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                        Comments & Notes
+                        {t("comments")}
                     </label>
                     <textarea
                         name="comments"
@@ -382,7 +385,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         value={formData.comments || ""}
                         onChange={handleChange}
                         disabled={locked}
-                        placeholder="Additional manufacturing notes, comments, or issues..."
+                        placeholder={t("commentsPlaceholder")}
                         className={`w-full border rounded-lg p-3 text-xs ${isLight ? "placeholder-zinc-500" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-y ${fieldBg} ${commentsColor}`}
                     />
                 </div>
@@ -393,11 +396,11 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                     {/* A link that opens this part's Part Portal (QW5). */}
                     <button
                         type="button"
-                        onClick={() => void copyToClipboard(partLink(part.id), "link")}
+                        onClick={() => void copyToClipboard(partLink(part.id), t("linkWhat"))}
                         className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold border ${theme.border} ${theme.textValue} hover:bg-zinc-500/10`}
                     >
                         <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        Copy link
+                        {t("copyLink")}
                     </button>
                     {/* Nothing to save on a locked card (the note above says why). */}
                     {!locked && (
@@ -407,7 +410,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             disabled={isSaving || locked}
                             className="flex-1 sm:flex-none px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-md"
                         >
-                            {isSaving ? "Saving..." : saved ? "Saved ✓" : "Save part"}
+                            {isSaving ? t("saving") : saved ? t("saved") : t("savePart")}
                         </button>
                     </div>
                     )}
@@ -430,17 +433,17 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between border-b pb-3 border-zinc-800">
-                            <h3 className="text-lg font-bold">Linked BOMs for Part</h3>
+                            <h3 className="text-lg font-bold">{t("linkedBoms")}</h3>
                             <button
                                 type="button"
                                 onClick={() => setIsBomModalOpen(false)}
                                 className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-semibold"
                             >
-                                <span aria-hidden="true">✕</span> Close
+                                <span aria-hidden="true">✕</span> {t("close")}
                             </button>
                         </div>
                         <p className={`text-xs ${isLight ? "text-zinc-600" : "text-zinc-400"}`}>
-                            This part is used in multiple assemblies. Select a BOM below to view its details:
+                            {t("usedInMany")}
                         </p>
                         <div className="space-y-2 max-h-64 overflow-y-auto">
                             {linkedBoms.map((bom) => (
@@ -453,10 +456,10 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                                     className={`p-3 border rounded-xl cursor-pointer transition-colors flex items-center justify-between ${isLight ? "bg-zinc-50 hover:bg-zinc-100 border-zinc-200" : "bg-zinc-950 hover:bg-zinc-800 border-zinc-800"}`}
                                 >
                                     <div>
-                                        <p className="font-semibold text-sm">{bom.name || "Unnamed Assembly"}</p>
-                                        <p className={`text-xs ${isLight ? "text-zinc-500" : "text-zinc-400 font-mono"}`}>Catalog No: {bom.catalogNumber || "N/A"}</p>
+                                        <p className="font-semibold text-sm">{bom.name ? <bdi>{bom.name}</bdi> : t("unnamedAssembly")}</p>
+                                        <p className={`text-xs ${isLight ? "text-zinc-500" : "text-zinc-400 font-mono"}`}>{t("catalogNo")} {bom.catalogNumber ? <bdi dir="ltr">{bom.catalogNumber}</bdi> : t("notAvailable")}</p>
                                     </div>
-                                    <span className="text-xs font-bold text-blue-500">View BOM ↗</span>
+                                    <span className="text-xs font-bold text-blue-500">{t("viewBom")}</span>
                                 </div>
                             ))}
                         </div>

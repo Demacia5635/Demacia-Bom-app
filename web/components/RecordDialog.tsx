@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { strings } from "./components.strings";
 
 /**
  * A record's details over the page (Part Portal, a sub-assembly's summary),
@@ -7,6 +8,7 @@ import { useEffect, useRef, type ReactNode } from "react";
  * while rendered; the caller removes it on close.
  */
 export default function RecordDialog({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const t = strings.useT();
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
@@ -43,7 +45,7 @@ export default function RecordDialog({ onClose, children }: { onClose: () => voi
           onClick={onClose}
           className="absolute top-3 end-3 sm:top-4 sm:end-4 z-10 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-semibold"
         >
-          <span aria-hidden="true">✕</span> Close
+          <span aria-hidden="true">✕</span> {t("close")}
         </button>
         {children}
       </div>

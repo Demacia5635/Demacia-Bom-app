@@ -5,6 +5,7 @@ import { trackSaveEnd, trackSaveStart } from "../../../util/saveTracker";
 import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 import { isWorkOrderDeletedError } from "../../../util/workOrders/workOrderDeletion";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
+import { strings } from "../workOrder.strings";
 import { applyCncGroups, cncMergeCheck, combinedLinks, isCncCandidate, suggestCncGroups, toCncGroups, type CncGroup } from "./cncGroups";
 
 /**
@@ -85,7 +86,7 @@ export function useCncGroups(
               onDeletedRef.current();
               return false;
           }
-          onErrorRef.current(errorNote("Couldn't save the CNC merge", err, "Saving a CNC merge"));
+          onErrorRef.current(errorNote(strings.t("couldntSaveCnc"), err, "Saving a CNC merge"));
           // Someone changed the groups meanwhile: show theirs instead of ours.
           if (err?.statusCode === 409) {
               const reloadSeq = ++cncRequestSeqRef.current;
@@ -112,7 +113,7 @@ export function useCncGroups(
   /**
    * Whether these parts (plus a job one of them is in) can be merged
    * (cncMergeCheck: polycarbonate or aluminum, one family, a shared side
-   * of 10 mm or less). `reason` says why not, for the button's tooltip.
+   * of 10 mm or less). `problem` says why not, for the button's tooltip.
    */
   const mergeCheck = (partIDs: string[]) => {
       const { members } = mergePlan(partIDs);

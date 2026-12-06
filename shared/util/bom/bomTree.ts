@@ -10,6 +10,7 @@ import { ApiRequestError, fetchFromApi } from "../api/ApiService";
 import type { CatalogNode } from "../parts/catalogNumbers";
 import { isPurchasedPart, type BomModel, type PartModel } from "../misc/models";
 import { fetchBomsByIds, fetchPartsByIds } from "../api/records";
+import { strings } from "./bom.strings";
 
 /** A BOM with every sub-assembly under it, and all their parts. */
 export interface BomTree {
@@ -106,10 +107,10 @@ export function workOrderLines(tree: BomTree): { totals: Map<string, number>; bo
 
   const walk = (bomId: string, multiplier: number, path: string[]) => {
     if (path.includes(bomId)) {
-      throw new ApiRequestError(`Assembly ${bomId} contains itself (via ${path.join(" > ")}). Fix the BOM and publish it again.`);
+      throw new ApiRequestError(strings.t("containsItself", { id: bomId, path: path.join(" > ") }));
     }
     const bom = bomOf(tree, bomId);
-    if (!bom) throw new ApiRequestError(`Assembly ${bomId} isn't saved in the database. Publish the BOM again.`, 404);
+    if (!bom) throw new ApiRequestError(strings.t("notSaved", { id: bomId }), 404);
     if (path.length > 0 && isBoughtAssembly(bom)) {
       bought.set(bomId, bom);
       add(bomId, multiplier);

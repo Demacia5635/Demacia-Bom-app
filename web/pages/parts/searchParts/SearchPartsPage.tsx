@@ -17,6 +17,8 @@ import { useSearchShortcut } from "../../../hooks/useSearchShortcut";
 import { usePartInAddress } from "../../../hooks/usePartInAddress";
 import CopyButton from "../../../components/CopyButton";
 import { SkeletonCards } from "../../../components/Skeleton";
+import { strings } from "./searchParts.strings";
+import { isolate } from "../../../../shared/i18n/language";
 
 /** A search result: a part, or a sub-assembly (an assembly some other assembly uses). */
 type SearchItem =
@@ -45,6 +47,7 @@ function subAssembliesOf(boms: BomModel[], parts: PartModel[]): BomModel[] {
  * sub-assemblies (util/standardItems.ts).
  */
 function PartsSearchPage({ standard = false }: { standard?: boolean }) {
+    const t = strings.useT();
     const { isLight } = useThemeSync();
     const theme = useThemeClasses();
     const navigate = useNavigate();
@@ -126,16 +129,14 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
             <div className="max-w-6xl mx-auto space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>{standard ? "Standard Parts" : "Parts Catalog"}</h1>
+                        <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>{standard ? t("standardParts") : t("partsCatalog")}</h1>
                         <p className={`text-xs ${theme.textMuted}`}>
-                            {standard
-                                ? "Bought items saved by Publish BOM (Standard Content, vendor parts, items marked standard). Search by name, catalog number, or description."
-                                : "Search parts and sub-assemblies by name, catalog number, or description. Standard parts are on the Standard Parts page."}
+                            {standard ? t("standardIntro") : t("catalogIntro")}
                         </p>
                     </div>
                     <div className="flex items-center gap-4">
                         <div className={`text-xs ${theme.textMuted} font-mono`}>
-                            Results: <span className={`${theme.textValue} font-bold`}>{filteredItems.length}</span>
+                            {t("results")} <span className={`${theme.textValue} font-bold`}>{filteredItems.length}</span>
                         </div>
                         
                     </div>
@@ -154,9 +155,9 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         onKeyDown={onSearchKeyDown}
-                        aria-label="Search parts"
+                        aria-label={t("searchParts")}
                         aria-keyshortcuts="/"
-                        placeholder="Search name, catalog #, description, material, engineer, vendor…   ( / )"
+                        placeholder={t("searchPlaceholder")}
                         className={`w-full border rounded-xl ps-10 pe-10 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-md ${theme.input}`}
                     />
                     {searchQuery && (
@@ -164,7 +165,7 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                             onClick={() => setSearchQuery("")}
                             className={`absolute inset-y-0 end-0 pe-3.5 flex items-center ${theme.textMuted} ${theme.hoverHeading} text-xs font-semibold`}
                         >
-                            Clear
+                            {t("clear")}
                         </button>
                     )}
                 </div>
@@ -173,15 +174,15 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
             {/* Results Grid */}
             <div className="max-w-6xl mx-auto">
                 {loading ? (
-                    <SkeletonCards label={standard ? "Loading standard parts…" : "Loading parts…"} />
+                    <SkeletonCards label={standard ? t("loadingStandard") : t("loadingParts")} />
                 ) : error ? (
-                    <ErrorBanner title="Error loading parts" className="p-4 rounded-xl">
+                    <ErrorBanner title={t("errorLoading")} className="p-4 rounded-xl">
                         <ErrorText error={error} action="Error loading parts" />
                     </ErrorBanner>
                 ) : items.length === 0 ? (
                     <div className={`${cardBg} border rounded-xl p-12 text-center`}>
                         <p className={`${theme.textMuted} text-sm font-medium`}>
-                            {standard ? "No standard parts have been published yet." : "No parts have been published yet."}
+                            {standard ? t("noStandard") : t("noParts")}
                         </p>
                     </div>
                 ) : filteredItems.length > 0 ? (
@@ -202,11 +203,11 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                                         {imageSrc ? (
                                             <AuthenticatedImage
                                                 src={imageSrc}
-                                                alt={part.name || "Part Thumbnail"}
+                                                alt={part.name || t("partThumbnail")}
                                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                             />
                                         ) : (
-                                            <span className={`${textSubdued} text-[10px] font-mono`}>NO IMAGE</span>
+                                            <span className={`${textSubdued} text-[10px] font-mono`}>{t("noImage")}</span>
                                         )}
                                     </div>
 
@@ -214,18 +215,18 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                                     <div className="flex-1 min-w-0 space-y-1">
                                         <div className="flex items-center justify-between gap-2">
                                             <h3 title={part.name || part.id} className={`text-sm font-semibold ${theme.textHeading} truncate group-hover:text-blue-500 transition-colors`}>
-                                                <Highlight text={part.name || part.id} pattern={pattern} />
+                                                <bdi><Highlight text={part.name || part.id} pattern={pattern} /></bdi>
                                             </h3>
                                             {isSub && (
                                                 <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-blue-500/15 text-blue-500">
-                                                    Sub-assembly
+                                                    {t("subAssembly")}
                                                 </span>
                                             )}
                                         </div>
 
                                         <p className={`text-xs font-mono ${theme.textMuted}`}>
-                                            Cat #: <span className={theme.textValue}><Highlight text={part.catalogNumber || "N/A"} pattern={pattern} /></span>
-                                            {part.catalogNumber && <CopyButton text={part.catalogNumber} what="catalog number" />}
+                                            {t("catHash")} <bdi dir="ltr" className={theme.textValue}><Highlight text={part.catalogNumber || t("notAvailable")} pattern={pattern} /></bdi>
+                                            {part.catalogNumber && <CopyButton text={part.catalogNumber} what={t("catalogNumberWhat")} />}
                                         </p>
 
                                         {part.description && (
@@ -240,8 +241,8 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                     </div>
                 ) : (
                     <div className={`${cardBg} border rounded-xl p-12 text-center space-y-2`}>
-                        <p className={`${theme.textMuted} text-sm font-medium`}>Nothing found matching "{searchQuery}"</p>
-                        <p className={`${textSubdued} text-xs`}>Try searching with a different term or clearing filters.</p>
+                        <p className={`${theme.textMuted} text-sm font-medium`}>{t("nothingFound", { query: isolate(searchQuery) })}</p>
+                        <p className={`${textSubdued} text-xs`}>{t("tryAgain")}</p>
                     </div>
                 )}
             </div>

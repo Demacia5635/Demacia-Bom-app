@@ -2,6 +2,10 @@ import { ApiRequestError, fetchFromApi } from "../../../shared/util/api/ApiServi
 import { adminFetch } from "../../auth/adminUnlock";
 import type { WorkOrderSummary } from "../../pages/workOrders/workOrderSummary";
 import type { WorkOrderDeletion } from "../../../shared/util/misc/models";
+import { localeOf } from "../../../shared/i18n/language";
+import { strings } from "../util.strings";
+
+const { t } = strings;
 
 export type { WorkOrderDeletion };
 
@@ -22,58 +26,61 @@ export interface DeleteItem extends WorkOrderSummary {
   deletion: WorkOrderDeletion;
 }
 
-/** "3 Jan 2027" (Israel time), or "" for a missing / bad date. */
-export function deletionDate(iso?: string): string {
+/** "3 Jan 2027" (Israel time, in the language shown unless `locale` is given), or "" for a missing / bad date. */
+export function deletionDate(iso?: string, locale = localeOf()): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-GB", { timeZone: "Asia/Jerusalem", day: "numeric", month: "short", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(locale, { timeZone: "Asia/Jerusalem", day: "numeric", month: "short", year: "numeric" });
 }
 
 /** The read-only banner on a hidden work order's page (null for a normal one). */
 export function deletionBanner(deletion?: WorkOrderDeletion | null): string | null {
   if (!deletion) return null;
-  if (deletion.state === "pending") return "This work order is waiting for the admin to approve its deletion.";
+  if (deletion.state === "pending") return t("bannerPending");
   const date = deletionDate(deletion.purgeAt);
-  return date ? `This work order was deleted. The admin can bring it back until ${date}.` : "This work order was deleted.";
+  return date ? t("bannerDeletedUntil", { date }) : t("bannerDeleted");
 }
 
 // ---- The texts (approved by the user) ----
 
 /** The Delete dialog's question. */
-export const deleteQuestion = (name: string) => `Delete work order “${name}”?`;
+export const deleteQuestion = (name: string) => t("deleteQuestion", { name });
 
-/** The Delete dialog's explanation, and the toast after: a member's Delete asks the admin; the admin's own deletes at once. */
+/** The Delete dialog's explanation, and the toast after: a member's Delete asks the admin; the admin's own deletes at once. Getters: read in the language shown when used. */
 export const DELETE_TEXTS = {
   member: {
-    body: "It will be hidden right away, and the admin will be asked to approve the deletion. Until then, the admin can bring it back.",
-    done: "Sent to the admin for deletion. The work order is hidden now. Ask the admin if you need it back.",
+    get body() { return t("memberBody"); },
+    get done() { return t("memberDone"); },
   },
   admin: {
-    body: "It will be hidden right away. You can bring it back from Deletes for 30 days.",
-    done: "Work order deleted. You can restore it from Deletes for 30 days.",
+    get body() { return t("adminBody"); },
+    get done() { return t("adminDone"); },
   },
-} as const;
+};
 
 /** A save refused because the order was deleted meanwhile (409 WORK_ORDER_DELETED). */
 export const SAVE_REFUSED_DELETED = "This work order was deleted, so your change wasn't saved. Ask the admin if you need it back.";
+/** The same, in the language shown (use this one: the constant above is always English). */
+export const saveRefusedDeleted = (): string => t("saveRefusedDeleted");
 
 /** The toasts on #/deletes and on a hidden order's page. */
 export const acceptedToast = (name: string, purgeAt?: string) => {
   const date = deletionDate(purgeAt);
-  return date ? `“${name}” deleted. It can be restored until ${date}.` : `“${name}” deleted.`;
+  return date ? t("acceptedUntil", { name, date }) : t("accepted", { name });
 };
-export const deniedToast = (name: string) => `Deletion denied: “${name}” is back in Work Orders.`;
-export const restoredToast = (name: string) => `“${name}” restored: it's back in Work Orders.`;
+export const deniedToast = (name: string) => t("denied", { name });
+export const restoredToast = (name: string) => t("restored", { name });
 
 /**
  * A row of the Deleted tab: "Asked by Noa · accepted by Eyal · removed for good
  * on 2 Jan 2027", or "Deleted by Eyal · …" when the admin deleted it directly.
+ * English: only the admin's #/deletes page shows it.
  */
 export function deletedLine(deletion: WorkOrderDeletion): string {
   const asked = deletion.requestedBy || "someone";
   const decided = deletion.decidedBy || "the admin";
   const who = deletion.requestedBy && deletion.requestedBy === deletion.decidedBy ? `Deleted by ${decided}` : `Asked by ${asked} · accepted by ${decided}`;
-  const date = deletionDate(deletion.purgeAt);
+  const date = deletionDate(deletion.purgeAt, "en-GB");
   return date ? `${who} · removed for good on ${date}` : who;
 }
 

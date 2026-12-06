@@ -46,11 +46,24 @@ export function cncMaterial(material: string | undefined): CncMaterial | null {
   return null;
 }
 
-/** Shown on a part whose material can't be CNC merged. */
-export const MATERIAL_HINT = "Only polycarbonate or aluminum parts can be CNC merged";
+/**
+ * Why parts can't be merged (cncMergeCheck's `problem`). The website shows it
+ * in the language picked (workOrders.strings.ts cncProblemText); the server
+ * answers with the English `reason`. This file stays free of the website's
+ * translations: the server imports it.
+ */
+export type CncProblem = "fewParts" | "material" | "mixedMaterials" | "sizeUnknown" | "noCommonThickness";
 
-/** Shown on a part that can't be checked for a CNC merge. */
-export const SIZE_UNKNOWN_HINT = "Size unknown: publish the BOM again from the extension to save it";
+/** Why not, in English (the server's answer; the website shows cncProblemText). */
+const REASONS: Record<CncProblem, string> = {
+  fewParts: "Pick at least two parts",
+  material: "Only polycarbonate or aluminum parts can be CNC merged",
+  mixedMaterials: "Polycarbonate and aluminum parts can't be cut in one CNC run",
+  sizeUnknown: "Size unknown: publish the BOM again from the extension to save it",
+  noCommonThickness: "These parts have no common thickness of 10 mm or less, so they can't be cut in one CNC run",
+};
+
+const fail = (problem: CncProblem) => ({ ok: false as const, problem, reason: REASONS[problem] });
 
 /**
  * The CNC merge rule: parts can be cut in one run only when they all share
@@ -71,15 +84,18 @@ export function sharedSide(rows: Pick<CncPart, "size">[]): number | null {
 /**
  * Whether these parts can be cut in one CNC run: every size known, every
  * material polycarbonate or aluminum and all the same family (one sheet),
- * and a side of 10 mm or less shared by all (sharedSide). `reason` says why not.
+ * and a side of 10 mm or less shared by all (sharedSide). `problem` says why
+ * not (`reason`: the same in English).
  */
-export function cncMergeCheck(rows: CncPart[]): { ok: true; side: number; material: CncMaterial } | { ok: false; reason: string } {
-  if (rows.length < 2) return { ok: false, reason: "Pick at least two parts" };
+export function cncMergeCheck(
+  rows: CncPart[]
+): { ok: true; side: number; material: CncMaterial } | { ok: false; problem: CncProblem; reason: string } {
+  if (rows.length < 2) return fail("fewParts");
   const families = new Set(rows.map((r) => cncMaterial(r.material)));
-  if (families.has(null)) return { ok: false, reason: MATERIAL_HINT };
-  if (families.size > 1) return { ok: false, reason: "Polycarbonate and aluminum parts can't be cut in one CNC run" };
-  if (rows.some((r) => partSides(r.size) === null)) return { ok: false, reason: SIZE_UNKNOWN_HINT };
+  if (families.has(null)) return fail("material");
+  if (families.size > 1) return fail("mixedMaterials");
+  if (rows.some((r) => partSides(r.size) === null)) return fail("sizeUnknown");
   const side = sharedSide(rows);
-  if (side === null) return { ok: false, reason: "These parts have no common thickness of 10 mm or less, so they can't be cut in one CNC run" };
+  if (side === null) return fail("noCommonThickness");
   return { ok: true, side, material: [...families][0] as CncMaterial };
 }

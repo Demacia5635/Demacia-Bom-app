@@ -6,6 +6,7 @@ import { bomPath } from "../../util/bomTrail";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { recordImageSrc } from "../../../shared/util/parts/recordImage";
 import { fetchBomsByIds } from "../../../shared/util/api/records";
+import { strings } from "./bom.strings";
 
 /** An assembly's small picture (a placeholder box when it has none). */
 export function AssemblyThumb({ record }: { record: Parameters<typeof recordImageSrc>[0] }) {
@@ -23,6 +24,7 @@ export function AssemblyThumb({ record }: { record: Parameters<typeof recordImag
  * assemblies you came through, each with its picture and a link back.
  */
 export default function BomBreadcrumbs({ trail, current }: { trail: string[]; current: BomModel }) {
+  const t = strings.useT();
   const theme = useThemeClasses();
   const [records, setRecords] = useState<{ key: string; boms: Map<string, BomModel> } | null>(null);
   const key = trail.join(",");
@@ -43,9 +45,9 @@ export default function BomBreadcrumbs({ trail, current }: { trail: string[]; cu
 
   const crumb = `inline-flex items-center gap-1.5 hover:text-blue-500 ${theme.textMuted}`;
   return (
-    <nav aria-label="Breadcrumb" className="print:hidden text-xs">
+    <nav aria-label={t("breadcrumb")} className="print:hidden text-xs">
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <li><Link to="/home" className={crumb}>BOMs</Link></li>
+        <li><Link to="/home" className={crumb}>{t("boms")}</Link></li>
         {trail.map((id, i) => {
           const bom = boms?.get(id);
           return (
@@ -53,7 +55,7 @@ export default function BomBreadcrumbs({ trail, current }: { trail: string[]; cu
               <span aria-hidden="true" className={theme.textMuted}>›</span>
               <Link to={bomPath(id, trail.slice(0, i))} className={crumb}>
                 <AssemblyThumb record={bom} />
-                {bom?.name || (boms ? id : "…")}
+                <bdi>{bom?.name || (boms ? id : "…")}</bdi>
               </Link>
             </li>
           );
@@ -62,7 +64,7 @@ export default function BomBreadcrumbs({ trail, current }: { trail: string[]; cu
           <span aria-hidden="true" className={theme.textMuted}>›</span>
           <span aria-current="page" className={`inline-flex items-center gap-1.5 font-semibold ${theme.textHeading}`}>
             <AssemblyThumb record={current} />
-            {current.name || current.id}
+            <bdi>{current.name || current.id}</bdi>
           </span>
         </li>
       </ol>

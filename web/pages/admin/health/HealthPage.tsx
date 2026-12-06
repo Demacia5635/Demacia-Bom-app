@@ -14,10 +14,12 @@ import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import { openOnshape, safeOnshapeUrl } from "../../../../shared/util/misc/openExternal";
 import { healthSections, type HealthProblem, type HealthRecord, type HealthRecordRef, type HealthReply, type HealthSection } from "./healthGroups";
 import { AlertTriangle, XCircle } from "lucide-react";
+import { localeOf } from "../../../../shared/i18n/language";
+import { strings } from "./health.strings";
 
 /** Extra text under a section's title, by code. */
-const SECTION_NOTES: Record<string, string> = {
-  NOT_IN_ANY_ASSEMBLY: "These parts aren't in any assembly. Talk to Eyal for further questions.",
+const SECTION_NOTES: Record<string, keyof typeof strings.en> = {
+  NOT_IN_ANY_ASSEMBLY: "notInAnyAssembly",
 };
 
 const sectionId = (code: string) => `health-${code}`;
@@ -29,12 +31,13 @@ function severityClasses(severity: string): string {
 function formatTime(iso?: string): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-GB", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(localeOf(), { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
 }
 
 export default function HealthPage() {
+  const t = strings.useT();
   const theme = useThemeClasses();
-  useDocumentTitle("Data health");
+  useDocumentTitle(t("title"));
   const [reply, setReply] = useState<HealthReply | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -72,10 +75,10 @@ export default function HealthPage() {
       <div className="max-w-6xl mx-auto space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Data health</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
             <p className={`text-xs ${theme.textMuted}`}>
-              Problems in the saved parts and BOMs. Errors are data the app should never have saved; warnings are data the team should fix.
-              {reply?.generatedAt ? ` Last checked ${formatTime(reply.generatedAt)}.` : ""}
+              {t("intro")}
+              {reply?.generatedAt ? t("lastChecked", { time: formatTime(reply.generatedAt) }) : ""}
             </p>
           </div>
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
@@ -83,7 +86,7 @@ export default function HealthPage() {
               type="search"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filter by name, catalog #, BOM…"
+              placeholder={t("filter")}
               className={`border rounded-lg px-3 py-2 text-sm w-full sm:w-64 ${theme.input}`}
             />
             <button
@@ -96,23 +99,23 @@ export default function HealthPage() {
               disabled={loading}
               className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-xs font-semibold"
             >
-              {loading ? "Checking..." : "Refresh"}
+              {loading ? t("checking") : t("refresh")}
             </button>
           </div>
         </div>
 
         {error != null && (
-          <ErrorBanner title="Couldn't check the data" className="p-4 rounded-lg">
+          <ErrorBanner title={t("loadError")} className="p-4 rounded-lg">
             <ErrorText error={error as ApiError} action="Couldn't check the data" />
           </ErrorBanner>
         )}
 
-        {loading && !reply && <p className={`text-sm ${theme.textMuted}`}>Checking the database…</p>}
+        {loading && !reply && <p className={`text-sm ${theme.textMuted}`}>{t("checkingDatabase")}</p>}
 
-        {reply && total === 0 && <p className="text-sm text-green-500">No problems found.</p>}
+        {reply && total === 0 && <p className="text-sm text-green-500">{t("noProblems")}</p>}
 
         {allSections.length > 0 && (
-          <nav aria-label="Problem types" className="flex flex-wrap gap-2">
+          <nav aria-label={t("problemTypes")} className="flex flex-wrap gap-2">
             {allSections.map((s) => {
               const shown = sections.find((x) => x.code === s.code)?.problems.length ?? 0;
               return (
@@ -123,7 +126,7 @@ export default function HealthPage() {
                   disabled={shown === 0}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-40 ${severityClasses(s.severity)}`}
                 >
-                  {s.severity === "error" ? <XCircle className="w-3.5 h-3.5" aria-label="Error" /> : <AlertTriangle className="w-3.5 h-3.5" aria-label="Warning" />}
+                  {s.severity === "error" ? <XCircle className="w-3.5 h-3.5" aria-label={t("error")} /> : <AlertTriangle className="w-3.5 h-3.5" aria-label={t("warning")} />}
                   {s.title}
                   <span className="tabular-nums">{filtering ? `${shown}/${s.problems.length}` : s.problems.length}</span>
                 </button>
@@ -132,7 +135,7 @@ export default function HealthPage() {
           </nav>
         )}
 
-        {reply && total > 0 && sections.length === 0 && <p className={`text-sm ${theme.textMuted}`}>Nothing matches the filter.</p>}
+        {reply && total > 0 && sections.length === 0 && <p className={`text-sm ${theme.textMuted}`}>{t("nothingMatches")}</p>}
 
         <div className="space-y-3">
           {sections.map((s) => (
@@ -141,10 +144,10 @@ export default function HealthPage() {
                 type="button"
                 aria-expanded={isOpen(s)}
                 onClick={() => setOpenState((o) => ({ ...o, [s.code]: !isOpen(s) }))}
-                className="w-full flex items-center gap-3 p-4 text-left"
+                className="w-full flex items-center gap-3 p-4 text-start"
               >
-                <span aria-hidden="true" className={`w-3 text-base leading-none ${theme.textMuted}`}>{isOpen(s) ? "▾" : "▸"}</span>
-                <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${severityClasses(s.severity)}`}>{s.severity}</span>
+                <span aria-hidden="true" className={`w-3 text-base leading-none ${theme.textMuted}`}>{isOpen(s) ? "▾" : <span className="inline-block rtl:-scale-x-100">▸</span>}</span>
+                <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${severityClasses(s.severity)}`}>{s.severity === "error" ? t("errorTag") : s.severity === "warning" ? t("warningTag") : s.severity}</span>
                 <span className="font-semibold">{s.title}</span>
                 <span className={`text-sm tabular-nums ${theme.textMuted}`}>({s.problems.length})</span>
               </button>
@@ -152,7 +155,7 @@ export default function HealthPage() {
                 <div className={`border-t px-4 pb-3 ${theme.border}`}>
                   {(SECTION_NOTES[s.code] || s.sharedMessage) && (
                     <p className={`pt-3 text-sm ${theme.textLabel}`}>
-                      {SECTION_NOTES[s.code] || s.sharedMessage}
+                      {SECTION_NOTES[s.code] ? t(SECTION_NOTES[s.code]) : s.sharedMessage}
                     </p>
                   )}
                   <ul className="divide-y divide-zinc-500/20">
@@ -171,6 +174,7 @@ export default function HealthPage() {
 }
 
 function ProblemRow({ problem, showMessage }: { problem: HealthProblem; showMessage: boolean }) {
+  const t = strings.useT();
   const theme = useThemeClasses();
   // The BOMs using any of its records, once each.
   const parents = [...new Map((problem.records ?? []).flatMap((r) => r.parents ?? []).map((p) => [p.id, p])).values()];
@@ -184,12 +188,12 @@ function ProblemRow({ problem, showMessage }: { problem: HealthProblem; showMess
       </div>
       {parents.length > 0 && (
         <div className={`text-xs ${theme.textMuted}`}>
-          in:{" "}
+          {t("usedIn")}{" "}
           {parents.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ", "}
               <Link to={`/bom/${encodeURIComponent(p.id)}`} className="text-blue-500 hover:underline">
-                {refLabel(p)}
+                <bdi>{refLabel(p)}</bdi>
               </Link>
             </span>
           ))}
@@ -204,12 +208,13 @@ function refLabel(r: HealthRecordRef): string {
 }
 
 function RecordLink({ record }: { record: HealthRecord }) {
+  const t = strings.useT();
   const theme = useThemeClasses();
   const saved = !!(record.name || record.catalogNumber || record.onshapeURL);
   if (!saved) {
     return (
       <span className={theme.textMuted}>
-        {record.kind === "bom" ? "Sub-assembly" : "Part"} <span className="font-mono">{record.id}</span> (not saved)
+        {record.kind === "bom" ? t("subAssembly") : t("part")} <bdi dir="ltr" className="font-mono">{record.id}</bdi> {t("notSaved")}
       </span>
     );
   }
@@ -217,9 +222,9 @@ function RecordLink({ record }: { record: HealthRecord }) {
   return (
     <span className="inline-flex items-center gap-2 min-w-0">
       <Link to={to} className="font-semibold text-blue-500 hover:underline break-words">
-        {record.name || record.catalogNumber}
+        <bdi>{record.name || record.catalogNumber}</bdi>
       </Link>
-      {record.name && record.catalogNumber && <span className={`font-mono text-xs ${theme.textMuted}`}>{record.catalogNumber}</span>}
+      {record.name && record.catalogNumber && <bdi dir="ltr" className={`font-mono text-xs ${theme.textMuted}`}>{record.catalogNumber}</bdi>}
       {safeOnshapeUrl(record.onshapeURL) && (
         <button type="button" onClick={() => openOnshape(record.onshapeURL)} className={`text-xs hover:underline ${theme.textMuted}`}>
           Onshape ↗

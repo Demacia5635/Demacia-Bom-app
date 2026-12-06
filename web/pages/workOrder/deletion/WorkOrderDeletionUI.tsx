@@ -8,6 +8,8 @@ import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 import { notifyDeletesChanged } from "../../../util/workOrders/pendingDeletes";
 import { showToast } from "../../../../shared/util/misc/toast";
 import { useThemeSync } from "../../../hooks/useThemeSync";
+import { isolate } from "../../../../shared/i18n/language";
+import { strings } from "../workOrder.strings";
 import {
   acceptDelete,
   acceptedToast,
@@ -27,6 +29,7 @@ import {
  * for 30 days. Then back to the work-order list, where it's no longer listed.
  */
 export function DeleteWorkOrderButton({ workOrder }: { workOrder: WorkOrderModel }) {
+  const t = strings.useT();
   const navigate = useNavigate();
   const asAdmin = isAdmin(useSession());
   const [asking, setAsking] = useState(false);
@@ -42,7 +45,7 @@ export function DeleteWorkOrderButton({ workOrder }: { workOrder: WorkOrderModel
       notifyDeletesChanged();
       navigate("/workorders");
     } catch (err) {
-      showErrorToast(`Couldn't delete “${name}”`, err, "Deleting a work order");
+      showErrorToast(t("couldntDelete", { name: isolate(name) }), err, "Deleting a work order");
       setBusy(false);
       setAsking(false);
     }
@@ -56,10 +59,10 @@ export function DeleteWorkOrderButton({ workOrder }: { workOrder: WorkOrderModel
         // Same height as the header's other buttons (h-8), text centred.
         className="inline-flex h-8 items-center justify-center rounded-lg border border-red-500/60 px-3 text-xs font-semibold tracking-wide whitespace-nowrap text-red-500 hover:bg-red-500/10"
       >
-        Delete
+        {t("delete")}
       </button>
       {asking && (
-        <ConfirmDialog title={deleteQuestion(name)} confirmLabel="Delete" danger busy={busy} onConfirm={() => void confirm()} onCancel={() => setAsking(false)}>
+        <ConfirmDialog title={deleteQuestion(name)} confirmLabel={t("delete")} danger busy={busy} onConfirm={() => void confirm()} onCancel={() => setAsking(false)}>
           {texts.body}
         </ConfirmDialog>
       )}
@@ -80,6 +83,7 @@ export function DeletionBanner({
   deletion: WorkOrderDeletion;
   onChange: (deletion: WorkOrderDeletion | null) => void;
 }) {
+  const t = strings.useT();
   const { allowed: admin } = useAdminAccess();
   const { isLight } = useThemeSync();
   const [busy, setBusy] = useState(false);
@@ -99,7 +103,7 @@ export function DeletionBanner({
       }
       notifyDeletesChanged();
     } catch (err) {
-      showErrorToast(`Couldn't ${action === "accept" ? "delete" : "restore"} “${name}”`, err, action === "accept" ? "Accepting a delete" : "Restoring");
+      showErrorToast(t(action === "accept" ? "couldntDelete" : "couldntRestore", { name: isolate(name) }), err, action === "accept" ? "Accepting a delete" : "Restoring");
     } finally {
       setBusy(false);
     }
@@ -117,7 +121,7 @@ export function DeletionBanner({
               onClick={() => void run("accept")}
               className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-50"
             >
-              Accept deletion
+              {t("acceptDeletion")}
             </button>
           )}
           <button
@@ -126,7 +130,7 @@ export function DeletionBanner({
             onClick={() => void run("restore")}
             className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
           >
-            Restore
+            {t("restore")}
           </button>
         </span>
       )}

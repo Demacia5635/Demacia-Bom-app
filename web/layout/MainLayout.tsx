@@ -6,12 +6,14 @@ import { Appbar } from "./Appbar";
 import { Sidebar } from "./Sidebar";
 import Toasts from "../components/Toasts";
 import ServerUpdatingScreen from "./ServerUpdatingScreen";
+import { strings } from "./layout.strings";
 import DriveFileMenu from "../components/DriveFileMenu";
 import { useUnsavedEditsGuard } from "../hooks/useUnsavedEditsGuard";
 import { useThemeSync } from "../hooks/useThemeSync";
 import '../../shared/table/styles/table.css';
 
 export default function MainLayout() {
+    const t = strings.useT();
     const [isDrawerOpen, setDrawerOpen] = useState<boolean>(false);
     const { isLight } = useThemeSync();
     // Closing or reloading the tab with unsaved edits asks first.
@@ -37,7 +39,7 @@ export default function MainLayout() {
                 {/* Pages load on first visit (App.tsx): the bar and sidebar stay meanwhile. */}
                 {/* A page that fails while drawn shows a message, not a blank page; a new page starts fresh. */}
                 <ErrorBoundary key={pathname}>
-                    <Suspense fallback={<div className="p-8 text-center text-sm opacity-60">Loading...</div>}>
+                    <Suspense fallback={<div className="p-8 text-center text-sm opacity-60">{t("loading")}</div>}>
                         <Outlet />
                     </Suspense>
                 </ErrorBoundary>

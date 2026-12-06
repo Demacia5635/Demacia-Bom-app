@@ -7,7 +7,7 @@ import type { BomModel, PartModel } from "../../../shared/util/misc/models";
 import type BomTableRow from "../../../shared/util/misc/bomTableRow";
 import MainBomDataUI from "./MainBomDataUI";
 import SubAssemblySummary from "./SubAssemblySummary";
-import BomColumns from "./BomColumns";
+import { buildBomColumns, englishT } from "./BomColumns";
 import PartPortal from "../parts/searchParts/PartPortal";
 import { recordImageSrc } from "../../../shared/util/parts/recordImage";
 import { loadBomTree, workOrderLines, type BomTree } from "../../../shared/util/bom/bomTree";
@@ -40,9 +40,8 @@ import { readOnlyColumns, useSession } from "../../auth/auth";
 import { kgToGrams } from "../../util/mass";
 import { BOM_SAVED_PART_FIELDS } from "../../util/partEditFields";
 import { Network } from "lucide-react";
-
-/** The table columns without Size, for when "Show size" is off. */
-const COLUMNS_WITHOUT_SIZE = BomColumns.filter((c) => c.key !== "size");
+import { isolate, useLanguage } from "../../../shared/i18n/language";
+import { strings } from "./bom.strings";
 
 /** Part fields the table edits and saves (only the changed ones are sent); never mass or size (Onshape's). */
 const SAVED_PART_FIELDS = BOM_SAVED_PART_FIELDS satisfies readonly (keyof BomTableRow)[];
@@ -55,11 +54,11 @@ const SAVED_PART_FIELDS = BOM_SAVED_PART_FIELDS satisfies readonly (keyof BomTab
  */
 type BomView = "single" | "structured" | "flattened";
 
-// Onshape's names for these views; the tooltips say what each shows.
-const BOM_VIEWS: { key: BomView; label: string; title: string }[] = [
-  { key: "single", label: "Single-level", title: "This assembly's own parts and sub-assemblies; each sub-assembly is one row, like a part" },
-  { key: "structured", label: "Structured", title: "Sub-assemblies open with ▸ to show what's inside them, one at a time" },
-  { key: "flattened", label: "Flattened", title: "The whole tree, every sub-assembly already open down to the last part" },
+// Onshape's names for these views; the tooltips say what each shows (strings keys).
+const BOM_VIEWS: { key: BomView; label: "viewSingle" | "viewStructured" | "viewFlattened"; title: "viewSingleTitle" | "viewStructuredTitle" | "viewFlattenedTitle" }[] = [
+  { key: "single", label: "viewSingle", title: "viewSingleTitle" },
+  { key: "structured", label: "viewStructured", title: "viewStructuredTitle" },
+  { key: "flattened", label: "viewFlattened", title: "viewFlattenedTitle" },
 ];
 
 const VIEW_STORAGE_KEY = "bomDetailsView";
@@ -158,6 +157,14 @@ function buildBomRows(tree: BomTree, view: BomView): BomTableRow[] {
 }
 
 export default function BomDetailsPage() {
+  const t = strings.useT();
+  const language = useLanguage();
+  // The columns in the language picked; without Size when "Show size" is off.
+  const bomColumns = useMemo(() => {
+    void language; // rebuilt (labels) when the language changes
+    return buildBomColumns();
+  }, [language]);
+  const columnsWithoutSize = useMemo(() => bomColumns.filter((c) => c.key !== "size"), [bomColumns]);
   const { bomId } = useParams<{ bomId: string }>();
   // The assemblies above this one you came through (?trail=), for the breadcrumbs.
   const [searchParams] = useSearchParams();
@@ -222,7 +229,7 @@ export default function BomDetailsPage() {
     onSaved: (partId) => setSaveErrors(({ [partId]: _done, ...rest }) => rest),
     onFailed: (partId, err: any, name) => {
       console.error("Failed to sync grid updates to part database:", err);
-      setSaveErrors((prev) => ({ ...prev, [partId]: errorNote(`"${name || partId}" wasn't saved`, err, "Saving a part") }));
+      setSaveErrors((prev) => ({ ...prev, [partId]: errorNote(strings.t("partNotSaved", { name: isolate(name || partId) }), err, "Saving a part") }));
     },
   });
   // Edits made on this page, per part: laid over the loaded tree when a view
@@ -356,16 +363,16 @@ export default function BomDetailsPage() {
           setSelectedSubBom(await fetchFromApi<BomModel>(`/db/bom/id/${encodeURIComponent(subBomId)}`));
         } catch (bomErr) {
           console.error("Failed to fetch sub-assembly data", bomErr);
-          showToast(`Couldn't load "${row.name || subBomId}".`, "error");
+          showToast(t("couldntLoadDot", { name: isolate(row.name || subBomId) }), "error");
         }
         return;
       }
       if (err?.statusCode === 404) {
-        showToast(`"${row.name || partId}" isn't saved in the database yet. Publish the BOM from the extension first.`, "info");
+        showToast(t("notInDatabase", { name: isolate(row.name || partId) }), "info");
         return;
       }
       console.error("Failed to fetch part data for modal portal", err);
-      showErrorToast(`Couldn't load "${row.name || partId}"`, err, "Opening a part");
+      showErrorToast(t("couldntLoad", { name: isolate(row.name || partId) }), err, "Opening a part");
     }
   };
 
@@ -401,24 +408,24 @@ export default function BomDetailsPage() {
       )}
       <div className="mb-3" />
       {Object.keys(saveErrors).length > 0 && (
-        <ErrorBanner title="Changes not saved" className="mb-6 p-4 rounded-lg">
+        <ErrorBanner title={t("changesNotSaved")} className="mb-6 p-4 rounded-lg">
           {Object.entries(saveErrors).map(([id, message]) => <p key={id}>{message}</p>)}
         </ErrorBanner>
       )}
       {error && (
-        <ErrorBanner title="Error Loading BOM Data" className="mb-6 p-4 rounded-lg">
+        <ErrorBanner title={t("errorLoadingBom")} className="mb-6 p-4 rounded-lg">
           <ErrorText error={error} action="Error Loading BOM Data" />
         </ErrorBanner>
       )}
 
       <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-3">
-        <span className={`text-sm ${theme.textMuted}`}>View:</span>
-        <div className={`inline-flex rounded-lg border overflow-hidden ${isLight ? "border-zinc-300" : "border-zinc-700"}`} role="group" aria-label="BOM view">
+        <span className={`text-sm ${theme.textMuted}`}>{t("view")}</span>
+        <div className={`inline-flex rounded-lg border overflow-hidden ${isLight ? "border-zinc-300" : "border-zinc-700"}`} role="group" aria-label={t("bomView")}>
           {BOM_VIEWS.map((v) => (
             <button
               key={v.key}
               type="button"
-              title={v.title}
+              title={t(v.title)}
               aria-pressed={view === v.key}
               onClick={() => changeView(v.key)}
               className={`px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
@@ -427,7 +434,7 @@ export default function BomDetailsPage() {
                   : isLight ? "bg-white text-zinc-700 hover:bg-zinc-100" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
               }`}
             >
-              {v.label}
+              {t(v.label)}
             </button>
           ))}
         </div>
@@ -435,11 +442,11 @@ export default function BomDetailsPage() {
         {bomId && (
           <Link
             to={`/bom/${encodeURIComponent(bomId)}/tree`}
-            title="See this BOM as an assembly tree diagram (zoom, images)"
+            title={t("treeDiagramTitle")}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium whitespace-nowrap ${isLight ? "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-100" : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"}`}
           >
             <Network className="w-4 h-4" aria-hidden="true" />
-            Tree diagram
+            {t("treeDiagram")}
           </Link>
         )}
         {/* Right of the view buttons, under the title card: save status, then "Show size". */}
@@ -451,21 +458,23 @@ export default function BomDetailsPage() {
           disabled={loading || rows.length === 0 || phone.showCards}
           onClick={() => {
             if (!tableAreaRef.current) return;
-            downloadTableCsv(tableAreaRef.current, showSize ? BomColumns : COLUMNS_WITHOUT_SIZE, rowOfElement, safeFileName(mainBomData?.name || "BOM", "csv"));
+            // English headers whatever the language (as the work order's CSV).
+            const csvColumns = buildBomColumns(englishT).filter((c) => showSize || c.key !== "size");
+            downloadTableCsv(tableAreaRef.current, csvColumns, rowOfElement, safeFileName(mainBomData?.name || "BOM", "csv"));
           }}
-          title="Save the rows and columns shown below as a CSV file (opens in Excel)"
+          title={t("exportCsvTitle")}
           className={`rounded-lg border px-3 py-1 text-xs font-semibold whitespace-nowrap ${theme.border} ${theme.textValue} hover:bg-zinc-500/10 disabled:opacity-50`}
         >
-          Export CSV
+          {t("exportCsv")}
         </button>
-        <label className={`flex items-center gap-2 cursor-pointer text-sm whitespace-nowrap ${theme.textMuted}`} title="Each made part&apos;s size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought parts and parts published before sizes were saved.">
+        <label className={`flex items-center gap-2 cursor-pointer text-sm whitespace-nowrap ${theme.textMuted}`} title={t("showSizeTitle")}>
           <input type="checkbox" checked={showSize} onChange={(e) => setShowSize(e.target.checked)} />
-          Show size
+          {t("showSize")}
         </label>
       </div>
 
       {loading ? (
-        <SkeletonTable label="Loading the BOM…" columns={9} />
+        <SkeletonTable label={t("loadingBom")} columns={9} />
       ) : phone.showCards ? (
         // Phones: one card per part (tap: Part Portal); "Table view" brings the table back.
         <RecordCardList
@@ -477,17 +486,17 @@ export default function BomDetailsPage() {
             catalogNumber: row.catalogNumber,
             revision: row.isSubAssembly ? undefined : row.revision,
             quantity: row.quantity,
-            tag: row.isSubAssembly ? "Sub-assembly" : isPurchasedPart(row) ? "Bought" : undefined,
+            tag: row.isSubAssembly ? t("subAssembly") : isPurchasedPart(row) ? t("bought") : undefined,
           })}
           onOpen={(row) => void handleShowPartData(row)}
           extra={(row) =>
             row.isSubAssembly && row.subBomId ? (
               <button type="button" onClick={() => handleGoToSubBom(row)} className="text-xs font-semibold text-blue-500 hover:underline">
-                Open its BOM ›
+                {t("openItsBomArrow")}
               </button>
             ) : null
           }
-          empty="This BOM has no parts."
+          empty={t("noParts")}
         />
       ) : (
         <div
@@ -498,7 +507,7 @@ export default function BomDetailsPage() {
         >
           <Table
             data={rows}
-            columnsData={session ? (showSize ? BomColumns : COLUMNS_WITHOUT_SIZE) : readOnlyColumns(showSize ? BomColumns : COLUMNS_WITHOUT_SIZE)}
+            columnsData={session ? (showSize ? bomColumns : columnsWithoutSize) : readOnlyColumns(showSize ? bomColumns : columnsWithoutSize)}
             setData={handleTableDataChange}
             newRowFunction={undefined}
             storageKey="bom-page"
@@ -521,14 +530,14 @@ export default function BomDetailsPage() {
                   type="button"
                   onClick={() => handleGoToSubBom(contextMenu.row)}
                 >
-                  Go to Subassembly BOM
+                  {t("goToSubBom")}
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => handleShowPartData(contextMenu.row)}
               >
-                Show Part Data
+                {t("showPartData")}
               </button>
               {(() => {
                 // On the image / STL / Parasolid cell: "Open … in Google Drive".

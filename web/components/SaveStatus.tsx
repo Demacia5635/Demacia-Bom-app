@@ -1,10 +1,11 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { clearFailedSaves, currentSaveState, subscribeSaveState } from "../util/saveTracker";
+import { strings } from "./components.strings";
 
 const SHOWN = {
-  saving: { text: "Saving…", className: "text-zinc-500" },
-  saved: { text: "Saved ✓", className: "text-emerald-600" },
-  error: { text: "Not saved", className: "text-red-500 font-semibold" },
+  saving: { text: "saving", className: "text-zinc-500" },
+  saved: { text: "saved", className: "text-emerald-600" },
+  error: { text: "notSaved", className: "text-red-500 font-semibold" },
 } as const;
 
 /**
@@ -12,6 +13,7 @@ const SHOWN = {
  * next to its table. The red error box above says what failed.
  */
 export default function SaveStatus() {
+  const t = strings.useT();
   const state = useSyncExternalStore(subscribeSaveState, currentSaveState);
   // A page's failed edits are its own: forget them when it closes.
   useEffect(() => clearFailedSaves, []);
@@ -19,7 +21,7 @@ export default function SaveStatus() {
   const shown = SHOWN[state];
   return (
     <span className={`text-xs ${shown.className}`} role="status" aria-live="polite">
-      {shown.text}
+      {t(shown.text)}
     </span>
   );
 }

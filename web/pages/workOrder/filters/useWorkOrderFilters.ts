@@ -62,7 +62,7 @@ export function useWorkOrderFilters() {
         setHideFinished(false);
     };
 
-    /** The active filters in words (for the PDF export). */
+    /** The active filters in words (for the PDF export, whose contents stay English). */
     const describe = (): string[] =>
         [
             methodFilter.length > 0 && `Manufacturing method: ${methodFilter.join(", ")}`,

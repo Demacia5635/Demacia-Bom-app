@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { fetchFromApi } from "../../shared/util/api/ApiService";
 import type { PartModel } from "../../shared/util/misc/models";
 import { showToast } from "../../shared/util/misc/toast";
+import { strings } from "./hooks.strings";
 
 /**
  * Keeps a page's open Part Portal in the address (?part=<record id>), so it
@@ -43,8 +44,8 @@ export function usePartInAddress(openPart: PartModel | null, setOpenPart: (part:
       .catch((err: any) => {
         loadingRef.current = null;
         writeAddress(null);
-        if (err?.statusCode === 404) showToast("That part isn't saved in the database (yet).", "info");
-        else showErrorToast("Couldn't open the part", err, "Opening a part from the address");
+        if (err?.statusCode === 404) showToast(strings.t("partNotSaved"), "info");
+        else showErrorToast(strings.t("couldNotOpenPart"), err, "Opening a part from the address");
       });
     // Only once, for the address the page was opened with.
     // eslint-disable-next-line react-hooks/exhaustive-deps

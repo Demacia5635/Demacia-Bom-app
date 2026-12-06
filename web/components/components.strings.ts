@@ -1,0 +1,62 @@
+import { defineStrings } from "../../shared/i18n/language";
+
+/**
+ * The website's shared components (dialogs, error boxes, cards, the save
+ * indicator). The bulk-delete pieces are for the admin pages and stay English.
+ */
+export const strings = defineStrings(
+  {
+    cancel: "Cancel",
+    close: "Close",
+    dismiss: "Dismiss",
+    reload: "Reload",
+    pageFailed: "This page couldn't be shown.",
+    copy: "Copy {what}",
+    notAvailable: "N/A",
+    catalogNumberWhat: "catalog number",
+    driveFile: "file",
+    driveNone: "No {label} saved for this part",
+    driveOpen: "Open {label} in Google Drive",
+    clickToEnlarge: "Click to enlarge image",
+    noImgShort: "NO IMG",
+    noImageCaps: "NO IMAGE",
+    noPartsToShow: "No parts to show.",
+    parts: "Parts",
+    noImage: "No image",
+    noName: "(no name)",
+    rev: "Rev {revision}",
+    qty: "qty",
+    cardView: "Card view",
+    tableView: "Table view",
+    saving: "Saving…",
+    saved: "Saved ✓",
+    notSaved: "Not saved",
+  },
+  {
+    cancel: "ביטול",
+    close: "סגירה",
+    dismiss: "הסתרה",
+    reload: "טעינה מחדש",
+    pageFailed: "אי אפשר להציג את הדף הזה.",
+    copy: "העתקת {what}",
+    notAvailable: "אין",
+    catalogNumberWhat: "מק״ט",
+    driveFile: "קובץ",
+    driveNone: "אין לחלק הזה {label} ב־Google Drive",
+    driveOpen: "פתיחת {label} ב־Google Drive",
+    clickToEnlarge: "לחצו להגדלת התמונה",
+    noImgShort: "אין תמונה",
+    noImageCaps: "אין תמונה",
+    noPartsToShow: "אין חלקים להצגה.",
+    parts: "חלקים",
+    noImage: "אין תמונה",
+    noName: "(ללא שם)",
+    rev: "רוויזיה {revision}",
+    qty: "כמות",
+    cardView: "תצוגת כרטיסים",
+    tableView: "תצוגת טבלה",
+    saving: "שומר…",
+    saved: "נשמר ✓",
+    notSaved: "לא נשמר",
+  }
+);

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { printPartsPdf } from "../../../util/export/exportPartsPdf";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
 import { showToast } from "../../../../shared/util/misc/toast";
+import { strings } from "../workOrder.strings";
 
 interface PdfExportOptions {
   /** The row a table <tr> shows. */
@@ -30,11 +31,12 @@ export function useWorkOrderPdfExport({ rowFromElement, title, assemblyName, fil
       .map(rowFromElement)
       .filter((r): r is WorkOrderTableRow => !!r);
     if (shownRows.length === 0) {
-      showToast("No parts are shown, so there's nothing to export.", "info");
+      showToast(strings.t("nothingToExport"), "info");
       return;
     }
 
     setPdfProgress({ loaded: 0, total: 0 });
+    // The PDF itself stays English (an exported file); only the page's messages follow the language.
     try {
       await printPartsPdf({
         title,
@@ -54,7 +56,7 @@ export function useWorkOrderPdfExport({ rowFromElement, title, assemblyName, fil
       });
     } catch (err: any) {
       console.error("PDF export failed:", err);
-      showErrorToast("Couldn't export the PDF", err, "Exporting the PDF");
+      showErrorToast(strings.t("couldntExportPdf"), err, "Exporting the PDF");
     } finally {
       setPdfProgress(null);
     }

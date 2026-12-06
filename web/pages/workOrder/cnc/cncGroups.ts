@@ -1,5 +1,6 @@
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
 import { cncMaterial, hasSide, isThickness, partSides, type CncMaterial } from "../../../../shared/util/workOrders/cncRules";
+import { cncProblemText } from "../../../../shared/util/workOrders/workOrders.strings";
 
 /**
  * CNC groups: parts of a work order cut together in one CNC run (one G-code),
@@ -29,7 +30,14 @@ export function partThickness(size: string | undefined): number | null {
 }
 
 // The merge rule itself is shared with the server (which checks it again).
-export { cncMaterial, cncMergeCheck, MATERIAL_HINT, partSides, sharedSide, SIZE_UNKNOWN_HINT } from "../../../../shared/util/workOrders/cncRules";
+export { cncMaterial, cncMergeCheck, partSides, sharedSide } from "../../../../shared/util/workOrders/cncRules";
+export { cncProblemText } from "../../../../shared/util/workOrders/workOrders.strings";
+
+/** Shown on a part whose material can't be CNC merged (in the language picked). */
+export const materialHint = (): string => cncProblemText("material");
+
+/** Shown on a part that can't be checked for a CNC merge (in the language picked). */
+export const sizeUnknownHint = (): string => cncProblemText("sizeUnknown");
 
 /**
  * The biggest set of these rows that can be merged (cncMergeCheck: one
