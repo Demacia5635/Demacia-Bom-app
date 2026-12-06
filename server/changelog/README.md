@@ -14,7 +14,7 @@ One file per version: `v<version>.md`, listing what changed in the server (`serv
 | Version | Pushed | Highlights |
 |---|---|---|
 | [next](vNEXT.md) | Unreleased | |
-| [6.5.5](v6.5.5.md) | | A new work order's lines keep only the editable fields (Sec N4) |
+| [6.5.5](v6.5.5.md) | 2026-12-06 | A new work order's lines keep only the editable fields (Sec N4) |
 | [6.5.4](v6.5.4.md) | 2026-12-05 | A new work order's lines checked, its text capped (Sec L15) |
 | [6.5.3](v6.5.3.md) | 2026-12-05 | Work-order line edits and CNC merges checked on the server (Sec L14) |
 | [6.5.2](v6.5.2.md) | 2026-12-05 | Drive-only Google libraries (faster wake-ups), version-only server/package.json |
