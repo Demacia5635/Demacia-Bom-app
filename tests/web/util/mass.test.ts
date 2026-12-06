@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGrams, gramsToKg, kgToGrams } from "../../../web/util/mass";
+import { formatGrams, kgToGrams } from "../../../web/util/mass";
 
 describe("mass in grams", () => {
   it("shows stored kilograms as grams, rounded sensibly", () => {
@@ -16,17 +16,5 @@ describe("mass in grams", () => {
     expect(formatGrams(0.004)).toBe("4 g");
     expect(formatGrams(1.25)).toBe("1,250 g");
     expect(formatGrams(0)).toBe("");
-  });
-
-  it("saves grams typed on the website back as kilograms", () => {
-    expect(gramsToKg(4)).toBe(0.004);
-    expect(gramsToKg(12.5)).toBe(0.0125);
-    expect(gramsToKg(1250)).toBe(1.25);
-    expect(gramsToKg(0)).toBe(0);
-  });
-
-  it("round-trips a typed value", () => {
-    expect(kgToGrams(gramsToKg(78))).toBe(78);
-    expect(kgToGrams(gramsToKg(4.2))).toBe(4.2);
   });
 });

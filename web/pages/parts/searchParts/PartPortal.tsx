@@ -17,13 +17,14 @@ import { Link2 } from "lucide-react";
 import { driveFileAttrs } from "../../../../shared/util/parts/driveLinks";
 import { revisionLabel } from "../../../util/partRevision";
 import { useSession } from "../../../auth/auth";
-import { gramsToKg, kgToGrams } from "../../../util/mass";
+import { kgToGrams } from "../../../util/mass";
+import { PART_PORTAL_FIELDS } from "../../../util/partEditFields";
 
 /**
  * The fields this form edits. Everything else (files, Onshape IDs, …) belongs to
  * the extension's publish; the revision is the server's (raised on each change).
  */
-const EDITABLE_FIELDS = ["name", "catalogNumber", "engineer", "material", "mass", "price", "description", "comments"] as const;
+const EDITABLE_FIELDS = PART_PORTAL_FIELDS;
 
 /** `onSaved`: called with the part as saved, so the page behind can show the new values. */
 const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => void }> = ({ part, onSaved }) => {
@@ -44,11 +45,6 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
             ? "Standard part: edit it in Onshape (bought parts can't be changed here)."
             : null;
     const [formData, setFormData] = useState<PartModel>({ ...part });
-    /** The mass as typed, in grams (formData.mass stays in kg). */
-    const [massText, setMassText] = useState(() => {
-        const g = kgToGrams(part.mass);
-        return g ? String(g) : "";
-    });
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
@@ -271,22 +267,13 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
                             Mass (g)
                         </label>
-                        <input
-                            type="number"
-                            step="any"
-                            name="mass"
-                            // In grams (the part stores kg); 0 means not set: shown empty, as "—".
-                            value={massText}
-                            disabled={locked}
-                            onChange={(e) => {
-                                const text = e.target.value;
-                                setMassText(text);
-                                setFormData((prev) => ({ ...prev, mass: text === "" ? undefined : gramsToKg(Number(text)) }));
-                                setSaved(false);
-                            }}
-                            placeholder="—"
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
-                        />
+                        {/* From Onshape only (saved by Publish BOM): shown, never edited here. */}
+                        <div
+                            title="From Onshape: Publish BOM in the extension saves it."
+                            className={`px-3 py-1.5 text-xs tabular-nums ${theme.textValue}`}
+                        >
+                            {kgToGrams(part.mass) ? kgToGrams(part.mass).toLocaleString("en-US") : "—"}
+                        </div>
                     </div>
 
                     <div className={`border rounded-xl p-3.5 space-y-1.5 ${cardBg}`}>
