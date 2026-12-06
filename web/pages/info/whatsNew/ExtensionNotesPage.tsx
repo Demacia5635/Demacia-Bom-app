@@ -1,6 +1,6 @@
 import SimpleMarkdown from "../../../components/SimpleMarkdown";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
-import { useExtensionVersions } from "../../../util/versions/extensionVersions";
+import { latestExtensionVersion, useExtensionVersions } from "../../../util/versions/extensionVersions";
 import { parseExtensionNotes } from "./extensionNotes";
 import WhatsNewTabs from "./WhatsNewTabs";
 
@@ -16,7 +16,7 @@ const NOTES = parseExtensionNotes(FILES);
 export default function ExtensionNotesPage() {
   const theme = useThemeClasses();
   const versions = useExtensionVersions();
-  const inUse = versions?.version || versions?.chrome || versions?.firefox;
+  const inUse = latestExtensionVersion(versions);
   const card = `rounded-xl border px-5 py-4 shadow-sm ${theme.cardWithText}`;
   return (
     <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
