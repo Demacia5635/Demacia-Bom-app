@@ -11,7 +11,7 @@
  * memo that builds text lists the language among its dependencies.
  * One and many are separate keys (Hebrew counts differently).
  */
-import { fillIn, getLanguage } from "./language";
+import { fillIn, getLanguage, rememberEnglish, toEnglish as sharedToEnglish } from "./language";
 
 /** [English, Hebrew]. */
 export type TextPair = readonly [en: string, he: string];
@@ -32,7 +32,7 @@ export function texts<K extends string>(pairs: Record<K, TextPair>, name = "text
     const english = fillIn(en || key, vars && englishVars(vars));
     if (getLanguage() !== "he" || !he) return english;
     const hebrew = fillIn(he, vars);
-    remember(hebrew, english);
+    rememberEnglish(hebrew, english);
     return hebrew;
   }) as Translate<K>;
   Object.defineProperty(t, "pairs", { value: pairs });
@@ -40,47 +40,24 @@ export function texts<K extends string>(pairs: Record<K, TextPair>, name = "text
   return t;
 }
 
-/**
- * The English of the Hebrew texts made lately (Hebrew → English), so what
- * goes to telemetry is in English whatever the panel shows (Monitor,
- * 2026-12-06: /tele groups one failure under one text). Only texts made by
- * texts(); the newest MAX_REMEMBERED are kept.
- */
-const englishOf = new Map<string, string>();
-const MAX_REMEMBERED = 500;
-/** The shortest text put back in English inside a longer one. */
-const MIN_PART = 8;
-
-function remember(hebrew: string, english: string): void {
-  if (hebrew === english) return;
-  englishOf.delete(hebrew);
-  englishOf.set(hebrew, english);
-  if (englishOf.size > MAX_REMEMBERED) englishOf.delete(englishOf.keys().next().value!);
-}
-
 function englishVars(vars: Record<string, string | number>): Record<string, string | number> {
-  if (englishOf.size === 0) return vars;
   const out: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(vars)) out[k] = typeof v === "string" ? toEnglish(v) : v;
   return out;
 }
 
+const HEBREW = /[\u0590-\u05FF]/;
+
 /**
- * A text shown in the panel, in English: each Hebrew text texts() made in it
- * (whole, or joined with others, or around a name) is put back in English.
- * Names, numbers and server messages stay as they are. English text is unchanged.
+ * A text shown in the panel, in English, for telemetry (Monitor, 2026-12-06:
+ * /tele groups one failure under one text). The record of Hebrew texts and
+ * their English is the one shared with the website (shared/i18n/language.ts:
+ * rememberEnglish, toEnglish), so panel and website texts in one message both
+ * go back. Names, numbers and server messages stay as they are; text with no
+ * Hebrew is returned at once (t() calls this on every value it fills in).
  */
 export function toEnglish(text: string): string {
-  if (!text || englishOf.size === 0 || !/[\u0590-\u05FF]/.test(text)) return text;
-  const exact = englishOf.get(text);
-  if (exact !== undefined) return exact;
-  let out = text;
-  // Longest first, so a whole message wins over a sentence inside it. Short
-  // texts (כן, לא...) only as a whole: inside other words they'd be wrong.
-  for (const [hebrew, english] of [...englishOf].sort((a, b) => b[0].length - a[0].length)) {
-    if (hebrew.length >= MIN_PART && out.includes(hebrew)) out = out.split(hebrew).join(english);
-  }
-  return out;
+  return text && HEBREW.test(text) ? sharedToEnglish(text) : text;
 }
 
 /**
@@ -90,10 +67,11 @@ export function toEnglish(text: string): string {
  */
 export function lowerFirst(text: string): string {
   const small = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-  const english = englishOf.get(text);
-  if (english === undefined) return small(text);
+  // Hebrew whose English is known: toEnglish gives it back changed.
+  const english = toEnglish(text);
+  if (english === text) return small(text);
   const marked = `\u2068${text}\u2069`;
-  remember(marked, small(english));
+  rememberEnglish(marked, small(english));
   return marked;
 }
 
