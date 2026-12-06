@@ -217,7 +217,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
             "[[Name]], [[Description]], [[Catalog No.]], [[Engineer]], [[Material]], [[Price ($)]] ו-[[Comments]] אפשר לשנות, אחרי התחברות, בחלקים שהצוות מייצר. [[Price]] מקבל רק מספרים.",
             "לקריאה בלבד, מ-[[Onshape]] או מהשרת: [[Size]] (רק עם [[Show size]]; תיבת הגבולות, הצלע הארוכה קודם, נשמרת ב-[[Publish BOM]] בתוסף), [[Revision]] (השרת מעלה אותה בכל פעם שנתוני החלק משתנים; — לחלקים קנויים ולתתי־הרכבות), [[Quantity]] (לכל הרכבת־אם, מה-[[BOM]]) ו-[[Mass (g)]] (מ-[[Onshape]] כשמפרסמים את ה-[[BOM]]).",
             "[[Links]] ← [[Open Onshape]] פותח את החלק ב-[[Onshape]]; [[Export STL]] / [[Export Parasolid]] ← [[Download]] מוריד את הקובץ מ-[[Google Drive]]. הם עובדים גם בלי התחברות, ואפורים כשאין קישור או קובץ.",
-            "שורות של תתי־הרכבות (עורכים אותן בתוסף) וחלקים קנויים ([[standard content]] של [[Onshape]], חלקי ספק, חלקים שסומנו כסטנדרטיים; יש להם גוון עדין) נעולות. הקלדה בתא נעול מציגה [[This cell can't be changed.]]",
+            "שורות של תתי־הרכבות (עורכים אותן בתוסף) וחלקים קנויים (חלקים סטנדרטיים מהספרייה של [[Onshape]], חלקי ספק, חלקים שסומנו כסטנדרטיים בתוסף; יש להם גוון עדין) נעולות. הקלדה בתא נעול מציגה [[This cell can't be changed.]]",
             "הצבעה על תא שנחתך מציגה את כל הטקסט; תא ריק מציג —. שורת הכותרות ושתי העמודות הראשונות נשארות במקום בזמן גלילה.",
           ],
         },
@@ -670,7 +670,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
     title: { en: "Standard parts", he: "חלקים סטנדרטיים" },
     purpose: {
       en: "Bought items saved by Publish BOM: Onshape standard content, vendor parts and items marked standard, plus bought sub-assemblies.",
-      he: "פריטים קנויים שנשמרו ב-[[Publish BOM]]: ‏[[standard content]] של [[Onshape]], חלקי ספק ופריטים שסומנו כסטנדרטיים, וגם תתי־הרכבות קנויות.",
+      he: "פריטים קנויים שנשמרו ב-[[Publish BOM]]: חלקים סטנדרטיים מהספרייה של [[Onshape]], חלקי ספק ופריטים שסומנו כסטנדרטיים בתוסף, וגם תתי־הרכבות קנויות.",
     },
     topics: [
       {
