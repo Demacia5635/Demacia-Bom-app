@@ -48,7 +48,7 @@ const POST_PATHS: RegExp[] = [new RegExp(`^/metadata/d/${H}/w/${H}/e/${H}(/p/${P
 
 const QUERY = /^[A-Za-z0-9_.,:%=&+~-]{0,2048}$/;
 
-export type AllowResult = { ok: true; path: string } | { ok: false; reason: string };
+type AllowResult = { ok: true; path: string } | { ok: false; reason: string };
 
 /**
  * Whether the shell may forward this request. `path` is what the panel sent
@@ -121,7 +121,7 @@ const decodedPartId = (encoded: string): string | null => {
  *   where every href is this same element's (or one of its parts')
  *   metadata URL on an Onshape server, so a batch can't reach another document.
  */
-export function metadataBodyProblem(route: string, body: unknown): string | null {
+function metadataBodyProblem(route: string, body: unknown): string | null {
   const ids = METADATA_ROUTE.exec(route);
   if (!ids) return "not a metadata path";
   const [, elementRoute, partSegment] = ids;

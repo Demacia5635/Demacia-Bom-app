@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
  * public/extension-version.json (written by `npm run release`):
  * { version, chrome?, firefox? }. `version` is the field older panels read.
  */
-export interface ExtensionVersions {
+interface ExtensionVersions {
   version?: string;
   chrome?: string;
   firefox?: string;

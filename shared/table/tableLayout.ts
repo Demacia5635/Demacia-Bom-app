@@ -6,7 +6,7 @@ import type { SortConfig } from "./Table";
  * Only tables given a storageKey remember it (the website's BOM and
  * work-order tables, not the extension panel).
  */
-export interface TableLayout {
+interface TableLayout {
   widths?: Record<string, number>;
   order?: string[];
   sort?: SortConfig | null;

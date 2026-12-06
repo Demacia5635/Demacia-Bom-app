@@ -20,6 +20,8 @@ const OLD = "old_file_of_this_part_1";
 const OTHER = "file_of_another_part_22";
 const NEW_BY_DRIVE = "new_upload_seen_in_drive";
 const NEW_HERE = "new_upload_through_server";
+const LEGACY_URL = "https://legacy.example.com/robot.png";
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
 let server: Server;
 let api = "";
 let token = "";
@@ -53,7 +55,8 @@ beforeAll(async () => {
     Part.find = none;
     Part.findOneAndUpdate = (_q: unknown, update: any) => ({ value: { ...part, ...update.$set }, lastErrorObject: { updatedExisting: true } });
     const Bom = (await import("../../../../server/models/Bom")).default as any;
-    const bom = { id: BOM_ID, name: "Robot", avatarID: OLD };
+    // imageUrl: a link stored before L9 (the live data has none, but one must stay saveable unchanged).
+    const bom = { id: BOM_ID, name: "Robot", avatarID: OLD, imageUrl: LEGACY_URL };
     Bom.findOne = () => ({ lean: async () => bom });
     Bom.find = none;
     Bom.findOneAndUpdate = (_q: unknown, update: any) => ({ value: { ...bom, ...update.$set }, lastErrorObject: { updatedExisting: true } });
@@ -94,12 +97,37 @@ describe("unsigned part saves and file fields", () => {
     });
     it("refuse an ID Drive doesn't know, and a URL", async () => {
         expect((await save("part", { stlLink: "made_up_id_1234567890" })).status).toBe(403);
-        expect((await save("part", { avatarID: "https://example.com/x.png" })).status).toBe(403);
+        // A URL isn't an image value at all (security review L9): 400, before the sign-in check.
+        expect((await save("part", { avatarID: "https://example.com/x.png" })).status).toBe(400);
     });
 });
 
 describe("signed-in saves", () => {
     it("aren't checked", async () => expect((await save("part", { avatarID: OTHER }, true)).status).toBeLessThan(300));
+});
+
+describe("image fields (security review L9): a Drive file ID, a data: image or empty", () => {
+    it("refuse a URL even signed in, on parts and BOMs, naming the field", async () => {
+        for (const [kind, field] of [["part", "avatarID"], ["part", "imageUrl"], ["bom", "driveFileId"], ["bom", "avatarID"]] as const) {
+            const r = await save(kind, { name: kind === "bom" ? "Robot" : "Plate", [field]: "https://evil.example.com/track.png" }, true);
+            expect(r.status).toBe(400);
+            const body = await r.json();
+            expect(body.fields).toEqual([field]);
+            expect(body.message).toBe(`${field} must be a Drive file ID, a data:image (png, jpeg, gif or webp) or empty`);
+        }
+    });
+    it("refuse an SVG data image, a path and a non-text value", async () => {
+        for (const avatarID of ["data:image/svg+xml;base64,PHN2Zz4=", "/api/drive/file/id/abcdefghijkl", "javascript:alert(1)", 12345678901, { $ne: "" }])
+            expect((await save("part", { avatarID }, true)).status).toBe(400);
+    });
+    it("take a Drive file ID, a png/jpeg/gif/webp data image, \"\" and null", async () => {
+        for (const avatarID of [OTHER, PNG, "data:image/webp;base64,UklGRg==", "", null])
+            expect((await save("part", { avatarID }, true)).status).toBeLessThan(300);
+    });
+    it("take a stored value sent back unchanged, even one from before the rule", async () => {
+        expect((await save("bom", { name: "Robot", imageUrl: LEGACY_URL }, true)).status).toBeLessThan(300);
+        expect((await save("bom", { name: "Robot", imageUrl: "https://legacy.example.com/other.png" }, true)).status).toBe(400);
+    });
 });
 
 describe("unsigned BOM saves", () => {

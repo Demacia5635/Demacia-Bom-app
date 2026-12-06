@@ -21,7 +21,7 @@ export interface EditConflict {
   onshape?: unknown;
 }
 
-export interface MergeResult {
+interface MergeResult {
   rows: AssemblyBomRow[];
   /** How many edits were put back. */
   kept: number;
@@ -53,11 +53,6 @@ function editsOf(rows: AssemblyBomRow[]): Map<string, RowEdits> {
     });
   }
   return edits;
-}
-
-/** Whether there are edits that a refresh would have to keep. */
-export function hasEdits(rows: AssemblyBomRow[]): boolean {
-  return rows.some((r) => changedFields(r, r.loaded).length > 0);
 }
 
 /** `freshRows` (just reloaded) with the edits of `oldRows` put back; conflicts keep the user's value. */

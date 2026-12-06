@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnConfig, RowData } from "../../../shared/table/Table";
-import { cellText, cellsOf, clearedText, fillSourceOf, fillTarget, formatClipboardGrid, inAnyRange, parseClipboardGrid, rangeOf, rangeSize, selectionStats, valueFromText } from "../../../shared/table/cellGrid";
+import { cellText, cellsOf, clearedText, fillSourceOf, fillTarget, formatClipboardGrid, inAnyRange, parseClipboardGrid, rangeOf, selectionStats, valueFromText } from "../../../shared/table/cellGrid";
 
 type Row = RowData & { kind?: string };
 const col = (c: Partial<ColumnConfig<Row>> & Pick<ColumnConfig<Row>, "type">): ColumnConfig<Row> =>
@@ -21,8 +21,8 @@ describe("clipboard grid", () => {
     expect(cellText(col({ type: "string" }), undefined)).toBe("");
   });
 
-  it("measures a range from any two corners", () => {
-    expect(rangeSize(rangeOf({ row: 3, col: 1 }, { row: 1, col: 2 }))).toBe(6);
+  it("makes a range from any two corners", () => {
+    expect(rangeOf({ row: 3, col: 1 }, { row: 1, col: 2 })).toEqual({ top: 1, bottom: 3, left: 1, right: 2 });
   });
 });
 

@@ -32,7 +32,7 @@ let allowed = !isFirefox();
 let checked: Promise<boolean> | null = null;
 
 /** Asks Firefox whether the user allowed it (at install, in the add-on's settings, or with our prompt). */
-export function checkTelemetryConsent(): Promise<boolean> {
+function checkTelemetryConsent(): Promise<boolean> {
   if (!isFirefox()) return Promise.resolve(true);
   checked ??= (async () => {
     try {

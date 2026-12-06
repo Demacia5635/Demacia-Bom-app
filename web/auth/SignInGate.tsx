@@ -16,7 +16,7 @@ export default function SignInGate({ children, what = "this page" }: { children:
   return <SignInCard message={`Sign in with your team Google account to see ${what}.`} />;
 }
 
-export function SignInCard({ message, showButton = true }: { message: string; showButton?: boolean }) {
+function SignInCard({ message, showButton = true }: { message: string; showButton?: boolean }) {
   const theme = useThemeClasses();
   return (
     <div className={`min-h-screen p-4 sm:p-6 ${theme.page}`}>

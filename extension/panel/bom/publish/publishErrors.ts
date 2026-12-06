@@ -5,7 +5,7 @@
  * (onshapeDirect: `source: "onshape"`, `onshapeStatus` 0 = never reached it).
  */
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
-export interface PublishErrorExplanation {
+interface PublishErrorExplanation {
   /** The likely cause, as a sentence. */
   cause: string;
   /** What the user should do next, as a sentence. */

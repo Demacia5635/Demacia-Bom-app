@@ -18,6 +18,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 
 | Version | Pushed | Highlights |
 |---|---|---|
+| [3.7.3](v3.7.3.md) | 2026-12-06 | Safer pictures (L9/N5), unused code removed |
 | [3.7.2](v3.7.2.md) | 2026-12-06 | One extension version in the top bar, plain-language extension notes |
 | [3.7.1](v3.7.1.md) | 2026-12-06 | Extension 6.0.0 shown in the top bar |
 | [3.7.0](v3.7.0.md) | 2026-12-05 | Six colour themes |

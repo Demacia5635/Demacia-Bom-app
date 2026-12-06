@@ -7,7 +7,7 @@ import { safeOnshapeUrl } from "../../shared/util/misc/openExternal";
  * (bought), as in the extension. Otherwise the saved link, or one built from
  * the Onshape IDs, and only when it's https on onshape.com.
  */
-export interface OnshapeLinkSource {
+interface OnshapeLinkSource {
   onshapeURL?: string | null;
   isStandardContent?: boolean;
   markedStandard?: boolean;

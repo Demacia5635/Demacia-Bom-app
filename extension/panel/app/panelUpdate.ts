@@ -21,7 +21,7 @@ export const PANEL_BUILD: string = isHostedPanel() ? (import.meta.env.VITE_PANEL
 /** The website's version this bundle came with (for the title's tooltip). */
 export const PANEL_VERSION: string = isHostedPanel() ? (import.meta.env.VITE_PANEL_VERSION ?? "") : "";
 
-export const CHECK_EVERY_MS = 5 * 60_000;
+const CHECK_EVERY_MS = 5 * 60_000;
 /** Shown when there are unpublished edits (wording pending the user's OK). */
 export const NEW_VERSION_TEXT = "A new version of the panel is ready.";
 

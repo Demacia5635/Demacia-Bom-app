@@ -1,11 +1,12 @@
 /**
  * Loading record images: saved images (Google Drive through our server),
- * other URLs, data: URLs, and in the Chrome extension Onshape API images (with
+ * inline data: images, and in the Chrome extension Onshape API images (with
  * a concurrency limit, retries and an optional cache). The component that shows
  * them is shared/components/AuthenticatedImage.tsx.
  */
 import { bridgeOnshapeFetch, isHostedPanel } from "../../../extension/common/bridge/client";
-import { serverUrl } from "../../../src/util/backendHost";
+import { BACKEND_HOST, serverUrl } from "../../../src/util/backendHost";
+import { isDataImage } from "./imageSources";
 
 /**
  * Called for every Onshape image request AuthenticatedImage makes (the Chrome
@@ -21,7 +22,7 @@ export function setOnshapeImageListener(listener: ((url: string, ok: boolean) =>
  * Optional store for Onshape images (the Chrome extension keeps them until the
  * model changes; the website doesn't use Onshape images).
  */
-export interface OnshapeImageCache {
+interface OnshapeImageCache {
   get(url: string): Promise<Blob | null>;
   put(url: string, blob: Blob): Promise<void>;
 }
@@ -80,20 +81,20 @@ export async function fetchOnshapeImage(url: string, stillWanted: () => boolean)
 
 
 /**
- * Full URL of a saved image (GET /api/drive/file/id/:id, which the server
- * serves without the client secret), or null for anything else.
+ * Full URL of a saved image on OUR server (GET /api/drive/file/id/:id, open to
+ * read, so no client secret), or null for anything else: a full URL counts
+ * only when it's our server's own, never another host with the same path.
  */
 export function publicDriveImageUrl(src: string): string | null {
   if (!src) return null;
-  // Absolute (e.g. the Render URL) or relative to our backend.
-  if (/^https?:\/\//.test(src)) {
-    try {
-      return new URL(src).pathname.startsWith("/api/drive/file/id/") ? src : null;
-    } catch {
-      return null;
-    }
+  const url = src.startsWith("/api/drive/file/id/") ? serverUrl(src) : src;
+  try {
+    const parsed = new URL(url);
+    const ours = new URL(BACKEND_HOST);
+    return parsed.origin === ours.origin && parsed.pathname.startsWith("/api/drive/file/id/") ? url : null;
+  } catch {
+    return null;
   }
-  return src.startsWith("/api/drive/file/id/") ? serverUrl(src) : null;
 }
 
 /** Bytes of a base64 string (atob is native, so this is fast even for large images). */
@@ -104,13 +105,26 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** Full URL of an image src: paths without a host go to our backend. */
-export function imageTargetUrl(src: string): string {
-  return serverUrl(src);
+/**
+ * Onshape API images use the browser's Onshape session; never send our client
+ * secret there. Parsed, not matched as text: "https://evil.example?.onshape.com/api/"
+ * or "https://cad.onshape.com@evil.example/api/" are other hosts. Only https,
+ * onshape.com or a subdomain of it, no user:password part, a path under /api/.
+ */
+export function isOnshapeApiUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname === "onshape.com" || u.hostname.endsWith(".onshape.com")) &&
+      !u.username &&
+      !u.password &&
+      u.pathname.startsWith("/api/")
+    );
+  } catch {
+    return false;
+  }
 }
-
-/** Onshape API images use the browser's Onshape session; never send our client secret there. */
-export const isOnshapeApiUrl = (url: string) => /^https:\/\/[^/]+\.onshape\.com\/api\//.test(url);
 
 /**
  * The image in a response: raw image bytes, a serialized Node Buffer
@@ -137,18 +151,16 @@ export async function imageBlobFromResponse(res: Response): Promise<Blob> {
 }
 
 /**
- * Loads a saved image (a record's image src: Drive through our server, a full
- * URL, or a data: URL) as a Blob, e.g. to put it in an export. Not for
+ * Loads a saved image (a record's image src: Drive through our server, or an
+ * inline data: image) as a Blob, e.g. to put it in an export. Never sends the
+ * client secret, and fetches nothing else (security review L9). Not for
  * Onshape API images, which only the Chrome extension shows.
  */
 export async function fetchImageBlob(src: string): Promise<Blob> {
-  if (src.startsWith("data:")) return (await fetch(src)).blob();
+  if (isDataImage(src)) return (await fetch(src)).blob();
   const publicUrl = publicDriveImageUrl(src);
-  const targetUrl = publicUrl ?? imageTargetUrl(src);
-  if (isOnshapeApiUrl(targetUrl)) throw new Error("Onshape images can't be exported from the website");
-  const secret = import.meta.env.VITE_CLIENT_SECRET;
-  // Saved Drive images are public to read; the secret goes only where it's needed.
-  const res = await fetch(targetUrl, { headers: !publicUrl && secret ? { "x-client-secret": secret } : {} });
+  if (!publicUrl) throw new Error("Only saved images can be loaded");
+  const res = await fetch(publicUrl);
   if (!res.ok) throw new Error(`Failed to load image: ${res.status} ${res.statusText}`);
   return imageBlobFromResponse(res);
 }

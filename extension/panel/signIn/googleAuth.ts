@@ -21,9 +21,6 @@ function set(session: GoogleSession | null): void {
   listeners.forEach((l) => l(session));
 }
 
-/** The session now (null: show the sign-in screen). */
-export const currentSession = (): GoogleSession | null => current;
-
 /** Every server call carries the session; the server saying "sign in" signs out. */
 setAuthHooks({
   getToken: () => current?.token ?? null,

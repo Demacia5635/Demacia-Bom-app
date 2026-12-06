@@ -81,7 +81,7 @@ function measureText(text: string, kind: TextKind): number {
   return ctx.measureText(text).width;
 }
 
-export interface AssemblyTreeViewProps {
+interface AssemblyTreeViewProps {
   input: TreeInput;
   /** Where an assembly's box links to; null (or no function): not a link. */
   boxHref?: (bomId: string) => string | null;

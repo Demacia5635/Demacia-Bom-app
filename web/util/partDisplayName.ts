@@ -17,7 +17,7 @@ const ONSHAPE_ID = "[0-9a-f]{24}";
 const COMPOUND_ID = new RegExp(`^${ONSHAPE_ID}_[wvm]_${ONSHAPE_ID}_${ONSHAPE_ID}(_[^\\s]+)?$`, "i");
 
 /** True when `text` is a record id rather than a name. */
-export function looksLikeRecordId(text: string, ...ids: (string | undefined)[]): boolean {
+function looksLikeRecordId(text: string, ...ids: (string | undefined)[]): boolean {
     const t = text.trim();
     return COMPOUND_ID.test(t) || ids.some((id) => !!id && t === id);
 }

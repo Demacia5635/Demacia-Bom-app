@@ -58,7 +58,7 @@ const BUS_GAP = 22;
 const ROOT_LINE_X = 4;
 const ROOT_PARTS_GAP = 18;
 
-export interface TreeBox {
+interface TreeBox {
   key: string;
   bomId: string;
   x: number;
@@ -78,7 +78,7 @@ export interface TreeBox {
   imageSrc: string;
 }
 
-export interface TreePart {
+interface TreePart {
   key: string;
   partId: string;
   x: number;
@@ -95,7 +95,7 @@ export interface TreePart {
 }
 
 /** A straight line from (x1, y1) to (x2, y2). */
-export type TreeLine = [number, number, number, number];
+type TreeLine = [number, number, number, number];
 
 export interface TreeLayout {
   width: number;
@@ -236,11 +236,6 @@ export function treeInputFromBomTree(tree: BomTree): TreeInput {
     };
   };
   return node(tree.rootId, 1, []);
-}
-
-/** The website's diagram of a database tree. */
-export function layoutTree(tree: BomTree, options: LayoutOptions = {}): TreeLayout {
-  return layoutTreeInput(treeInputFromBomTree(tree), options);
 }
 
 /** The diagram of a tree from any source (treeInputFromBomTree, or the panel's rows). */

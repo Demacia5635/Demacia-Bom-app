@@ -28,7 +28,7 @@ import { assemblyNameOf, expandTree, prefetchTree, REFRESH_CONCURRENCY, resolveB
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
 /** What a load reads and updates on the page. */
-export interface TreeLoad {
+interface TreeLoad {
   loadSeqRef: MutableRefObject<number>;
   mountedRef: MutableRefObject<boolean>;
   treeSavedAtRef: MutableRefObject<number>;

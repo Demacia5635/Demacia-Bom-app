@@ -10,7 +10,7 @@ import WorkOrderProgress from "./WorkOrderProgress";
 import type { WorkOrderSummary } from "./workOrderSummary";
 
 /** `summaries`: each work order's progress by id (QW14); left out when the server has none. */
-export const WorkOrderTable: React.FC<{ workOrders: WorkOrderRow[]; summaries?: Map<string, WorkOrderSummary> | null }> = ({ workOrders, summaries }) => {
+const WorkOrderTable: React.FC<{ workOrders: WorkOrderRow[]; summaries?: Map<string, WorkOrderSummary> | null }> = ({ workOrders, summaries }) => {
     const navigate = useNavigate();
     const theme = useThemeClasses();
     const [enlargedImageSrc, setEnlargedImageSrc] = useState<string | null>(null);

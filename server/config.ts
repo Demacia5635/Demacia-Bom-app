@@ -38,6 +38,11 @@ if (!CLIENT_SECRET) {
  * Not set: the admin routes don't exist (404).
  */
 export const ADMIN_SECRET: string = process.env.ADMIN_SECRET ?? "";
+/** Shortest ADMIN_SECRET the server starts with (security review L10); under 32 only warns (server.ts). */
+const MIN_ADMIN_SECRET_LENGTH = 16;
+if (ADMIN_SECRET && ADMIN_SECRET.length < MIN_ADMIN_SECRET_LENGTH) {
+    throw new Error(`ADMIN_SECRET is too short (${ADMIN_SECRET.length} characters): use at least ${MIN_ADMIN_SECRET_LENGTH}, better 32 or more random characters (e.g. openssl rand -hex 24). Leave it empty to turn the admin routes off.`);
+}
 
 /** Google sign-in (website): the Web OAuth client ID its ID tokens must be issued for. */
 const GOOGLE_SIGNIN_CLIENT_ID: string = (process.env.GOOGLE_SIGNIN_CLIENT_ID ?? "").trim();

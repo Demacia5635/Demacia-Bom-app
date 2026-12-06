@@ -36,7 +36,7 @@ Every `/api` route needs `x-client-secret` (and an allowed origin), as before. O
 
 | Access | Routes | Without a session |
 |---|---|---|
-| **Open** | `GET /api`, `/api/auth/*`, every GET under `/db/bom` and `/db/part` (except `/db/part/orphans`), `POST /db/bom/ids`, `/db/part/ids` and `/db/part/resolve`, `/enum/*`, `GET /drive/file/id/:id` (images) | allowed |
+| **Open** | `GET /api`, `/api/auth/*`, every GET under `/db/bom` and `/db/part` (except `/db/part/orphans`), `POST /db/bom/ids`, `/db/part/ids` and `/db/part/resolve`, `GET /drive/file/id/:id` (images) | allowed |
 | **Signed in** | everything else: every write, every `/db/workOrder` route including reads, `/db/health` | `401 { code: "SIGN_IN_REQUIRED" }` |
 | **Admin** | `/api/admin/*`, `/drive/organize*`, `/db/part/orphans` (list and delete), `/db/part/revisions/init`, GET `/telemetry/*` | an admin session or `x-admin-secret` (see Admin secret) |
 
@@ -46,6 +46,7 @@ Every `/api` route needs `x-client-secret` (and an allowed origin), as before. O
 - **Knowing when:** every write that succeeds (a `2xx` reply) on the old rights is counted (by day, source, route and the `X-Updated-By` name); one the route refuses changed nothing and isn't, and `GET /api/admin/status` shows the last 7 days (`unsignedWrites`, below). Switch to `required` after a week at zero. In `required` mode, refused attempts are counted too.
 
 - **File fields without a session (security review H4):** an unsigned part or BOM save may set `avatarID`, `driveFileId`, `stlLink` or `parasolidLink` only to a file uploaded in the last 6 hours (through this server, or created that recently in the team folders). Unchanged fields are always allowed; clearing (`""`) is allowed only for `stlLink` and `parasolidLink` (the old extension clears them when they're unticked). Anything else answers `403 { code: "FILE_CHANGE_NEEDS_SIGN_IN", fields: [field] }`. And an unsigned `DELETE /drive/file/id/:id` may only remove a file that a part or BOM save moved a record off (replaced or cleared) in the last 6 hours, once; any other answers `403 { code: "FILE_DELETE_NEEDS_SIGN_IN" }`. This server remembers those files in memory, so after a restart a publish's leftover file isn't deleted; it shows on the website's Files page for a signed-in delete. So a script can't point a record at another record's file, or at any ID, and then delete the old file as unused. It can still untick STL / Parasolid on a part (or point a field at a junk upload) and delete that part's old file; the file stays in Drive's trash for 30 days. `EXTENSION_SIGNIN=required` closes that. Signed-in saves and deletes aren't checked.
+- **Image fields (security review L9):** on every part, BOM and work-order save, signed in or not, `avatarID`, `driveFileId` and `imageUrl` may hold only a Drive file ID (10-200 of `A-Z a-z 0-9 _ -`), an inline `data:image/(png|jpeg|gif|webp);base64,...`, `""` or `null` (`shared/util/parts/imageSources.ts`, which the website uses too). Never a URL or a path, since every viewer would load it. A value equal to the stored one always passes. Anything else answers `400 { message, fields: [field] }`, checked before the sign-in rule above.
 - **No automatic deletes after an unsigned BOM save (H4):** see "Sorted folders".
 
 **Known limit (until `EXTENSION_SIGNIN=required`):** the old rights aren't protection against scripts. Outside a browser, a script can send any `Origin`, or none, and the client secret is readable in the website's public code, so a script can still use the extension's routes listed above. In the audit log, a request without an `Origin` shows as `via: "extension or script (no Origin)"`. The user accepted this until the switch to `required`, which closes it. Work orders and admin routes are closed to the client secret alone.
@@ -70,7 +71,7 @@ For the website's "being updated" screen. All of these mean: show the screen and
 
 - **No answer at all** (a network error, or nothing within ~5 s): the server can't report this. Render is waking it from sleep (30–60 s) or switching to a new version, and Render's own 502/503 has no CORS headers, so `fetch` just fails. Poll `GET /api` every 5 s until it answers with `state: "ready"`.
 - **`503 DEPLOYING`** (`Retry-After: 15`, `Connection: close`): the server got SIGTERM (a redeploy). Every new request except `GET /api` gets this; requests already running finish. CORS headers are there, so the website can read it.
-- **`503 STARTING`** (`Retry-After: 5`): the server is up but MongoDB isn't connected yet. Only routes that need the database: `/api/db/*` (except `GET /api/db`), `/api/enum/*`, `/api/telemetry/*`. Answered right away instead of hanging.
+- **`503 STARTING`** (`Retry-After: 5`): the server is up but MongoDB isn't connected yet. Only routes that need the database: `/api/db/*` (except `GET /api/db`), `/api/telemetry/*`. Answered right away instead of hanging.
 - **`503 DB_UNAVAILABLE`** (`Retry-After: 10`): same routes, after the database connection was lost.
 
 These come before the client-secret and sign-in checks: they say only what `GET /api` already says publicly.
@@ -160,7 +161,7 @@ A signed-in member without the secret gets `403 { code: "ADMIN_ONLY" }` at once;
 - `POST /api/db/part/orphans/delete`
 - `POST /api/db/part/revisions/init`
 
-Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they didn't exist. A secret shorter than 32 characters logs a `[SETTINGS WARNING]` at startup (security review L10); use 32 or more random characters.
+Without `ADMIN_SECRET` set, or with a wrong secret, they answer `404` as if they didn't exist. A secret shorter than 16 characters stops the server at startup with an error, and one shorter than 32 logs a `[SETTINGS WARNING]` (security review L10); use 32 or more random characters.
 
 Against guessing:
 - **Delay:** every wrong try is answered after 1 s.
@@ -546,13 +547,6 @@ A job:
 - **Repeat runs:** running a sort again moves nothing.
 
 Drive requests are throttled to about 5 per second and retried on rate limits. The server log has a summary line for every run.
-
-## Fixed lists: `/api/enum`
-
-| Route | Reply |
-|---|---|
-| `GET /productionType/all` | The production types `[{ id, name, description }]` (`server/db/enum.ts`). |
-| `GET /productionType/id/:id` | One of them, or `404`. |
 
 ## Telemetry: `/api/telemetry`
 

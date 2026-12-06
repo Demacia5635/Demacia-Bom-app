@@ -50,7 +50,7 @@ import {
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
 /** What a publish reads and updates on the page. */
-export interface PublishRun {
+interface PublishRun {
   /** The tree on screen (read at the start; updated as items are saved). */
   currentTreeRef: MutableRefObject<LoadedTree>;
   /** When the tree on screen was loaded from Onshape (kept in the saved copy). */

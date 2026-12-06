@@ -112,7 +112,7 @@ function scheduleTrim(): void {
  * removed by age: dropping them all at once would re-render every image (and
  * spend Onshape API calls) the first time this runs.
  */
-export async function trimImageCache(now: number = Date.now()): Promise<void> {
+async function trimImageCache(now: number = Date.now()): Promise<void> {
   try {
     const cache = await caches.open(CACHE_NAME);
     const requests = await cache.keys();

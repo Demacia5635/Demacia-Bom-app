@@ -36,19 +36,14 @@ export const FEATURES = ["onshape", "image", "location", "notify", "openTab", "c
  *   update to. bridge/foreverCompatible.test.ts enforces it.
  */
 export const PROTOCOL_1_FEATURES: readonly string[] = ["onshape", "image", "location", "notify", "openTab", "copy", "session", "shellOptions"];
-export type Feature = (typeof FEATURES)[number];
 
 /**
  * The Chrome shell's origin: its ID is fixed by the manifest's `key` (the same
  * for a dev build loaded unpacked). The hosted panel accepts a welcome only
  * from here: any website can frame the panel and could pretend to be a shell.
  */
-export const EXTENSION_ID = "ijejpoheiljnajdnanepbkhiegidelkl";
+const EXTENSION_ID = "ijejpoheiljnajdnanepbkhiegidelkl";
 export const SHELL_ORIGIN = `chrome-extension://${EXTENSION_ID}`;
-
-/** The website the hosted panel comes from (its origin, for postMessage). */
-export const WEBSITE_ORIGIN = "https://demacia5635.github.io";
-export const WEBSITE_URL = `${WEBSITE_ORIGIN}/Demacia-Bom-app/`;
 
 export interface Hello {
   type: typeof HELLO;
@@ -95,6 +90,12 @@ export type ErrorCode =
   | "NO_GOOGLE_SESSION"
   | "SIGN_IN_FAILED"
   | "NOT_ON_TEAM";
+
+/**
+ * Protocol 1's messages, as a typed list: documentation of the permanent
+ * contract with the installed 6.0.0 shell (shellMain.ts and client.ts don't
+ * use these types). Never change or remove a message; only add new ones.
+ */
 
 /** Requests the panel sends over the port (each with an `id`). */
 export type BridgeRequest =

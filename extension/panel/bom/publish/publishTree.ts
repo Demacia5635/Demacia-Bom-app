@@ -39,7 +39,7 @@ import { changedFields, DATABASE_ONLY_FIELDS, hasNoRevision, isStandardRow, revi
 export const PUBLISH_CONCURRENCY = 5;
 
 /** Thrown by a step once the user stopped the publish (no new step starts). */
-export const PUBLISH_STOPPED = { stopped: true, message: "Publishing was stopped" } as const;
+const PUBLISH_STOPPED = { stopped: true, message: "Publishing was stopped" } as const;
 export const isPublishStopped = (err: unknown) => (err as { stopped?: unknown })?.stopped === true;
 
 /** New Drive file if one was made, else the saved one; remembers the replaced file. */
@@ -62,7 +62,7 @@ export function timeLeftSuffix(secondsLeft: number | undefined): string {
 }
 
 /** What an item's progress line can say (BomPage's publish progress). */
-export interface PublishStep {
+interface PublishStep {
   step(next: string): void;
   /** The step it is on, for saying where a failure happened. */
   current(): string;

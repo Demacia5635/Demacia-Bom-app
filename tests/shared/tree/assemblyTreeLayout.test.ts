@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { BomTree } from "../../../shared/util/bom/bomTree";
 import type { BomModel, PartModel } from "../../../shared/util/misc/models";
-import { BOX_BORDER, BOX_H, BOX_H_IMAGE, BOX_IMAGE, BOX_IMAGE_GAP, BOX_LINE_NAME, BOX_LINE_NUMBER, BOX_PAD_X, BOX_PAD_Y, BOX_W, fitZoomFor, layoutTree, PART_IMAGE, PART_IMAGE_GAP, type LayoutOptions, type TreeLayout } from "../../../shared/tree/assemblyTreeLayout";
+import { BOX_BORDER, BOX_H, BOX_H_IMAGE, BOX_IMAGE, BOX_IMAGE_GAP, BOX_LINE_NAME, BOX_LINE_NUMBER, BOX_PAD_X, BOX_PAD_Y, BOX_W, fitZoomFor, layoutTreeInput, PART_IMAGE, treeInputFromBomTree, PART_IMAGE_GAP, type LayoutOptions, type TreeLayout } from "../../../shared/tree/assemblyTreeLayout";
+
+/** The website's diagram of a database tree (as AssemblyTreePage builds it). */
+const layoutTree = (tree: Parameters<typeof treeInputFromBomTree>[0], options: LayoutOptions = {}): TreeLayout => layoutTreeInput(treeInputFromBomTree(tree), options);
 
 const bom = (id: string, subs: string[], parts: string[], extra: Partial<BomModel> = {}): BomModel => ({
   id,
@@ -97,9 +100,9 @@ describe("layoutTree", () => {
   it("never overlaps boxes, labels or images, with any options", () => {
     const longName = "A very long part name that goes on and on, with a size 1/2\" x 3/4\"";
     const named = treeOf(
-      { ...top, name: "The whole robot with a long name", avatarID: "img" },
-      [a1, a2, a3, s1, s2].map((b) => ({ ...b, name: `${b.id} ${longName}`, avatarID: "img" })),
-      parts.map((p) => ({ ...p, name: `${p.id} ${longName}`, avatarID: "img" }))
+      { ...top, name: "The whole robot with a long name", avatarID: "driveFileId0123" },
+      [a1, a2, a3, s1, s2].map((b) => ({ ...b, name: `${b.id} ${longName}`, avatarID: "driveFileId0123" })),
+      parts.map((p) => ({ ...p, name: `${p.id} ${longName}`, avatarID: "driveFileId0123" }))
     );
     const rects = (layout: TreeLayout) => [
       ...layout.boxes.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
@@ -145,7 +148,7 @@ describe("assembly boxes fit what they hold", () => {
   // 7 px per character: the name below is wider than the smallest box.
   const measure = (text: string) => text.length * 7;
   const longName = "BOM : 9901-0000 main robot frame, welded and painted";
-  const root = bom("9901-0000", [], [], { name: longName, driveFileId: "img1" });
+  const root = bom("9901-0000", [], [], { name: longName, driveFileId: "driveFileId0001" });
   const small = treeOf(root, [], []);
 
   it("is tall enough for both text lines, and for the image, inside its padding and border", () => {

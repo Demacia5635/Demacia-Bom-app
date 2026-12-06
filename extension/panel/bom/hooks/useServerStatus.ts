@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 
-export type ServerState = "checking" | "slow" | "ok" | "down";
+type ServerState = "checking" | "slow" | "ok" | "down";
 
 export interface ServerStatus {
   state: ServerState;

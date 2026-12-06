@@ -106,7 +106,7 @@ app.use(cors({
 // website can read it); without MongoDB, its routes get 503 STARTING or
 // DB_UNAVAILABLE right away. Both before the body is read.
 app.use(refuseWhileStopping);
-app.use(['/api/db', '/api/enum', '/api/telemetry'], requireDatabase);
+app.use(['/api/db', '/api/telemetry'], requireDatabase);
 
 // Writes per IP, counted before the body is read (security review H2).
 app.use('/api', limitWrites);

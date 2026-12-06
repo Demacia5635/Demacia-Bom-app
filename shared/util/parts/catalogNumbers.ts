@@ -33,7 +33,7 @@ export interface CatalogNode {
   children: CatalogNode[];
 }
 
-export interface CatalogProblem {
+interface CatalogProblem {
   id: string;
   message: string;
 }

@@ -11,7 +11,7 @@
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { changedFields, EDITABLE_FIELDS, fileRuleForMaterial, fillCatalogNumberAfterEdit, isExternalRow } from "./rowRules";
 
-export interface TableEditResult {
+interface TableEditResult {
   nextRows: AssemblyBomRow[];
   /** A cell value changed (not just a row expanded or collapsed): undoable. */
   edited: boolean;

@@ -24,7 +24,7 @@ function methodFromFiles(part: PartModel | null): string | undefined {
     return undefined;
 }
 
-export interface WorkOrderFormData {
+interface WorkOrderFormData {
     name: string;
     workOrderOwner: string;
     description: string;

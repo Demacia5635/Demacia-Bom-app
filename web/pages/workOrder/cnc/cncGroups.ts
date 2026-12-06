@@ -29,7 +29,7 @@ export function partThickness(size: string | undefined): number | null {
 }
 
 // The merge rule itself is shared with the server (which checks it again).
-export { cncMaterial, cncMergeCheck, MATERIAL_HINT, MAX_SHARED_SIDE_MM, partSides, sharedSide, SIDE_TOLERANCE_MM, SIZE_UNKNOWN_HINT, type CncMaterial } from "../../../../shared/util/workOrders/cncRules";
+export { cncMaterial, cncMergeCheck, MATERIAL_HINT, partSides, sharedSide, SIZE_UNKNOWN_HINT } from "../../../../shared/util/workOrders/cncRules";
 
 /**
  * The biggest set of these rows that can be merged (cncMergeCheck: one
@@ -57,7 +57,7 @@ export function mmText(mm: number): string {
   return `${Math.round(mm * 10) / 10} mm`;
 }
 
-export interface CncSuggestion {
+interface CncSuggestion {
   /** e.g. "6 mm · Aluminum 6061" */
   label: string;
   partIDs: string[];

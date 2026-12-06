@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 /** The browser tab's title everywhere else (index.html). */
-export const DEFAULT_TITLE = "Demacia BOM";
+const DEFAULT_TITLE = "Demacia BOM";
 
 /**
  * Shows `title` in the browser tab while the page is open (nothing changes

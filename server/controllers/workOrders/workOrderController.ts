@@ -10,6 +10,7 @@ import { bomLineIDs, creationSnapshot } from "./workOrderSummary";
 import { diffRecords, plainRecord, recordAudit } from "../../services/records/audit";
 import { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, PRIORITIES } from "../../../shared/util/workOrders/workOrderOptions";
 import { cncMergeCheck } from "../../../shared/util/workOrders/cncRules";
+import { imageFieldError } from "../../lib/imageFields";
 
 interface SubPartBody {
   partID: string;
@@ -171,6 +172,9 @@ export async function upsertWorkOrderByID(
     const before = await WorkOrder.findOne({ id }).lean<Record<string, any>>();
     // A deleted (or waiting) work order isn't saved, e.g. from a tab left open (M4).
     if (before?.deletion) return hiddenOrderReply(res, before);
+    // Image fields: a Drive file ID, a data: image or empty (security review L9).
+    const imageProblem = imageFieldError(fields, before);
+    if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
     const { doc: workOrder, created } = await upsertByID(WorkOrder, id, update);
     recordAudit(req, res, {
       action: created ? "create" : "update", collection: "workOrder", recordId: id,

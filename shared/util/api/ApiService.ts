@@ -1,9 +1,6 @@
 import { apiUrl, serverUrl } from "../../../src/util/backendHost";
 import { showToast } from "../misc/toast";
 
-// apiUrl lives with BACKEND_HOST; still importable from here (the extension uses it).
-export { apiUrl } from "../../../src/util/backendHost";
-
 export interface ApiError {
   message: string;
   statusCode?: number;
@@ -14,7 +11,7 @@ export interface ApiError {
 }
 
 /** The rest of the server's error reply ({ code, message, fields?, requestId }). */
-export interface ApiErrorDetails {
+interface ApiErrorDetails {
   code?: string;
   requestId?: string;
   /** Problems by field name, when the server names them. */
@@ -230,7 +227,7 @@ async function fileBlobFromResponse(response: Response, mimeType?: string): Prom
   return new Blob([arrayBuffer], { type: mimeType ?? responseContentType });
 }
 
-export async function downloadFile(
+async function downloadFile(
   url: string,
   filename: string,
   mimeType?: string
@@ -269,4 +266,4 @@ export async function downloadFile(
 
 // Image loading lives in images.ts and shared/components/AuthenticatedImage.tsx; these
 // stay importable from here for existing callers (the extension panel).
-export { fetchImageBlob, setOnshapeImageCache, setOnshapeImageListener, type OnshapeImageCache } from "../parts/images";
+export { fetchImageBlob, setOnshapeImageCache, setOnshapeImageListener } from "../parts/images";

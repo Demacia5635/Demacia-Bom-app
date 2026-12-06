@@ -4,9 +4,9 @@
  * MainLayout. The extension panel has its own (extension/panel/toasts/toastStore.ts).
  */
 
-export type ToastKind = "error" | "info" | "success";
+type ToastKind = "error" | "info" | "success";
 
-export interface Toast {
+interface Toast {
   id: number;
   message: string;
   kind: ToastKind;

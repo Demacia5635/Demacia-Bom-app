@@ -46,7 +46,7 @@ export function normalizeCatalogNumber(value: unknown): string {
 
 export const catalogKey = (row: AssemblyBomRow): string => normalizeCatalogNumber(row.catalogNumber);
 
-export const nameKey = (row: AssemblyBomRow): string =>
+const nameKey = (row: AssemblyBomRow): string =>
   String(row.name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
 const isBought = (row: AssemblyBomRow) => row.vendor !== "" || !!row.isStandardContent || !!row.markedStandard;

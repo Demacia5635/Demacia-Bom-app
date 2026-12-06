@@ -1,6 +1,5 @@
 import express from 'express';
 import dbRoutes from './dbRoutes';
-import enumRoutes from './enumRoutes';
 import driveRoutes from './driveRoutes';
 import telemetryRoutes from './telemetryRoutes';
 import { SERVER_VERSION, STARTED_AT } from '../config';
@@ -31,7 +30,6 @@ router.use('/admin', adminRoutes);
 router.use('/auth', authRoutes);
 
 router.use('/db', dbRoutes);
-router.use('/enum', enumRoutes);
 router.use('/drive', driveRoutes);
 router.use('/telemetry', telemetryRoutes);
 

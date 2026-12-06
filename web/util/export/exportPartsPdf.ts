@@ -1,7 +1,7 @@
 import { fetchImageBlob } from "../../../shared/util/api/ApiService";
 
 /** One line of the exported parts list. */
-export interface PdfPartRow {
+interface PdfPartRow {
     name: string;
     catalogNumber?: string;
     quantity: number | string;
@@ -11,7 +11,7 @@ export interface PdfPartRow {
     imageSrc: string;
 }
 
-export interface PartsPdfOptions {
+interface PartsPdfOptions {
     /** Big heading, e.g. the work order's name. Also the suggested PDF file name. */
     title: string;
     /** Smaller lines under the heading (assembly, filters...). Empty ones are skipped. */

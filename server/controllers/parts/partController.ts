@@ -10,6 +10,7 @@ import { rememberMovedOff, unsignedFileChangeProblem } from "../../services/auth
 import { makeGetByIds } from "../shared/getByIds";
 import { makeListAll } from "../shared/listAll";
 import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../../lib/catalogNumbers";
+import { imageFieldError } from "../../lib/imageFields";
 
 interface OnshapeID {
   documentID: string;
@@ -119,6 +120,9 @@ export async function upsertPartByID(
     }
 
     const updateData: any = { ...cleanUpdateBody(req.body), id: id };
+    // Image fields: a Drive file ID, a data: image or empty (security review L9).
+    const imageProblem = imageFieldError(updateData, existing);
+    if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
     if (typeof updateData.geometryHash === "string" && updateData.geometryHash.trim() !== "") updateData.geometryHash = updateData.geometryHash.trim();
     else delete updateData.geometryHash;
 

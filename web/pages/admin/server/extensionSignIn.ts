@@ -20,7 +20,7 @@ export interface ExtensionSignInStatus {
   unsignedWrites?: UnsignedWrites | null;
 }
 
-export interface ExtensionSignInView {
+interface ExtensionSignInView {
   mode: "optional" | "required";
   /** The mode in words (the user's wording). */
   modeLine: string;

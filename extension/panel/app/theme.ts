@@ -13,7 +13,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { applyTheme as applySharedTheme, isThemeId, type ThemeId } from "../../../shared/theme/themes";
 
-export type ThemePreference = "auto" | ThemeId;
+type ThemePreference = "auto" | ThemeId;
 
 const STORAGE_KEY = "demacia-bom:theme";
 const LIGHT_QUERY = "(prefers-color-scheme: light)";
@@ -37,7 +37,7 @@ export function applyTheme(pref: ThemePreference): void {
   applySharedTheme(resolveTheme(pref), { darkClass: false });
 }
 
-export interface PanelTheme {
+interface PanelTheme {
   /** The theme showing now. */
   theme: ThemeId;
   /** Picks a theme and remembers it. */

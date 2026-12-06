@@ -22,7 +22,7 @@ export interface RevisionsReply {
  * being made or done (made or bought), "flag" otherwise, "none" when no open
  * work order has it.
  */
-export type Severity = "high" | "flag" | "none";
+type Severity = "high" | "flag" | "none";
 
 /** Statuses meaning the part is already being made, made, or bought. */
 const ALREADY_STARTED = new Set(["In manufacturing", "Finished Manufacturing", "Finished"]);

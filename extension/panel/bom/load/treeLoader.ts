@@ -33,7 +33,7 @@ export function assemblyNameOf(bom: Pick<OnshapeBomTable, "name"> | null | undef
 }
 
 /** What a walk of the assembly tree (expandTree) works with. */
-export interface ExpandContext {
+interface ExpandContext {
   /** The Onshape host the panel's tab is on (for rows' Onshape links). */
   server: string | null;
   src: TreeSources;
@@ -52,7 +52,7 @@ export interface ExpandContext {
   lookupNumbers?: ReadonlyMap<string, string>;
 }
 
-export interface ResolvedNode {
+interface ResolvedNode {
   row: AssemblyBomRow;
   key?: OnshapeKey;
   bomID?: string;
@@ -72,7 +72,7 @@ export interface ResolvedNode {
  * name. None for bought items (Standard Content, vendor parts): they're found
  * by their Onshape key.
  */
-export function lookupCatalogNumber(item: ParsedOnshapeBomRow): string | undefined {
+function lookupCatalogNumber(item: ParsedOnshapeBomRow): string | undefined {
   if (item.itemSource.isStandardContent || item.vendor) return undefined;
   const partNumber = String(("partNumber" in item.onshapeFields ? item.onshapeFields.partNumber : item.partNumber) ?? "").trim();
   return partNumber || catalogNumberInName(item.name) || undefined;

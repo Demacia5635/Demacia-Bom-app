@@ -9,7 +9,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 
 const MAX_STEPS = 50;
 
-export interface EditHistory {
+interface EditHistory {
   /** Saves `nextRows` as an edit that can be undone (`before` = the rows until now). */
   record: (before: AssemblyBomRow[]) => void;
   undo: () => void;

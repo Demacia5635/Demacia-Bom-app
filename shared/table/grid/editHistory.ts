@@ -13,7 +13,7 @@ export interface CellChange {
   value: CellValue;
 }
 
-export interface HistoryStep {
+interface HistoryStep {
   before: CellChange[];
   after: CellChange[];
 }
