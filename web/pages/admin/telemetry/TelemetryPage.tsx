@@ -32,6 +32,8 @@ interface TelemetryEvent {
   items?: number;
   problems?: number;
   browser?: string;
+  /** The hosted panel only: the installed shell's version ("6.0.0"); `version` is then the panel's. */
+  shell?: string;
 }
 
 /** Onshape request kinds, in display order. */

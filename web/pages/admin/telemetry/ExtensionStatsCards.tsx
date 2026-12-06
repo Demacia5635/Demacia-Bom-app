@@ -39,7 +39,7 @@ export default function ExtensionStatsCards({ allEvents, events }: { allEvents: 
         ) : (
           <ul className="space-y-1.5 text-sm">
             {versions.map((v) => (
-              <li key={`${v.version}|${v.browser}`} className="flex gap-2 items-baseline">
+              <li key={`${v.version}|${v.browser}|${v.shell}`} className="flex gap-2 items-baseline">
                 <span
                   className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-mono font-semibold ${
                     v.latest ? "bg-green-500/15 text-green-500" : v.version === "?" ? "bg-zinc-500/15" : "bg-amber-500/15 text-amber-500"
@@ -49,6 +49,7 @@ export default function ExtensionStatsCards({ allEvents, events }: { allEvents: 
                   {v.version !== "?" && <span className="ml-1 font-sans font-normal">{v.latest ? "latest" : "old"}</span>}
                 </span>
                 {v.browser && <span className={`shrink-0 text-xs ${theme.textMuted}`}>{v.browser}</span>}
+                {v.shell && <span className={`shrink-0 text-xs ${theme.textMuted}`} title="The installed extension (the panel comes from the website)">shell {v.shell}</span>}
                 <span className={`min-w-0 break-words ${v.users.length ? "" : theme.textMuted}`}>{v.users.length ? v.users.join(", ") : "nobody yet"}</span>
               </li>
             ))}
