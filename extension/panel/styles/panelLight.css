@@ -74,6 +74,9 @@ body.light-theme-active .publish-btn-secondary:hover:not(:disabled) { background
 body.light-theme-active .same-number-notice { color: #78350f; background-color: #fffbeb; border-color: #f59e0b; }
 body.light-theme-active .same-number-notice li.same-number-conflict { color: #b91c1c; }
 body.light-theme-active .publish-checks { border-color: #f59e0b; }
+body.light-theme-active .publish-ready-parts { border-color: #e4e4e7; }
+body.light-theme-active .publish-ready-parts p,
+body.light-theme-active .publish-ready-number { color: #52525b; }
 body.light-theme-active .publish-check-combine { color: #92400e; }
 body.light-theme-active .publish-check-warning { color: #b91c1c; }
 body.light-theme-active .publish-check-note { color: var(--color-zinc-600, #52525b); }

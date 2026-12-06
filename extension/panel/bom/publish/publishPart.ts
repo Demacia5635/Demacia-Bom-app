@@ -24,9 +24,15 @@ export interface PublishPartResult {
   problems: string[];
 }
 
-/** The shared publish errors name the BOM's buttons; this view's are "Refresh" and "Publish to BOM". */
-const describe = (err: unknown) =>
-  describePublishError(err).replaceAll("Press Refresh BOM", "Press Refresh").replaceAll("Press Publish BOM again to retry.", "Publish it again to retry.");
+/**
+ * The shared publish errors name the BOM's buttons. The Part Studio's are
+ * "Refresh" and "Publish to BOM"; from the BOM (Publish ready parts) only the
+ * retry is reworded, since Publish BOM would save the whole BOM.
+ */
+const describer = (fromBom: boolean) => (err: unknown) => {
+  const text = describePublishError(err).replaceAll("Press Publish BOM again to retry.", "Publish it again to retry.");
+  return fromBom ? text : text.replaceAll("Press Refresh BOM", "Press Refresh");
+};
 
 /** Thrown when it wasn't published; `message` says why (for the dialog). */
 export class PublishPartError extends Error {}
@@ -37,8 +43,9 @@ export class PublishPartError extends Error {}
  */
 export async function publishPart(
   row: AssemblyBomRow,
-  opts: { server: string | null; defaultEngineer: string; onStep?: (step: string) => void }
+  opts: { server: string | null; defaultEngineer: string; onStep?: (step: string) => void; fromBom?: boolean }
 ): Promise<PublishPartResult> {
+  const describe = describer(!!opts.fromBom);
   if (row.isAssembly) throw new PublishPartError("Only parts are published here.");
   let current = "Checking which models changed";
   const step = (next: string) => {
@@ -56,7 +63,7 @@ export async function publishPart(
     const stamp = stampOf(fresh?.updatedAt);
     return !!stamp && stamp !== (row.dbUpdatedAt || "");
   };
-  const NEWER = `Not published: someone published "${row.name}" after it was loaded, so publishing now would overwrite their changes. Nothing was changed. Press Refresh, then publish again.`;
+  const NEWER = `Not published: someone published "${row.name}" after it was loaded, so publishing now would overwrite their changes. Nothing was changed. Press ${opts.fromBom ? "Refresh BOM" : "Refresh"}, then publish again.`;
   step("Checking for a newer publish");
   if (await newer()) throw new PublishPartError(NEWER);
 
