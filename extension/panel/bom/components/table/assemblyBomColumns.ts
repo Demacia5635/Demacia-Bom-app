@@ -4,6 +4,7 @@ import { openExternal } from "../../../../../shared/util/misc/openExternal";
 // Not editable: Standard Content (bolts, nuts...) and vendor parts, which come
 // from outside, and parts marked standard here (bought, locked like screws).
 import { FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
+import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
 /** Why a cell's value would stop a work order, if it would. */
 type CellProblem = (row: AssemblyBomRow, key: string) => string | undefined;
@@ -16,6 +17,7 @@ type CellProblem = (row: AssemblyBomRow, key: string) => string | undefined;
  * `defaultEngineer` is shown greyed in the empty engineer cell of an item not
  * in the database yet: what Publish BOM writes there.
  * `showSize` adds the read-only Size column (bounding box) after Name.
+ * Labels are in the language at build time: build them again when it changes.
  */
 export default function buildAssemblyBomColumns(
   cellProblem?: CellProblem,
@@ -36,17 +38,17 @@ export default function buildAssemblyBomColumns(
 
   return [
     // Narrow: it's a 32 px picture, and it's one of the two frozen columns.
-    { key: "avatar", label: "Avatar", type: "image", width: 56, isDisabled: isLockedRow },
-    editable("name", "Name", "string"),
+    { key: "avatar", label: t("colAvatar"), type: "image", width: 56, isDisabled: isLockedRow },
+    editable("name", t("colName"), "string"),
     // Shown only on edited rows (bomPage.css hides the disabled ones).
     ...(onRevertRow
       ? [
           {
             key: "revert",
-            label: "Revert",
+            label: t("colRevert"),
             type: "button",
-            buttonText: "↺ Revert",
-            buttonTitle: "Put this row back to its saved values (Ctrl+Z undoes it)",
+            buttonText: t("colRevertButton"),
+            buttonTitle: t("colRevertTitle"),
             width: 92,
             isDisabled: (row: AssemblyBomRow) => !row.modified?.length,
             onButtonClick: onRevertRow,
@@ -54,17 +56,17 @@ export default function buildAssemblyBomColumns(
         ]
       : []),
     // Parts named only by catalog number (spacers...) can be told apart by size.
-    ...(showSize ? [{ key: "size", label: "Size", type: "string", isDisabled: () => true } satisfies ColumnConfig] : []),
-    editable("description", "Description", "string"),
+    ...(showSize ? [{ key: "size", label: t("colSize"), type: "string", isDisabled: () => true } satisfies ColumnConfig] : []),
+    editable("description", t("colDescription"), "string"),
     {
-      ...editable("catalogNumber", "Catalog No.", "string"),
+      ...editable("catalogNumber", t("colCatalogNo"), "string"),
       // Filled from the name (not typed): said on hover, so it isn't taken for the user's own edit.
       cellTitle: (row: AssemblyBomRow) => (isFilledFromName(row) ? FILLED_FROM_NAME_NOTE : undefined),
     },
     // Set by the server when a publish changes the part's data: read-only here.
-    { key: "revision", label: "Revision", type: "string", isDisabled: () => true },
+    { key: "revision", label: t("colRevision"), type: "string", isDisabled: () => true },
     {
-      ...editable("engineer", "Engineer", "string"),
+      ...editable("engineer", t("colEngineer"), "string"),
       // Only items not in the database yet get the default engineer on Publish.
       placeholder: (row: AssemblyBomRow) =>
         isLockedRow(row) || row.source === "db" ? undefined : defaultEngineer || undefined,
@@ -72,17 +74,17 @@ export default function buildAssemblyBomColumns(
     // Must stay read-only: Table writes an edit to every row with the same id,
     // and rows of an item used in several places share an id but each has its
     // own quantity (how many under that parent).
-    { key: "quantity", label: "Quantity", type: "number", isDisabled: () => true },
-    editable("material", "Material", "string"),
+    { key: "quantity", label: t("colQuantity"), type: "number", isDisabled: () => true },
+    editable("material", t("colMaterial"), "string"),
     // Mass is computed by Onshape from geometry + material - never user-settable.
-    { key: "mass", label: "Mass", type: "number", isDisabled: () => true },
-    editable("price", "Price", "number"),
-    editable("comments", "Comments", "string"),
+    { key: "mass", label: t("colMass"), type: "number", isDisabled: () => true },
+    editable("price", t("colPrice"), "number"),
+    editable("comments", t("colComments"), "string"),
     {
       key: "onshapeURL",
-      label: "Links",
+      label: t("colLinks"),
       type: "button",
-      buttonText: "Open Onshape",
+      buttonText: t("colOpenOnshape"),
       isDisabled: isLockedRow,
       onButtonClick: (row: AssemblyBomRow) => {
         openExternal(row.onshapeURL);
@@ -110,7 +112,7 @@ export default function buildAssemblyBomColumns(
     // sub-assemblies are always marked (ticked, locked).
     {
       key: "markedStandard",
-      label: "Standard part",
+      label: t("colStandardPart"),
       type: "boolean",
       isDisabled: (row: AssemblyBomRow) => row.vendor !== "" || !!row.isStandardContent,
       isModified: (row: AssemblyBomRow) => !!row.modified?.includes("markedStandard"),

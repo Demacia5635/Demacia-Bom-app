@@ -7,6 +7,7 @@
  */
 import { onshapeJson } from "../onshape/onshapeDirect";
 import type { OnshapeLocation } from "../../common/onshapeTab";
+import { tApp } from "../i18n/texts/app";
 
 export type TabKind = "assembly" | "partstudio" | "other";
 
@@ -17,10 +18,14 @@ export function tabKindOf(elementType: unknown): TabKind {
   return "other";
 }
 
-/** The approved wording (2026-12-01) for tabs that aren't assemblies. */
-export const TAB_KIND_MESSAGES: Record<Exclude<TabKind, "assembly">, string> = {
-  partstudio: "This is a Part Studio. Demacia BOM works with assemblies: open an assembly tab to see its bill of materials.",
-  other: "This tab isn't an assembly. Open an assembly tab to see its bill of materials.",
+/** The approved wording (2026-12-01) for tabs that aren't assemblies (in the language picked when read). */
+export const TAB_KIND_MESSAGES: Readonly<Record<Exclude<TabKind, "assembly">, string>> = {
+  get partstudio() {
+    return tApp("tabPartStudio");
+  },
+  get other() {
+    return tApp("tabOther");
+  },
 };
 
 const known = new Map<string, TabKind>();

@@ -24,6 +24,8 @@ import { PanelThemeContext, usePanelTheme } from "./theme";
 import PanelErrorBoundary from "../errors/PanelErrorBoundary";
 import { loadAdminName } from "../../../shared/util/api/friendlyError";
 import LanguageSwitch from "../i18n/LanguageSwitch";
+import { useLanguage } from "../i18n/language";
+import { tApp } from "../i18n/texts/app";
 
 // Table images load straight from Onshape; count them for the footprint page (/tele).
 setOnshapeImageListener((url, ok) => recordOnshapeCall("GET", url, ok));
@@ -41,6 +43,7 @@ function Message({ children }: { children: ReactNode }) {
 
 /** The BOM page for this panel's tab, or a hint when the tab isn't an assembly. */
 function BomForActiveTab({ loading, location }: { loading: boolean; location: OnshapeLocation | null }) {
+  useLanguage();
   const key = location ? `${location.documentId}/${location.wvmType}/${location.wvmId}/${location.elementId}` : "";
   // The tab's kind, for the element it's on (re-checked when the tab changes).
   const [kind, setKind] = useState<{ key: string; kind: TabKind | "unknown" } | null>(null);
@@ -57,10 +60,10 @@ function BomForActiveTab({ loading, location }: { loading: boolean; location: On
     };
   }, [key, location]);
 
-  if (loading) return <Message>Reading this tab...</Message>;
-  if (!location) return <Message>Open an Onshape assembly in this tab to see its bill of materials.</Message>;
+  if (loading) return <Message>{tApp("readingTab")}</Message>;
+  if (!location) return <Message>{tApp("openAssembly")}</Message>;
   const current = kind?.key === key ? kind.kind : null;
-  if (current === null) return <Message>Reading this tab...</Message>;
+  if (current === null) return <Message>{tApp("readingTab")}</Message>;
   if (current === "other") return <Message>{TAB_KIND_MESSAGES[current]}</Message>;
   // A Part Studio: its parts as cards, each published on its own.
   if (current === "partstudio") return <PartStudioPage key={key} />;

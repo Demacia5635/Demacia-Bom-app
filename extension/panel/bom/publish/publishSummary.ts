@@ -11,6 +11,7 @@ import { membersOf, pickRecordRow } from "../rows/copyRows";
 import { describeFieldValue, FIELD_LABELS, isStandardRow, MATERIAL_IN_ONSHAPE_NOTE, revisionChange } from "../rows/rowRules";
 import { catalogKey, type findSameNumberGroups, isGrouped, normalizeCatalogNumber, quotedList } from "../rows/sameParts";
 import { distinctRows } from "./publishPlan";
+import { tPublish } from "../../i18n/texts/publish";
 
 /** Every saved part and assembly (read when the Publish dialog opens). */
 export interface SavedRecords {
@@ -65,7 +66,7 @@ export function listPublishChanges(rows: AssemblyBomRow[], publishShapes: Readon
     }
     // The part's revision: up only when its shape changed (read when the dialog opened).
     const revision = revisionChange(r, publishShapes?.get(r.id));
-    if (revision) list.push({ item: String(r.name ?? ""), field: "Revision", ...revision });
+    if (revision) list.push({ item: String(r.name ?? ""), field: tPublish("revisionLabel"), ...revision });
   }
   return list;
 }
@@ -81,19 +82,19 @@ export function listPublishChecks(
   for (const g of sameNumberGroups) {
     const names = quotedList([...new Set(g.items.map((i) => String(i.name ?? "").trim()))]);
     if (g.kind === "copies") {
-      checks.push({ kind: "combine", text: `${g.catalogNumber}: the ${g.items.length} parts named ${names} will be combined into one part.` });
+      checks.push({ kind: "combine", text: tPublish("checkCopies", { number: g.catalogNumber, n: g.items.length, names }) });
     } else if (g.combinable) {
       const kept = pickRecordRow(g.items.flatMap(membersOf)).name;
-      checks.push({ kind: "combine", text: `${g.catalogNumber} is used by ${names}, with different names. Unless you fix it in Onshape first, they will be combined into one part named "${kept}".` });
+      checks.push({ kind: "combine", text: tPublish("checkCombinable", { number: g.catalogNumber, names, kept: String(kept ?? "") }) });
     } else {
-      checks.push({ kind: "warning", text: `${g.catalogNumber} is used by ${names}, including an assembly. Fix it in Onshape; they will be published as they are.` });
+      checks.push({ kind: "warning", text: tPublish("checkWithAssembly", { number: g.catalogNumber, names }) });
     }
   }
   if (savedRecords === "failed") {
-    checks.push({ kind: "note", text: "Couldn't check the database for catalog numbers already in use; publishing without that check." });
+    checks.push({ kind: "note", text: tPublish("checkFailed") });
   } else if (savedRecords) {
     for (const { number, names } of numbersUsedOutside(savedRecords, rows, rootBomDB).values()) {
-      checks.push({ kind: "warning", text: `${number} is already used in the database by ${quotedList(names)}, outside this assembly.` });
+      checks.push({ kind: "warning", text: tPublish("checkUsedOutside", { number, names: quotedList(names) }) });
     }
   }
   return checks;

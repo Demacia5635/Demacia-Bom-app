@@ -155,3 +155,8 @@ body {
 .panel-lang-option:focus-visible { outline: 2px solid var(--color-blue-500, #3b82f6); outline-offset: -2px; }
 /* Catalog numbers, names, Onshape values and technical lines stay left to right inside Hebrew. */
 .panel-ltr { direction: ltr; unicode-bidi: isolate; }
+/* Right to left: typed text keeps its own direction (an English name or a catalog number reads left to right), like dir="auto". */
+html[dir="rtl"] input:not([type]),
+html[dir="rtl"] input[type="text"],
+html[dir="rtl"] input[type="search"],
+html[dir="rtl"] textarea { unicode-bidi: plaintext; }

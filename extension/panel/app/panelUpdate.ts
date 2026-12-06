@@ -15,6 +15,7 @@
 import { useEffect, useState } from "react";
 import { isHostedPanel, shellWelcome } from "../../common/bridge/client";
 import { onPanelActivity, panelHasWorkInProgress } from "./panelActivity";
+import { tApp } from "../i18n/texts/app";
 
 /** This bundle's build ("" outside the hosted panel). */
 export const PANEL_BUILD: string = isHostedPanel() ? (import.meta.env.VITE_PANEL_BUILD ?? "") : "";
@@ -40,12 +41,12 @@ export function extensionVersion(): string {
 /** "Panel 6.1.1 · extension 6.0.0" (hosted), "extension 6.0.0" (bundled), or "". */
 export function versionLine(): string {
   const ext = extensionVersion();
-  return [PANEL_RELEASE && `Panel ${PANEL_RELEASE}`, ext && `extension ${ext}`].filter(Boolean).join(" · ");
+  return [PANEL_RELEASE && tApp("versionPanel", { v: PANEL_RELEASE }), ext && tApp("versionExtension", { v: ext })].filter(Boolean).join(" · ");
 }
 
 const CHECK_EVERY_MS = 5 * 60_000;
-/** Shown when there are unpublished edits (wording pending the user's OK). */
-export const NEW_VERSION_TEXT = "A new version of the panel is ready.";
+/** Shown when there are unpublished edits (wording pending the user's OK), in the language picked. */
+export const newVersionText = (): string => tApp("newVersion");
 
 /** The deployed build, if it differs from this bundle's (null: same, or unknown). */
 export function newerBuild(mine: string, versionJson: unknown): string | null {

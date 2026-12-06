@@ -23,9 +23,14 @@ describe("the panel's dictionaries", () => {
         it(`${key}: both languages, the same placeholders`, () => {
           expect(en.trim(), `${name}.${key} English`).not.toBe("");
           expect(he.trim(), `${name}.${key} Hebrew`).not.toBe("");
-          expect(placeholders(he), `${name}.${key} placeholders`).toEqual(placeholders(en));
-          // Hebrew words, unless the text is only a name/number/symbol kept as is.
-          if (/[A-Za-z]{3}/.test(en.replace(/\{\w+\}/g, ""))) expect(he, `${name}.${key} is Hebrew`).toMatch(HEBREW);
+          // The same placeholders; only a count may be left out (Hebrew says "one" as a word: חלק אחד).
+          const heVars = placeholders(he);
+          const enVars = placeholders(en);
+          expect(heVars.filter((v) => !enVars.includes(v)), `${name}.${key} Hebrew-only placeholders`).toEqual([]);
+          expect(enVars.filter((v) => !heVars.includes(v) && v !== "n"), `${name}.${key} missing placeholders`).toEqual([]);
+          // Hebrew words, unless the text is only names kept as they are (BOM, Onshape...).
+          const words = en.replace(/\{\w+\}/g, "").replace(/\b(BOM|Onshape|Part Studio|Drive|Google|ENG|STL|Parasolid)\b/g, "");
+          if (/[A-Za-z]{3}/.test(words)) expect(he, `${name}.${key} is Hebrew`).toMatch(HEBREW);
         });
       }
     });

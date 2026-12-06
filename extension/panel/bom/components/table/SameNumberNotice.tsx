@@ -1,4 +1,6 @@
 import { quotedList, type SameNumberGroup } from "../../rows/sameParts";
+import { useLanguage } from "../../../i18n/language";
+import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
 /**
  * Above the BOM table: catalog numbers used by several items (sameParts.ts).
@@ -14,12 +16,13 @@ export default function SameNumberNotice({
   groups: SameNumberGroup[];
   onCombine: (keys: string[]) => void;
 }) {
+  useLanguage();
   if (groups.length === 0) return null;
   const copies = groups.filter((g) => g.kind === "copies");
   return (
     <div className="same-number-notice mb-2" role="status">
       <div className="same-number-notice-title">
-        {groups.length === 1 ? "A catalog number is" : `${groups.length} catalog numbers are`} used by more than one item
+        {groups.length === 1 ? t("sameTitleOne") : t("sameTitleMany", { n: groups.length })}
       </div>
       <ul>
         {groups.map((g) => {
@@ -27,13 +30,15 @@ export default function SameNumberNotice({
           return (
             <li key={g.key} className={g.kind === "conflict" ? "same-number-conflict" : undefined}>
               <span>
-                <strong>{g.catalogNumber}</strong>
+                <strong>
+                  <bdi>{g.catalogNumber}</bdi>
+                </strong>
                 {g.kind === "copies" ? (
-                  <> · {g.items.length} parts named {quotedList(names)}: the same part, listed {g.items.length} times.</>
+                  t("sameCopies", { count: g.items.length, names: quotedList(names) })
                 ) : g.combinable ? (
-                  <> · used by {quotedList(names)}: different names. Give each its own catalog number in Onshape.</>
+                  t("sameConflict", { names: quotedList(names) })
                 ) : (
-                  <> · used by {quotedList(names)}, including an assembly. Give each its own catalog number in Onshape.</>
+                  t("sameWithAssembly", { names: quotedList(names) })
                 )}
               </span>
               {g.combinable && (
@@ -41,11 +46,11 @@ export default function SameNumberNotice({
                   type="button"
                   className="bom-toolbar-btn"
                   title={g.kind === "copies"
-                    ? "List them as one part with the total quantity. Saved on Publish BOM."
-                    : "They are the same part after all: list them as one (one name). Saved on Publish BOM."}
+                    ? t("sameCombineTitle")
+                    : t("sameCombineAnywayTitle")}
                   onClick={() => onCombine([g.key])}
                 >
-                  {g.kind === "copies" ? "Combine" : "Combine anyway"}
+                  {g.kind === "copies" ? t("sameCombine") : t("sameCombineAnyway")}
                 </button>
               )}
             </li>
@@ -54,7 +59,7 @@ export default function SameNumberNotice({
       </ul>
       {copies.length > 1 && (
         <button type="button" className="bom-toolbar-btn" onClick={() => onCombine(copies.map((g) => g.key))}>
-          Combine all {copies.length} same-name parts
+          {t("sameCombineAll", { n: copies.length })}
         </button>
       )}
     </div>

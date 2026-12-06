@@ -8,6 +8,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import PanelApp from "./PanelApp";
 import { connectBridge, type BridgeProblem } from "../../common/bridge/client";
 import { DOWNLOADS_URL } from "../bom/load/latestVersion";
+import { useLanguage } from "../i18n/language";
+import { tApp } from "../i18n/texts/app";
 
 function Message({ children }: { children: ReactNode }) {
   return (
@@ -20,6 +22,7 @@ function Message({ children }: { children: ReactNode }) {
 
 export default function HostedPanel() {
   const [state, setState] = useState<"connecting" | "ready" | BridgeProblem>("connecting");
+  useLanguage();
 
   useEffect(() => {
     connectBridge().then(
@@ -32,24 +35,21 @@ export default function HostedPanel() {
   if (state === "connecting") {
     return (
       <Message>
-        <p className="text-sm text-zinc-400">Starting…</p>
+        <p className="text-sm text-zinc-400">{tApp("starting")}</p>
       </Message>
     );
   }
   if (state === "not-in-extension") {
     return (
       <Message>
-        <p className="text-sm">Open this from the Demacia BOM extension.</p>
+        <p className="text-sm">{tApp("openFromExtension")}</p>
       </Message>
     );
   }
   if (state === "update-needed") {
     return (
       <Message>
-        <p className="text-sm mb-3">
-          Please update the extension. This version of the panel needs a newer Demacia BOM extension. Download it from the team&apos;s Drive
-          folder:
-        </p>
+        <p className="text-sm mb-3">{tApp("updateNeeded")}</p>
         {/* A plain link: an old shell may not open tabs for the panel. */}
         <a
           href={DOWNLOADS_URL}
@@ -57,20 +57,20 @@ export default function HostedPanel() {
           rel="noopener noreferrer"
           className="inline-block px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white"
         >
-          Open the folder
+          {tApp("openFolder")}
         </a>
       </Message>
     );
   }
   return (
     <Message>
-      <p className="text-sm mb-3">The extension didn&apos;t answer.</p>
+      <p className="text-sm mb-3">{tApp("noAnswer")}</p>
       <button
         type="button"
         onClick={() => window.location.reload()}
         className="px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white"
       >
-        Retry
+        {tApp("retry")}
       </button>
     </Message>
   );

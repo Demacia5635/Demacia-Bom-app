@@ -97,6 +97,8 @@ body.light-theme-active .ps-publish-modal {
 .ps-field.ps-wide { grid-column: 1 / -1; }
 .ps-label { font-size: 10.5px; color: var(--ps-faint); text-transform: uppercase; letter-spacing: 0.03em; }
 .ps-value { text-align: start; background: none; border: 1px solid transparent; border-radius: 4px; padding: 1px 4px; margin-inline-start: -5px; cursor: text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 22px; }
+/* Right to left: a value keeps its own direction, so a long size or name is cut at its end. */
+html[dir="rtl"] .ps-value { unicode-bidi: plaintext; text-align: right; }
 .ps-value:hover:not(:disabled) { border-color: var(--ps-border-strong); background: var(--ps-field); }
 .ps-value:disabled { cursor: default; }
 .ps-value.ps-ro { cursor: default; }
@@ -107,6 +109,7 @@ body.light-theme-active .ps-publish-modal {
 .ps-placeholder { color: var(--ps-faint); font-style: italic; }
 .ps-pen { margin-inline-start: 5px; color: var(--ps-orange); font-size: 11px; }
 .ps-field.ps-edited > .ps-label::after { content: " · edited"; color: var(--ps-orange); text-transform: none; letter-spacing: 0; }
+html[lang="he"] .ps-field.ps-edited > .ps-label::after { content: " · נערך"; }
 .ps-has-problem .ps-value { color: var(--ps-red); border-color: var(--ps-red); background: var(--ps-red-bg); }
 .ps-note { font-size: 11px; }
 .ps-ticks { display: flex; gap: 14px; padding-top: 2px; flex-wrap: wrap; }

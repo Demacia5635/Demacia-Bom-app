@@ -1,6 +1,9 @@
 import { Redo2, Undo2 } from "lucide-react";
 import { goToProblemCell } from "../../problems/problemNavigation";
 import { SEARCH_INPUT_ID, SHORTCUTS } from "../../hooks/shortcuts";
+import { useLanguage } from "../../../i18n/language";
+import { counted } from "../../../i18n/texts";
+import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
 /**
  * The row of controls above the BOM table: search, the work-order problems
@@ -63,6 +66,7 @@ export default function BomToolbar({
   editedItemCount: number;
   onRevertAll: () => void;
 }) {
+  useLanguage();
   return (
     <div className="assembly-bom-toolbar mb-2 flex flex-wrap items-center gap-2">
       <div className="bom-search">
@@ -74,9 +78,9 @@ export default function BomToolbar({
             if (e.key === "Escape") setSearch("");
           }}
           id={SEARCH_INPUT_ID}
-          placeholder="Search name, catalog #, description..."
-          aria-label="Search the BOM"
-          title={`Search the BOM (${SHORTCUTS.search}); Esc clears it`}
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchLabel")}
+          title={t("searchTitle", { key: SHORTCUTS.search })}
         />
       </div>
       <button
@@ -84,8 +88,8 @@ export default function BomToolbar({
         className="bom-toolbar-btn"
         onClick={onUndo}
         disabled={!canUndo}
-        title={`Undo (${SHORTCUTS.undo})`}
-        aria-label={`Undo (${SHORTCUTS.undo})`}
+        title={t("undo", { key: SHORTCUTS.undo })}
+        aria-label={t("undo", { key: SHORTCUTS.undo })}
       >
         <Undo2 size={14} aria-hidden="true" />
       </button>
@@ -94,8 +98,8 @@ export default function BomToolbar({
         className="bom-toolbar-btn"
         onClick={onRedo}
         disabled={!canRedo}
-        title={`Redo (${SHORTCUTS.redo})`}
-        aria-label={`Redo (${SHORTCUTS.redo})`}
+        title={t("redo", { key: SHORTCUTS.redo })}
+        aria-label={t("redo", { key: SHORTCUTS.redo })}
       >
         <Redo2 size={14} aria-hidden="true" />
       </button>
@@ -104,13 +108,13 @@ export default function BomToolbar({
         className="bom-toolbar-btn"
         onClick={onRevertAll}
         disabled={editedItemCount === 0}
-        title={`Put every edited cell back to its saved value (${SHORTCUTS.undo} undoes it). Each edited row also has a ↺ Revert button.`}
+        title={t("revertAllTitle", { key: SHORTCUTS.undo })}
       >
-        ↺ Revert all
+        {t("revertAll")}
       </button>
       {problemCount > 0 || missingNumbersOnly ? (
         // One compact control: "⚠ N" on top (shows only those parts), « | » below (go to the previous / next one).
-        <div className={`bom-problems-group ${problemsOnly ? "bom-problems-btn-active" : ""}`} role="group" aria-label="Work-order problems">
+        <div className={`bom-problems-group ${problemsOnly ? "bom-problems-btn-active" : ""}`} role="group" aria-label={t("problemsGroup")}>
           <button
             type="button"
             className="bom-problems-count"
@@ -118,22 +122,21 @@ export default function BomToolbar({
             aria-pressed={problemsOnly}
             title={
               missingNumbersOnly
-                ? "Showing only items without a catalog number. Click to show everything."
+                ? t("showingMissing")
                 : problemsOnly
-                ? "Showing only parts that would stop a work order. Click to show everything."
-                : "Items with values that would stop a work order (catalog number that fits its assembly and is unique, material, engineer). " +
-                  "Marked in red; hover a cell for details. Click to show only those parts."
+                ? t("showingProblems")
+                : t("problemsTitle")
             }
           >
             <span aria-hidden="true">⚠</span> {problemCount}
-            <span className="sr-only"> problem{problemCount === 1 ? "" : "s"}</span>
+            <span className="sr-only"> {t(problemCount === 1 ? "srProblem" : "srProblems")}</span>
           </button>
           <span className="bom-problems-nav">
             <button
               type="button"
               onClick={() => goToProblemCell(-1, document.querySelector(".assembly-bom-page") ?? document)}
-              title="Previous problem: scroll to the problem cell before this one"
-              aria-label="Previous problem"
+              title={t("prevProblemTitle")}
+              aria-label={t("prevProblem")}
             >
               «
             </button>
@@ -141,8 +144,8 @@ export default function BomToolbar({
             <button
               type="button"
               onClick={() => goToProblemCell(1, document.querySelector(".assembly-bom-page") ?? document)}
-              title="Next problem: scroll to the next problem cell"
-              aria-label="Next problem"
+              title={t("nextProblemTitle")}
+              aria-label={t("nextProblem")}
             >
               »
             </button>
@@ -150,17 +153,17 @@ export default function BomToolbar({
         </div>
       ) : (
         hasRows && (
-          <span className="bom-toolbar-note" title="Every made item has a valid, unique catalog number that fits its assembly, and every made part a material and an engineer">
-            ✓ Ready for a work order
+          <span className="bom-toolbar-note" title={t("readyTitle")}>
+            {t("ready")}
           </span>
         )
       )}
       {subtreeLoads > 0 && (
-        <span className="bom-toolbar-note">Loading the parts of the assembly you unmarked…</span>
+        <span className="bom-toolbar-note">{t("loadingUnmarked")}</span>
       )}
       {searching && (
         <span className="bom-toolbar-note">
-          {searchMatchCount} match{searchMatchCount === 1 ? "" : "es"}
+          {counted(t, searchMatchCount, "matchOne", "matchMany")}
         </span>
       )}
       <button
@@ -168,41 +171,41 @@ export default function BomToolbar({
         className="bom-toolbar-btn"
         onClick={() => setAllExpanded(true)}
         disabled={searching}
-        title={searching ? "Clear the search first" : "Show every sub-assembly's contents"}
+        title={searching ? t("clearSearchFirst") : t("expandAllTitle")}
       >
-        Expand all
+        {t("expandAll")}
       </button>
       <button
         type="button"
         className="bom-toolbar-btn"
         onClick={() => setAllExpanded(false)}
         disabled={searching}
-        title={searching ? "Clear the search first" : "Show only the top level"}
+        title={searching ? t("clearSearchFirst") : t("collapseAllTitle")}
       >
-        Collapse all
+        {t("collapseAll")}
       </button>
-      <label className="bom-toolbar-toggle" title="Onshape Standard Content (screws, nuts...) and parts marked as standard parts">
+      <label className="bom-toolbar-toggle" title={t("hideStdPartsTitle")}>
         <input
           type="checkbox"
           checked={hideStandardParts}
           onChange={(e) => setHideStandardParts(e.target.checked)}
         />
-        Hide standard parts ({standardPartCount})
+        {t("hideStdParts", { n: standardPartCount })}
       </label>
-      <label className="bom-toolbar-toggle" title="Sub-assemblies marked as standard parts (motors...)">
+      <label className="bom-toolbar-toggle" title={t("hideStdAsmTitle")}>
         <input
           type="checkbox"
           checked={hideStandardAssemblies}
           onChange={(e) => setHideStandardAssemblies(e.target.checked)}
         />
-        Hide standard assemblies ({standardAssemblyCount})
+        {t("hideStdAsm", { n: standardAssemblyCount })}
       </label>
       <label
         className="bom-toolbar-toggle"
-        title="Each made part's size in Onshape (bounding box, longest side first), e.g. a spacer's length. Read from Onshape while this is on."
+        title={t("showSizeTitle")}
       >
         <input type="checkbox" checked={showSize} onChange={(e) => setShowSize(e.target.checked)} />
-        Show size
+        {t("showSize")}
       </label>
     </div>
   );

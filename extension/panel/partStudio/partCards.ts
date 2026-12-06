@@ -13,6 +13,7 @@ import { CATALOG_NUMBER_FORMAT } from "../../../shared/util/parts/catalogNumbers
 import { describeFieldValue, FIELD_LABELS, hasNoRevision, isLockedRow, MATERIAL_IN_ONSHAPE_NOTE, needsCatalogNumber } from "../bom/rows/rowRules";
 import { normalizeCatalogNumber } from "../bom/rows/sameParts";
 import type { SavedExtras } from "./loadPartStudio";
+import { tPs as t } from "../i18n/texts/partStudio";
 
 export type CardStatus = "new" | "changed" | "current";
 
@@ -55,12 +56,12 @@ export function cardChanges(row: AssemblyBomRow, facts: CardFacts = {}): CardCha
   }));
   const saved = facts.saved;
   if (saved && !row.massUnknown && saved.mass !== undefined && Math.abs((saved.mass || 0) - (row.mass || 0)) >= 0.0005) {
-    list.push({ field: "mass", label: "Mass", from: formatMass(saved.mass), to: formatMass(row.mass) });
+    list.push({ field: "mass", label: t("changeMass"), from: formatMass(saved.mass), to: formatMass(row.mass) });
   }
   if (saved?.size && row.size && row.sizeVersion === undefined && saved.size !== row.size) {
-    list.push({ field: "size", label: "Size", from: saved.size, to: row.size });
+    list.push({ field: "size", label: t("changeSize"), from: saved.size, to: row.size });
   }
-  if (facts.shapeChanged) list.push({ field: "shape", label: "Shape", from: "saved", to: "changed in Onshape" });
+  if (facts.shapeChanged) list.push({ field: "shape", label: t("changeShape"), from: t("shapeWas"), to: t("shapeNow") });
   return list;
 }
 
@@ -76,15 +77,15 @@ export function revisionNote(row: AssemblyBomRow, facts: CardFacts = {}): { now:
   const now = String(row.revision || "1");
   if (!facts.shapeChanged) return { now };
   const n = /^\d+$/.test(now) ? Number(now) : null;
-  return { now, next: n !== null ? String(n + 1) : "next" };
+  return { now, next: n !== null ? String(n + 1) : t("nextRevision") };
 }
 
 /** Suppressed: a helper part that never goes into an assembly (by its Onshape part ID). */
 export const isSuppressed = (row: AssemblyBomRow, suppressed: ReadonlySet<string> | null | undefined): boolean =>
   !!suppressed?.has(row.entityID);
 
-/** What a card with the same number as others suggests, besides renumbering. */
-export const SAME_NUMBER_HINT = "suppress the ones that are only helper parts (⋯ → Suppress)";
+/** What a card with the same number as others suggests, besides renumbering (in the language now). */
+export const sameNumberHint = (): string => t("sameNumberHint");
 
 /**
  * Each card's problems by field (the BOM table's work-order checks; no
@@ -97,7 +98,7 @@ export function cardProblems(rows: AssemblyBomRow[], defaultEngineer: string, su
     rows.filter((r) => !isSuppressed(r, suppressed)),
     { name: "", number: "" },
     defaultEngineer,
-    SAME_NUMBER_HINT
+    sameNumberHint()
   );
 }
 
@@ -107,14 +108,14 @@ export function cardProblems(rows: AssemblyBomRow[], defaultEngineer: string, su
  * (the database keeps one part per number).
  */
 export function publishBlocker(row: AssemblyBomRow, rows: AssemblyBomRow[], suppressed?: ReadonlySet<string> | null): string | null {
-  if (isSuppressed(row, suppressed)) return "Suppressed: it's only a helper part. Unsuppress it (⋯) to publish it.";
-  if (isLockedRow(row) && !row.markedStandard) return "This part can't be published here.";
-  if (needsCatalogNumber(row)) return "It needs a catalog number first.";
+  if (isSuppressed(row, suppressed)) return t("blockSuppressed");
+  if (isLockedRow(row) && !row.markedStandard) return t("blockLocked");
+  if (needsCatalogNumber(row)) return t("blockNoNumber");
   const number = String(row.catalogNumber ?? "").trim();
-  if (!isLockedRow(row) && !CATALOG_NUMBER_FORMAT.test(number)) return `"${number}" isn't a catalog number like 2603-1101.`;
+  if (!isLockedRow(row) && !CATALOG_NUMBER_FORMAT.test(number)) return t("blockBadNumber", { number });
   const key = normalizeCatalogNumber(number);
   const twin = key ? rows.find((r) => r.id !== row.id && !isLockedRow(r) && !isSuppressed(r, suppressed) && normalizeCatalogNumber(r.catalogNumber) === key) : undefined;
-  if (twin) return `${number} is also "${twin.name}" in this Part Studio: give each part its own number first.`;
+  if (twin) return t("blockTwin", { number, name: twin.name });
   return null;
 }
 
@@ -141,7 +142,7 @@ export function partPublishChecks(row: AssemblyBomRow, savedRecords: SavedRecord
   if (savedElsewhere(row)) {
     checks.push({
       kind: "warning",
-      text: `${row.catalogNumber} is already saved from another Onshape part (another Part Studio, document or workspace). Publishing replaces that saved part with this one.`,
+      text: t("savedElsewhere", { number: String(row.catalogNumber ?? "") }),
     });
   }
   return checks;
@@ -183,7 +184,7 @@ export function publishAllPlan(
   for (const row of rows) {
     if (cardStatus(row, factsOf(row)) === "current") continue;
     if (isSuppressed(row, suppressed)) {
-      plan.skipped.push({ row, why: "Suppressed (a helper part)" });
+      plan.skipped.push({ row, why: t("skipSuppressed") });
       continue;
     }
     const blocked = publishBlocker(row, rows, suppressed);

@@ -50,15 +50,18 @@ import {
 import PublishPartModal from "./PublishPartModal";
 import PublishAllModal, { type PublishAllResult, type PublishAllRun } from "./PublishAllModal";
 import "./partStudio.css";
+import { useLanguage } from "../i18n/language";
+import { tPs as t } from "../i18n/texts/partStudio";
 
 type Filter = "all" | CardStatus | "problems";
-const FILTERS: [Filter, string][] = [
-  ["all", "All"],
-  ["new", "New"],
-  ["changed", "Changed"],
-  ["current", "Up to date"],
-  ["problems", "Problems"],
-];
+/** Each filter chip and its words (looked up when drawn, in the language then). */
+const FILTERS = [
+  ["all", "filterAll"],
+  ["new", "filterNew"],
+  ["changed", "filterChanged"],
+  ["current", "filterCurrent"],
+  ["problems", "filterProblems"],
+] as const satisfies readonly (readonly [Filter, string])[];
 const ENGINEER_SUGGESTIONS_MAX = 30;
 /** "Hide suppressed" is remembered on this computer (on unless turned off). */
 const HIDE_SUPPRESSED_KEY = "demacia-bom:partStudio.showSuppressed";
@@ -71,6 +74,8 @@ const readHideSuppressed = () => {
 };
 
 export default function PartStudioPage() {
+  /** ENG / עבר: redraws, and the problem texts are made again. */
+  const lang = useLanguage();
   const context = useOnshapeContext();
   const theme = usePanelThemeSetting();
   const key = useMemo<OnshapeKey | null>(() => {
@@ -192,7 +197,7 @@ export default function PartStudioPage() {
     } catch (err: any) {
       if (stale()) return;
       console.warn("[part studio] load failed:", err);
-      setError(errorLine("Couldn't read this Part Studio", describePanelError(err, "Reading the Part Studio")));
+      setError(errorLine(t("loadFailed"), describePanelError(err, "Reading the Part Studio")));
       setLoading(false);
     }
   }, [key, server, configuration]);
@@ -211,7 +216,8 @@ export default function PartStudioPage() {
     (row: AssemblyBomRow): CardFacts => ({ saved: saved.get(row.id), shapeChanged: shapeChanged.has(row.id), modelChanged: modelChanged.has(row.id) }),
     [saved, shapeChanged, modelChanged]
   );
-  const problems = useMemo(() => cardProblems(rows, userName, suppressed), [rows, userName, suppressed]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts are in the language now
+  const problems = useMemo(() => cardProblems(rows, userName, suppressed), [rows, userName, suppressed, lang]);
   const readyCount = useMemo(() => publishAllPlan(rows, factsOf, suppressed).ready.length, [rows, factsOf, suppressed]);
   const suppressedCount = useMemo(() => rows.filter((r) => isSuppressed(r, suppressed)).length, [rows, suppressed]);
 
@@ -226,11 +232,11 @@ export default function PartStudioPage() {
     };
     setSuppressed((set) => flip(set, on)); // shown at once; undone if the server says no
     setPartSuppressed(key.documentID, key.elementID, row.entityID, on, userName).then(
-      () => showToast(on ? `Suppressed "${row.name}": it's a helper part, so it's hidden and shows no problems. For everyone on the team.` : `"${row.name}" isn't suppressed any more.`),
+      () => showToast(t(on ? "suppressedToast" : "unsuppressedToast", { name: row.name })),
       (err) => {
         setSuppressed((set) => flip(set, !on));
         console.warn("[part studio] suppress failed:", err);
-        showToast(errorLine(`Couldn't ${on ? "suppress" : "unsuppress"} "${row.name}"`, describePanelError(err, on ? "Suppress" : "Unsuppress", String(row.catalogNumber || row.name || ""))));
+        showToast(errorLine(t(on ? "suppressFailed" : "unsuppressFailed", { name: row.name }), describePanelError(err, on ? "Suppress" : "Unsuppress", String(row.catalogNumber || row.name || ""))));
       }
     );
   };
@@ -243,7 +249,7 @@ export default function PartStudioPage() {
       rowsRef.current.map((r) => (r.id === rowId ? ({ ...r, [field]: value } as AssemblyBomRow) : r)),
       busy
     );
-    if (blocked) showToast("That can't be changed here now.");
+    if (blocked) showToast(t("cantChangeNow"));
     setRows(nextRows);
   };
   const revert = (rowId: string) =>
@@ -322,13 +328,13 @@ export default function PartStudioPage() {
           setPublishing({ rowId: row.id, step: s });
           setBulk((b) => (b ? { ...b, run: { index: i, total, name: row.name, step: s, stopping: stopAll.current } } : b));
         };
-        step("Starting");
+        step(t("stepStarting"));
         try {
           const result = await publishPart(row, { server, defaultEngineer: userName, onStep: step });
           applyPublished(row, result);
-          results.push({ rowId: row.id, name: row.name, ok: true, ...(result.problems.length ? { message: `Not everything was saved: ${result.problems[0]}` } : {}) });
+          results.push({ rowId: row.id, name: row.name, ok: true, ...(result.problems.length ? { message: t("notAllSaved", { problem: result.problems[0] }) } : {}) });
         } catch (err) {
-          const message = err instanceof PublishPartError ? err.message : errorLine("Publish failed", describePanelError(err, "Publish part", String(row.catalogNumber || row.name || "")));
+          const message = err instanceof PublishPartError ? err.message : errorLine(t("publishFailed"), describePanelError(err, "Publish part", String(row.catalogNumber || row.name || "")));
           results.push({ rowId: row.id, name: row.name, ok: false, message });
         }
       }
@@ -336,7 +342,7 @@ export default function PartStudioPage() {
     setPublishing(null);
     setBulk((b) => (b ? { ...b, run: null, results: [...results] } : b));
     const ok = results.filter((r) => r.ok).length;
-    showToast(`Published ${ok} of ${total} part${total === 1 ? "" : "s"}${ok < results.length ? `; ${results.length - ok} failed` : ""}.`);
+    showToast(`${t(total === 1 ? "publishedOfOne" : "publishedOfMany", { ok, total })}${ok < results.length ? t("failedCount", { n: results.length - ok }) : ""}.`);
   };
 
   const doPublish = () => publishGate.run(publishOne);
@@ -344,7 +350,7 @@ export default function PartStudioPage() {
     const row = confirm && rowsRef.current.find((r) => r.id === confirm.rowId);
     if (!row || publishing) return;
     const facts = factsOf(row);
-    setPublishing({ rowId: row.id, step: "Starting" });
+    setPublishing({ rowId: row.id, step: t("stepStarting") });
     setConfirm((c) => (c ? { ...c, error: null } : c));
     try {
       const result = await withOperation("Publish part", () =>
@@ -354,14 +360,16 @@ export default function PartStudioPage() {
       setConfirm(null);
       const rev = revisionNote(result.row, {}).now;
       showToast(
-        `Published "${result.row.name}"${rev !== "—" ? ` (revision ${facts.shapeChanged ? revisionNote(row, facts).next : rev})` : ""}. Every BOM that uses it now shows it.`
+        rev !== "—"
+          ? t("publishedPartRevision", { name: result.row.name, revision: (facts.shapeChanged ? revisionNote(row, facts).next : rev) ?? rev })
+          : t("publishedPart", { name: result.row.name })
       );
       if (result.problems.length > 0) {
         console.warn("[publish part] problems:", result.problems);
-        showToast(`Not everything was saved (first: ${result.problems[0]}). Publish it again to retry.`);
+        showToast(t("notAllSavedRetry", { problem: result.problems[0] }));
       }
     } catch (err) {
-      const message = err instanceof PublishPartError ? err.message : errorLine("Publish failed", describePanelError(err, "Publish part", String(row.catalogNumber || row.name || "")));
+      const message = err instanceof PublishPartError ? err.message : errorLine(t("publishFailed"), describePanelError(err, "Publish part", String(row.catalogNumber || row.name || "")));
       setConfirm((c) => (c ? { ...c, error: message } : c));
     } finally {
       setPublishing(null);
@@ -408,7 +416,7 @@ export default function PartStudioPage() {
   const confirmRow = confirm ? rows.find((r) => r.id === confirm.rowId) : undefined;
   const onshapeLink = (r: AssemblyBomRow) => r.onshapeURL || (key ? buildOnshapeElementURL(server, key) : "");
 
-  if (!key) return <div className="p-4 text-sm text-zinc-500">Open a Part Studio in a workspace or version to see its parts.</div>;
+  if (!key) return <div className="p-4 text-sm text-zinc-500">{t("openPartStudio")}</div>;
 
   return (
     <div className="ps-page">
@@ -417,7 +425,7 @@ export default function PartStudioPage() {
           <div className="ps-title" title={PANEL_BUILD ? `Website ${PANEL_VERSION ? `${PANEL_VERSION} · ` : ""}build ${PANEL_BUILD}` : undefined}>
             <span className="ps-kind">Part Studio</span>
             <span className="ps-name" title={studioName}>
-              {studioName || "…"}
+              <bdi>{studioName || "…"}</bdi>
             </span>
           </div>
           <div className="ps-actions">
@@ -433,21 +441,21 @@ export default function PartStudioPage() {
               className="ps-btn-secondary"
               onClick={openPublishAll}
               disabled={publishOff || readyCount === 0}
-              title={readyCount === 0 ? "Nothing to publish: every part is up to date, suppressed or has a problem to fix first" : "Publish every new or changed part, one after another"}
+              title={readyCount === 0 ? t("nothingToPublish") : t("publishAllTitle")}
             >
-              Publish all ({readyCount})
+              {t("publishAllButton", { n: readyCount })}
             </button>
-            <button type="button" className="ps-btn-secondary" onClick={() => void load()} disabled={busy} title="Read the parts from Onshape again (your edits are kept)">
-              {loading ? "Refreshing..." : "Refresh"}
+            <button type="button" className="ps-btn-secondary" onClick={() => void load()} disabled={busy} title={t("refreshTitle")}>
+              {loading ? t("refreshing") : t("refresh")}
             </button>
           </div>
         </div>
         {versionLine() && <p className="ps-version">{versionLine()}</p>}
-        <input className="ps-search" type="search" placeholder="Search parts…" aria-label="Search parts" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="ps-filters" role="tablist" aria-label="Show">
+        <input className="ps-search" type="search" placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="ps-filters" role="tablist" aria-label={t("showLabel")}>
           {FILTERS.map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={filter === k} className={`ps-chip ps-chip-${k}${filter === k ? " on" : ""}`} onClick={() => setFilter(k)}>
-              {label} <span className="ps-chip-n">{counts[k]}</span>
+              {t(label)} <span className="ps-chip-n">{counts[k]}</span>
             </button>
           ))}
         </div>
@@ -465,23 +473,23 @@ export default function PartStudioPage() {
                 }
               }}
             />
-            Hide suppressed ({suppressedCount})
+            {t("hideSuppressed", { n: suppressedCount })}
           </label>
         )}
-        {serverDown && <p className="ps-note-line">The server is being updated or waking up: Publish is off until it's back.</p>}
+        {serverDown && <p className="ps-note-line">{t("serverDown")}</p>}
       </header>
 
       {error ? (
         <div className="ps-error" role="alert">
           <ErrorLines text={error} icon />{" "}
           <button type="button" className="ps-link" onClick={() => void load()}>
-            Try again
+            {t("tryAgain")}
           </button>
         </div>
       ) : loading && rows.length === 0 ? (
-        <p className="ps-empty">Reading the parts…</p>
+        <p className="ps-empty">{t("readingParts")}</p>
       ) : rows.length === 0 ? (
-        <p className="ps-empty">This Part Studio has no parts.</p>
+        <p className="ps-empty">{t("noParts")}</p>
       ) : (
         <div className="ps-cards">
           {shown.map((row) => (
@@ -503,7 +511,7 @@ export default function PartStudioPage() {
               onMenu={(x, y) => setMenu({ rowId: row.id, x, y })}
             />
           ))}
-          {shown.length === 0 && <p className="ps-empty">No parts match.</p>}
+          {shown.length === 0 && <p className="ps-empty">{t("noMatch")}</p>}
         </div>
       )}
 
@@ -515,7 +523,7 @@ export default function PartStudioPage() {
           onClick={(e) => e.stopPropagation()}
         >
           <MenuItem
-            label="Publish to BOM…"
+            label={t("menuPublish")}
             disabled={publishOff || !!publishBlocker(menuRow, rows, suppressed) || cardStatus(menuRow, factsOf(menuRow)) === "current"}
             hint={publishBlocker(menuRow, rows, suppressed) ?? undefined}
             onClick={() => {
@@ -524,14 +532,14 @@ export default function PartStudioPage() {
             }}
           />
           <MenuItem
-            label={isSuppressed(menuRow, suppressed) ? "Unsuppress" : "Suppress"}
+            label={isSuppressed(menuRow, suppressed) ? t("menuUnsuppress") : t("menuSuppress")}
             disabled={busy || suppressed === null}
             hint={
               suppressed === null
-                ? "Suppressing isn't available right now (the server didn't answer)"
+                ? t("suppressUnavailable")
                 : isSuppressed(menuRow, suppressed)
-                  ? "Show it again with its problems"
-                  : "A helper part that never goes into an assembly: hide it and its problems, for the whole team"
+                  ? t("unsuppressHint")
+                  : t("suppressHint")
             }
             onClick={() => {
               setMenu(null);
@@ -539,7 +547,7 @@ export default function PartStudioPage() {
             }}
           />
           <MenuItem
-            label="Undo my edits"
+            label={t("undoEdits")}
             disabled={busy || isLockedRow(menuRow) || !hasOwnEdits(menuRow)}
             onClick={() => {
               setMenu(null);
@@ -547,27 +555,27 @@ export default function PartStudioPage() {
             }}
           />
           <MenuItem
-            label="Copy catalog number"
+            label={t("copyNumber")}
             disabled={!String(menuRow.catalogNumber ?? "").trim()}
             onClick={() => {
               setMenu(null);
-              copy(String(menuRow.catalogNumber).trim(), "Catalog number");
+              copy(String(menuRow.catalogNumber).trim(), t("numberCopied"), t("numberCopyFailed"));
             }}
           />
           <MenuItem
-            label="Open on the website ↗"
+            label={t("openWebsite")}
             disabled={menuRow.source !== "db"}
-            hint={menuRow.source !== "db" ? "Not published yet" : undefined}
+            hint={menuRow.source !== "db" ? t("notPublishedYet") : undefined}
             onClick={() => {
               setMenu(null);
               openExternal(partPageUrl(cardRecordId(menuRow)));
             }}
           />
           <MenuItem
-            label="Copy Onshape link"
+            label={t("copyOnshapeLink")}
             onClick={() => {
               setMenu(null);
-              copy(onshapeLink(menuRow), "Onshape link");
+              copy(onshapeLink(menuRow), t("linkCopied"), t("linkCopyFailed"));
             }}
           />
         </div>
@@ -616,10 +624,11 @@ function hasOwnEdits(row: AssemblyBomRow): boolean {
   return Object.keys(loaded).some((k) => String(loaded[k] ?? "") !== String(now[k] ?? ""));
 }
 
-function copy(text: string, what: string) {
+/** Copies the text, then says `done` (or `failed`). */
+function copy(text: string, done: string, failed: string) {
   navigator.clipboard.writeText(text).then(
-    () => showToast(`${what} copied.`),
-    () => showToast(`Couldn't copy the ${what.toLowerCase()}.`)
+    () => showToast(done),
+    () => showToast(failed)
   );
 }
 
