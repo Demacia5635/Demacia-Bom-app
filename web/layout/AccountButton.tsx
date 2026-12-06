@@ -62,7 +62,7 @@ export function SignInButton({ wide = false }: { wide?: boolean }) {
       {note && (
         <div
           role="alert"
-          className={`absolute ${wide ? "left-0" : "right-0"} top-full mt-2 w-64 rounded-lg border p-3 text-xs shadow-xl z-50 ${
+          className={`absolute ${wide ? "start-0" : "end-0"} top-full mt-2 w-64 rounded-lg border p-3 text-xs shadow-xl z-50 ${
             isLight ? "bg-white border-zinc-200 text-zinc-800" : "bg-gray-900 border-gray-700 text-gray-100"
           }`}
         >
@@ -132,7 +132,7 @@ function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         title={`${user.name} (${user.email})`}
-        className={`flex items-center gap-2 rounded-full pl-0.5 pr-0.5 sm:pr-2.5 py-0.5 transition-colors ${hover}`}
+        className={`flex items-center gap-2 rounded-full ps-0.5 pe-0.5 sm:pe-2.5 py-0.5 transition-colors ${hover}`}
       >
         {user.picture ? (
           <img src={user.picture} alt="" referrerPolicy="no-referrer" className="w-7 h-7 rounded-full object-cover" />
@@ -145,7 +145,7 @@ function AccountMenu() {
       {open && (
         <div
           role="menu"
-          className={`absolute right-0 top-full mt-2 w-60 rounded-lg border p-1 shadow-xl z-50 ${
+          className={`absolute end-0 top-full mt-2 w-60 rounded-lg border p-1 shadow-xl z-50 ${
             isLight ? "bg-white border-zinc-200 text-zinc-900" : "bg-gray-900 border-gray-700 text-gray-100"
           }`}
         >
@@ -165,7 +165,7 @@ function AccountMenu() {
               setOpen(false);
               signOut();
             }}
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-left ${hover}`}
+            className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-start ${hover}`}
           >
             <LogOut className="w-4 h-4" aria-hidden="true" /> Sign out
           </button>

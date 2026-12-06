@@ -394,7 +394,7 @@ export default function WorkOrderDetailsPage() {
                         Parts and quantities follow the assembly&apos;s current BOM: publishing it again updates this work order.
                     </p>
                 )}
-                <span className="ml-auto"><SaveStatus /></span>
+                <span className="ms-auto"><SaveStatus /></span>
                 {/* Cards don't show sizes. */}
                 <label className={`${phone.showCards ? "hidden" : "flex"} items-center gap-2 cursor-pointer text-sm ${theme.textLabel}`} title="Each made part&apos;s size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought parts and parts published before sizes were saved.">
                     <input type="checkbox" checked={showSize} onChange={(e) => setShowSize(e.target.checked)} />
@@ -440,7 +440,7 @@ export default function WorkOrderDetailsPage() {
                         >
                             Copy list
                         </button>
-                        <span className="ml-auto">
+                        <span className="ms-auto">
                             <CardViewToggle tableView={phone.tableView} onChange={phone.setTableView} />
                         </span>
                         {filtersActive > 0 && <span className={`basis-full text-xs ${theme.textMuted}`}>Showing {shownCount} of {rows.length} parts</span>}

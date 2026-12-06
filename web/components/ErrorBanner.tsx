@@ -57,7 +57,7 @@ export function ErrorText({ error, action = "" }: { error: unknown; action?: str
   return (
     <>
       <p>{d.message}</p>
-      {d.detail && <p className="mt-1 text-[11px] font-mono opacity-60 break-all select-all">{d.detail}</p>}
+      {d.detail && <p dir="ltr" className="mt-1 text-[11px] font-mono opacity-60 break-all select-all">{d.detail}</p>}
     </>
   );
 }

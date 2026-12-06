@@ -71,7 +71,7 @@ export default function BomsPage() {
       </div>
 
       <div className="relative mb-6">
-        <div className={`absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none ${theme.textMuted}`}>
+        <div className={`absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none ${theme.textMuted}`}>
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
@@ -85,12 +85,12 @@ export default function BomsPage() {
           aria-label="Search BOMs"
           aria-keyshortcuts="/"
           placeholder="Search by name or catalog #…   ( / )"
-          className={`w-full border rounded-xl pl-10 pr-16 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-md ${theme.input}`}
+          className={`w-full border rounded-xl ps-10 pe-16 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-md ${theme.input}`}
         />
         {searchQuery && (
           <button
             onClick={() => setSearchQuery("")}
-            className={`absolute inset-y-0 right-0 pr-3.5 flex items-center ${theme.textMuted} ${theme.hoverHeading} text-xs font-semibold`}
+            className={`absolute inset-y-0 end-0 pe-3.5 flex items-center ${theme.textMuted} ${theme.hoverHeading} text-xs font-semibold`}
           >
             Clear
           </button>

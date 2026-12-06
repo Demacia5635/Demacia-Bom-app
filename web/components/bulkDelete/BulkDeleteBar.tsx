@@ -28,7 +28,7 @@ export function BulkDeleteBar({ shownCount, selectedCount, noun, onDeleteAll, on
   const theme = useThemeClasses();
   return (
     <div className={`sticky top-2 z-10 flex flex-wrap items-center gap-2 border rounded-xl p-3 shadow-lg ${theme.cardWithText}`}>
-      <span className={`text-sm mr-auto ${theme.textLabel}`}>
+      <span className={`text-sm me-auto ${theme.textLabel}`}>
         {selectedCount > 0 ? `${selectedCount} selected` : `Tick the ${noun} to delete, or delete all shown.`}
       </span>
       <button

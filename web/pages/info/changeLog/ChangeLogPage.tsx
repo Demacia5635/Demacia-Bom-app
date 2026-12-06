@@ -221,14 +221,14 @@ function PublishGroup({ group, names, onOnlyRecord }: { group: Extract<AuditGrou
   })();
   return (
     <div className={`border rounded-xl ${theme.cardWithText}`}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full flex items-center gap-2 px-4 py-3 text-left">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="w-full flex items-center gap-2 px-4 py-3 text-start">
         {open ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
         <Upload className="w-4 h-4 shrink-0 text-blue-500" aria-hidden="true" />
         <span className="text-sm min-w-0">
           <span className="font-semibold">{group.who || "Someone"}</span> published from the extension ·{" "}
           {group.count} change{group.count === 1 ? "" : "s"}
         </span>
-        <span className={`ml-auto shrink-0 text-xs ${theme.textMuted}`} title={exact(group.to)}>
+        <span className={`ms-auto shrink-0 text-xs ${theme.textMuted}`} title={exact(group.to)}>
           {timeAgo(group.to)} · {range}
         </span>
       </button>
@@ -268,7 +268,7 @@ function EntryCard({ entry: e, names, onOnlyRecord, nested = false }: { entry: A
             only this
           </button>
         )}
-        <span className={`ml-auto text-xs ${theme.textMuted}`} title={exact(e.at)}>{timeAgo(e.at)}</span>
+        <span className={`ms-auto text-xs ${theme.textMuted}`} title={exact(e.at)}>{timeAgo(e.at)}</span>
       </div>
 
       {e.action === "delete" ? (

@@ -39,7 +39,7 @@ export default function ExtensionNotesPage() {
           <details key={version.join(".")} open={i < 3} className={card}>
             <summary className={`cursor-pointer font-semibold ${theme.textHeading}`}>
               Version {version.join(".")}
-              {i === 0 && <span className="ml-2 rounded-full bg-blue-500/15 px-2 py-0.5 text-xs font-semibold text-blue-500">Latest</span>}
+              {i === 0 && <span className="ms-2 rounded-full bg-blue-500/15 px-2 py-0.5 text-xs font-semibold text-blue-500">Latest</span>}
             </summary>
             <div className="mt-3">
               <SimpleMarkdown text={text} skipTitle />

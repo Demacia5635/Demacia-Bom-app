@@ -2,6 +2,7 @@ import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom
 import { lazy } from 'react';
 import MainLayout from './layout/MainLayout';
 import AdminGate from './auth/AdminGate';
+import EnglishOnly from './components/EnglishOnly';
 import SignInGate from './auth/SignInGate';
 
 // Each page is loaded when first opened (MainLayout shows "Loading..." meanwhile),
@@ -68,7 +69,7 @@ export default function App() {
           {/* Data health: problems in the saved parts and BOMs - unlisted too. */}
           <Route path="/health" element={<SignInGate what="the data health page"><HealthPage /></SignInGate>} />
           {/* Unlocks the admin pages in this browser's sidebar - unlisted until then. */}
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin" element={<EnglishOnly><AdminPage /></EnglishOnly>} />
           {/* Admin pages (sidebar's ADMIN section); their data needs the admin secret. */}
           <Route path="/server" element={<AdminGate needsSecret><ServerPage /></AdminGate>} />
           <Route path="/production" element={<AdminGate needsSecret><ProductionPage /></AdminGate>} />

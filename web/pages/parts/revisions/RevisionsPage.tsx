@@ -108,7 +108,7 @@ export default function RevisionsPage() {
             <input type="checkbox" checked={flaggedOnly} onChange={(e) => setFlaggedOnly(e.target.checked)} />
             ⚠ only (in an open work order)
           </label>
-          <span className={`text-sm ml-auto ${theme.textMuted}`}>
+          <span className={`text-sm ms-auto ${theme.textMuted}`}>
             {inRange.length} change{inRange.length === 1 ? "" : "s"} · <span className={flaggedCount ? "text-amber-500 font-semibold" : ""}>{flaggedCount} ⚠</span>
             {highCount > 0 && <span className="text-red-500 font-semibold"> ({highCount} already started)</span>}
           </span>
@@ -161,7 +161,7 @@ function RevisionRow({ item }: { item: RevisionItem }) {
         {item.part.name && item.part.catalogNumber && <span className={`text-xs font-mono ${theme.textMuted}`}>{item.part.catalogNumber}</span>}
         <span className="text-sm font-bold tabular-nums">{revisionChange(item)}</span>
         {movedOn && <span className={`text-xs ${theme.textMuted}`}>(now rev {item.part.revisionNow})</span>}
-        <span className={`ml-auto text-xs ${theme.textMuted}`} title={new Date(item.event.at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}>
+        <span className={`ms-auto text-xs ${theme.textMuted}`} title={new Date(item.event.at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}>
           {item.event.who ? `${item.event.who} · ` : ""}
           {timeAgo(item.event.at)}
         </span>

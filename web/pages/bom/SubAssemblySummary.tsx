@@ -28,7 +28,7 @@ export default function SubAssemblySummary({ bom }: { bom: BomModel }) {
 
     return (
         <div className={`w-full max-w-4xl border rounded-2xl p-6 sm:p-8 space-y-6 my-auto transition-colors duration-200 ${theme.raisedCard}`}>
-            <div className="flex items-center gap-5 pr-20">
+            <div className="flex items-center gap-5 pe-20">
                 <div className={`w-24 h-24 shrink-0 border rounded-xl overflow-hidden flex items-center justify-center ${theme.imageBox}`}>
                     {imageSrc ? (
                         <AuthenticatedImage src={imageSrc} alt={bom.name || "Sub-assembly"} className="w-full h-full object-cover" />

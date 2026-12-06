@@ -50,7 +50,7 @@ export default function RecordHeaderCard({ imageSrc, imageAlt, title, descriptio
               <h1 className={`text-lg leading-tight font-bold tracking-tight truncate ${theme.textHeading}`} title={[title, description].filter(Boolean).join(" — ")}>{title}</h1>
             </div>
           </div>
-          <div className={`hidden md:flex items-center gap-x-5 text-xs ${theme.textMuted} min-w-0 overflow-hidden lg:border-l ${theme.border} lg:pl-4 lg:self-stretch`}>
+          <div className={`hidden md:flex items-center gap-x-5 text-xs ${theme.textMuted} min-w-0 overflow-hidden lg:border-s ${theme.border} lg:ps-4 lg:self-stretch`}>
             {facts.map((fact) => (
               <p key={fact.label} className="whitespace-nowrap">
                 {fact.label}: <span className={`${theme.textValue} font-medium`}>{fact.value}</span>
@@ -106,7 +106,7 @@ export default function RecordHeaderCard({ imageSrc, imageAlt, title, descriptio
 
       <div className={`flex flex-col items-start lg:items-end gap-3 self-stretch lg:self-auto shrink-0 border-t lg:border-t-0 ${theme.border} pt-4 lg:pt-0`}>
         {actions}
-        {comments && <p className={`text-xs ${theme.textMuted} italic max-w-xs text-left lg:text-right`}>{comments}</p>}
+        {comments && <p className={`text-xs ${theme.textMuted} italic max-w-xs text-start lg:text-end`}>{comments}</p>}
       </div>
 
       <ImageLightbox src={enlargedImageSrc} onClose={() => setEnlargedImageSrc(null)} />

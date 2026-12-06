@@ -35,9 +35,9 @@ export default function SimpleMarkdown({ text, skipTitle = false }: { text: stri
     const items = list;
     list = [];
     blocks.push(
-      <ul key={blocks.length} className="list-disc pl-5 space-y-1">
+      <ul key={blocks.length} className="list-disc ps-5 space-y-1">
         {items.map((item, i) => (
-          <li key={i} className={item.depth > 0 ? "ml-5 list-[circle]" : ""}>{inline(item.text)}</li>
+          <li key={i} className={item.depth > 0 ? "ms-5 list-[circle]" : ""}>{inline(item.text)}</li>
         ))}
       </ul>
     );

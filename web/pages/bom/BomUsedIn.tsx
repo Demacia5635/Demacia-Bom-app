@@ -45,7 +45,7 @@ export default function BomUsedIn({ bomId }: { bomId: string }) {
           <Link
             key={p.id}
             to={bomPath(p.id)}
-            className={`inline-flex items-center gap-1.5 rounded-full border pl-0.5 pr-2.5 py-0.5 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border ps-0.5 pe-2.5 py-0.5 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
           >
             <AssemblyThumb record={p} />
             <span className="font-medium">{p.name || p.id}</span>

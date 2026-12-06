@@ -193,7 +193,7 @@ const BomTable: React.FC<{ boms: BomSummary[]; emptyText?: string }> = ({ boms, 
 
   return (
     <div className={`${theme.cardWithText} border rounded-xl overflow-hidden shadow-md`}>
-      <table className="w-full text-left border-collapse">
+      <table className="w-full text-start border-collapse">
         <thead>
           <tr className={`${theme.tableHeader} border-b ${theme.border} text-xs font-semibold uppercase tracking-wider`}>
             <th className="py-3.5 px-2 sm:px-4 w-16 sm:w-24">Image</th>

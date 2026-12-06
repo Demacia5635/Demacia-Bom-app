@@ -121,7 +121,7 @@ export default function FilesPage() {
                     {[...t.folders].sort((a, b) => b.bytes - a.bytes).map((f) => (
                       <li key={f.path} className="flex gap-2">
                         <span className="truncate font-mono">{f.path || "(top)"}</span>
-                        <span className={`ml-auto shrink-0 ${theme.textMuted}`}>{f.files} · {formatBytes(f.bytes)}</span>
+                        <span className={`ms-auto shrink-0 ${theme.textMuted}`}>{f.files} · {formatBytes(f.bytes)}</span>
                       </li>
                     ))}
                   </ul>
@@ -153,7 +153,7 @@ export default function FilesPage() {
 
             <section className={`${card} space-y-3`}>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className={`${head} mr-auto`}>Files no record uses ({unused.length})</h2>
+                <h2 className={`${head} me-auto`}>Files no record uses ({unused.length})</h2>
                 <input
                   type="search"
                   value={filter}
@@ -199,7 +199,7 @@ export default function FilesPage() {
                       </a>
                       <span className="text-xs rounded px-1.5 py-0.5 bg-zinc-500/15">{f.type}</span>
                       <span className={`text-xs font-mono ${theme.textMuted}`}>{f.path}</span>
-                      <span className={`ml-auto text-xs tabular-nums ${theme.textMuted}`}>
+                      <span className={`ms-auto text-xs tabular-nums ${theme.textMuted}`}>
                         {formatBytes(f.bytes)}
                         {f.modifiedTime ? ` · ${when(f.modifiedTime)}` : ""}
                       </span>
@@ -221,7 +221,7 @@ export default function FilesPage() {
               <ol className="divide-y divide-zinc-500/20 text-sm">
                 {data.largest.map((f) => (
                   <li key={f.fileId} className="py-1.5 flex flex-wrap items-baseline gap-x-3">
-                    <span className="w-20 shrink-0 text-right font-semibold tabular-nums">{formatBytes(f.bytes)}</span>
+                    <span className="w-20 shrink-0 text-end font-semibold tabular-nums">{formatBytes(f.bytes)}</span>
                     <a href={driveViewUrl(f.fileId)} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline break-all" {...driveFileAttrs(f.fileId, f.type === "Images" ? "image" : f.type)}>
                       {f.name}
                     </a>

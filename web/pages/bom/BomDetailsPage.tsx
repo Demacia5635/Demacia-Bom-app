@@ -443,7 +443,7 @@ export default function BomDetailsPage() {
           </Link>
         )}
         {/* Right of the view buttons, under the title card: save status, then "Show size". */}
-        <span className="ml-auto"><SaveStatus /></span>
+        <span className="ms-auto"><SaveStatus /></span>
         {phone.narrow && <CardViewToggle tableView={phone.tableView} onChange={phone.setTableView} />}
         {/* The table as shown (rows, columns, order) for Excel (QW9). */}
         <button

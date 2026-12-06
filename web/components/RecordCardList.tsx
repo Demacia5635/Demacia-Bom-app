@@ -35,7 +35,7 @@ export default function RecordCardList<Row>({ rows, item, onOpen, extra, empty =
         const more = extra?.(row);
         return (
           <li key={`${it.id}-${index}`} data-row-id={it.id} className={`border rounded-xl ${theme.cardWithText}`}>
-            <button type="button" onClick={() => onOpen(row)} className="w-full flex items-center gap-3 p-3 text-left">
+            <button type="button" onClick={() => onOpen(row)} className="w-full flex items-center gap-3 p-3 text-start">
               <span className={`w-14 h-14 shrink-0 rounded-lg overflow-hidden border flex items-center justify-center text-[10px] ${theme.imageBox}`}>
                 {it.image ? <AuthenticatedImage src={it.image} alt="" className="w-full h-full object-cover" /> : <span className={theme.textMuted}>No image</span>}
               </span>
@@ -53,7 +53,7 @@ export default function RecordCardList<Row>({ rows, item, onOpen, extra, empty =
                 </span>
               </span>
               {it.quantity != null && (
-                <span className="shrink-0 text-right">
+                <span className="shrink-0 text-end">
                   <span className="block text-lg font-bold tabular-nums leading-none">×{it.quantity}</span>
                   <span className={`block text-[10px] uppercase ${theme.textMuted}`}>qty</span>
                 </span>

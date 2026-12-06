@@ -83,7 +83,7 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                             ${isOpen ? 'opacity-100 visible' : 'opacity-0 invisible pointer-events-none'}`}
             />
             {/* inert while closed: its buttons can't be reached with Tab off-screen. */}
-            <aside inert={!isOpen} className={`h-full fixed top-0 left-0 bottom-0 w-64 border-r shadow-2xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col overflow-y-auto ${asideBg} ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+            <aside inert={!isOpen} className={`h-full fixed top-0 start-0 bottom-0 w-64 border-e shadow-2xl z-50 transform transition-transform duration-300 ease-in-out flex flex-col overflow-y-auto ${asideBg} ${isOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}>
                 
                 {/* Header */}
                 <div className={`h-12 flex items-center justify-between px-4 border-b ${headerBg}`}>
@@ -108,7 +108,7 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                             <button
                                 key={item.path}
                                 onClick={() => handleNavigation(item.path)}
-                                className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? navActive : navInactive}`}>
+                                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? navActive : navInactive}`}>
                                 <Icon className={`w-4 h-4 ${iconColor}`} />
                                 <span>{item.label}</span>
                             </button>
@@ -127,11 +127,11 @@ export const Sidebar: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ is
                                 <button
                                     key={item.path}
                                     onClick={() => handleNavigation(item.path)}
-                                    className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? navActive : navInactive}`}>
+                                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? navActive : navInactive}`}>
                                     <Icon className={`w-4 h-4 ${iconColor}`} />
                                     <span>{item.label}</span>
                                     {item.path === "/deletes" && !!pendingDeletes && (
-                                        <span className="ml-auto rounded-full bg-amber-500 px-1.5 text-[11px] font-bold leading-5 text-black" aria-label={`${pendingDeletes} waiting`}>
+                                        <span className="ms-auto rounded-full bg-amber-500 px-1.5 text-[11px] font-bold leading-5 text-black" aria-label={`${pendingDeletes} waiting`}>
                                             {pendingDeletes}
                                         </span>
                                     )}

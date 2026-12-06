@@ -41,7 +41,7 @@ export default function RecordDialog({ onClose, children }: { onClose: () => voi
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-semibold"
+          className="absolute top-3 end-3 sm:top-4 sm:end-4 z-10 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-semibold"
         >
           <span aria-hidden="true">✕</span> Close
         </button>

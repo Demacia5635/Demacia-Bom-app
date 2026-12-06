@@ -62,10 +62,10 @@ export default function DeleteDialog({ items, noun, warning, deletedText, run, o
   return (
     <RecordDialog onClose={busy ? () => undefined : onClose}>
       <div className={`mx-auto max-w-lg border rounded-xl p-5 sm:p-6 space-y-4 ${theme.cardWithText}`}>
-        <h2 className="text-lg font-semibold pr-20 break-words">
+        <h2 className="text-lg font-semibold pe-20 break-words">
           {finished ? (single ? items[0].name : countText) : single ? `Delete ${items[0].name}?` : `Delete ${countText}?`}
         </h2>
-        {single && items[0].detail && <p className={`text-xs font-mono -mt-3 ${theme.textMuted}`}>{items[0].detail}</p>}
+        {single && items[0].detail && <p dir="ltr" className={`text-xs font-mono -mt-3 ${theme.textMuted}`}>{items[0].detail}</p>}
 
         {finished ? (
           <Results items={items} outcome={outcome} deletedText={deletedText} />
@@ -130,7 +130,7 @@ function ItemList({ items }: { items: DeleteItem[] }) {
       {items.map((i) => (
         <li key={i.id} className="px-3 py-1.5 flex gap-2 min-w-0">
           <span className="truncate">{i.name}</span>
-          {i.detail && <span className={`ml-auto shrink-0 font-mono text-xs ${theme.textMuted}`}>{i.detail}</span>}
+          {i.detail && <span dir="ltr" className={`ms-auto shrink-0 font-mono text-xs ${theme.textMuted}`}>{i.detail}</span>}
         </li>
       ))}
     </ul>
@@ -163,7 +163,7 @@ function Results({ items, outcome, deletedText }: { items: DeleteItem[]; outcome
             <li key={i.id} className="px-3 py-1.5">
               <div className="flex gap-2 min-w-0">
                 <span className="truncate font-medium">{i.name}</span>
-                {i.detail && <span className={`ml-auto shrink-0 font-mono text-xs ${theme.textMuted}`}>{i.detail}</span>}
+                {i.detail && <span dir="ltr" className={`ms-auto shrink-0 font-mono text-xs ${theme.textMuted}`}>{i.detail}</span>}
               </div>
               <div className={`text-xs ${s.ok ? "text-green-500" : "text-red-500"}`}>{s.text}</div>
             </li>

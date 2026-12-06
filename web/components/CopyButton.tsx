@@ -26,7 +26,7 @@ export default function CopyButton({ text, what, onHover = true, className = "" 
       onClick={copy}
       aria-label={`Copy ${what}`}
       title={`Copy ${what}`}
-      className={`inline-flex items-center justify-center align-middle ml-1 p-0.5 rounded hover:bg-zinc-500/20 transition-opacity ${onHover ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100" : "opacity-60 hover:opacity-100"} ${className}`}
+      className={`inline-flex items-center justify-center align-middle ms-1 p-0.5 rounded hover:bg-zinc-500/20 transition-opacity ${onHover ? "opacity-0 group-hover:opacity-100 focus-visible:opacity-100" : "opacity-60 hover:opacity-100"} ${className}`}
     >
       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
     </button>
