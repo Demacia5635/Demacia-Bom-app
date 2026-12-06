@@ -88,6 +88,13 @@ export function useLanguage(): Language {
 /** The locale for dates and numbers (day/month order, Latin digits in both). */
 export const localeOf = (lang: Language = getLanguage()): string => (lang === "he" ? "he-IL" : "en-GB");
 
+/**
+ * A value kept whole inside a sentence of the other direction (a column name,
+ * catalog number or email in a Hebrew text): Unicode isolates, for plain text
+ * (a title, a toast) where a <bdi> can't go.
+ */
+export const isolate = (value: string | number): string => `⁨${value}⁩`;
+
 /** Puts {name} values into a text. */
 export function fillIn(text: string, vars?: Record<string, string | number>): string {
   if (!vars) return text;

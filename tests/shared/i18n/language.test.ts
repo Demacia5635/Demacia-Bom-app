@@ -81,4 +81,11 @@ describe("createTranslator", () => {
     const { fillIn } = await load();
     expect(fillIn("{n} of {total}", { n: 2 })).toBe("2 of {total}");
   });
+
+  it("keeps a value whole inside the other direction's sentence", async () => {
+    const { isolate, defineStrings, setLanguage } = await load();
+    const s = defineStrings({ clear: "Clear filter from “{label}”" }, { clear: "ניקוי הסינון מ„{label}”" });
+    setLanguage("he");
+    expect(s.t("clear", { label: isolate("Name") })).toBe("ניקוי הסינון מ„⁨Name⁩”");
+  });
 });

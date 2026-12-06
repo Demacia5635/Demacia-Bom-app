@@ -1,6 +1,9 @@
 import { apiUrl, serverUrl } from "../../../src/util/backendHost";
 import { showToast } from "../misc/toast";
 import { describeError, errorSentence } from "./friendlyError";
+import { strings } from "./api.strings";
+
+const { t } = strings;
 
 export interface ApiError {
   message: string;
@@ -204,7 +207,7 @@ export async function downloadDriveFile(fileId: string, filename: string): Promi
   } catch (err: any) {
     console.error("Failed to download file:", err);
     const d = describeError(err, "Downloading a file");
-    showToast(errorSentence("The download failed", d), "error", d.detail || undefined);
+    showToast(errorSentence(t("downloadFailed"), d), "error", d.detail || undefined);
   }
 }
 

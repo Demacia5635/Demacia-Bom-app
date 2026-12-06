@@ -14,6 +14,8 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { THEMES, themeInfo, type ThemeId, type ThemeInfo } from "./themes";
+import { isRtl, useLanguage } from "../i18n/language";
+import { strings } from "./theme.strings";
 
 interface ThemePickerProps {
   value: ThemeId;
@@ -31,6 +33,8 @@ const circle = (t: ThemeInfo): CSSProperties => ({
 });
 
 export default function ThemePicker({ value, onChange, themes = THEMES, buttonClassName = "" }: ThemePickerProps) {
+  const tr = strings.useT();
+  const rtl = isRtl(useLanguage());
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState<ThemeId | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -101,7 +105,10 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onOptionKey = (e: KeyboardEvent, i: number) => {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    // Right-to-left (Hebrew), the themes run the other way: ← is the next one.
+    const forward = rtl ? "ArrowLeft" : "ArrowRight";
+    const back = rtl ? "ArrowRight" : "ArrowLeft";
+    const step = e.key === forward || e.key === "ArrowDown" ? 1 : e.key === back || e.key === "ArrowUp" ? -1 : 0;
     if (step) {
       e.preventDefault();
       const next = (i + step + themes.length) % themes.length;
@@ -119,6 +126,8 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
   };
 
   const shown = themeInfo(hovered ?? value).swatch;
+  // A theme's name: translated by id, else its own label (a theme added later).
+  const nameOf = (theme: ThemeInfo) => (theme.id in strings.en ? tr(theme.id as keyof typeof strings.en) : theme.label);
   const pop: CSSProperties = { background: shown.surface, color: shown.text, borderColor: shown.border };
 
   return (
@@ -127,10 +136,10 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
         ref={buttonRef}
         type="button"
         onClick={() => (open ? close(false) : setOpen(true))}
-        aria-label="Theme"
+        aria-label={tr("theme")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Theme"
+        title={tr("theme")}
         className={buttonClassName}
       >
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -146,18 +155,19 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
           ref={popRef}
           role="dialog"
           aria-labelledby={labelId}
-          className="absolute right-0 top-full mt-3 z-50 w-max rounded-xl border shadow-2xl p-3 transition-colors duration-150"
-          style={{ ...pop, boxSizing: "border-box", ...(shift ? { transform: `translateX(${shift}px)` } : {}) }}
+          // Under the button, lined up with its outer edge (the right; the left in Hebrew).
+          className="absolute top-full mt-3 z-50 w-max rounded-xl border shadow-2xl p-3 transition-colors duration-150"
+          style={{ ...pop, ...(rtl ? { left: 0 } : { right: 0 }), boxSizing: "border-box", ...(shift ? { transform: `translateX(${shift}px)` } : {}) }}
         >
           {/* The triangle pointing up at the button (a square turned 45°, same colours as the box). */}
           <span
             aria-hidden="true"
             className="absolute -top-[7px] w-3 h-3 rotate-45 border-l border-t transition-colors duration-150"
             // Moved back by the popover's own move, so it stays under the button.
-            style={{ right: Math.max(EDGE, 11 + shift), background: shown.surface, borderColor: shown.border }}
+            style={{ ...(rtl ? { left: Math.max(EDGE, 11 - shift) } : { right: Math.max(EDGE, 11 + shift) }), background: shown.surface, borderColor: shown.border }}
           />
           <div id={labelId} className="text-xs font-semibold uppercase tracking-wider mb-2 px-1" style={{ color: shown.muted }}>
-            Theme
+            {tr("theme")}
           </div>
           <div ref={groupRef} role="radiogroup" aria-labelledby={labelId} className="flex items-stretch gap-1"
             // Rows of 3 as an inline style: the panel's CSS has no grid-cols-3 of its own.
@@ -191,7 +201,7 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
                       }}
                     />
                     <span className="text-xs whitespace-nowrap" style={{ color: checked ? shown.text : shown.muted, fontWeight: checked ? 600 : 400 }}>
-                      {t.label}
+                      {nameOf(t)}
                     </span>
                   </button>
                 </Fragment>

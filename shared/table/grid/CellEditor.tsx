@@ -7,17 +7,22 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { EditMove } from "./useGrid";
+import { strings } from "../table.strings";
 
 interface Props {
   kind: "text" | "number" | "select";
   initial: string;
   mode: "enter" | "edit";
   options?: string[];
+  /** How a list choice is shown (the column's `display`); the value is what's saved. */
+  optionLabel?: (value: string) => string;
   onText: (text: string) => void;
   onFinish: (commit: boolean, move?: EditMove) => void;
 }
 
-export default function CellEditor({ kind, initial, mode, options = [], onText, onFinish }: Props) {
+export default function CellEditor({ kind, initial, mode, options = [], optionLabel, onText, onFinish }: Props) {
+  const t = strings.useT();
+  const label = (o: string) => (optionLabel ? optionLabel(o) : o);
   const [text, setText] = useState(initial);
   const done = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -67,14 +72,15 @@ export default function CellEditor({ kind, initial, mode, options = [], onText, 
       <select
         ref={selectRef}
         className="cell-input cell-select cell-editor"
+        dir="auto"
         value={text}
         // Choosing a value commits it, like picking from an Excel list.
         onChange={(e) => { setText(e.target.value); onText(e.target.value); finish(true); }}
         onKeyDown={onKeyDown}
         onBlur={() => finish(false)}
       >
-        {!options.includes(text) && <option value={text} disabled>{text || "Select…"}</option>}
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        {!options.includes(text) && <option value={text} disabled>{text ? label(text) : t("selectPlaceholder")}</option>}
+        {options.map((o) => <option key={o} value={o}>{label(o)}</option>)}
       </select>
     );
   }
@@ -83,6 +89,8 @@ export default function CellEditor({ kind, initial, mode, options = [], onText, 
       ref={inputRef}
       className={`cell-input cell-editor${kind === "number" ? " cell-number" : ""}`}
       type="text"
+      // Its own direction from what's typed (Hebrew, or `90°, 1/8"`), numbers left to right.
+      dir={kind === "number" ? "ltr" : "auto"}
       inputMode={kind === "number" ? "decimal" : undefined}
       value={text}
       onChange={(e) => { setText(e.target.value); onText(e.target.value); }}

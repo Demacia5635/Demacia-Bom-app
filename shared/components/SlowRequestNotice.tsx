@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { pendingRequests, type PendingRequest } from "../util/api/slowRequests";
+import { strings } from "../util/api/api.strings";
 
 /** The longest-running tracked request, once it's older than `thresholdMs`. */
 function useSlowestRequest(thresholdMs: number): (PendingRequest & { seconds: number }) | null {
@@ -24,14 +25,15 @@ function useSlowestRequest(thresholdMs: number): (PendingRequest & { seconds: nu
 
 /** Bottom-of-screen notice while something has taken more than 3 seconds. */
 export default function SlowRequestNotice() {
+  const t = strings.useT();
   const slow = useSlowestRequest(3000);
   if (!slow) return null;
   const others = pendingRequests().length - 1;
   const hint =
     slow.target === "server" && slow.seconds >= 8
-      ? "The server is probably waking up - it sleeps when nobody has used it for a while. This can take up to a minute."
+      ? t("slowServerHint")
       : slow.target === "onshape" && slow.seconds >= 10
-        ? "Onshape is slow to answer; large assemblies and exports can take a while."
+        ? t("slowOnshapeHint")
         : "";
   return (
     <div
@@ -55,7 +57,7 @@ export default function SlowRequestNotice() {
       }}
     >
       <div style={{ fontWeight: 600 }}>
-        {slow.label}... {slow.seconds} s{others > 0 ? ` (+${others} more)` : ""}
+        {slow.label}... <bdi dir="ltr">{slow.seconds} s</bdi>{others > 0 ? ` ${t("slowMore", { n: others })}` : ""}
       </div>
       {hint && <div style={{ color: "#a1a1aa", marginTop: 2 }}>{hint}</div>}
     </div>

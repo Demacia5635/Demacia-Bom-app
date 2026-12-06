@@ -6,10 +6,16 @@
  * went wrong. Take a screenshot of this and send it to <admin>.", with a small
  * technical line (status / code, what was being done, the page, the request's
  * id) so the screenshot is useful. Never a stack trace, token or URL query.
+ *
+ * The app's own words follow the language picked (shared/i18n), read when the
+ * message is made; the server's messages and the technical line stay as they are.
  */
 import { ApiRequestError, fetchFromApi } from "./ApiService";
+import { strings } from "./api.strings";
 
-/** Used when the server doesn't name its admin (ADMIN_NAME) or can't be reached. */
+const { t } = strings;
+
+/** Used when the server doesn't name its admin (ADMIN_NAME) or can't be reached (English; Hebrew from api.strings.ts). */
 export const ADMIN_NAME_FALLBACK = "the team's admin";
 
 /** Where the last name the server gave is kept, so it's known before GET /api answers. */
@@ -39,7 +45,7 @@ let adminNameLoading: Promise<string> | null = null;
  */
 export function adminName(): string {
   if (adminNameValue === undefined) adminNameValue = storedName();
-  return adminNameValue || ADMIN_NAME_FALLBACK;
+  return adminNameValue || t("adminFallback");
 }
 
 /** Sets the admin's name and keeps it for next time (loadAdminName does it; a test may too). */
@@ -72,7 +78,7 @@ export function loadAdminName(): Promise<string> {
 
 /** The plain-words message for an unexpected problem. */
 export function unexpectedMessage(): string {
-  return `Something went wrong. Take a screenshot of this and send it to ${adminName()}.`;
+  return t("unexpected", { name: adminName() });
 }
 
 export interface ErrorDescription {
@@ -99,8 +105,6 @@ const EXPECTED_CODES = new Set([
 /** Made by this app when a reply isn't what it should be: always unexpected, whatever the status (its message names the endpoint). */
 const ALWAYS_UNEXPECTED_CODES = new Set(["NOT_JSON"]);
 const SERVER_BUSY_CODES = new Set(["DEPLOYING", "STARTING", "DB_UNAVAILABLE", "NO_ANSWER"]);
-const SERVER_BUSY = "The server is restarting or can't be reached right now. Try again in a minute.";
-const RELOAD = "The website was just updated. Reload the page.";
 /** A page's code that can't be loaded any more (a deploy replaced it). */
 const STALE_CHUNK = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError/i;
 
@@ -135,12 +139,12 @@ export function describeError(err: unknown, action = "", context: ErrorContext =
   // A string is the app's own message (e.g. a check before sending): shown as it is.
   if (typeof err === "string") return { expected: true, message: err, detail: "" };
   if (name === "AbortError") return { expected: true, message: "", detail: "" };
-  if (STALE_CHUNK.test(text)) return { expected: true, message: RELOAD, detail: "" };
+  if (STALE_CHUNK.test(text)) return { expected: true, message: t("reload"), detail: "" };
 
   if (err instanceof ApiRequestError) {
     const status = err.statusCode;
     const code = err.code ?? "";
-    if (SERVER_BUSY_CODES.has(code)) return { expected: true, message: SERVER_BUSY, detail: "" };
+    if (SERVER_BUSY_CODES.has(code)) return { expected: true, message: t("serverBusy"), detail: "" };
     const expected =
       !ALWAYS_UNEXPECTED_CODES.has(code) &&
       (status === 401 || status === 403 || status === 404 || status === 429 ||

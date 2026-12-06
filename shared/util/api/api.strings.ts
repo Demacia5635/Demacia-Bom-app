@@ -1,0 +1,61 @@
+import { defineStrings } from "../../i18n/language";
+
+/**
+ * What failures and slow requests say (friendlyError, slowRequests,
+ * SlowRequestNotice, downloads). The technical line under an unexpected
+ * error stays English (it's for the admin).
+ */
+export const strings = defineStrings(
+  {
+    adminFallback: "the team's admin",
+    unexpected: "Something went wrong. Take a screenshot of this and send it to {name}.",
+    serverBusy: "The server is restarting or can't be reached right now. Try again in a minute.",
+    reload: "The website was just updated. Reload the page.",
+    downloadFailed: "The download failed",
+    slowMore: "(+{n} more)",
+    slowServerHint: "The server is probably waking up - it sleeps when nobody has used it for a while. This can take up to a minute.",
+    slowOnshapeHint: "Onshape is slow to answer; large assemblies and exports can take a while.",
+    onshape: "Talking to Onshape",
+    onshapeBom: "Reading the BOM from Onshape",
+    onshapeStl: "Exporting an STL from Onshape",
+    onshapeParasolid: "Exporting a Parasolid from Onshape",
+    onshapeReadProps: "Reading properties from Onshape",
+    onshapeSaveProps: "Saving properties to Onshape",
+    onshapeSignIn: "Checking your Onshape sign-in",
+    server: "Waiting for the server",
+    driveRemove: "Removing an old file from Google Drive",
+    driveUpload: "Uploading a file to Google Drive",
+    partsLoad: "Loading parts from the database",
+    partSave: "Saving a part to the database",
+    bomsLoad: "Loading assemblies from the database",
+    bomSave: "Saving an assembly to the database",
+    workOrdersLoad: "Loading work orders",
+    workOrderSave: "Saving the work order",
+  },
+  {
+    adminFallback: "מנהל האתר בקבוצה",
+    unexpected: "משהו השתבש. צלמו את המסך ושלחו ל{name}.",
+    serverBusy: "השרת מופעל מחדש או לא זמין כרגע. נסו שוב בעוד דקה.",
+    reload: "האתר עודכן הרגע. טענו את העמוד מחדש.",
+    downloadFailed: "ההורדה נכשלה",
+    slowMore: "(ועוד {n})",
+    slowServerHint: "כנראה שהשרת מתעורר: הוא נרדם כשאף אחד לא משתמש בו זמן מה. זה יכול לקחת עד דקה.",
+    slowOnshapeHint: "Onshape עונה לאט; הרכבות גדולות וייצוא קבצים יכולים לקחת זמן.",
+    onshape: "מתקשר עם Onshape",
+    onshapeBom: "קורא את ה־BOM מ־Onshape",
+    onshapeStl: "מייצא STL מ־Onshape",
+    onshapeParasolid: "מייצא Parasolid מ־Onshape",
+    onshapeReadProps: "קורא מאפיינים מ־Onshape",
+    onshapeSaveProps: "שומר מאפיינים ב־Onshape",
+    onshapeSignIn: "בודק את ההתחברות שלך ל־Onshape",
+    server: "ממתין לשרת",
+    driveRemove: "מוחק קובץ ישן מ־Google Drive",
+    driveUpload: "מעלה קובץ ל־Google Drive",
+    partsLoad: "טוען חלקים ממסד הנתונים",
+    partSave: "שומר חלק במסד הנתונים",
+    bomsLoad: "טוען הרכבות ממסד הנתונים",
+    bomSave: "שומר הרכבה במסד הנתונים",
+    workOrdersLoad: "טוען הזמנות עבודה",
+    workOrderSave: "שומר את הזמנת העבודה",
+  }
+);

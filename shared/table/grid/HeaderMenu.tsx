@@ -6,6 +6,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SortDirection } from "../Table";
+import { strings } from "../table.strings";
+import { isolate } from "../../i18n/language";
 
 export const BLANK = "\u0000blank";
 
@@ -19,12 +21,15 @@ interface Props {
   allowed: ReadonlySet<string> | null;
   sortDirection: SortDirection | null;
   numeric: boolean;
+  /** How a value is shown (the column's `display`); filtering still uses the value. */
+  display?: (value: string) => string;
   onSort: (direction: SortDirection | null) => void;
   onFilter: (allowed: Set<string> | null) => void;
   onClose: () => void;
 }
 
-export default function HeaderMenu({ x, y, label, values, allowed, sortDirection, numeric, onSort, onFilter, onClose }: Props) {
+export default function HeaderMenu({ x, y, label, values, allowed, sortDirection, numeric, display, onSort, onFilter, onClose }: Props) {
+  const t = strings.useT();
   const [search, setSearch] = useState("");
   const [ticked, setTicked] = useState<Set<string>>(() => new Set(allowed ?? values));
   const ref = useRef<HTMLDivElement>(null);
@@ -40,8 +45,9 @@ export default function HeaderMenu({ x, y, label, values, allowed, sortDirection
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return q ? values.filter((v) => v !== BLANK && v.toLowerCase().includes(q)) : values;
-  }, [values, search]);
+    const shownAs = (v: string) => (display ? display(v) : v).toLowerCase();
+    return q ? values.filter((v) => v !== BLANK && (v.toLowerCase().includes(q) || shownAs(v).includes(q))) : values;
+  }, [values, search, display]);
   const allTicked = shown.length > 0 && shown.every((v) => ticked.has(v));
 
   const toggle = (v: string) => setTicked((s) => { const n = new Set(s); if (n.has(v)) n.delete(v); else n.add(v); return n; });
@@ -56,26 +62,26 @@ export default function HeaderMenu({ x, y, label, values, allowed, sortDirection
 
   // Keep the menu on the screen.
   const left = Math.max(8, Math.min(x, window.innerWidth - 268));
-  const az = numeric ? ["Sort smallest to largest", "Sort largest to smallest"] : ["Sort A → Z", "Sort Z → A"];
+  const az = numeric ? [t("sortSmallest"), t("sortLargest")] : [t("sortAZ"), t("sortZA")];
 
   return (
-    <div ref={ref} className="table-header-menu" role="dialog" aria-label={`${label}: sort and filter`} style={{ left, top: y }} onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className="table-header-menu" role="dialog" aria-label={t("sortFilterDialog", { label: isolate(label) })} style={{ left, top: y }} onMouseDown={(e) => e.stopPropagation()}>
       <button type="button" className={sortDirection === "asc" ? "on" : ""} onClick={() => { onSort("asc"); onClose(); }}>{az[0]}</button>
       <button type="button" className={sortDirection === "desc" ? "on" : ""} onClick={() => { onSort("desc"); onClose(); }}>{az[1]}</button>
-      <button type="button" disabled={!sortDirection} onClick={() => { onSort(null); onClose(); }}>Clear sort</button>
+      <button type="button" disabled={!sortDirection} onClick={() => { onSort(null); onClose(); }}>{t("clearSort")}</button>
       <div className="thm-sep" />
-      <button type="button" disabled={!allowed} onClick={() => { onFilter(null); onClose(); }}>Clear filter from “{label}”</button>
-      <input className="thm-search" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") apply(); }} />
-      <div className="thm-list" role="group" aria-label="Values">
-        <label className="thm-all"><input type="checkbox" checked={allTicked} onChange={toggleAll} /> (Select all{search.trim() ? " search results" : ""})</label>
+      <button type="button" disabled={!allowed} onClick={() => { onFilter(null); onClose(); }}>{t("clearFilterFrom", { label: isolate(label) })}</button>
+      <input className="thm-search" placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") apply(); }} />
+      <div className="thm-list" role="group" aria-label={t("values")}>
+        <label className="thm-all"><input type="checkbox" checked={allTicked} onChange={toggleAll} /> {search.trim() ? t("selectAllResults") : t("selectAllValues")}</label>
         {shown.map((v) => (
-          <label key={v}><input type="checkbox" checked={ticked.has(v)} onChange={() => toggle(v)} /> {v === BLANK ? "(Blanks)" : v}</label>
+          <label key={v}><input type="checkbox" checked={ticked.has(v)} onChange={() => toggle(v)} /> {v === BLANK ? t("blanks") : <bdi>{display ? display(v) : v}</bdi>}</label>
         ))}
-        {shown.length === 0 && <div className="thm-none">No matches</div>}
+        {shown.length === 0 && <div className="thm-none">{t("noMatches")}</div>}
       </div>
       <div className="thm-actions">
-        <button type="button" className="primary" onClick={apply} disabled={ticked.size === 0 && !search.trim()}>OK</button>
-        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="primary" onClick={apply} disabled={ticked.size === 0 && !search.trim()}>{t("ok")}</button>
+        <button type="button" onClick={onClose}>{t("cancel")}</button>
       </div>
     </div>
   );
