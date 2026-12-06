@@ -86,9 +86,9 @@ describe("publishing one part of a Part Studio", () => {
     expect(err.message).toMatch(/Press Refresh,/);
     expect(err.message).not.toMatch(/Refresh BOM/);
 
-    api.upsertPartById.mockRejectedValue({ source: "onshape", onshapeStatus: 500, message: "boom" });
+    api.upsertPartById.mockRejectedValue({ source: "onshape", onshapeStatus: 0, message: "offline" });
     const retry = (await publishPart(edited(), opts).catch((e) => e)) as Error;
-    expect(retry.message).toMatch(/Publish it again to retry\./);
+    expect(retry.message).toMatch(/publish it again to retry\./);
     expect(retry.message).not.toMatch(/Publish BOM/);
   });
 });

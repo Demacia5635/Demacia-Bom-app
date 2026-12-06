@@ -30,7 +30,7 @@ export default function ProductionPage() {
   const theme = useThemeClasses();
   useDocumentTitle("Production");
   const [data, setData] = useState<ProductionReply | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [reloads, setReloads] = useState(0);
 
@@ -42,7 +42,7 @@ export default function ProductionPage() {
         setData(r);
         setError(null);
       })
-      .catch((err) => { if (!cancelled) setError(err?.message || String(err)); })
+      .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
@@ -78,7 +78,7 @@ export default function ProductionPage() {
           </button>
         </div>
 
-        {error && <ErrorBanner title="Couldn't load the board" className="p-3 rounded-lg text-sm">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner title="Couldn't load the board" className="p-3 rounded-lg text-sm" error={error} />}
         {loading && !data && <p className={`text-sm ${theme.textMuted}`}>Loading…</p>}
 
         {data && (

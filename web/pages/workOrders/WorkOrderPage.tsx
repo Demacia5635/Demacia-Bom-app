@@ -27,7 +27,7 @@ function WorkOrdersPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [workOrders, setWorkOrders] = useState<WorkOrderRow[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<unknown>(null);
     // Progress per work order (QW14), from the server's summary; null when it has none.
     const [summaries, setSummaries] = useState<Map<string, WorkOrderSummary> | null>(null);
     const [ownerFilter, setOwnerFilter] = useState("");
@@ -74,7 +74,7 @@ function WorkOrdersPage() {
                 }
             } catch (err: any) {
                 console.error("Failed to fetch work orders:", err);
-                setError(err?.message || "Failed to load work orders");
+                setError(err);
             } finally {
                 setLoading(false);
             }
@@ -181,11 +181,7 @@ function WorkOrdersPage() {
                 </div>
             </div>
 
-            {error && (
-                <ErrorBanner title="Error Loading Work Orders" className="max-w-6xl mx-auto p-4 rounded-lg text-sm">
-                    <p>{error}</p>
-                </ErrorBanner>
-            )}
+            {error != null && <ErrorBanner title="Couldn't load the work orders" className="max-w-6xl mx-auto p-4 rounded-lg text-sm" error={error} />}
 
             <div className="max-w-6xl mx-auto">
                 {loading ? (

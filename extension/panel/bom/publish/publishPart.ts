@@ -29,8 +29,8 @@ export interface PublishPartResult {
  * "Refresh" and "Publish to BOM"; from the BOM (Publish ready parts) only the
  * retry is reworded, since Publish BOM would save the whole BOM.
  */
-const describer = (fromBom: boolean) => (err: unknown) => {
-  const text = describePublishError(err).replaceAll("Press Publish BOM again to retry.", "Publish it again to retry.");
+const describer = (fromBom: boolean, item: string) => (err: unknown) => {
+  const text = describePublishError(err, fromBom ? "Publish ready parts" : "Publish part", item).replace(/(p)ress Publish BOM again to retry\./gi, (_m, p: string) => `${p === "P" ? "P" : "p"}ublish it again to retry.`);
   return fromBom ? text : text.replaceAll("Press Refresh BOM", "Press Refresh");
 };
 
@@ -45,7 +45,7 @@ export async function publishPart(
   row: AssemblyBomRow,
   opts: { server: string | null; defaultEngineer: string; onStep?: (step: string) => void; fromBom?: boolean }
 ): Promise<PublishPartResult> {
-  const describe = describer(!!opts.fromBom);
+  const describe = describer(!!opts.fromBom, String(row.catalogNumber || row.name || ""));
   if (row.isAssembly) throw new PublishPartError("Only parts are published here.");
   let current = "Checking which models changed";
   const step = (next: string) => {

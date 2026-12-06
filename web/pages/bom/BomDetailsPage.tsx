@@ -1,3 +1,4 @@
+import { errorNote, showErrorToast } from "../../util/errorToast";
 import { useEffect, useMemo, useState, useRef, type MouseEvent } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import Table from "../../../shared/table/Table";
@@ -17,7 +18,7 @@ import ImageLightbox from "../../../shared/components/ImageLightbox";
 import RecordDialog from "../../components/RecordDialog";
 import { useRowContextMenu } from "../../../shared/table/hooks/useRowContextMenu";
 import { useDebouncedFieldSave } from "../../hooks/useDebouncedFieldSave";
-import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
+import ErrorBanner, { ErrorText } from "../../components/ErrorBanner";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { showToast } from "../../../shared/util/misc/toast";
 import { usePartInAddress } from "../../hooks/usePartInAddress";
@@ -221,7 +222,7 @@ export default function BomDetailsPage() {
     onSaved: (partId) => setSaveErrors(({ [partId]: _done, ...rest }) => rest),
     onFailed: (partId, err: any, name) => {
       console.error("Failed to sync grid updates to part database:", err);
-      setSaveErrors((prev) => ({ ...prev, [partId]: `"${name || partId}" wasn't saved: ${err?.message || err}` }));
+      setSaveErrors((prev) => ({ ...prev, [partId]: errorNote(`"${name || partId}" wasn't saved`, err, "Saving a part") }));
     },
   });
   // Edits made on this page, per part: laid over the loaded tree when a view
@@ -364,7 +365,7 @@ export default function BomDetailsPage() {
         return;
       }
       console.error("Failed to fetch part data for modal portal", err);
-      showToast(`Couldn't load "${row.name || partId}": ${err?.message || "an unexpected error occurred."}`, "error");
+      showErrorToast(`Couldn't load "${row.name || partId}"`, err, "Opening a part");
     }
   };
 
@@ -406,7 +407,7 @@ export default function BomDetailsPage() {
       )}
       {error && (
         <ErrorBanner title="Error Loading BOM Data" className="mb-6 p-4 rounded-lg">
-          <ApiErrorText error={error} />
+          <ErrorText error={error} action="Error Loading BOM Data" />
         </ErrorBanner>
       )}
 

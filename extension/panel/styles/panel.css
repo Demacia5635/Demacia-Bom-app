@@ -132,3 +132,15 @@ body {
   margin-top: 2px;
   color: var(--color-zinc-400, #a1a1aa);
 }
+
+/* Errors in plain words (errors/ErrorLines.tsx): the words, then the small technical line for a screenshot. */
+.panel-error-words { display: block; }
+.panel-error-tech { display: block; margin-top: 2px; font-size: 10.5px; opacity: 0.7; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.panel-error-block { margin: 0; }
+/* An error box: red with ⚠, in every theme (light: panelLight.css). The technical line keeps the box's colour, dimmed. */
+.panel-error-alert { color: #fca5a5; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(248, 113, 113, 0.55); border-radius: 8px; padding: 10px 12px; }
+.panel-error-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; flex: none; }
+.panel-error-alert .panel-error-tech,
+.publish-progress-failed .panel-error-tech { opacity: 0.8; }
+/* A toast about an unexpected error: red rather than the usual blue. */
+.panel-toast-error { background: #b91c1c !important; }

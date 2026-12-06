@@ -7,6 +7,28 @@ import {
   publicDriveImageUrl,
 } from "../util/parts/images";
 import { isDataImage } from "../util/parts/imageSources";
+import { describeError } from "../util/api/friendlyError";
+
+/** A failed Onshape picture's status (the bridge's failures arrive as 503, the shell's rate limit as 429). */
+class OnshapeImageError extends Error {
+  readonly status: number;
+  constructor(status: number, statusText: string) {
+    super(`Onshape or the extension answered ${status}${statusText ? ` ${statusText}` : ""}`);
+    this.name = "OnshapeImageError";
+    this.status = status;
+  }
+}
+
+/** Why a picture failed, in plain words, for its tooltip: Onshape busy or unreachable is expected; anything else isn't. */
+function pictureFailure(err: unknown): string {
+  const status = err instanceof OnshapeImageError ? err.status : undefined;
+  if (status === 429) return "Onshape is busy right now. Reload to try the picture again.";
+  if (status === 0 || status === 503) return "Couldn't reach Onshape (offline, or the extension isn't answering).";
+  // The panel's address holds Onshape IDs: no page in the technical line.
+  const d = describeError(err, "Loading a picture", { page: "" });
+  return d.detail ? `${d.message}
+${d.detail}` : d.message;
+}
 import { driveFileAttrs, driveFileIdFromSrc } from "../util/parts/driveLinks";
 
 interface AuthenticatedImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
@@ -65,7 +87,7 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
         const res = await fetchOnshapeImage(src, () => isMounted);
         if (!res) return; // went away while waiting its turn
 
-        if (!res.ok) throw new Error(`Onshape or the extension answered ${res.status}${res.statusText ? ` ${res.statusText}` : ""}`);
+        if (!res.ok) throw new OnshapeImageError(res.status, res.statusText);
 
         const blob = await imageBlobFromResponse(res);
 
@@ -76,9 +98,8 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
         setLoaded({ src, url: objectUrl });
       } catch (err) {
         // Why, on hover and in the console (6.1.0: every Part Studio picture failed, cause unseen).
-        const why = (err as Error)?.message || String(err);
-        console.warn("[image] couldn't load", src, why);
-        if (isMounted) setFailedSrc(src, why);
+        console.warn("[image] couldn't load", src, (err as Error)?.message || String(err));
+        if (isMounted) setFailedSrc(src, pictureFailure(err));
       }
     };
 
@@ -117,7 +138,7 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
 
   if (error) {
     return (
-      <span className="text-zinc-600 text-sm" title={failed?.why ? `Couldn't load the picture: ${failed.why}` : undefined}>
+      <span className="text-zinc-600 text-sm" title={failed?.why || undefined}>
         Image Load Failed
       </span>
     );

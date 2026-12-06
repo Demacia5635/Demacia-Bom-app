@@ -1,3 +1,4 @@
+import { errorNote } from "../util/errorToast";
 import { useEffect, useState } from "react";
 import { ApiRequestError, fetchFromApi } from "../../shared/util/api/ApiService";
 import { getSession, isAdmin, useSession } from "./auth";
@@ -124,7 +125,7 @@ export function useAdminAccess(): { admin: boolean; unlocked: boolean; allowed: 
 export function adminSecretError(err: unknown): string {
   if (err instanceof ApiRequestError && err.statusCode === 404) return "Wrong admin secret.";
   if (err instanceof ApiRequestError && err.statusCode === 429) return err.message || "Too many wrong admin secrets. Try again in 15 minutes.";
-  return `Couldn't check it: ${(err as Error)?.message || err}`;
+  return errorNote("Couldn't check it", err, "Checking the admin secret");
 }
 
 /**

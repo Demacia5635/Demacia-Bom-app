@@ -17,7 +17,10 @@ describe("adminErrorMessage", () => {
     expect(adminErrorMessage(new ApiRequestError("Too many wrong admin secrets. Try again in 15 minutes.", 429))).toBe(
       "Too many wrong admin secrets. Try again in 15 minutes."
     );
-    expect(adminErrorMessage(new ApiRequestError("Boom", 500))).toBe("Couldn't delete: Boom");
+    // Anything else is unexpected: plain words, a screenshot for the admin, and the technical line.
+    expect(adminErrorMessage(new ApiRequestError("Boom", 500))).toBe(
+      "Couldn't delete. Something went wrong. Take a screenshot of this and send it to the team's admin. (500 · Deleting)"
+    );
   });
 });
 

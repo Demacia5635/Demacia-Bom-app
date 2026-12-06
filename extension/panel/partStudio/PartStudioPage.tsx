@@ -22,6 +22,8 @@ import { applyTableEdit } from "../bom/rows/tableEdit";
 import { partPageUrl } from "../bom/rows/websiteLinks";
 import { usePanelThemeSetting } from "../app/theme";
 import { createRunGate } from "./runGate";
+import ErrorLines from "../errors/ErrorLines";
+import { describePanelError, errorLine } from "../errors/panelError";
 import { PANEL_BUILD, PANEL_VERSION, versionLine } from "../app/panelUpdate";
 import { useOnshapeContext } from "../onshape/onshapeHostShim";
 import { onshapeJson } from "../onshape/onshapeDirect";
@@ -189,7 +191,8 @@ export default function PartStudioPage() {
       setModelChanged(details.modelChanged);
     } catch (err: any) {
       if (stale()) return;
-      setError(err?.message || String(err));
+      console.warn("[part studio] load failed:", err);
+      setError(errorLine("Couldn't read this Part Studio", describePanelError(err, "Reading the Part Studio")));
       setLoading(false);
     }
   }, [key, server, configuration]);
@@ -226,7 +229,8 @@ export default function PartStudioPage() {
       () => showToast(on ? `Suppressed "${row.name}": it's a helper part, so it's hidden and shows no problems. For everyone on the team.` : `"${row.name}" isn't suppressed any more.`),
       (err) => {
         setSuppressed((set) => flip(set, !on));
-        showToast(`Couldn't ${on ? "suppress" : "unsuppress"} "${row.name}": ${(err as Error)?.message || err}`);
+        console.warn("[part studio] suppress failed:", err);
+        showToast(errorLine(`Couldn't ${on ? "suppress" : "unsuppress"} "${row.name}"`, describePanelError(err, on ? "Suppress" : "Unsuppress", String(row.catalogNumber || row.name || ""))));
       }
     );
   };
@@ -324,7 +328,7 @@ export default function PartStudioPage() {
           applyPublished(row, result);
           results.push({ rowId: row.id, name: row.name, ok: true, ...(result.problems.length ? { message: `Not everything was saved: ${result.problems[0]}` } : {}) });
         } catch (err) {
-          const message = err instanceof PublishPartError ? err.message : `Publish failed: ${(err as Error)?.message || err}`;
+          const message = err instanceof PublishPartError ? err.message : errorLine("Publish failed", describePanelError(err, "Publish part", String(row.catalogNumber || row.name || "")));
           results.push({ rowId: row.id, name: row.name, ok: false, message });
         }
       }
@@ -357,7 +361,7 @@ export default function PartStudioPage() {
         showToast(`Not everything was saved (first: ${result.problems[0]}). Publish it again to retry.`);
       }
     } catch (err) {
-      const message = err instanceof PublishPartError ? err.message : `Publish failed: ${(err as Error)?.message || err}`;
+      const message = err instanceof PublishPartError ? err.message : errorLine("Publish failed", describePanelError(err, "Publish part", String(row.catalogNumber || row.name || "")));
       setConfirm((c) => (c ? { ...c, error: message } : c));
     } finally {
       setPublishing(null);
@@ -469,7 +473,7 @@ export default function PartStudioPage() {
 
       {error ? (
         <div className="ps-error" role="alert">
-          Couldn't read this Part Studio: {error}{" "}
+          <ErrorLines text={error} icon />{" "}
           <button type="button" className="ps-link" onClick={() => void load()}>
             Try again
           </button>

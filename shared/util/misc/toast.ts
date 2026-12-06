@@ -10,6 +10,8 @@ interface Toast {
   id: number;
   message: string;
   kind: ToastKind;
+  /** A small technical line under the message (an unexpected error's, friendlyError.ts). */
+  detail?: string;
 }
 
 type Listener = () => void;
@@ -29,12 +31,12 @@ export function dismissToast(id: number): void {
   emit();
 }
 
-/** Shows a toast for about 5 seconds. */
-export function showToast(message: string, kind: ToastKind = "info"): void {
+/** Shows a toast for about 5 seconds (one with a technical line stays 15 s: time to screenshot it). */
+export function showToast(message: string, kind: ToastKind = "info", detail?: string): void {
   const id = nextId++;
-  toasts = [...toasts, { id, message, kind }];
+  toasts = [...toasts, { id, message, kind, ...(detail ? { detail } : {}) }];
   emit();
-  setTimeout(() => dismissToast(id), TOAST_MS);
+  setTimeout(() => dismissToast(id), detail ? 3 * TOAST_MS : TOAST_MS);
 }
 
 /** The toasts shown now (a new array whenever they change). */

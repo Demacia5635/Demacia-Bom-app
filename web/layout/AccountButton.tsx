@@ -1,3 +1,4 @@
+import { errorLine } from "../util/errorToast";
 import { useEffect, useRef, useState } from "react";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { useThemeSync } from "../hooks/useThemeSync";
@@ -52,7 +53,7 @@ export function SignInButton({ wide = false }: { wide?: boolean }) {
         else setNote({ kind: "error", message: result.message });
       },
       { compact, dark: !isLight },
-    ).catch((err) => setNote({ kind: "error", message: err?.message || String(err) }));
+    ).catch((err) => setNote({ kind: "error", message: errorLine(err, "Showing the Google sign-in") }));
   }, [compact, isLight, redraws]);
 
   return (
