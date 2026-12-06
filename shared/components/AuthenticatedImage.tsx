@@ -3,10 +3,10 @@ import {
   fetchOnshapeImage,
   getOnshapeImageCache,
   imageBlobFromResponse,
-  imageTargetUrl,
   isOnshapeApiUrl,
   publicDriveImageUrl,
 } from "../util/parts/images";
+import { isDataImage } from "../util/parts/imageSources";
 import { driveFileAttrs, driveFileIdFromSrc } from "../util/parts/driveLinks";
 
 interface AuthenticatedImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
@@ -14,10 +14,14 @@ interface AuthenticatedImageProps extends React.ImgHTMLAttributes<HTMLImageEleme
 }
 
 /**
- * Loads an image that needs our client secret or the Onshape session, and shows
- * it through an in-memory object URL (URL.createObjectURL). That avoids
- * re-encoding every image as a huge base64 data: string, which was slow and
- * memory-hungry. The object URL is released when the image goes away.
+ * Shows a record's image. Only three kinds load (security review L9):
+ * - a saved image on our server (/api/drive/file/id/:id): a plain <img>;
+ * - an inline data:image/(png|jpeg|gif|webp);
+ * - in the Chrome extension, an Onshape API image, with the browser's Onshape
+ *   session, shown through an in-memory object URL (URL.createObjectURL)
+ *   released when the image goes away.
+ * Anything else (another host, a path) shows "No image" and is never fetched;
+ * our client secret is never sent with an image.
  */
 export function AuthenticatedImage({ src, alt, className, ...props }: AuthenticatedImageProps) {
   // Both kept with the src they belong to, so a new src never shows the previous
@@ -26,33 +30,29 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const error = failedSrc === src;
   // Inline images need no fetching.
-  const isInline = !!src && src.startsWith("data:");
+  const isInline = isDataImage(src);
   const imageSrc = isInline ? src : loaded?.src === src ? loaded.url : null;
 
   // Saved images (Google Drive, via our server) are public to read: a plain
   // <img> lets the browser cache them (the server sends Cache-Control) and
   // load only the ones scrolled into view.
   const publicUrl = publicDriveImageUrl(src);
+  // Onshape API images (Chrome extension only) use the browser's Onshape
+  // session; nothing else is fetched.
+  const isOnshape = !publicUrl && isOnshapeApiUrl(src);
 
   useEffect(() => {
-    if (!src || publicUrl || src.startsWith("data:")) return;
+    if (!isOnshape) return;
 
     let isMounted = true;
     let objectUrl: string | null = null;
-    const secret = import.meta.env.VITE_CLIENT_SECRET;
 
     const getPicture = async () => {
       const imageCache = getOnshapeImageCache();
       try {
-        const targetUrl = imageTargetUrl(src);
-
-        // Onshape API images (Chrome extension only) use the browser's Onshape
-        // session; never send our client secret to Onshape.
-        const isOnshape = isOnshapeApiUrl(targetUrl);
-
         // An Onshape image stored earlier is reused while its model is unchanged.
-        if (isOnshape && imageCache) {
-          const stored = await imageCache.get(targetUrl);
+        if (imageCache) {
+          const stored = await imageCache.get(src);
           if (stored) {
             if (!isMounted) return;
             objectUrl = URL.createObjectURL(stored);
@@ -61,9 +61,7 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
           }
         }
 
-        const res = isOnshape
-          ? await fetchOnshapeImage(targetUrl, () => isMounted)
-          : await fetch(targetUrl, { headers: secret ? { "x-client-secret": secret } : {} });
+        const res = await fetchOnshapeImage(src, () => isMounted);
         if (!res) return; // went away while waiting its turn
 
         if (!res.ok) throw new Error(`Failed to load image: ${res.statusText}`);
@@ -71,7 +69,7 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
         const blob = await imageBlobFromResponse(res);
 
         // Storing is only a speed-up: a full or blocked cache mustn't break the image.
-        if (isOnshape && imageCache) imageCache.put(targetUrl, blob).catch(() => undefined);
+        if (imageCache) imageCache.put(src, blob).catch(() => undefined);
         if (!isMounted) return;
         objectUrl = URL.createObjectURL(blob);
         setLoaded({ src, url: objectUrl });
@@ -86,10 +84,11 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
       isMounted = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src, publicUrl]);
+  }, [src, isOnshape]);
 
-  // No saved image for this record (rather than "Loading..." forever).
-  if (!src) {
+  // No saved image for this record (rather than "Loading..." forever), or one
+  // that isn't ours to load.
+  if (!src || (!publicUrl && !isInline && !isOnshape)) {
     return <span className="text-zinc-600 text-sm">No image</span>;
   }
 

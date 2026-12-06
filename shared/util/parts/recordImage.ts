@@ -1,12 +1,14 @@
+import { DRIVE_FILE_ID, isDataImage } from "./imageSources";
+
 /**
  * Image src for a saved part, BOM or work order, from what's stored on the
- * record. Images live in Google Drive (served by /api/drive/file/id/:id):
- * - `driveFileId`: older records;
- * - `avatarID`: a Drive file ID (what the Chrome extension saves), or an
- *   inline `data:image/...` URL, or a full URL;
- * - `imageUrl` / `thumbnailURL`: older stored links.
- * Returns "" when there's no image; callers show a placeholder. There's no
- * Onshape fallback: that went through the server with API keys.
+ * record (`driveFileId`, `avatarID`, or the older `imageUrl` / `thumbnailURL`,
+ * the first one set). Only two forms are shown (security review L9, the same
+ * list the server accepts: imageSources.ts):
+ * - a Google Drive file ID → our server's open proxy, /api/drive/file/id/:id;
+ * - an inline data:image/(png|jpeg|gif|webp) URL, as it is.
+ * Anything else (a URL, a path) gives "": callers show their "No image"
+ * placeholder, so a planted URL is never fetched by the people viewing it.
  */
 export interface RecordWithImage {
   driveFileId?: string;
@@ -17,13 +19,10 @@ export interface RecordWithImage {
 
 export function recordImageSrc(record: RecordWithImage | null | undefined): string {
   if (!record) return "";
-  if (record.driveFileId) return `/api/drive/file/id/${record.driveFileId}`;
-
-  const avatar = typeof record.avatarID === "string" ? record.avatarID.trim() : "";
-  if (avatar) {
-    if (avatar.startsWith("data:image") || /^https?:\/\//.test(avatar) || avatar.startsWith("/")) return avatar;
-    return `/api/drive/file/id/${avatar}`;
-  }
-
-  return record.imageUrl || record.thumbnailURL || "";
+  const value = [record.driveFileId, record.avatarID, record.imageUrl, record.thumbnailURL]
+    .map((v) => (typeof v === "string" ? v.trim() : ""))
+    .find(Boolean);
+  if (!value) return "";
+  if (DRIVE_FILE_ID.test(value)) return `/api/drive/file/id/${value}`;
+  return isDataImage(value) ? value : "";
 }
