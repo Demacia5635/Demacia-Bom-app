@@ -74,7 +74,10 @@ export interface PartModel {
   /** Shape fingerprint from the extension (bumps the revision when the shape changes); absent on older records. */
   geometryHash?: string;
   links?: string;
-  /** Production type id (server/db/enum.ts). */
+  /**
+   * Older production type code, kept on the record (Part.ts): 0 Manual, 1 3D Printed,
+   * 2 CNC, 3 Lathe, 4 Milled, 5 Externally made, 6 Purchased externally.
+   */
   productionType?: number;
   /** Older image fields (recordImage.ts); new records use avatarID. */
   driveFileId?: string;
