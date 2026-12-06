@@ -159,6 +159,16 @@ export interface PublishAllPlan {
 }
 
 /**
+ * The parts "Publish ready" leaves out of a Publish all (the user's request,
+ * 2026-12-06): any with a warning in the dialog (`warned`: its catalog number
+ * used elsewhere, its record under another part) or a problem on its card.
+ * The rest publish with no tick needed.
+ */
+export function heldBack(plan: PublishAllPlan, warned: ReadonlySet<string>, problems: ReadonlyMap<string, unknown>): Set<string> {
+  return new Set(plan.ready.filter((r) => warned.has(r.id) || problems.has(r.id)).map((r) => r.id));
+}
+
+/**
  * The cards "Publish all" publishes: every New or Changed card that a single
  * Publish would accept. Suppressed parts and cards with a blocking problem
  * (no catalog number, a bad one, one shared in this Part Studio) are skipped

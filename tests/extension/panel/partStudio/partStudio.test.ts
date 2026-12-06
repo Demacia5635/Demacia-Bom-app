@@ -137,7 +137,7 @@ describe("suppressed helper parts", () => {
   });
 });
 
-const { publishAllPlan } = await import("../../../../extension/panel/partStudio/partCards");
+const { heldBack, publishAllPlan } = await import("../../../../extension/panel/partStudio/partCards");
 describe("Publish all", () => {
   it("takes every new or changed card a single Publish would accept, and lists the rest with why", () => {
     const fresh = withChangeTracking(testRow({ id: "n", entityID: "n", name: "New", catalogNumber: "2603-1102" }), null);
@@ -151,5 +151,16 @@ describe("Publish all", () => {
       ["x", expect.stringMatching(/needs a catalog number/)],
       ["h", expect.stringMatching(/Suppressed/)],
     ]);
+  });
+
+  it("Publish ready leaves out the parts with a warning or a card problem", () => {
+    const a = withChangeTracking(testRow({ id: "a", entityID: "a", name: "A", catalogNumber: "2603-1102" }), null);
+    const b = withChangeTracking(testRow({ id: "b", entityID: "b", name: "B", catalogNumber: "2603-1103" }), null);
+    const c = withChangeTracking(testRow({ id: "c", entityID: "c", name: "C", catalogNumber: "2603-1104" }), null);
+    const plan = publishAllPlan([a, b, c], () => ({}));
+    const held = heldBack(plan, new Set(["b", "not-listed"]), new Map([["c", new Map()]]));
+    expect([...held]).toEqual(["b", "c"]);
+    expect(plan.ready.filter((r) => !held.has(r.id)).map((r) => r.id)).toEqual(["a"]);
+    expect(heldBack(plan, new Set(), new Map()).size).toBe(0);
   });
 });
