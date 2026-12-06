@@ -79,4 +79,16 @@ describe("publishing one part of a Part Studio", () => {
     await expect(publishPart(edited(), opts)).rejects.toThrow(/wasn't published: it failed while saving to the database/);
     expect(api.abortStaging).toHaveBeenCalled();
   });
+
+  it("names this view's Refresh button, not the BOM's Refresh BOM", async () => {
+    api.upsertPartById.mockRejectedValue({ source: "onshape", onshapeStatus: 404, message: "gone" });
+    const err = (await publishPart(edited(), opts).catch((e) => e)) as Error;
+    expect(err.message).toMatch(/Press Refresh,/);
+    expect(err.message).not.toMatch(/Refresh BOM/);
+
+    api.upsertPartById.mockRejectedValue({ source: "onshape", onshapeStatus: 500, message: "boom" });
+    const retry = (await publishPart(edited(), opts).catch((e) => e)) as Error;
+    expect(retry.message).toMatch(/Publish it again to retry\./);
+    expect(retry.message).not.toMatch(/Publish BOM/);
+  });
 });

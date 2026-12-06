@@ -24,6 +24,10 @@ export interface PublishPartResult {
   problems: string[];
 }
 
+/** The shared publish errors name the BOM's buttons; this view's are "Refresh" and "Publish to BOM". */
+const describe = (err: unknown) =>
+  describePublishError(err).replaceAll("Press Refresh BOM", "Press Refresh").replaceAll("Press Publish BOM again to retry.", "Publish it again to retry.");
+
 /** Thrown when it wasn't published; `message` says why (for the dialog). */
 export class PublishPartError extends Error {}
 
@@ -83,13 +87,13 @@ export async function publishPart(
     }
     await prepared.commit(progress);
     step("Tidying the files on Drive");
-    await finishStaging(staging).catch((err) => problems.push(`Moving the new files to their folders: ${describePublishError(err)}`));
+    await finishStaging(staging).catch((err) => problems.push(`Moving the new files to their folders: ${describe(err)}`));
     await deleteReplaced(prepared.toDelete);
   } catch (err) {
     // Nothing half-staged is left: the server keeps files a saved record uses and trashes the rest.
     void abortStaging(staging).catch(() => {});
     if (err instanceof PublishPartError) throw err;
-    throw new PublishPartError(`"${row.name}" wasn't published: it failed while ${lowerFirst(current)}: ${describePublishError(err)}`);
+    throw new PublishPartError(`"${row.name}" wasn't published: it failed while ${lowerFirst(current)}: ${describe(err)}`);
   }
 
   const saved: AssemblyBomRow = { ...row, ...(rowUpdates.get(row.id) ?? {}), source: "db" };

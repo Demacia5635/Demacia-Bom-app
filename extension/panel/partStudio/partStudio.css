@@ -1,18 +1,20 @@
 /* The Part Studio cards (the approved mockup, 2026-12-06). The panel's
    colours: zinc greys, blue accent, green / orange / red status; dark by
-   default, light with body.light-theme-active. Everything is under ps- so the
-   BOM page is untouched. */
+   default, light with body.light-theme-active. The dark greys are Tailwind's
+   zinc variables, which the extra themes (Dim, Ocean, Violet, Midnight:
+   shared/theme/themes.css) re-point, so they apply here as on the BOM page.
+   Everything is under ps- so the BOM page is untouched. */
 .ps-page,
 .ps-publish-modal {
-  --ps-bg: #09090b;
-  --ps-card: #18181b;
-  --ps-card-hover: #1f1f23;
-  --ps-field: #27272a;
-  --ps-border: #27272a;
-  --ps-border-strong: #3f3f46;
-  --ps-text: #f4f4f5;
-  --ps-muted: #a1a1aa;
-  --ps-faint: #71717a;
+  --ps-bg: var(--color-zinc-950, #09090b);
+  --ps-card: var(--color-zinc-900, #18181b);
+  --ps-card-hover: color-mix(in srgb, var(--color-zinc-900, #18181b) 50%, var(--color-zinc-800, #27272a));
+  --ps-field: var(--color-zinc-800, #27272a);
+  --ps-border: var(--color-zinc-800, #27272a);
+  --ps-border-strong: var(--color-zinc-700, #3f3f46);
+  --ps-text: var(--color-zinc-100, #f4f4f5);
+  --ps-muted: var(--color-zinc-400, #a1a1aa);
+  --ps-faint: var(--color-zinc-500, #71717a);
   --ps-accent: #3b82f6;
   --ps-accent-text: #ffffff;
   --ps-green: #22c55e;
@@ -145,11 +147,20 @@ body.light-theme-active .ps-publish-modal {
 /* Suppressed: a helper part, marked out with an X and greyed */
 /* The picture's box: "Loading..." / "No image" stay inside it, never over the title. */
 .ps-thumb-box { position: relative; flex: none; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; border-radius: 6px; font-size: 10px; line-height: 1.2; color: var(--ps-faint); }
-.ps-thumb-box > span:not(.ps-x) { padding: 2px; font-size: 10px !important; }
-.ps-x { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 34px; line-height: 1; color: var(--ps-red); pointer-events: none; }
+.ps-thumb-box > span { padding: 2px; font-size: 10px !important; }
+.ps-card { position: relative; }
+.ps-card-x { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.ps-card-x line { stroke: var(--ps-red); stroke-width: 3; stroke-linecap: round; opacity: 0.7; }
 .ps-card-suppressed { opacity: 0.6; border-style: dashed; }
 .ps-card-suppressed .ps-thumb { filter: grayscale(1); }
 .ps-pill-suppressed { background: var(--ps-field); color: var(--ps-muted); text-decoration: line-through; }
 .ps-hide-suppressed { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ps-muted); cursor: pointer; }
 .ps-hide-suppressed input { accent-color: var(--ps-accent); margin: 0; }
 .ps-version { margin: -4px 0 0; font-size: 11px; color: var(--ps-faint); }
+
+/* Publish all */
+.ps-publish-all { max-width: 520px; }
+.ps-all-list, .ps-skipped, .ps-results { max-height: 240px; overflow: auto; }
+.ps-all-current { background: var(--ps-blue-bg); border-radius: 4px; }
+.ps-mono-inline { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--ps-muted); }
+.ps-result-failed { color: var(--ps-red); }

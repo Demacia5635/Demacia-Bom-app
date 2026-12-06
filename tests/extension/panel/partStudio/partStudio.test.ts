@@ -126,3 +126,20 @@ describe("suppressed helper parts", () => {
     expect(publishBlocker(neg, [real, neg], suppressed)).toMatch(/Suppressed/);
   });
 });
+
+const { publishAllPlan } = await import("../../../../extension/panel/partStudio/partCards");
+describe("Publish all", () => {
+  it("takes every new or changed card a single Publish would accept, and lists the rest with why", () => {
+    const fresh = withChangeTracking(testRow({ id: "n", entityID: "n", name: "New", catalogNumber: "2603-1102" }), null);
+    const edited = savedPart({ name: "Plate v2" });
+    const current = { ...savedPart(), id: "c", entityID: "c", catalogNumber: "2603-1103" };
+    const noNumber = withChangeTracking(testRow({ id: "x", entityID: "x", name: "No number", catalogNumber: "" }), null);
+    const helper = withChangeTracking(testRow({ id: "h", entityID: "h", name: "Helper", catalogNumber: "2603-1104" }), null);
+    const plan = publishAllPlan([fresh, edited, current, noNumber, helper], () => ({}), new Set(["h"]));
+    expect(plan.ready.map((r) => r.id)).toEqual(["n", "p"]);
+    expect(plan.skipped.map((s) => [s.row.id, s.why])).toEqual([
+      ["x", expect.stringMatching(/needs a catalog number/)],
+      ["h", expect.stringMatching(/Suppressed/)],
+    ]);
+  });
+});

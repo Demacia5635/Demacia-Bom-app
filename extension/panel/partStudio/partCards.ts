@@ -136,3 +136,36 @@ export function partPublishChecks(row: AssemblyBomRow, savedRecords: SavedRecord
 
 /** The record a card publishes to (its own, or the one found by its catalog number). */
 export const cardRecordId = (row: AssemblyBomRow): string => recordIdOf(row);
+
+/** What "Publish all" does with the Part Studio's cards. */
+export interface PublishAllPlan {
+  /** New or changed, not suppressed, nothing blocking: published in Onshape's order. */
+  ready: AssemblyBomRow[];
+  /** New or changed but left out, and why (shown in the dialog). */
+  skipped: { row: AssemblyBomRow; why: string }[];
+}
+
+/**
+ * The cards "Publish all" publishes: every New or Changed card that a single
+ * Publish would accept. Suppressed parts and cards with a blocking problem
+ * (no catalog number, a bad one, one shared in this Part Studio) are skipped
+ * with the reason; up-to-date cards aren't listed.
+ */
+export function publishAllPlan(
+  rows: AssemblyBomRow[],
+  factsOf: (row: AssemblyBomRow) => CardFacts,
+  suppressed?: ReadonlySet<string> | null
+): PublishAllPlan {
+  const plan: PublishAllPlan = { ready: [], skipped: [] };
+  for (const row of rows) {
+    if (cardStatus(row, factsOf(row)) === "current") continue;
+    if (isSuppressed(row, suppressed)) {
+      plan.skipped.push({ row, why: "Suppressed (a helper part)" });
+      continue;
+    }
+    const blocked = publishBlocker(row, rows, suppressed);
+    if (blocked) plan.skipped.push({ row, why: blocked });
+    else plan.ready.push(row);
+  }
+  return plan;
+}
