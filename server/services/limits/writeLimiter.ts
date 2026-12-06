@@ -25,7 +25,7 @@ const buckets = new Map<string, Bucket>();
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /** Read-only POSTs (batch lookups): not writes. */
-const READ_POSTS = new Set(["/db/bom/ids", "/db/part/ids", "/db/part/resolve"]);
+const READ_POSTS = new Set(["/db/bom/ids", "/db/part/ids", "/db/part/resolve", "/db/part/usedIn"]);
 
 function bucketOf(ip: string, now: number): Bucket {
     let bucket = buckets.get(ip);
