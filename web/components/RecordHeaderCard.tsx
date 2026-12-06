@@ -52,7 +52,8 @@ export default function RecordHeaderCard({ imageSrc, imageAlt, title, descriptio
               <h1 className={`text-lg leading-tight font-bold tracking-tight truncate ${theme.textHeading}`} title={[title, description].filter(Boolean).join(" — ")}>{title}</h1>
             </div>
           </div>
-          <div className={`hidden md:flex items-center gap-x-5 text-xs ${theme.textMuted} min-w-0 overflow-hidden lg:border-s ${theme.border} lg:ps-4 lg:self-stretch`}>
+          {/* A fact that doesn't fit moves to a second line whole, so no label is cut off ("Last published" at narrow widths). */}
+          <div className={`hidden md:flex flex-wrap items-center gap-x-5 gap-y-0.5 text-xs ${theme.textMuted} min-w-0 lg:border-s ${theme.border} lg:ps-4 lg:self-stretch`}>
             {facts.map((fact) => (
               <p key={fact.label} className="whitespace-nowrap">
                 {fact.label}: <span className={`${theme.textValue} font-medium`}>{fact.value}</span>
