@@ -6,6 +6,7 @@ import { getAudit, getEvents, getRevisions, getServerStatus } from '../controlle
 import { getProduction, getStale } from '../controllers/workOrders/workOrderSummary';
 import { deleteUnusedFiles, getFilesOverview } from '../controllers/drive/driveFiles';
 import { repairFinished } from '../controllers/workOrders/workOrderRepair';
+import { mergeConfigTwins } from '../controllers/admin/mergeConfigTwins';
 import { acceptDelete, denyDelete, listDeletes } from '../controllers/workOrders/workOrderDeletes';
 
 const router = express.Router();
@@ -30,6 +31,8 @@ router.get('/stale', getStale);
 router.get('/audit', getAudit);
 // One-off repair: lines with Priority "Finished" but a status that isn't (dry run first).
 router.post('/workorders/repair-finished', repairFinished);
+// One-off migration (panel 6.1.8): old records of configured sub-assemblies into their tagged twins (dry run unless { apply: true }).
+router.post('/boms/merge-config-twins', mergeConfigTwins);
 // #/deletes: work orders members asked to delete (accept / deny), and deleted ones (restore).
 router.get('/deletes', listDeletes);
 router.post('/deletes/:id/accept', acceptDelete);

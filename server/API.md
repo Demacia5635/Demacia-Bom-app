@@ -101,6 +101,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 | `GET /api/admin/events?limit=&before=&kind=` | **Admin.** What happened, newest first (`#/activity`), described below. |
 | `GET /api/admin/revisions?limit=&before=` | **Admin.** Revision bumps for `#/revisions`, each with the open work orders that contain the part, described below. |
 | `POST /api/admin/workorders/repair-finished` | **Admin**, one-off. Body `{ "dryRun": true }` or `{}`. Work-order lines saved with Priority `"Finished"` but a status that isn't finished (not `"Finished Manufacturing"`, `"Finished"` or the old code `4`) counted as finished forever; this sets their Priority to `"Medium"`, leaving their `updatedAt` alone. It's one update that re-checks each line, so running it again changes nothing. Returns `{ dryRun, count, lines: [{ workOrder: { id, name }, partID, partName, status }], updated? }` (at most 1000 lines listed). The real run writes one log line and a `workOrders.repairFinished` event. |
+| `POST /api/admin/boms/merge-config-twins` | **Admin**, one-off migration for extension panel 6.1.8. Body `{}` (a dry run) or `{ "apply": true }`, optionally `ids` (1-200 old record IDs). Merges the old records of configured sub-assemblies into the records their configuration now gives them, described below. |
 | `GET /api/admin/audit?limit=&before=&who=&recordId=&collection=&grouped=1` | **Admin.** The audit log: every write, by anyone, described below. |
 | `GET /api/admin/stale` | **Admin.** Work orders whose parts changed since they were created (`#/stale`), described below. |
 | `GET /api/admin/files[?refresh=1]` | **Admin.** The team's Drive files for `#/files`, described below. |
@@ -197,8 +198,30 @@ An `events` collection, capped so that MongoDB keeps the last 5000, records what
 | `revisions.init` | The one-time revision start ran. | `{ setTo1, standardCleared, overwrittenCount }` |
 | `admin.locked` | An IP was locked out of the admin routes. | `{ ip }` |
 | `workOrders.repairFinished` | The one-off "stuck as finished" repair changed lines. | `{ workOrders, lines }` |
+| `boms.mergeConfigTwin` | The configuration migration merged an old record into its twin (one per record). | `{ from, to, filled, workOrders, filesTrashed }` |
 
 Part saves that don't change the revision aren't recorded: a publish saves every part, so recording them would keep only the last few publishes.
+
+### Configured sub-assemblies: `POST /api/admin/boms/merge-config-twins`
+
+Since extension panel 6.1.8, a sub-assembly's BOM is read in its instance's configuration, and its record ID ends with the configuration's tag: `<doc>_<w|v|m>_<wvm>_<elem>_<bomID>_c<8 hex>` (`configTag` in `extension/panel/bom/models/onshapeKeys.ts`; no tag for no configuration or the default one). Records published before are under the untagged ID. The server doesn't store the configuration, so it can't work out the tag itself: the panel's next Publish BOM saves the tagged record (the "twin") and relinks the parent. This route then merges the old record into its twin. Publishing the twin is never refused because of the old record: both are the same Onshape tab (see Saving a BOM: clashes).
+
+In `boms` and in `parts` (a bought kit is also a part record under the same ID), each untagged record with a twin is one of:
+
+| List | When | What happens |
+|---|---|---|
+| `merge` | Exactly one twin, and no BOM lists the old record (in `subAssemblies` or `parts`). | Merged (below). |
+| `stillLinked` | A BOM still lists it: its parent wasn't republished yet, or uses the default configuration, where the old record is right. | Nothing; listed with `linkedBy: [{ id, name }]`. |
+| `ambiguous` | Two or more twins: two configurations shared the old record, so its data can't go to one. | Nothing; the user decides. |
+| `conflicts` | A work order lists both records (two lines would become one). | Nothing. |
+
+**Merging**, each record re-checked right before its writes (refused, with a `reason`, if it changed):
+1. The twin's **empty** fields are filled from the old record; nothing is overwritten. BOMs: `name`, `catalogNumber`, `projectCatalogNumber`, `description`, `engineer`, `comments`, `onshapeURL`. Parts: `name`, `description`, `engineer`, `material`, `price`, `productionType`, `comments`, `links`, `onshapeURL`, `wantStl`, `wantParasolid`, and `catalogNumber` only for a bought one (a made part's number is its identity). The image (`avatarID`, `driveFileId`, `imageUrl`) moves as a set when the twin has none. Not copied: `vendor` and `markedStandard` (they decide how parents list it, so the publish sets them), mass, size, STL and Parasolid (from Onshape, in the twin's configuration).
+2. Work orders that link the old record link the twin: `bomID`, lines and CNC groups. Deleted ones too, so a restore finds them.
+3. The old record is deleted. The audit log (action `merge`) and the server log keep it whole, so it can be restored by hand.
+4. Its Drive files that no part or BOM uses any more go to Drive's trash (30 days); files that moved to the twin stay. Files are found by ID and the sorted folders by catalog number, which the two records share, so nothing on Drive moves or is renamed.
+
+Reply `200 { dryRun, merge: [{ collection, oldId, newId, name, catalogNumber, fills: { field: value }, workOrders: [{ id, name, deleted, fields }], filesToTrash }], stillLinked, ambiguous, conflicts }`. With `apply`, also `merged: [{ collection, oldId, newId, filled, workOrders, filesTrashed }]` and `refused: [{ collection, oldId, reason }]`; a partial success is still `200`. Running it again changes nothing. `apply` that isn't a boolean, or a bad `ids`, is `400`.
 
 ### `GET /api/admin/revisions`
 
