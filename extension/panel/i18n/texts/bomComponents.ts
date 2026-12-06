@@ -100,7 +100,7 @@ export const tBomUi = texts(
     collapseAll: ["Collapse all", "כיווץ הכול"],
     hideStdPartsTitle: [
       "Onshape Standard Content (screws, nuts...) and parts marked as standard parts",
-      "Standard Content של Onshape (ברגים, אומים...) וחלקים שסומנו כחלקים סטנדרטיים",
+      "חלקים סטנדרטיים של Onshape (ברגים, אומים...) וחלקים שסומנו כסטנדרטיים",
     ],
     hideStdParts: ["Hide standard parts ({n})", "הסתרת חלקים סטנדרטיים ({n})"],
     hideStdAsmTitle: ["Sub-assemblies marked as standard parts (motors...)", "תת-הרכבות שסומנו כחלקים סטנדרטיים (מנועים...)"],
