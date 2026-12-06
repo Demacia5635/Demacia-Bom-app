@@ -12,7 +12,7 @@ import { recordImageSrc } from "../../../../shared/util/parts/recordImage";
 import { driveFileAttrs } from "../../../../shared/util/parts/driveLinks";
 import { openOnshape, safeOnshapeUrl } from "../../../../shared/util/misc/openExternal";
 import { AuthenticatedImage } from "../../../../shared/components/AuthenticatedImage";
-import ErrorBanner, { ApiErrorText } from "../../../components/ErrorBanner";
+import ErrorBanner, { ErrorText } from "../../../components/ErrorBanner";
 import RecordDialog from "../../../components/RecordDialog";
 import PartPortal from "../../parts/searchParts/PartPortal";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
@@ -126,7 +126,7 @@ export default function OrphansPage() {
 
         {error != null && (
           <ErrorBanner title="Couldn't load the parts" className="p-4 rounded-lg">
-            <ApiErrorText error={error as ApiError} />
+            <ErrorText error={error as ApiError} action="Couldn't load the parts" />
           </ErrorBanner>
         )}
 

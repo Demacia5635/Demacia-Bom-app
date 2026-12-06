@@ -31,7 +31,7 @@ export default function RevisionsPage() {
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [range, setRange] = useState("30");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [reloads, setReloads] = useState(0);
@@ -45,7 +45,7 @@ export default function RevisionsPage() {
         setNext(r.next ?? null);
         setError(null);
       })
-      .catch((err) => { if (!cancelled) setError(err?.message || String(err)); })
+      .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
@@ -60,7 +60,7 @@ export default function RevisionsPage() {
       setItems((shown) => [...shown, ...(r.items ?? []).filter((i) => !shown.some((s) => s.event.id === i.event.id))]);
       setNext(r.next ?? null);
     } catch (err) {
-      setError((err as Error)?.message || String(err));
+      setError(err);
     } finally {
       setLoadingMore(false);
     }
@@ -114,7 +114,7 @@ export default function RevisionsPage() {
           </span>
         </div>
 
-        {error && <ErrorBanner title="Couldn't load the revisions" className="p-3 rounded-lg text-sm">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner title="Couldn't load the revisions" className="p-3 rounded-lg text-sm" error={error} />}
         {loading && items.length === 0 && <p className={`text-sm ${theme.textMuted}`}>Loading…</p>}
         {!loading && shown.length === 0 && <p className={`text-sm ${theme.textMuted}`}>No revision changes here.</p>}
 

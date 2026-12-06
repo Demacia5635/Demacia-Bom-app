@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchFromApi, type ApiError } from "../../../../shared/util/api/ApiService";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
-import ErrorBanner, { ApiErrorText } from "../../../components/ErrorBanner";
+import ErrorBanner, { ErrorText } from "../../../components/ErrorBanner";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import { openOnshape, safeOnshapeUrl } from "../../../../shared/util/misc/openExternal";
 import { healthSections, type HealthProblem, type HealthRecord, type HealthRecordRef, type HealthReply, type HealthSection } from "./healthGroups";
@@ -103,7 +103,7 @@ export default function HealthPage() {
 
         {error != null && (
           <ErrorBanner title="Couldn't check the data" className="p-4 rounded-lg">
-            <ApiErrorText error={error as ApiError} />
+            <ErrorText error={error as ApiError} action="Couldn't check the data" />
           </ErrorBanner>
         )}
 

@@ -77,7 +77,7 @@ export default function TelemetryPage() {
   const theme = useThemeClasses();
   const [events, setEvents] = useState<TelemetryEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [range, setRange] = useState("7");
   const [user, setUser] = useState(ALL_USERS);
 
@@ -100,7 +100,7 @@ export default function TelemetryPage() {
         setUser((u) => (u === ALL_USERS || result.some((e) => (e.user || "(unknown)") === u) ? u : ALL_USERS));
       })
       .catch((err: any) => {
-        if (seq === loadSeqRef.current) setError(err?.message || "Failed to load telemetry");
+        if (seq === loadSeqRef.current) setError(err);
       })
       .finally(() => {
         if (seq === loadSeqRef.current) setLoading(false);
@@ -177,7 +177,7 @@ export default function TelemetryPage() {
           </div>
         </div>
 
-        {error && <ErrorBanner className="p-3 rounded-lg text-sm">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner className="p-3 rounded-lg text-sm" error={error} />}
 
         {/* The extension itself: versions in use, Publish BOM success and time, common errors. */}
         <ExtensionStatsCards allEvents={events} events={shown} />

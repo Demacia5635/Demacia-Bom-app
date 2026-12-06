@@ -1,3 +1,4 @@
+import { errorNote } from "../../util/errorToast";
 import { ApiRequestError } from "../../../shared/util/api/ApiService";
 
 /**
@@ -39,7 +40,7 @@ export function adminErrorMessage(err: unknown): string {
   if (err instanceof ApiRequestError && err.statusCode === 429) {
     return err.message || "Too many wrong admin secrets. Try again in 15 minutes.";
   }
-  return `Couldn't delete: ${(err as Error)?.message || err}`;
+  return errorNote("Couldn't delete", err, "Deleting");
 }
 
 /** Whether the failure means the secret itself wasn't accepted (so it shouldn't be kept). */

@@ -1,3 +1,4 @@
+import { showErrorToast } from "../../../util/errorToast";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ConfirmDialog from "../../../components/ConfirmDialog";
@@ -41,7 +42,7 @@ export function DeleteWorkOrderButton({ workOrder }: { workOrder: WorkOrderModel
       notifyDeletesChanged();
       navigate("/workorders");
     } catch (err) {
-      showToast(`Couldn't delete “${name}”: ${(err as Error)?.message || err}`, "error");
+      showErrorToast(`Couldn't delete “${name}”`, err, "Deleting a work order");
       setBusy(false);
       setAsking(false);
     }
@@ -98,7 +99,7 @@ export function DeletionBanner({
       }
       notifyDeletesChanged();
     } catch (err) {
-      showToast(`Couldn't ${action === "accept" ? "delete" : "restore"} “${name}”: ${(err as Error)?.message || err}`, "error");
+      showErrorToast(`Couldn't ${action === "accept" ? "delete" : "restore"} “${name}”`, err, action === "accept" ? "Accepting a delete" : "Restoring");
     } finally {
       setBusy(false);
     }

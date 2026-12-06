@@ -1,3 +1,4 @@
+import { errorLine } from "../util/errorToast";
 import { useEffect, useState } from "react";
 import { ApiRequestError, fetchFromApi, setAuthHooks } from "../../shared/util/api/ApiService";
 
@@ -102,7 +103,7 @@ export async function signInWithGoogleCredential(credential: string): Promise<Si
       const email = typeof err.fields?.email === "string" ? err.fields.email : emailFromError(err);
       return { ok: false, reason: "not-allowed", email };
     }
-    return { ok: false, reason: "error", message: (err as Error)?.message || String(err) };
+    return { ok: false, reason: "error", message: errorLine(err, "Signing in") };
   }
 }
 

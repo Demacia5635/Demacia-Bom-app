@@ -4,7 +4,7 @@ import { useThemeSync } from "../../hooks/useThemeSync";
 import BomTable from "./BomTable";
 import type { BomModel, PartModel } from "../../../shared/util/misc/models";
 import { isMadeRecord, splitStandard } from "../../util/standardItems";
-import ErrorBanner, { ApiErrorText } from "../../components/ErrorBanner";
+import ErrorBanner, { ErrorText } from "../../components/ErrorBanner";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { matchesSearch, searchPattern } from "../../util/search";
 import { useSearchShortcut } from "../../hooks/useSearchShortcut";
@@ -99,7 +99,7 @@ export default function BomsPage() {
 
       {error && (
         <ErrorBanner title="Error Loading BOMs" className="mb-6 p-4 rounded-lg">
-          <ApiErrorText error={error} />
+          <ErrorText error={error} action="Error Loading BOMs" />
         </ErrorBanner>
       )}
 

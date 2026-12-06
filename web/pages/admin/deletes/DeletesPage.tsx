@@ -7,6 +7,7 @@
  *
  * Route /deletes - in the sidebar's ADMIN section only (badge: how many wait).
  */
+import { showErrorToast } from "../../../util/errorToast";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
@@ -35,7 +36,7 @@ export default function DeletesPage() {
   useDocumentTitle("Deletes");
   const [tab, setTab] = useState<Tab>("pending");
   const [items, setItems] = useState<Record<Tab, DeleteItem[] | null>>({ pending: null, deleted: null });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
 
@@ -49,7 +50,7 @@ export default function DeletesPage() {
         setError(null);
       })
       .catch((err) => {
-        if (!cancelled) setError(err?.message || String(err));
+        if (!cancelled) setError(err);
       });
     return () => {
       cancelled = true;
@@ -70,7 +71,7 @@ export default function DeletesPage() {
       notifyDeletesChanged();
       setReloads((n) => n + 1);
     } catch (err) {
-      showToast(`Couldn't ${action === "accept" ? "delete" : "restore"} “${name}”: ${(err as Error)?.message || err}`, "error");
+      showErrorToast(`Couldn't ${action === "accept" ? "delete" : "restore"} “${name}”`, err, action === "accept" ? "Accepting a delete" : "Restoring");
     } finally {
       setBusy(null);
     }
@@ -100,11 +101,7 @@ export default function DeletesPage() {
           </button>
         </div>
 
-        {error && (
-          <ErrorBanner title="Couldn't load the deletes" className="p-3 rounded-lg text-sm">
-            {error}
-          </ErrorBanner>
-        )}
+        {error != null && <ErrorBanner title="Couldn't load the deletes" className="p-3 rounded-lg text-sm" error={error} />}
         {!shown && !error && <p className={`text-sm ${theme.textMuted}`}>Loading…</p>}
         {shown && shown.length === 0 && (
           <p className={`text-sm ${theme.textMuted}`}>{tab === "pending" ? "Nothing is waiting for your approval." : "No deleted work orders."}</p>

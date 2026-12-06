@@ -1,5 +1,6 @@
 import { apiUrl, serverUrl } from "../../../src/util/backendHost";
 import { showToast } from "../misc/toast";
+import { describeError, errorSentence } from "./friendlyError";
 
 export interface ApiError {
   message: string;
@@ -122,7 +123,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
   const secret = import.meta.env.VITE_CLIENT_SECRET;
 
   if (!secret) {
-    throw new ApiRequestError("VITE_CLIENT_SECRET is missing from environment variables.");
+    throw new ApiRequestError("VITE_CLIENT_SECRET is missing from environment variables.", undefined, { code: "NO_SECRET" });
   }
 
   const targetUrl = apiUrl(endpoint);
@@ -158,9 +159,10 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
           throw new ApiRequestError(
             `Server returned HTML instead of JSON. The endpoint '${endpoint}' might not exist on the backend.`,
             response.status || 404,
+            { code: "NOT_JSON" },
           );
         }
-        throw new ApiRequestError("Failed to parse API response as JSON.", response.status || 500);
+        throw new ApiRequestError("Failed to parse API response as JSON.", response.status || 500, { code: "NOT_JSON" });
       }
     }
 
@@ -188,7 +190,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
     // No answer at all: the server is asleep or switching versions (Render's own
     // 502 / 503 has no CORS headers, so fetch just fails).
     serverHooks?.onTrouble("NO_ANSWER");
-    throw new ApiRequestError(err?.message || "Network error occurred.");
+    throw new ApiRequestError(err?.message || "Network error occurred.", undefined, { code: "NO_ANSWER" });
   }
 }
 
@@ -201,7 +203,8 @@ export async function downloadDriveFile(fileId: string, filename: string): Promi
     await downloadFile(`/api/drive/file/id/${encodeURIComponent(fileId)}`, filename);
   } catch (err: any) {
     console.error("Failed to download file:", err);
-    showToast(`Download failed: ${err?.message || "an unexpected error occurred."}`, "error");
+    const d = describeError(err, "Downloading a file");
+    showToast(errorSentence("The download failed", d), "error", d.detail || undefined);
   }
 }
 

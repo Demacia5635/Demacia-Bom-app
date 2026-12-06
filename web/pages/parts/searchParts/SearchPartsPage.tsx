@@ -9,7 +9,7 @@ import PartPortal from "./PartPortal";
 import RecordDialog from "../../../components/RecordDialog";
 import { recordImageSrc } from "../../../../shared/util/parts/recordImage";
 import { isMadeRecord, splitStandard } from "../../../util/standardItems";
-import ErrorBanner, { ApiErrorText } from "../../../components/ErrorBanner";
+import ErrorBanner, { ErrorText } from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { matchesSearch, searchPattern } from "../../../util/search";
 import Highlight from "../../../components/Highlight";
@@ -176,7 +176,7 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                     <SkeletonCards label={standard ? "Loading standard parts…" : "Loading parts…"} />
                 ) : error ? (
                     <ErrorBanner title="Error loading parts" className="p-4 rounded-xl">
-                        <ApiErrorText error={error} />
+                        <ErrorText error={error} action="Error loading parts" />
                     </ErrorBanner>
                 ) : items.length === 0 ? (
                     <div className={`${cardBg} border rounded-xl p-12 text-center`}>

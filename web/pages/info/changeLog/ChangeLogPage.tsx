@@ -36,7 +36,7 @@ export default function ChangeLogPage() {
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   /** Server-side filters (each starts over from the newest). */
   const [who, setWho] = useState("");
   const [collection, setCollection] = useState("");
@@ -64,7 +64,7 @@ export default function ChangeLogPage() {
         setNext(r.next ?? null);
         setError(null);
       })
-      .catch((err) => { if (!cancelled) setError(err?.message || String(err)); })
+      .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
@@ -109,7 +109,7 @@ export default function ChangeLogPage() {
       setGroups((shown) => appendGroups(shown, r.groups ?? []));
       setNext(r.next ?? null);
     } catch (err) {
-      setError((err as Error)?.message || String(err));
+      setError(err);
     } finally {
       setLoadingMore(false);
     }
@@ -174,7 +174,7 @@ export default function ChangeLogPage() {
           )}
         </div>
 
-        {error && <ErrorBanner title="Couldn't load the change log" className="p-3 rounded-lg text-sm">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner title="Couldn't load the change log" className="p-3 rounded-lg text-sm" error={error} />}
         {loading && groups.length === 0 && <p className={`text-sm ${theme.textMuted}`}>Loading…</p>}
         {!loading && shown.length === 0 && <p className={`text-sm ${theme.textMuted}`}>No changes here.</p>}
 

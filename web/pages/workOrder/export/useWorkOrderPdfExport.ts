@@ -1,3 +1,4 @@
+import { showErrorToast } from "../../../util/errorToast";
 import { useRef, useState } from "react";
 import { printPartsPdf } from "../../../util/export/exportPartsPdf";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
@@ -53,7 +54,7 @@ export function useWorkOrderPdfExport({ rowFromElement, title, assemblyName, fil
       });
     } catch (err: any) {
       console.error("PDF export failed:", err);
-      showToast(`Couldn't export the PDF: ${err?.message || err}`, "error");
+      showErrorToast("Couldn't export the PDF", err, "Exporting the PDF");
     } finally {
       setPdfProgress(null);
     }

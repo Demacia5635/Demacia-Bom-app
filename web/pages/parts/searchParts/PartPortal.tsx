@@ -1,3 +1,4 @@
+import { errorNote } from "../../../util/errorToast";
 import React, { useState, useRef, type ChangeEvent, type FormEvent } from "react";
 import { downloadDriveFile, fetchFromApi } from "../../../../shared/util/api/ApiService";
 import { AuthenticatedImage } from "../../../../shared/components/AuthenticatedImage";
@@ -99,7 +100,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
             }
             setSaved(true);
         } catch (err: any) {
-            setSaveError(`Failed to save the part: ${err?.message || "an unexpected error occurred."}`);
+            setSaveError(errorNote("The part wasn't saved", err, "Saving a part"));
         } finally {
             setIsSaving(false);
         }

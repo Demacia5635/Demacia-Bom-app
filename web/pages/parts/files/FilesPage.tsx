@@ -30,7 +30,7 @@ export default function FilesPage() {
   const theme = useThemeClasses();
   useDocumentTitle("Files");
   const [data, setData] = useState<FilesReply | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   /** 0: the server's cached listing; each Refresh lists Drive again. */
   const [refreshes, setRefreshes] = useState(0);
@@ -46,7 +46,7 @@ export default function FilesPage() {
         setData(r);
         setError(null);
       })
-      .catch((err) => { if (!cancelled) setError(err?.message || String(err)); })
+      .catch((err) => { if (!cancelled) setError(err); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
@@ -99,7 +99,7 @@ export default function FilesPage() {
           </button>
         </div>
 
-        {error && <ErrorBanner title="Couldn't list the files" className="p-3 rounded-lg text-sm">{error}</ErrorBanner>}
+        {error != null && <ErrorBanner title="Couldn't list the files" className="p-3 rounded-lg text-sm" error={error} />}
         {loading && !data && <p className={`text-sm ${theme.textMuted}`}>Listing Drive… (a large Drive can take a while)</p>}
 
         {data && (
