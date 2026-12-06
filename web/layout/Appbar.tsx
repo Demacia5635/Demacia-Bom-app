@@ -7,6 +7,7 @@ import { extensionVersionLabel, useExtensionVersions } from "../util/versions/ex
 import ThemePicker from "../../shared/theme/ThemePicker";
 import LanguageSwitch from "./LanguageSwitch";
 import { strings } from "./layout.strings";
+import { isRtl, useLanguage } from "../../shared/i18n/language";
 
 // The running build's version (vite.config.ts). Not defined in the extension's
 // build, which doesn't use this bar.
@@ -17,6 +18,7 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
     const extensionLabel = extensionVersionLabel(useExtensionVersions());
     const session = useSession();
     const t = strings.useT();
+    const rtl = isRtl(useLanguage());
 
     const headerBg = isLight 
         ? "bg-white border-zinc-200 text-zinc-900 shadow-sm" 
@@ -29,8 +31,24 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
     const titleColor = isLight ? "text-zinc-900" : "text-gray-100";
     const versionColor = isLight ? "text-zinc-500" : "text-gray-400";
 
+    // ENG | עבר and Tutorials stay at the top LEFT in both languages (as in the
+    // extension panel), so the switch is always in the same place; the rest
+    // of the bar mirrors in Hebrew. Right to left, the bar's last item is the leftmost.
+    const leftCorner = (
+        <>
+            <LanguageSwitch hoverClassName={buttonHover} />
+            {/* How to use each page (signed-in members only). Phones: the icon alone. */}
+            {session && (
+                <Link to="/tutorials" title={t("tutorials")} className={`flex items-center gap-1.5 p-2 sm:px-2 sm:py-1 rounded-md text-sm font-medium transition-colors ${buttonHover}`}>
+                    <BookOpen className="w-4 h-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">{t("tutorials")}</span>
+                </Link>
+            )}
+        </>
+    );
+
     return (
-        <header className={`print:hidden h-12 border-b px-2 sm:px-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sticky top-0 z-35 transition-colors duration-200 ${headerBg}`}>
+        <header className={`print:hidden h-12 border-b px-2 sm:px-4 grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2 sticky top-0 z-35 transition-colors duration-200 ${headerBg}`}>
             <div className="flex items-center gap-1 min-w-0">
                 {isSidebar && (
                     <button
@@ -40,18 +58,11 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
                         <SidebarIcon className="w-5 h-5" />
                     </button>
                 )}
-                {/* ENG | עבר, for every page (Hebrew is right-to-left). */}
-                <LanguageSwitch hoverClassName={buttonHover} />
-                {/* How to use each page (signed-in members only). Phones: the icon alone. */}
-                {session && (
-                    <Link to="/tutorials" title={t("tutorials")} className={`flex items-center gap-1.5 p-2 sm:px-2 sm:py-1 rounded-md text-sm font-medium transition-colors ${buttonHover}`}>
-                        <BookOpen className="w-4 h-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">{t("tutorials")}</span>
-                    </Link>
-                )}
+                {!rtl && leftCorner}
             </div>
 
-            <h1 className={`text-base font-bold tracking-wider flex items-baseline gap-2 whitespace-nowrap ${titleColor}`}>
+            {/* Phones: the sides keep their size and the title gives way (cut short). */}
+            <h1 className={`min-w-0 overflow-hidden justify-center text-base font-bold tracking-wider flex items-baseline gap-2 whitespace-nowrap ${titleColor}`}>
                 {title}
                 {APP_VERSION && (
                     <span className={`text-xs font-medium tracking-normal ${versionColor}`}>
@@ -80,6 +91,12 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
                     onChange={setTheme}
                     buttonClassName={`p-2 sm:p-1.5 rounded-md transition-colors ${buttonHover}`}
                 />
+                {/* Right to left: Tutorials, then the switch at the very left edge. */}
+                {rtl && (
+                    <div dir="ltr" className="flex items-center gap-1">
+                        {leftCorner}
+                    </div>
+                )}
             </div>
         </header>
     );
