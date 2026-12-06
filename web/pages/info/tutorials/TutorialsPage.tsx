@@ -4,12 +4,16 @@ import { isRtl, useLanguage, type Language } from "../../../../shared/i18n/langu
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { INTRO, SECTIONS, type TutorialMedia } from "./tutorialsContent";
 
-/** Text with [[English]] islands kept left-to-right inside Hebrew (and anywhere else). */
+/**
+ * Text with [[...]] islands: an on-screen label, name or key, shown a little
+ * bolder in its own direction (an English name stays left to right inside
+ * Hebrew, a Hebrew label right to left).
+ */
 function Rich({ text }: { text: string }): ReactNode {
   const parts = text.split(/\[\[(.+?)\]\]/g);
   return parts.map((part, i) =>
     i % 2 === 1 ? (
-      <bdi key={i} dir="ltr" className="font-medium">
+      <bdi key={i} dir="auto" className="font-medium">
         {part}
       </bdi>
     ) : (
@@ -17,6 +21,9 @@ function Rich({ text }: { text: string }): ReactNode {
     )
   );
 }
+
+/** The text without its [[...]] marks (alt text, video labels). */
+const plain = (text: string): string => text.replace(/\[\[|\]\]/g, "");
 
 function Media({ media, lang }: { media: TutorialMedia[]; lang: Language }) {
   const theme = useThemeClasses();
@@ -26,11 +33,11 @@ function Media({ media, lang }: { media: TutorialMedia[]; lang: Language }) {
       {media.map((m) => (
         <figure key={m.file} className={m.narrow ? "w-[calc(50%-0.375rem)]" : "w-full"}>
           {m.file.endsWith(".webm") || m.file.endsWith(".mp4") ? (
-            <video src={base + m.file} aria-label={m.alt[lang]} className="w-full rounded-lg border" autoPlay muted loop playsInline controls preload="metadata" />
+            <video src={base + m.file} aria-label={plain(m.alt[lang])} className="w-full rounded-lg border" autoPlay muted loop playsInline controls preload="metadata" />
           ) : (
             // A click opens the full-size picture.
             <a href={base + m.file} target="_blank" rel="noreferrer">
-              <img src={base + m.file} alt={m.alt[lang]} className="w-full rounded-lg border" loading="lazy" />
+              <img src={base + m.file} alt={plain(m.alt[lang])} className="w-full rounded-lg border" loading="lazy" />
             </a>
           )}
           <figcaption className={`mt-1 text-xs ${theme.textMuted}`}>
@@ -120,7 +127,7 @@ export default function TutorialsPage() {
             {s.route && !s.route.includes("…") && (
               <p className="text-xs">
                 <Link to={s.route} className="text-blue-500 hover:underline">
-                  {he ? "לעמוד" : "Go to the page"} <bdi dir="ltr">{s.route}</bdi>
+                  {he ? "מעבר לעמוד" : <>Go to the page <bdi dir="ltr">{s.route}</bdi></>}
                 </Link>
               </p>
             )}

@@ -1,8 +1,10 @@
 /**
  * The shape of the Tutorials page's text (tutorialsContent.ts and the
- * section files). In Hebrew text, [[...]] marks English words, catalog
- * numbers and button labels: they're shown in their own left-to-right island
- * (<bdi>), so they don't scramble the line.
+ * section files). [[...]] marks a button, column or status name exactly as
+ * the page shows it in that language (Hebrew in the Hebrew text), a key or a
+ * product name: shown in its own direction (<bdi dir="auto">), so it doesn't
+ * scramble the line. The Hebrew text is all Hebrew except the names the
+ * Hebrew site keeps in English (tests/web/pages/info/tutorials/hebrewOnly.test.ts).
  */
 
 import type { Language as Lang } from "../../../../shared/i18n/language";
