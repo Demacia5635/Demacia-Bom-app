@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { recordImageSrc } from "../../../../shared/util/parts/recordImage";
-import { fetchImageBlob, publicDriveImageUrl } from "../../../../shared/util/parts/images";
+import { fetchImageBlob, isOnshapeApiUrl, publicDriveImageUrl } from "../../../../shared/util/parts/images";
 import { AuthenticatedImage } from "../../../../shared/components/AuthenticatedImage";
 import { BACKEND_HOST } from "../../../../src/util/backendHost";
 
@@ -77,5 +77,35 @@ describe("AuthenticatedImage", () => {
   it("shows our proxy and data images directly", () => {
     expect(render(`/api/drive/file/id/${DRIVE_ID}`)).toContain(`src="${BACKEND_HOST}/api/drive/file/id/${DRIVE_ID}"`);
     expect(render(PNG)).toContain(`src="${PNG}"`);
+  });
+});
+
+describe("isOnshapeApiUrl: the real host, parsed", () => {
+  it("accepts Onshape API URLs, enterprise subdomains included", () => {
+    expect(isOnshapeApiUrl("https://cad.onshape.com/api/v9/assemblies/d/1/w/2/e/3/shadedviews?outputHeight=120")).toBe(true);
+    expect(isOnshapeApiUrl("https://acme.onshape.com/api/thumbnails/d/1/w/2/e/3/s/300x300")).toBe(true);
+    expect(isOnshapeApiUrl("https://onshape.com/api/x")).toBe(true);
+  });
+
+  it("refuses look-alikes", () => {
+    for (const url of [
+      "https://evil.example?.onshape.com/api/",
+      "https://evil.example#.onshape.com/api/",
+      "https://cad.onshape.com@evil.example/api/",
+      "https://user:pass@cad.onshape.com/api/x",
+      "https://user@cad.onshape.com/api/x",
+      "http://cad.onshape.com/api/x",
+      "https://cad.onshape.com.evil.example/api/x",
+      "https://evilonshape.com/api/x",
+      "https://cad.onshape.com/notapi/x",
+      "https://evil.example/x.onshape.com/api/",
+      "not a url",
+    ]) {
+      expect(isOnshapeApiUrl(url), url).toBe(false);
+    }
+  });
+
+  it("makes AuthenticatedImage show the placeholder for a look-alike", () => {
+    expect(renderToStaticMarkup(createElement(AuthenticatedImage, { src: "https://evil.example?.onshape.com/api/", alt: "" }))).toContain("No image");
   });
 });
