@@ -24,6 +24,31 @@ export const itemKey = (item: ParsedOnshapeBomRow): OnshapeKey => ({
   elementID: item.itemSource.elementId,
 });
 
+/**
+ * The configuration a BOM line's instance uses ("" for none or the default):
+ * a configured sub-assembly's items are read in it (getBom).
+ */
+export const instanceConfiguration = (item: Pick<ParsedOnshapeBomRow, "itemSource">): string => {
+  const configuration = String(item.itemSource.configuration ?? "").trim();
+  return configuration === "default" ? "" : configuration;
+};
+
+/**
+ * What a configuration adds to a sub-assembly's IDs ("" for none): two
+ * configurations of one assembly are two items, with their own rows, record
+ * IDs and contents. "_c" + 8 hex characters (FNV-1a of the configuration),
+ * so the record ID stays in the server's format (letters, digits, "_").
+ */
+export function configTag(configuration: string | undefined): string {
+  if (!configuration) return "";
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < configuration.length; i++) {
+    hash ^= configuration.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `_c${hash.toString(16).padStart(8, "0")}`;
+}
+
 /** "doc/w/wvm/elem": request caches and the saved-copy key. */
 export const keyString = (k: KeyFields): string => `${k.documentID}/${k.wvmType}/${k.wvmID}/${k.elementID}`;
 

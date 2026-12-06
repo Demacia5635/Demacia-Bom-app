@@ -86,10 +86,15 @@ const key = { documentID: D, wvmType: "w", wvmID: W, elementID: E };
 /** Part IDs as Onshape gives them, including one with a slash. */
 const PARTS = ["JHD", "J/D"];
 const CONFIG = "Size=Big;Length=0.5 m";
+/** A configuration with the characters encodeURIComponent leaves as they are (a REV kit's, 2026-12-07). */
+const ODD_CONFIG = `Ratio=3:1;Output=1/2" Hex (Bore);Brake='Yes'!`;
 
 const calls: [string, () => Promise<unknown>][] = [
   ["the BOM", () => onshape.getBom(key)],
   ["the BOM, one level", () => onshape.getBom(key, false)],
+  // A configured sub-assembly's items, in its instance's configuration (2026-12-07).
+  ["a sub-assembly's BOM (configured)", () => onshape.getBom(key, false, CONFIG)],
+  ["a sub-assembly's BOM (configured, ( ) ! ' \" in it)", () => onshape.getBom(key, false, ODD_CONFIG)],
   ["element metadata", () => onshape.getElementMetadata(key)],
   ["write element metadata (Publish)", () => onshape.updateElementMetadata(key, { Name: "Robot" })],
   ["document elements (microversions)", () => onshape.getElementMicroversions(D, W)],
@@ -107,7 +112,7 @@ const calls: [string, () => Promise<unknown>][] = [
   ["Part Studio name", () => onshape.onshapeJson(`/v9/documents/d/${D}/w/${W}/elements?elementId=${E}`)],
 ];
 for (const part of PARTS) {
-  for (const config of [undefined, CONFIG]) {
+  for (const config of [undefined, CONFIG, ODD_CONFIG]) {
     const tag = `${part}${config ? " (configured)" : ""}`;
     calls.push(
       [`write part metadata ${tag} (Publish)`, () => onshape.updatePartMetadata(key, part, { name: "Plate", catalogNumber: "9901-001", description: "x", material: "ignored" })],
@@ -135,7 +140,7 @@ describe("every Onshape request the hosted panel makes passes the 6.0.0 shell's 
   it("really went through the shell, writes included", () => {
     expect(forwarded.length).toBeGreaterThanOrEqual(calls.length);
     const writes = forwarded.filter((r) => r.method === "POST");
-    expect(writes.length).toBe(1 + PARTS.length * 2);
+    expect(writes.length).toBe(1 + PARTS.length * 3);
     // The real part write body (not a hand-written one) is what passed.
     expect(writes.some((w) => (w.body as { jsonType?: string }).jsonType === "metadata-part")).toBe(true);
   });

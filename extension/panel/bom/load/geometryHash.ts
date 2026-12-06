@@ -8,6 +8,7 @@
  * same fingerprint. Tested in a real Part Studio by the coordinator (R4);
  * mass properties and microversion IDs were rejected (see the commit).
  */
+import { configQuery } from "../../onshape/configQuery";
 import { getCurrentMicroversion, onshapeJson } from "../../onshape/onshapeDirect";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { keyOf } from "../models/onshapeKeys";
@@ -134,7 +135,8 @@ export async function readGeometryHash(
 ): Promise<string> {
   const k = keyOf(row);
   const { wvmType, wvmID } = await at(row);
-  const config = row.configuration ? `?configuration=${encodeURIComponent(row.configuration)}` : "";
+  // Encoded so the Chrome shell's allow-list takes it (configQuery).
+  const config = configQuery(row.configuration, "?");
   const path =
     `/v9/parts/d/${k.documentID}/${wvmType}/${wvmID}/e/${k.elementID}` +
     `/partid/${encodeURIComponent(row.entityID)}/bodydetails${config}`;

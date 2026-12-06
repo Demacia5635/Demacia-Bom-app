@@ -4,12 +4,12 @@
  *
  * Table edits stay in this browser until Publish BOM: cells that differ from
  * the database (or, for items not saved yet, from what was loaded) are
- * marked. Standard Content / vendor parts: nothing editable. Marked standard:
- * only the mark. While `locked` (a refresh, publish or loading runs) cell
+ * marked. Standard Content / vendor parts / the insides of a bought
+ * sub-assembly: nothing editable. Marked standard: only the mark. While `locked` (a refresh, publish or loading runs) cell
  * edits are refused (they would be lost).
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
-import { changedFields, EDITABLE_FIELDS, fileRuleForMaterial, fillCatalogNumberAfterEdit, isExternalRow } from "./rowRules";
+import { changedFields, EDITABLE_FIELDS, fileRuleForMaterial, fillCatalogNumberAfterEdit, isExternalRow, markBoughtInsides } from "./rowRules";
 
 interface TableEditResult {
   nextRows: AssemblyBomRow[];
@@ -23,15 +23,22 @@ interface TableEditResult {
 
 export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[], locked: boolean): TableEditResult {
   const previousById = new Map(rows.map((r) => [r.id, r]));
+  // Items used only inside bought sub-assemblies: locked (whichever way the edit came).
+  const onlyInsideBought = new Set(markBoughtInsides(rows).filter((r) => r.insideBought).map((r) => r.id));
   let blocked = false;
   /** A cell value changed (not just a row expanded or collapsed): undoable. */
   let edited = false;
 
-  // Sub-assemblies whose standard-part mark changed in this edit.
-  const markedNow: AssemblyBomRow[] = [];
+  // Sub-assemblies whose standard-part mark was removed in this edit. Marking
+  // one keeps its insides: shown under it, locked, left out of checks and
+  // publishing (withoutBoughtInsides).
   const unmarkedNow: AssemblyBomRow[] = [];
 
-  let nextRows = newData.map((row) => {
+  const nextRows = newData.map((shown) => {
+    // insideBought is the table's (markBoughtInsides), never kept in the rows.
+    const { insideBought: _shown, ...rest } = shown;
+    let row = rest as AssemblyBomRow;
+    const insideBought = onlyInsideBought.has(row.id);
     const prev = previousById.get(row.id);
     if (!prev) return row;
     const editedKeys = EDITABLE_FIELDS.filter(
@@ -42,7 +49,7 @@ export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[]
     // the mark (to undo it). Mid-refresh or mid-publish edits would be lost.
     const refused = editedKeys.filter(
       (k) =>
-        locked || isExternalRow(prev) || (prev.markedStandard && k !== "markedStandard")
+        locked || insideBought || isExternalRow(prev) || (prev.markedStandard && k !== "markedStandard")
     );
     if (refused.length < editedKeys.length) edited = true;
     if (refused.length > 0) {
@@ -60,31 +67,13 @@ export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[]
     // item; each sub-assembly is listed once here.)
     // A name that starts with a catalog number fills an empty one (same undo step).
     if (editedKeys.some((k) => (k === "name" || k === "catalogNumber") && !refused.includes(k))) row = fillCatalogNumberAfterEdit(prev, row);
-    if (row.isAssembly && !!row.markedStandard !== !!prev.markedStandard) {
-      const list = row.markedStandard ? markedNow : unmarkedNow;
-      if (!list.some((r) => r.id === row.id)) list.push(row);
+    if (row.isAssembly && !row.markedStandard && !!prev.markedStandard && !unmarkedNow.some((r) => r.id === row.id)) {
+      unmarkedNow.push(row);
     }
     // Marked only while it differs from the saved (or loaded) value: typing
     // something and then removing it leaves the cell unmarked.
     return { ...row, modified: changedFields(row, row.baseline ?? row.loaded) };
   });
-
-  // A sub-assembly marked standard is one bought item: its insides go.
-  if (markedNow.length > 0) {
-    const childrenOf = new Map<string, string[]>();
-    for (const r of nextRows) if (r.parentId) childrenOf.set(r.parentId, [...(childrenOf.get(r.parentId) ?? []), r.id]);
-    const drop = new Set<string>();
-    const collect = (id: string) => {
-      for (const child of childrenOf.get(id) ?? []) {
-        if (!drop.has(child)) {
-          drop.add(child);
-          collect(child);
-        }
-      }
-    };
-    markedNow.forEach((r) => collect(r.id));
-    nextRows = nextRows.filter((r) => !drop.has(r.id));
-  }
 
   return { nextRows, edited, blocked, unmarkedNow };
 }
