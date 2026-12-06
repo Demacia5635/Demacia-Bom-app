@@ -1,7 +1,8 @@
-import { SidebarIcon } from "lucide-react";
+import { BookOpen, SidebarIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useThemeSync } from "../hooks/useThemeSync";
 import AccountButton from "./AccountButton";
+import { useSession } from "../auth/auth";
 import { extensionVersionLabel, useExtensionVersions } from "../util/versions/extensionVersions";
 import ThemePicker from "../../shared/theme/ThemePicker";
 
@@ -12,6 +13,7 @@ const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSidebar?: boolean }> = ({ onOpenDrawer, title = "Bom App", isSidebar = true }) => {
     const { isLight, theme, setTheme } = useThemeSync();
     const extensionLabel = extensionVersionLabel(useExtensionVersions());
+    const session = useSession();
 
     const headerBg = isLight 
         ? "bg-white border-zinc-200 text-zinc-900 shadow-sm" 
@@ -34,6 +36,13 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
                         className={`p-2 sm:p-1 rounded-md transition-colors focus:outline-none ${buttonHover}`}>
                         <SidebarIcon className="w-5 h-5" />
                     </button>
+                )}
+                {/* How to use each page (signed-in members only). Phones: the icon alone. */}
+                {session && (
+                    <Link to="/tutorials" title="Tutorials" className={`ml-1 flex items-center gap-1.5 p-2 sm:px-2 sm:py-1 rounded-md text-sm font-medium transition-colors ${buttonHover}`}>
+                        <BookOpen className="w-4 h-4" aria-hidden="true" />
+                        <span className="hidden sm:inline">Tutorials</span>
+                    </Link>
                 )}
             </div>
 
