@@ -37,6 +37,7 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const popRef = useRef<HTMLDivElement>(null);
+  const groupRef = useRef<HTMLDivElement>(null);
   const labelId = useId();
   // Fitting a narrow window: rows of 3, and a sideways move (px) to stay inside it.
   const [compact, setCompact] = useState(false);
@@ -61,19 +62,25 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
     return () => { window.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey, true); };
   }, [open]);
 
-  // Fit the window: first wrap if one row is too wide, then move it inside
-  // (from where it would be with no move). Again after the window is resized.
+  // Fit the window. Wrap to rows of 3 when one row (its natural width, plus
+  // the popover's padding and border) is wider than the room: the window's
+  // width, scrollbar excluded, less EDGE each side. Then move it inside, from
+  // where it would be with no move. Again after the window is resized.
   useLayoutEffect(() => {
     const el = popRef.current;
-    if (!open || !el) return;
-    const r = el.getBoundingClientRect();
-    if (!compact && r.width > window.innerWidth - 2 * EDGE) {
+    const group = groupRef.current;
+    if (!open || !el || !group) return;
+    const width = document.documentElement.clientWidth;
+    const room = width - 2 * EDGE;
+    el.style.maxWidth = `${room}px`; // the popover's cap (border-box), set here as it's measured
+    if (!compact && group.scrollWidth + (el.offsetWidth - group.clientWidth) > room) {
       setCompact(true);
       return;
     }
+    const r = el.getBoundingClientRect();
     const left = r.left - shift;
     const right = r.right - shift;
-    const move = left < EDGE ? EDGE - left : right > window.innerWidth - EDGE ? window.innerWidth - EDGE - right : 0;
+    const move = left < EDGE ? EDGE - left : right > width - EDGE ? width - EDGE - right : 0;
     if (move !== shift) setShift(move);
   }, [open, compact, measure]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -140,7 +147,7 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
           role="dialog"
           aria-labelledby={labelId}
           className="absolute right-0 top-full mt-3 z-50 w-max rounded-xl border shadow-2xl p-3 transition-colors duration-150"
-          style={{ ...pop, maxWidth: `calc(100vw - ${2 * EDGE}px)`, ...(shift ? { transform: `translateX(${shift}px)` } : {}) }}
+          style={{ ...pop, boxSizing: "border-box", ...(shift ? { transform: `translateX(${shift}px)` } : {}) }}
         >
           {/* The triangle pointing up at the button (a square turned 45°, same colours as the box). */}
           <span
@@ -152,7 +159,10 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
           <div id={labelId} className="text-xs font-semibold uppercase tracking-wider mb-2 px-1" style={{ color: shown.muted }}>
             Theme
           </div>
-          <div role="radiogroup" aria-labelledby={labelId} className={compact ? "grid grid-cols-3 gap-1" : "flex items-stretch gap-1"} onMouseLeave={() => setHovered(null)}>
+          <div ref={groupRef} role="radiogroup" aria-labelledby={labelId} className="flex items-stretch gap-1"
+            // Rows of 3 as an inline style: the panel's CSS has no grid-cols-3 of its own.
+            style={compact ? { display: "grid", gridTemplateColumns: "repeat(3, max-content)" } : undefined}
+            onMouseLeave={() => setHovered(null)}>
             {themes.map((t, i) => {
               const checked = t.id === value;
               // A thin divider between the light looks and the dark ones.
@@ -170,7 +180,7 @@ export default function ThemePicker({ value, onChange, themes = THEMES, buttonCl
                     onClick={() => onChange(t.id)}
                     onMouseEnter={() => setHovered(t.id)}
                     onKeyDown={(e) => onOptionKey(e, i)}
-                    className="flex flex-col items-center gap-1.5 rounded-lg px-2 py-2 w-[72px] outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    className="shrink-0 flex flex-col items-center gap-1.5 rounded-lg px-2 py-2 w-[72px] outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     style={{ background: hovered === t.id ? shown.border : "transparent" }}
                   >
                     <span
