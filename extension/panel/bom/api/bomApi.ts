@@ -164,6 +164,27 @@ export async function getPartsUsedIn(ids: string[]): Promise<Map<string, UsedInB
   }
 }
 
+/**
+ * The suppressed parts of a Part Studio (helper parts that never go into an
+ * assembly: the user's rule, 2026-12-06), shared with the whole team. Keyed by
+ * document, Part Studio and part ID, so a suppression follows every workspace
+ * and version. null when the server can't say (no route yet, unreachable).
+ */
+export async function getSuppressedParts(documentID: string, elementID: string): Promise<Set<string> | null> {
+  try {
+    const q = new URLSearchParams({ documentID, elementID });
+    const reply = await requestJson<{ partIDs?: unknown }>("GET", `/db/suppressed?${q}`);
+    return new Set(Array.isArray(reply?.partIDs) ? reply.partIDs.filter((p): p is string => typeof p === "string") : []);
+  } catch {
+    return null;
+  }
+}
+
+/** Suppresses (or unsuppresses) one part of a Part Studio, for everyone. */
+export async function setPartSuppressed(documentID: string, elementID: string, partID: string, suppressed: boolean, by?: string): Promise<void> {
+  await requestJson("POST", "/db/suppressed", { documentID, elementID, partID, suppressed, ...(by ? { by } : {}) });
+}
+
 /* ---------------------------------------------------------------------- */
 /* Onshape, called directly with the user's browser session                */
 /* (extension/panel/onshape/onshapeDirect.ts). The server never calls Onshape.       */

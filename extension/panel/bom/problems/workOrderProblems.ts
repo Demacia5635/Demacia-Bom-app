@@ -22,7 +22,9 @@ export function findWorkOrderProblems(
   rows: AssemblyBomRow[],
   top: { name: string; number: string },
   /** Used by Publish BOM for a made part not in the database yet without an engineer ("" if none). */
-  defaultEngineer: string
+  defaultEngineer: string,
+  /** What else to do about one number on different parts (the BOM table offers "Combine anyway"). */
+  sameNumberHint = 'press "Combine anyway" above the table if they are the same part'
 ): Map<string, Map<string, string>> {
   const problems = new Map<string, Map<string, string>>();
   const add = (id: string, key: string, text: string) => {
@@ -60,7 +62,7 @@ export function findWorkOrderProblems(
         item.id,
         "catalogNumber",
         `${group.catalogNumber} is also used by ${others.join(", ")}. Give each its own catalog number in Onshape` +
-          (group.combinable ? ', or press "Combine anyway" above the table if they are the same part.' : ".")
+          (group.combinable && sameNumberHint ? `, or ${sameNumberHint}.` : ".")
       );
     }
   }

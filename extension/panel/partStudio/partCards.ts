@@ -79,10 +79,26 @@ export function revisionNote(row: AssemblyBomRow, facts: CardFacts = {}): { now:
   return { now, next: n !== null ? String(n + 1) : "next" };
 }
 
-/** Each card's problems by field (the BOM table's work-order checks; no assembly around them). */
-export function cardProblems(rows: AssemblyBomRow[], defaultEngineer: string): Map<string, Map<string, string>> {
+/** Suppressed: a helper part that never goes into an assembly (by its Onshape part ID). */
+export const isSuppressed = (row: AssemblyBomRow, suppressed: ReadonlySet<string> | null | undefined): boolean =>
+  !!suppressed?.has(row.entityID);
+
+/** What a card with the same number as others suggests, besides renumbering. */
+export const SAME_NUMBER_HINT = "suppress the ones that are only helper parts (⋯ → Suppress)";
+
+/**
+ * Each card's problems by field (the BOM table's work-order checks; no
+ * assembly around them). Suppressed parts have none, and don't count in
+ * the others' checks (the user's rule, 2026-12-06).
+ */
+export function cardProblems(rows: AssemblyBomRow[], defaultEngineer: string, suppressed?: ReadonlySet<string> | null): Map<string, Map<string, string>> {
   // No top assembly: an empty number skips the placement rules (they need a parent).
-  return findWorkOrderProblems(rows, { name: "", number: "" }, defaultEngineer);
+  return findWorkOrderProblems(
+    rows.filter((r) => !isSuppressed(r, suppressed)),
+    { name: "", number: "" },
+    defaultEngineer,
+    SAME_NUMBER_HINT
+  );
 }
 
 /**
@@ -90,13 +106,14 @@ export function cardProblems(rows: AssemblyBomRow[], defaultEngineer: string): M
  * that isn't a catalog number, or one another part of this Part Studio has
  * (the database keeps one part per number).
  */
-export function publishBlocker(row: AssemblyBomRow, rows: AssemblyBomRow[]): string | null {
+export function publishBlocker(row: AssemblyBomRow, rows: AssemblyBomRow[], suppressed?: ReadonlySet<string> | null): string | null {
+  if (isSuppressed(row, suppressed)) return "Suppressed: it's only a helper part. Unsuppress it (⋯) to publish it.";
   if (isLockedRow(row) && !row.markedStandard) return "This part can't be published here.";
   if (needsCatalogNumber(row)) return "It needs a catalog number first.";
   const number = String(row.catalogNumber ?? "").trim();
   if (!isLockedRow(row) && !CATALOG_NUMBER_FORMAT.test(number)) return `"${number}" isn't a catalog number like 2603-1101.`;
   const key = normalizeCatalogNumber(number);
-  const twin = key ? rows.find((r) => r.id !== row.id && !isLockedRow(r) && normalizeCatalogNumber(r.catalogNumber) === key) : undefined;
+  const twin = key ? rows.find((r) => r.id !== row.id && !isLockedRow(r) && !isSuppressed(r, suppressed) && normalizeCatalogNumber(r.catalogNumber) === key) : undefined;
   if (twin) return `${number} is also "${twin.name}" in this Part Studio: give each part its own number first.`;
   return null;
 }

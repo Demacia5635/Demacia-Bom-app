@@ -49,6 +49,8 @@ interface TelemetryEventData {
   ok: boolean;
   error: string;
   version: string;
+  /** The installed extension's version (the hosted panel's `version` is its own release). */
+  shell?: string;
   /** Why it failed, as a short stable code (errorCodeOf); absent on success. */
   errorCode?: string;
   /** How many items it handled (Publish: the top assembly + each distinct sub-assembly and part). */
@@ -95,14 +97,22 @@ const active: Operation[] = [];
 let ambient: Operation | null = null;
 const queue: TelemetryEventData[] = [];
 
-function version(): string {
-  // The hosted panel: the installed shell's version (from its welcome).
+/** The installed extension's version: the shell's (from its welcome) or the manifest's. */
+function shellVersion(): string {
   if (isHostedPanel()) return shellWelcome()?.shellVersion ?? "";
   try {
     return chrome.runtime.getManifest().version;
   } catch {
     return "";
   }
+}
+
+/**
+ * What's running: the hosted panel's own release (6.1.1: it changes with the
+ * website while the shell stays 6.0.0), else the extension's version.
+ */
+function version(): string {
+  return (isHostedPanel() && (import.meta.env.VITE_PANEL_RELEASE as string | undefined)) || shellVersion();
 }
 
 /**
@@ -234,6 +244,8 @@ function toEvent(op: Operation, ok: boolean, error: string, errorCode = ""): Tel
     ok,
     error,
     version: version(),
+    // The installed extension (shell) version, so installs can still be told apart.
+    shell: shellVersion().slice(0, 20),
     ...(errorCode ? { errorCode } : {}),
     ...(items !== undefined ? { items } : {}),
     ...(problems !== undefined ? { problems } : {}),

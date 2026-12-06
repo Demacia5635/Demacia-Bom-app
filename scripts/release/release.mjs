@@ -7,6 +7,7 @@
  *   npm run release -- server    patch|minor|major
  *   npm run release -- firefox-update <signed .xpi>
  *   npm run release -- extension-announce
+ *   npm run release -- panel-announce
  *
  * Flags:
  *   --dry-run     show what it would do; changes nothing
@@ -103,6 +104,26 @@ function announceExtension() {
   const version = packageVersion();
   setExtensionVersions({ version, chrome: version });
   return version;
+}
+
+/**
+ * Records the hosted panel's own version (package.json `panelVersion`, e.g.
+ * 6.1.1) as `panel` in extension-version.json, for the website's "latest"
+ * label. The panel ships with the website (no install), so nothing reads it
+ * for "Update available": `version` / `chrome` / `firefox` stay the
+ * installable shells' versions, and the Chrome shell's manifest keeps
+ * package.json's `version` (6.0.0, byte-identical).
+ */
+if (positional[0] === "panel-announce") {
+  const panel = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).panelVersion;
+  if (typeof panel !== "string" || !/^\d+\.\d+\.\d+$/.test(panel)) {
+    console.error('package.json has no "panelVersion" like "6.1.1".');
+    process.exit(1);
+  }
+  setExtensionVersions({ panel });
+  if (dryRun) console.log("(dry run: nothing was changed)");
+  else console.log("Left to do: commit public/extension-version.json, then push MASTER (the website deploy publishes it).");
+  process.exit(0);
 }
 
 if (positional[0] === "extension-announce") {
