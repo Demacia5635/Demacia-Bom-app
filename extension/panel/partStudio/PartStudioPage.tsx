@@ -473,7 +473,7 @@ export default function PartStudioPage() {
 
       {error ? (
         <div className="ps-error" role="alert">
-          <ErrorLines text={error} />{" "}
+          <ErrorLines text={error} icon />{" "}
           <button type="button" className="ps-link" onClick={() => void load()}>
             Try again
           </button>
