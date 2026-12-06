@@ -105,8 +105,26 @@ function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-/** Onshape API images use the browser's Onshape session; never send our client secret there. */
-export const isOnshapeApiUrl = (url: string) => /^https:\/\/[^/]+\.onshape\.com\/api\//.test(url);
+/**
+ * Onshape API images use the browser's Onshape session; never send our client
+ * secret there. Parsed, not matched as text: "https://evil.example?.onshape.com/api/"
+ * or "https://cad.onshape.com@evil.example/api/" are other hosts. Only https,
+ * onshape.com or a subdomain of it, no user:password part, a path under /api/.
+ */
+export function isOnshapeApiUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return (
+      u.protocol === "https:" &&
+      (u.hostname === "onshape.com" || u.hostname.endsWith(".onshape.com")) &&
+      !u.username &&
+      !u.password &&
+      u.pathname.startsWith("/api/")
+    );
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The image in a response: raw image bytes, a serialized Node Buffer
