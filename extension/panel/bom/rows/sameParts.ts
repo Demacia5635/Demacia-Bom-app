@@ -15,11 +15,16 @@
  * marked standard), which aren't numbered by the team.
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
+import { isRtl } from "../../i18n/language";
+import { tRows } from "../../i18n/texts/rows";
+
+/** "A" in quotes (in Hebrew, kept left to right: a name may be English). */
+export const quoted = (name: unknown): string => (isRtl() ? `"\u2068${String(name ?? "")}\u2069"` : `"${String(name ?? "")}"`);
 
 /** "A", "B" and "C" */
 export function quotedList(names: string[]): string {
-  const q = names.map((n) => `"${n}"`);
-  return q.length <= 1 ? q.join("") : `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}`;
+  const q = names.map(quoted);
+  return q.length <= 1 ? q.join("") : tRows("listAnd", { list: q.slice(0, -1).join(", "), last: q[q.length - 1] });
 }
 
 export interface SameNumberGroup {

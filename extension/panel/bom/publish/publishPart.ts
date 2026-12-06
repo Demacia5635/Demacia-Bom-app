@@ -16,6 +16,7 @@ import { buildOnshapeElementURL, recordIdOf } from "../models/onshapeKeys";
 import { editableValues, stampOf } from "../rows/rowRules";
 import { describePublishError, lowerFirst } from "./publishErrors";
 import { deleteReplaced, prepareRow, type PublishRowContext } from "./publishTree";
+import { tPublish } from "../../i18n/texts/publish";
 
 export interface PublishPartResult {
   /** The row as saved (its new saved state, revision, files). */
@@ -30,8 +31,11 @@ export interface PublishPartResult {
  * retry is reworded, since Publish BOM would save the whole BOM.
  */
 const describer = (fromBom: boolean, item: string) => (err: unknown) => {
-  const text = describePublishError(err, fromBom ? "Publish ready parts" : "Publish part", item).replace(/(p)ress Publish BOM again to retry\./gi, (_m, p: string) => `${p === "P" ? "P" : "p"}ublish it again to retry.`);
-  return fromBom ? text : text.replaceAll("Press Refresh BOM", "Press Refresh");
+  const text = describePublishError(err, fromBom ? "Publish ready parts" : "Publish part", item)
+    .replace(/(p)ress Publish BOM again to retry\./gi, (_m, p: string) => `${p === "P" ? "P" : "p"}ublish it again to retry.`)
+    // Hebrew (the English is replaced above): the same sentences, in the language now.
+    .replaceAll(tPublish("retry"), tPublish("retryPart"));
+  return fromBom ? text : text.replaceAll("Press Refresh BOM", "Press Refresh").replaceAll(tPublish("refreshBomThen"), tPublish("refreshThen"));
 };
 
 /** Thrown when it wasn't published; `message` says why (for the dialog). */
@@ -46,8 +50,8 @@ export async function publishPart(
   opts: { server: string | null; defaultEngineer: string; onStep?: (step: string) => void; fromBom?: boolean }
 ): Promise<PublishPartResult> {
   const describe = describer(!!opts.fromBom, String(row.catalogNumber || row.name || ""));
-  if (row.isAssembly) throw new PublishPartError("Only parts are published here.");
-  let current = "Checking which models changed";
+  if (row.isAssembly) throw new PublishPartError(tPublish("onlyParts"));
+  let current = tPublish("stepModels");
   const step = (next: string) => {
     current = next;
     opts.onStep?.(next);
@@ -63,8 +67,8 @@ export async function publishPart(
     const stamp = stampOf(fresh?.updatedAt);
     return !!stamp && stamp !== (row.dbUpdatedAt || "");
   };
-  const NEWER = `Not published: someone published "${row.name}" after it was loaded, so publishing now would overwrite their changes. Nothing was changed. Press ${opts.fromBom ? "Refresh BOM" : "Refresh"}, then publish again.`;
-  step("Checking for a newer publish");
+  const NEWER = tPublish("newerOne", { name: String(row.name ?? ""), button: tPublish(opts.fromBom ? "refreshBomButton" : "refreshButton") });
+  step(tPublish("stepNewer"));
   if (await newer()) throw new PublishPartError(NEWER);
 
   const problems: string[] = [];
@@ -87,20 +91,20 @@ export async function publishPart(
   const progress = { step, current: () => current };
   try {
     const prepared = await prepareRow(row, progress, ctx);
-    step("Checking for a newer publish");
+    step(tPublish("stepNewer"));
     if (await newer()) {
       await abortStaging(staging).catch(() => null);
       throw new PublishPartError(NEWER);
     }
     await prepared.commit(progress);
-    step("Tidying the files on Drive");
-    await finishStaging(staging).catch((err) => problems.push(`Moving the new files to their folders: ${describe(err)}`));
+    step(tPublish("stepTidy"));
+    await finishStaging(staging).catch((err) => problems.push(tPublish("movingFiles", { error: describe(err) })));
     await deleteReplaced(prepared.toDelete);
   } catch (err) {
     // Nothing half-staged is left: the server keeps files a saved record uses and trashes the rest.
     void abortStaging(staging).catch(() => {});
     if (err instanceof PublishPartError) throw err;
-    throw new PublishPartError(`"${row.name}" wasn't published: it failed while ${lowerFirst(current)}: ${describe(err)}`);
+    throw new PublishPartError(tPublish("partFailed", { name: String(row.name ?? ""), step: lowerFirst(current), error: describe(err) }));
   }
 
   const saved: AssemblyBomRow = { ...row, ...(rowUpdates.get(row.id) ?? {}), source: "db" };

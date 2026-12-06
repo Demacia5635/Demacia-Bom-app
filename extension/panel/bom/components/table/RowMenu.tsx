@@ -1,4 +1,6 @@
 import type { SuggestedFix } from "../../problems/problemFixes";
+import { useLanguage } from "../../../i18n/language";
+import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
 /**
  * The panel's right-click menu on a row (styled by table.css's .context-menu,
@@ -30,6 +32,7 @@ export default function RowMenu({
   onCopyOnshapeLink: () => void;
   onClose: () => void;
 }) {
+  useLanguage();
   const run = (action: () => void) => () => {
     onClose();
     action();
@@ -44,16 +47,16 @@ export default function RowMenu({
     >
       {problem && (
         <button type="button" role="menuitem" disabled={!fix || !canEdit} title={problem} onClick={run(onApplyFix)}>
-          💡 {fix ? `Suggested fix: ${fix.label}` : "No suggested fix for this problem"}
+          💡 {fix ? t("menuSuggestedFix", { label: fix.label }) : t("menuNoFix")}
         </button>
       )}
       {inDatabase && (
         <button type="button" role="menuitem" onClick={run(onOpenWebsite)}>
-          Open on the website ↗
+          {t("openWebsite")}
         </button>
       )}
       <button type="button" role="menuitem" onClick={run(onCopyOnshapeLink)}>
-        Copy Onshape link
+        {t("menuCopyLink")}
       </button>
     </div>
   );

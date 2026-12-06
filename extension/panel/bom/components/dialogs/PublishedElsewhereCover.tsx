@@ -1,5 +1,7 @@
 import { createPortal } from "react-dom";
 import type { BomModel } from "../../../../../shared/util/misc/models";
+import { useLanguage } from "../../../i18n/language";
+import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
 /**
  * Covers the whole panel when this assembly was already published from
@@ -18,7 +20,8 @@ export default function PublishedElsewhereCover({
   publishedUrl: string | null;
   onOpen: () => void;
 }) {
-  const name = String(bom.name ?? "").trim() || "This assembly";
+  useLanguage();
+  const name = String(bom.name ?? "").trim() || t("elsewhereThisAssembly");
   const catalog = String(bom.catalogNumber ?? "").trim();
   const who = catalog ? `${catalog} (${name})` : name;
   return createPortal(
@@ -26,7 +29,7 @@ export default function PublishedElsewhereCover({
       className="published-elsewhere-cover"
       role="alertdialog"
       aria-modal="true"
-      aria-label="Published from another workspace"
+      aria-label={t("elsewhereLabel")}
       style={{
         position: "fixed",
         inset: 0,
@@ -46,8 +49,7 @@ export default function PublishedElsewhereCover({
         ⛔
       </div>
       <p style={{ maxWidth: 420, fontSize: 15, lineHeight: 1.5, fontWeight: 600 }}>
-        {who} was already published from another workspace or version of this Onshape document. Its BOM is kept
-        for one workspace only: publish it from the workspace it was first published from.
+        {t("elsewhereText", { who })}
       </p>
       {publishedUrl && (
         <button
@@ -63,7 +65,7 @@ export default function PublishedElsewhereCover({
             cursor: "pointer",
           }}
         >
-          Open the published workspace ↗
+          {t("elsewhereOpen")}
         </button>
       )}
     </div>,

@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useLanguage } from "../../../i18n/language";
+import { tCommon } from "../../../i18n/texts/common";
 
 interface ConfirmModalProps {
   title: string;
@@ -19,7 +21,8 @@ interface ConfirmModalProps {
  * Used instead of window.confirm, which Firefox's sidebar may not show.
  * Escape or a click outside cancels.
  */
-export default function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel, secondary, cancelLabel = "Cancel" }: ConfirmModalProps) {
+export default function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel, secondary, cancelLabel }: ConfirmModalProps) {
+  useLanguage();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onCancel();
@@ -37,7 +40,7 @@ export default function ConfirmModal({ title, message, confirmLabel, onConfirm, 
         </div>
         <div className="publish-modal-actions">
           <button type="button" className="publish-btn-secondary" onClick={onCancel} autoFocus>
-            {cancelLabel}
+            {cancelLabel ?? tCommon("cancel")}
           </button>
           {secondary && (
             <button type="button" className="publish-btn-secondary" onClick={secondary.onClick}>

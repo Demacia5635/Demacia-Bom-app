@@ -8,8 +8,10 @@
  * details; anything else is "Something went wrong. Take a screenshot of this
  * and send it to <admin>." with a technical line (panelError.ts).
  */
+import { lowerFirst } from "../../i18n/texts";
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
 import { describePanelError, errorText, isOnshapeError, onshapeStatusOf } from "../../errors/panelError";
+import { tPublish as t } from "../../i18n/texts/publish";
 
 interface PublishErrorExplanation {
   /** True when it says what to do; false: "Something went wrong…". */
@@ -22,7 +24,8 @@ interface PublishErrorExplanation {
   detail: string;
 }
 
-const RETRY = "Press Publish BOM again to retry.";
+/** "Press Publish BOM again to retry." (in the language now). */
+const retry = () => t("retry");
 
 /** The server's refusals whose own message says what happened and that nothing was saved. */
 const REFUSALS: [code: string, wording: RegExp][] = [
@@ -43,15 +46,12 @@ export function explainPublishError(err: unknown, action = "Publish", item?: str
   if (isOnshapeError(err)) {
     const { status, code } = onshapeStatusOf(err);
     if (code === "NOT_ALLOWED") return unexpected();
-    if (code === "RATE_LIMITED" || status === 429) return said("Onshape is limiting how many requests we send.", `Wait a minute, then ${lowerFirst(RETRY)}`);
-    if (status === 0) return said("Onshape could not be reached.", `Check your internet connection, then ${lowerFirst(RETRY)}`);
+    if (code === "RATE_LIMITED" || status === 429) return said(t("onshapeRateLimited"), t("waitThen", { retry: lowerFirst(retry()) }));
+    if (status === 0) return said(t("onshapeUnreachable"), t("checkConnectionThen", { retry: lowerFirst(retry()) }));
     if (status === 401 || status === 403)
-      return said(
-        "Onshape refused the request (no permission).",
-        "Make sure you are signed in to Onshape in this browser and can edit this document, then publish again."
-      );
+      return said(t("onshapeRefused"), t("onshapeRefusedNext"));
     if (status === 404)
-      return said("Onshape could not find an item: it may have been deleted, moved or changed since the BOM was loaded.", "Press Refresh BOM, then publish again.");
+      return said(t("onshapeNotFound"), t("refreshBomThen"));
     return unexpected();
   }
 
@@ -63,13 +63,13 @@ export function explainPublishError(err: unknown, action = "Publish", item?: str
   if (status === 409) {
     const refusal = REFUSALS.find(([c, wording]) => code === c || wording.test(message));
     if (refusal && message) return said(message);
-    if (!code || code === "CONFLICT") return said("Someone else saved the same item at the same moment.", RETRY);
+    if (!code || code === "CONFLICT") return said(t("savedSameMoment"), retry());
   }
-  if (status === 404) return said("The BOM server could not find a saved record.", "Press Refresh BOM, then publish again.");
+  if (status === 404) return said(t("serverNotFound"), t("refreshBomThen"));
   if (status === 0 && !(err instanceof Error && !(err instanceof ApiRequestError)) && code !== "NOT_JSON" && code !== "NO_SECRET") {
     // A request to our server that never got an answer (ApiRequestError, or
     // the older plain object, without a status); any other Error is the panel's own.
-    return said("The BOM server could not be reached (you may be offline, or it may be starting up).", `Check your internet connection, wait a few seconds, then ${lowerFirst(RETRY)}`);
+    return said(t("serverUnreachable"), t("checkConnectionWaitThen", { retry: lowerFirst(retry()) }));
   }
   return unexpected();
 }
@@ -82,4 +82,4 @@ export function describePublishError(err: unknown, action?: string, item?: strin
 }
 
 /** "Saving the assembly" -> "saving the assembly", to use mid-sentence. */
-export const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+export { lowerFirst };

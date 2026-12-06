@@ -67,7 +67,7 @@ body.light-theme-active .ps-publish-modal {
 .ps-filters { display: flex; flex-wrap: wrap; gap: 4px; }
 .ps-chip { border: 1px solid var(--ps-border); background: none; border-radius: 999px; padding: 1px 8px; cursor: pointer; color: var(--ps-muted); font-size: 12px; }
 .ps-chip.on { background: var(--ps-field); color: var(--ps-text); border-color: var(--ps-border-strong); }
-.ps-chip-n { opacity: 0.7; margin-left: 2px; }
+.ps-chip-n { opacity: 0.7; margin-inline-start: 2px; }
 .ps-chip-problems .ps-chip-n { color: var(--ps-red); opacity: 1; }
 .ps-note-line { margin: 0; font-size: 12px; color: var(--ps-orange); }
 
@@ -80,7 +80,7 @@ body.light-theme-active .ps-publish-modal {
 .ps-card { background: var(--ps-card); border: 1px solid var(--ps-border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; outline: none; min-width: 0; }
 .ps-card:hover { background: var(--ps-card-hover); }
 .ps-card:focus-visible { border-color: var(--ps-accent); box-shadow: 0 0 0 1px var(--ps-accent); }
-.ps-card-problem { border-left: 3px solid var(--ps-red); }
+.ps-card-problem { border-inline-start: 3px solid var(--ps-red); }
 .ps-card-top { display: flex; gap: 10px; align-items: flex-start; }
 .ps-thumb { width: 56px; height: 56px; border-radius: 6px; flex: none; border: 1px solid var(--ps-border); object-fit: contain; background: #fff; }
 .ps-card-head { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -96,17 +96,20 @@ body.light-theme-active .ps-publish-modal {
 .ps-field { display: flex; flex-direction: column; min-width: 0; }
 .ps-field.ps-wide { grid-column: 1 / -1; }
 .ps-label { font-size: 10.5px; color: var(--ps-faint); text-transform: uppercase; letter-spacing: 0.03em; }
-.ps-value { text-align: left; background: none; border: 1px solid transparent; border-radius: 4px; padding: 1px 4px; margin-left: -5px; cursor: text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 22px; }
+.ps-value { text-align: start; background: none; border: 1px solid transparent; border-radius: 4px; padding: 1px 4px; margin-inline-start: -5px; cursor: text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 22px; }
+/* Right to left: a value keeps its own direction, so a long size or name is cut at its end. */
+html[dir="rtl"] .ps-value { unicode-bidi: plaintext; text-align: right; }
 .ps-value:hover:not(:disabled) { border-color: var(--ps-border-strong); background: var(--ps-field); }
 .ps-value:disabled { cursor: default; }
 .ps-value.ps-ro { cursor: default; }
 .ps-head-field:not(.ps-mono) .ps-value,
 .ps-head-field:not(.ps-mono) .ps-input { font-size: 14px; font-weight: 600; }
 .ps-mono .ps-value { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--ps-muted); }
-.ps-input { background: var(--ps-field); border: 1px solid var(--ps-accent); border-radius: 4px; padding: 1px 4px; margin-left: -5px; outline: none; min-width: 0; }
+.ps-input { background: var(--ps-field); border: 1px solid var(--ps-accent); border-radius: 4px; padding: 1px 4px; margin-inline-start: -5px; outline: none; min-width: 0; }
 .ps-placeholder { color: var(--ps-faint); font-style: italic; }
-.ps-pen { margin-left: 5px; color: var(--ps-orange); font-size: 11px; }
+.ps-pen { margin-inline-start: 5px; color: var(--ps-orange); font-size: 11px; }
 .ps-field.ps-edited > .ps-label::after { content: " · edited"; color: var(--ps-orange); text-transform: none; letter-spacing: 0; }
+html[lang="he"] .ps-field.ps-edited > .ps-label::after { content: " · נערך"; }
 .ps-has-problem .ps-value { color: var(--ps-red); border-color: var(--ps-red); background: var(--ps-red-bg); }
 .ps-note { font-size: 11px; }
 .ps-ticks { display: flex; gap: 14px; padding-top: 2px; flex-wrap: wrap; }
@@ -115,7 +118,7 @@ body.light-theme-active .ps-publish-modal {
 
 .ps-problems { margin: 0; padding: 6px 8px; list-style: none; background: var(--ps-red-bg); color: var(--ps-red); border-radius: 6px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
 .ps-changes { font-size: 12px; }
-.ps-changes ul { margin: 4px 0 0; padding-left: 18px; }
+.ps-changes ul { margin: 4px 0 0; padding-inline-start: 18px; }
 .ps-link { background: none; border: 0; padding: 0; color: var(--ps-orange); cursor: pointer; }
 .ps-page s,
 .ps-publish-modal s { color: var(--ps-faint); }
@@ -135,7 +138,7 @@ body.light-theme-active .ps-publish-modal {
 
 /* The card menu (the table's .context-menu, in these colours) */
 .ps-menu { position: fixed; z-index: 20; min-width: 190px; background: var(--ps-card); border: 1px solid var(--ps-border-strong); border-radius: 8px; box-shadow: var(--ps-shadow); padding: 4px; display: flex; flex-direction: column; }
-.ps-menu button { text-align: left; background: none; border: 0; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
+.ps-menu button { text-align: start; background: none; border: 0; padding: 6px 10px; border-radius: 5px; cursor: pointer; }
 .ps-menu button:hover:not(:disabled),
 .ps-menu button:focus-visible { background: var(--ps-field); outline: none; }
 .ps-menu button:disabled { color: var(--ps-faint); cursor: default; }
@@ -143,7 +146,7 @@ body.light-theme-active .ps-publish-modal {
 /* The Publish dialog (Publish BOM's look; these bits are its own) */
 .ps-publish-modal { max-width: 440px; }
 .ps-confirm-lead { margin: 0 0 8px; }
-.ps-summary { margin: 0 0 10px; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.ps-summary { margin: 0 0 10px; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 
 /* Suppressed: a helper part, marked out with an X and greyed */
 /* The picture's box: "Loading..." / "No image" stay inside it, never over the title. */

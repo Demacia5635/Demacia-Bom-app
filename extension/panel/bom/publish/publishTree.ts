@@ -30,6 +30,7 @@ import { isSavedSizeStale, needsSize, readPartSize } from "../load/partSize";
 import { describePublishError } from "./publishErrors";
 import type { linkArrays } from "./publishPlan";
 import { changedFields, DATABASE_ONLY_FIELDS, hasNoRevision, isStandardRow, revisionLabel, stampOf, STANDARD_PART_ENGINEER } from "../rows/rowRules";
+import { tPublish } from "../../i18n/texts/publish";
 
 /**
  * Items (parts / sub-assemblies) worked on at once. Each part exports its
@@ -57,8 +58,8 @@ export async function deleteReplaced(ids: string[]): Promise<void> {
 /** " - about 2 min left" for the progress line ("" when unknown). */
 export function timeLeftSuffix(secondsLeft: number | undefined): string {
   if (secondsLeft === undefined) return "";
-  if (secondsLeft < 60) return " - less than a minute left";
-  return ` - about ${Math.round(secondsLeft / 60)} min left`;
+  if (secondsLeft < 60) return tPublish("lessThanMinuteLeft");
+  return tPublish("minutesLeft", { n: Math.round(secondsLeft / 60) });
 }
 
 /** What an item's progress line can say (BomPage's publish progress). */
@@ -116,7 +117,7 @@ const checkStop = (ctx: PublishRowContext) => {
 async function writeEditsToOnshape(row: AssemblyBomRow, key: OnshapeKey, progress: PublishStep, ctx: PublishRowContext): Promise<void> {
   const edited = changedFields(row, row.loaded);
   if (edited.length > 0 && row.vendor === "") {
-    progress.step("Writing edits to Onshape");
+    progress.step(tPublish("stepWriteOnshape"));
     const values_ = row as unknown as Record<string, unknown>;
     try {
       if (row.isAssembly) {
@@ -143,7 +144,7 @@ async function writeEditsToOnshape(row: AssemblyBomRow, key: OnshapeKey, progres
       }
     } catch (err: any) {
       ctx.unsavedEdits.add(row.id);
-      ctx.problems.push(`Writing the edits of "${row.name}" to Onshape failed: ${describePublishError(err, "Writing edits to Onshape", String(row.catalogNumber || row.name || ""))}`);
+      ctx.problems.push(tPublish("writeEditsFailed", { name: String(row.name ?? ""), error: describePublishError(err, "Writing edits to Onshape", String(row.catalogNumber || row.name || "")) }));
     }
   }
 }
@@ -169,10 +170,10 @@ async function prepareAssemblyThumbnail(row: AssemblyBomRow, key: OnshapeKey, pr
   if (!unchanged) {
     checkStop(ctx);
     progress.plan?.(1);
-    progress.step("Making its thumbnail");
+    progress.step(tPublish("stepThumbnail"));
     avatar = await syncBomThumbnailToDrive(key, row.name, ctx.staging);
     progress.stepDone?.();
-    if (!avatar) ctx.problems.push(`Thumbnail of "${row.name}"`);
+    if (!avatar) ctx.problems.push(tPublish("thumbnailOf", { name: String(row.name ?? "") }));
   }
   return { unchanged, avatar };
 }
@@ -196,7 +197,7 @@ async function prepareStandardAssembly(
   const avatarID = replaceFile(row.saved?.avatarID, avatar, toDelete);
   const filesModelVersion = !unchanged && !avatar ? "" : ctx.versions.tree ?? "";
   return async (commitProgress) => {
-    commitProgress.step("Saving to the database");
+    commitProgress.step(tPublish("stepSaveDb"));
     const savedBom = await upsertBomById(row.id, {
       id: row.id,
       name: row.name,
@@ -211,7 +212,7 @@ async function prepareStandardAssembly(
       vendor: row.vendor,
       markedStandard: true,
     });
-    commitProgress.step("Saving as a standard part");
+    commitProgress.step(tPublish("stepSaveStandard"));
     await upsertPartById(row.id, {
       id: row.id,
       name: row.name,
@@ -254,7 +255,7 @@ async function prepareAssembly(
   const avatarID = replaceFile(row.saved?.avatarID, avatar, toDelete);
   return async (commitProgress) => {
     const links = ctx.linksOf(row.id);
-    commitProgress.step("Saving to the database");
+    commitProgress.step(tPublish("stepSaveDb"));
     const savedBom = await upsertBomById(row.id, {
       id: row.id,
       name: row.name,
@@ -278,9 +279,9 @@ async function prepareAssembly(
     // Its standard mark was just removed: the part record it was listed
     // as isn't used any more (it shares its thumbnail, which stays).
     if (row.baseline?.markedStandard) {
-      commitProgress.step("Removing its standard-part record");
+      commitProgress.step(tPublish("stepRemoveStandard"));
       await fetchFromApi(`/db/part/id/${encodeURIComponent(row.id)}`, { method: "DELETE" }).catch((err: any) => {
-        if (err?.statusCode !== 404) ctx.problems.push(`Removing the standard-part record of "${row.name}": ${err?.message || err}`);
+        if (err?.statusCode !== 404) ctx.problems.push(tPublish("removeStandardFailed", { name: String(row.name ?? ""), error: String(err?.message || err) }));
       });
     }
     ctx.rowUpdates.set(row.id, {
@@ -332,7 +333,7 @@ async function preparePart(
   let exportFailed = false;
   if (toExport.length > 0) {
     checkStop(ctx);
-    progress.step(`Exporting ${toExport.map((k) => (k === "stl" ? "STL" : k === "parasolid" ? "Parasolid" : "thumbnail")).join(", ")}`);
+    progress.step(tPublish("stepExporting", { list: toExport.map((k) => (k === "stl" ? "STL" : k === "parasolid" ? "Parasolid" : tPublish("thumbnailWord"))).join(", ") }));
     const result = await syncPartFilesToDrive(key, row.entityID, row.name, {
       configuration: row.configuration,
       only: [...toExport],
@@ -359,20 +360,20 @@ async function preparePart(
   };
   if (readSize) {
     checkStop(ctx);
-    progress.step("Reading its size");
+    progress.step(tPublish("stepSize"));
     size = await readPartSize(row).catch(() => "");
     progress.stepDone?.();
   }
   if (readShape) {
     checkStop(ctx);
-    progress.step("Reading its shape");
+    progress.step(tPublish("stepShape"));
     geometryHash = await readGeometryHash(row, ctx.geometryAt).catch(() => "");
     progress.stepDone?.();
   }
   saved.geometryHash = geometryHash || row.saved?.geometryHash;
 
   return async (commitProgress) => {
-    commitProgress.step("Saving to the database");
+    commitProgress.step(tPublish("stepSaveDb"));
     // The record found by catalog number (recordIdOf): its Onshape key moves to this part.
     const savedPart = await upsertPartById(recordIdOf(row), {
       ...(size ? { size } : {}),

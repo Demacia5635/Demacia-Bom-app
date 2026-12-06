@@ -8,6 +8,9 @@ import { describeAge } from "../../load/treeCache";
 import { useNow } from "../../hooks/useNow";
 import { SHORTCUTS } from "../../hooks/shortcuts";
 import ServerStatusBadge from "./ServerStatusBadge";
+import { localeOf, useLanguage } from "../../../i18n/language";
+import { counted } from "../../../i18n/texts";
+import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 import type { ServerStatus } from "../../hooks/useServerStatus";
 
 /**
@@ -68,52 +71,55 @@ export default function BomHeader({
   const update = useUpdateAvailable();
   /** Signed in with Google (the extension's panel): its Sign out. */
   const googleUser = useGoogleUser();
+  useLanguage();
   return (
     <div className="assembly-bom-header flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b border-zinc-200 dark:border-zinc-800 pb-4">
       <div>
-        <h1 className="assembly-bom-title text-2xl font-bold" title={PANEL_BUILD ? `Website ${PANEL_VERSION ? `${PANEL_VERSION} · ` : ""}build ${PANEL_BUILD}` : undefined}>
-          {displayName}
+        <h1 className="assembly-bom-title text-2xl font-bold" title={PANEL_BUILD ? t("hdrBuild", { version: PANEL_VERSION ? `${PANEL_VERSION} · ` : "", build: PANEL_BUILD }) : undefined}>
+          <bdi>{displayName}</bdi>
           <ServerStatusBadge status={serverStatus} onCheck={onCheckServer} />
           {update && (
             <a
               href={DOWNLOADS_URL}
-              className="assembly-bom-update-tag ml-2 align-middle rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-blue-500"
-              title={`You have ${update.current}. Click to get ${update.latest}.`}
+              className="assembly-bom-update-tag ms-2 align-middle rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-blue-500"
+              title={t("updateTitle", { current: update.current, latest: update.latest })}
               onClick={(e) => {
                 e.preventDefault();
                 openExternal(DOWNLOADS_URL);
               }}
             >
-              Update available: {update.latest}
+              {t("updateAvailable", { latest: update.latest })}
             </a>
           )}
         </h1>
         {description && (
-          <p className="assembly-bom-subtitle text-zinc-500 text-sm mt-1">{description}</p>
+          <p className="assembly-bom-subtitle text-zinc-500 text-sm mt-1">
+            <bdi>{description}</bdi>
+          </p>
         )}
         {versionLine() && <p className="assembly-bom-version text-xs text-zinc-500 mt-1">{versionLine()}</p>}
         {loadedAt !== null && (
-          <p className="assembly-bom-loaded-at text-xs text-zinc-500 mt-1" title={new Date(loadedAt).toLocaleString()}>
-            Loaded from Onshape {describeAge(loadedAt, now)}
+          <p className="assembly-bom-loaded-at text-xs text-zinc-500 mt-1" title={new Date(loadedAt).toLocaleString(localeOf())}>
+            {t("loadedFrom", { age: describeAge(loadedAt, now) })}
           </p>
         )}
         {onshapeChanged && (
           <p className="assembly-bom-onshape-changed text-xs mt-1 text-amber-400" role="status">
-            ⟳ Onshape changed since this was loaded.{" "}
+            {t("onshapeChanged")}{" "}
             <button
               type="button"
               className="underline hover:no-underline"
               onClick={onRefresh}
               disabled={busy}
-              title={`Reload from Onshape (${SHORTCUTS.refresh})`}
+              title={t("reloadTitle", { key: SHORTCUTS.refresh })}
             >
-              Refresh BOM
+              {t("refreshBom")}
             </button>
           </p>
         )}
         {!rootIsPublished && (
           <p className="assembly-bom-unpublished-hint text-xs text-blue-500 mt-1 italic">
-            This assembly isn't in the database yet - it's showing live Onshape data.
+            {t("unpublishedHint")}
           </p>
         )}
         {websiteUrl && (
@@ -125,15 +131,16 @@ export default function BomHeader({
                 e.preventDefault();
                 openExternal(websiteUrl);
               }}
-              title="This assembly's BOM page on the team website (new tab)"
+              title={t("websiteTitle")}
             >
-              Open on the website ↗
+              {t("openWebsite")}
             </a>
           </p>
         )}
         {topProblem && (
-          <p className="assembly-bom-top-problem text-xs mt-1" title="Set the top assembly's catalog number in Onshape (Part number) or in the Publish BOM form">
-            ⚠ {topNumber ? `Catalog number ${topNumber}: ` : ""}{topProblem}
+          <p className="assembly-bom-top-problem text-xs mt-1" title={t("topProblemTitle")}>
+            ⚠ {topNumber ? t("topProblemNumber", { number: topNumber }) : ""}
+            {topProblem}
           </p>
         )}
       </div>
@@ -142,20 +149,20 @@ export default function BomHeader({
         <button
           type="button"
           onClick={onShowShortcuts}
-          aria-label="Keyboard shortcuts"
-          title={`Keyboard shortcuts (${SHORTCUTS.help})`}
+          aria-label={t("keysLabel")}
+          title={t("keysTitle", { key: SHORTCUTS.help })}
           className="p-1.5 rounded-md text-sm text-zinc-400 hover:text-zinc-100 whitespace-nowrap"
         >
-          ? Keys
+          {t("keysButton")}
         </button>
         {googleUser && (
           <button
             type="button"
             onClick={googleUser.signOut}
-            title={`Signed in as ${googleUser.user.email}. Sign out of Google in this extension.`}
+            title={t("signOutTitle", { email: googleUser.user.email })}
             className="p-1.5 rounded-md text-sm text-zinc-400 hover:text-zinc-100 whitespace-nowrap"
           >
-            Sign out
+            {t("signOut")}
           </button>
         )}
         {theme && (
@@ -171,9 +178,9 @@ export default function BomHeader({
           className="publish-btn-primary shadow-md"
           onClick={onRefresh}
           disabled={busy}
-          title={`Reload everything from Onshape (the database only for fields Onshape doesn't have). Saves nothing; discards edits not published yet. (${SHORTCUTS.refresh})`}
+          title={t("refreshTitle", { key: SHORTCUTS.refresh })}
         >
-          {loading ? "Refreshing..." : "Refresh BOM"}
+          {loading ? t("refreshing") : t("refreshBom")}
         </button>
 
         <button
@@ -183,11 +190,15 @@ export default function BomHeader({
           disabled={busy || !hasRows || publishLocked}
           title={
             publishLocked
-              ? "The server is being updated or waking up: Publish BOM is off until it's back (see the banner above)."
-              : `Save everything shown to the database, replacing the saved data and files, and write edited cells to Onshape (${SHORTCUTS.publish})`
+              ? t("publishLockedTitle")
+              : t("publishTitle", { key: SHORTCUTS.publish })
           }
         >
-          {publishing ? "Publishing..." : pendingEditCount > 0 ? `Publish BOM (${pendingEditCount} changes)` : "Publish BOM"}
+          {publishing
+            ? t("publishing")
+            : pendingEditCount > 0
+            ? counted(t, pendingEditCount, "publishBomChangesOne", "publishBomChangesMany")
+            : t("publishBom")}
         </button>
       </div>
     </div>

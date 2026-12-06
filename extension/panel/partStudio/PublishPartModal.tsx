@@ -4,7 +4,7 @@
  * dialog's look. A catalog number already used by another saved item needs
  * a tick ("warn, then replace", as Publish BOM).
  */
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { UsedInBom } from "../bom/api/bomApi";
 import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
@@ -13,6 +13,14 @@ import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { DATABASE_ONLY_FIELDS, FIELD_LABELS, isStandardRow } from "../bom/rows/rowRules";
 import { cardChanges, formatMass, revisionNote, type CardFacts } from "./partCards";
 import ErrorLines from "../errors/ErrorLines";
+import { useLanguage } from "../i18n/language";
+import { tCommon } from "../i18n/texts/common";
+import { tPs as t } from "../i18n/texts/partStudio";
+
+/** A sentence with {x} / {y} drawn as the given nodes (bold names and numbers), in either language. */
+function withNodes(text: string, nodes: Record<string, ReactNode>): ReactNode {
+  return text.split(/\{(\w+)\}/).map((part, i) => <Fragment key={i}>{i % 2 ? (nodes[part] ?? `{${part}}`) : part}</Fragment>);
+}
 
 export default function PublishPartModal({
   row,
@@ -38,6 +46,7 @@ export default function PublishPartModal({
   onPublish: () => void;
 }) {
   useReturnFocus();
+  useLanguage(); // redraws on ENG / עבר
   const needsAck = checks.some((c) => c.kind !== "note");
   const [ack, setAck] = useState(false);
   const canPublish = !checking && publishing === null && (!needsAck || ack);
@@ -65,27 +74,30 @@ export default function PublishPartModal({
 
   return createPortal(
     <div className="publish-modal-overlay" onClick={publishing === null ? onCancel : undefined}>
-      <div className="publish-modal ps-publish-modal" role="dialog" aria-modal="true" aria-label={`Publish ${row.name}`} onClick={(e) => e.stopPropagation()}>
+      <div className="publish-modal ps-publish-modal" role="dialog" aria-modal="true" aria-label={t("publishNamed", { name: row.name })} onClick={(e) => e.stopPropagation()}>
         <div className="publish-modal-header">
-          <h2>Publish “{row.name}”?</h2>
+          <h2>{t("publishQuestion", { name: row.name })}</h2>
         </div>
         <div className="publish-modal-form">
           <p className="ps-confirm-lead">
-            {fresh ? (
-              <>
-                Saves <b>{row.catalogNumber || row.name}</b> as a new part{standard ? " (standard)" : ", revision 1"}.
-              </>
-            ) : (
-              <>
-                Updates the saved part <b>{row.catalogNumber || row.name}</b>
-                {revision.next ? (
-                  <>
-                    : revision {revision.now} → <b>{revision.next}</b> (its shape changed).
-                  </>
-                ) : (
-                  <>. Its revision stays {revision.now}{standard ? "" : " (its shape didn't change)"}.</>
-                )}
-              </>
+            {withNodes(
+              fresh
+                ? t(standard ? "savesNewStandard" : "savesNew")
+                : revision.next
+                  ? t("updatesNext", { now: revision.now })
+                  : t(standard ? "updatesStaysStandard" : "updatesStays", { now: revision.now }),
+              {
+                x: (
+                  <b>
+                    <bdi>{row.catalogNumber || row.name}</bdi>
+                  </b>
+                ),
+                y: (
+                  <b>
+                    <bdi>{revision.next}</bdi>
+                  </b>
+                ),
+              }
             )}
           </p>
           <ul className="ps-summary">
@@ -94,55 +106,67 @@ export default function PublishPartModal({
                   .filter((f) => String(row[f] ?? "").trim())
                   .map((f) => (
                     <li key={f}>
-                      <span className="ps-muted">{FIELD_LABELS[f]}:</span> {String(row[f])}
+                      <span className="ps-muted">{FIELD_LABELS[f]}:</span> <bdi>{String(row[f])}</bdi>
                     </li>
                   ))
               : changes.map((c) => (
                   <li key={c.field}>
-                    <span className="ps-muted">{c.label}:</span> <s>{c.from}</s> → <b>{c.to}</b>
+                    <span className="ps-muted">{c.label}:</span>{" "}
+                    <s>
+                      <bdi>{c.from}</bdi>
+                    </s>{" "}
+                    → <b><bdi>{c.to}</bdi></b>
                     {c.note && <div className="publish-change-note">⚠ {c.note}</div>}
                   </li>
                 ))}
-            {!fresh && changes.length === 0 && <li className="ps-muted">No field changes{facts.modelChanged ? "; its Part Studio changed" : ""}.</li>}
+            {!fresh && changes.length === 0 && <li className="ps-muted">{t(facts.modelChanged ? "noFieldChangesStudio" : "noFieldChanges")}</li>}
             <li>
-              <span className="ps-muted">Mass and size:</span> {row.massUnknown ? "the saved mass is kept (Onshape didn't give one)" : formatMass(row.mass)}
-              {row.size ? ` · ${row.size}` : ""} (from Onshape)
+              <span className="ps-muted">{t("massAndSize")}</span> {row.massUnknown ? t("massKept") : <bdi>{formatMass(row.mass)}</bdi>}
+              {row.size ? (
+                <>
+                  {" · "}
+                  <bdi>{row.size}</bdi>
+                </>
+              ) : (
+                ""
+              )}{" "}
+              {t("fromOnshapeNote")}
             </li>
             <li>
-              <span className="ps-muted">Files:</span>{" "}
-              {files.length ? `${files.join(" and ")}, plus a picture` : "a picture only"}
-              {fresh || facts.modelChanged ? " (made now)" : " (kept: the model didn't change)"}
+              <span className="ps-muted">{t("filesLabel")}</span>{" "}
+              {files.length ? t("filesPlusPicture", { files: files.length === 2 ? t("filesAnd", { a: String(files[0]), b: String(files[1]) }) : String(files[0]) }) : t("pictureOnly")}{" "}
+              {t(fresh || facts.modelChanged ? "filesMadeNow" : "filesKept")}
             </li>
             {toOnshape.length > 0 && (
               <li>
-                <span className="ps-muted">Onshape:</span> {toOnshape.map((f) => FIELD_LABELS[f] ?? f).join(", ")} written to the part too
+                <span className="ps-muted">Onshape:</span> {t("writtenToPart", { fields: toOnshape.map((f) => FIELD_LABELS[f] ?? f).join(", ") })}
               </li>
             )}
             <li>
-              <span className="ps-muted">BOMs:</span>{" "}
+              <span className="ps-muted">{t("bomsLabel")}</span>{" "}
               {usedIn === null
-                ? "every BOM that lists it shows the new values (no BOM line is added)"
+                ? t("bomsUnknown")
                 : usedIn.length
-                  ? `${usedIn.map((b) => `${b.name || "(no name)"} ${b.catalogNumber}`.trim()).join(", ")} show the new values (no BOM line is added)`
-                  : "not in a BOM yet; it joins one when an assembly that uses it is published"}
+                  ? t("bomsListed", { list: usedIn.map((b) => `${b.name || t("noName")} ${b.catalogNumber}`.trim()).join(", ") })
+                  : t("bomsNone")}
             </li>
           </ul>
 
           {(checking || checks.length > 0) && (
-            <div className="publish-checks" aria-label="Catalog number to check before publishing">
-              <div className="publish-checks-title">Catalog number</div>
+            <div className="publish-checks" aria-label={t("numberCheckLabel")}>
+              <div className="publish-checks-title">{t("numberTitle")}</div>
               <ul>
                 {checks.map((c, i) => (
                   <li key={i} className={`publish-check publish-check-${c.kind}`}>
                     {c.text}
                   </li>
                 ))}
-                {checking && <li className="publish-check publish-check-note">Checking whether this catalog number is already used in the database...</li>}
+                {checking && <li className="publish-check publish-check-note">{t("numberChecking")}</li>}
               </ul>
               {needsAck && (
                 <label className="publish-checks-ack">
                   <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} disabled={publishing !== null} />
-                  I understand, publish anyway
+                  {t("publishAnyway")}
                 </label>
               )}
             </div>
@@ -160,11 +184,11 @@ export default function PublishPartModal({
           )}
 
           <div className="publish-modal-actions">
-            <button type="button" className="publish-btn-secondary" onClick={onCancel} disabled={publishing !== null} title="Close (Esc)">
-              Cancel
+            <button type="button" className="publish-btn-secondary" onClick={onCancel} disabled={publishing !== null} title={t("closeEsc")}>
+              {tCommon("cancel")}
             </button>
-            <button type="button" className="publish-btn-primary" autoFocus disabled={!canPublish} onClick={onPublish} title="Publish (Ctrl+Enter)">
-              {publishing !== null ? "Publishing..." : "Publish"}
+            <button type="button" className="publish-btn-primary" autoFocus disabled={!canPublish} onClick={onPublish} title={t("publishTitle")}>
+              {publishing !== null ? t("publishing") : t("publish")}
             </button>
           </div>
         </div>

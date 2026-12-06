@@ -12,6 +12,8 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import type { BomModel } from "../../../../shared/util/misc/models";
 import type { OnshapeKey } from "../api/bomApi";
 import { keyString } from "../models/onshapeKeys";
+import { counted } from "../../i18n/texts";
+import { tLoad } from "../../i18n/texts/load";
 
 /** Bump when the stored shape changes, so old copies are ignored. */
 // 2: saved-image addresses gained the /api prefix.
@@ -170,10 +172,10 @@ if (typeof addEventListener === "function") {
 /** "just now", "5 min ago", "3 h ago", "2 days ago". */
 export function describeAge(savedAt: number, now: number = Date.now()): string {
   const minutes = Math.round((now - savedAt) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return tLoad("justNow");
+  if (minutes < 60) return tLoad("minutesAgo", { n: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return tLoad("hoursAgo", { n: hours });
   const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+  return counted(tLoad, days, "dayAgo", "daysAgo");
 }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { declineTelemetryConsent, requestTelemetryConsent, shouldAskTelemetryConsent } from "./telemetryConsent";
+import { useLanguage } from "../i18n/language";
+import { tApp } from "../i18n/texts/app";
 
 /**
  * Firefox only, once: asks whether usage statistics may be sent to the
@@ -8,6 +10,7 @@ import { declineTelemetryConsent, requestTelemetryConsent, shouldAskTelemetryCon
  */
 export default function TelemetryConsentPrompt() {
   const [ask, setAsk] = useState(false);
+  useLanguage();
   useEffect(() => {
     let cancelled = false;
     void shouldAskTelemetryConsent().then((yes) => {
@@ -21,13 +24,10 @@ export default function TelemetryConsentPrompt() {
   return (
     <div
       role="dialog"
-      aria-label="Usage statistics"
+      aria-label={tApp("statsLabel")}
       className="telemetry-consent m-2 rounded-lg border border-blue-500/50 bg-blue-500/10 px-3 py-2 text-xs"
     >
-      <p className="mb-2">
-        Share anonymous-ish usage statistics with the team's server? Includes your Onshape name, the operations and
-        their timings.
-      </p>
+      <p className="mb-2">{tApp("statsAsk")}</p>
       <div className="flex gap-2">
         <button
           type="button"
@@ -37,7 +37,7 @@ export default function TelemetryConsentPrompt() {
             void requestTelemetryConsent().finally(() => setAsk(false));
           }}
         >
-          Allow
+          {tApp("allow")}
         </button>
         <button
           type="button"
@@ -47,7 +47,7 @@ export default function TelemetryConsentPrompt() {
             setAsk(false);
           }}
         >
-          No thanks
+          {tApp("noThanks")}
         </button>
       </div>
     </div>

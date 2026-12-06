@@ -13,6 +13,8 @@ import { isDemaciaTeamMember } from "./teamCheck";
 import { adminName } from "../../../shared/util/api/friendlyError";
 import ErrorLines from "../errors/ErrorLines";
 import { describePanelError, errorText } from "../errors/panelError";
+import { useLanguage } from "../i18n/language";
+import { tApp } from "../i18n/texts/app";
 
 interface SessionInfo {
   id?: string;
@@ -25,6 +27,7 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
   const [error, setError] = useState<string | null>(null);
   const [userName, setUserName] = useState("");
   const [attempt, setAttempt] = useState(0);
+  useLanguage();
 
   useEffect(() => {
     let cancelled = false;
@@ -76,14 +79,14 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
         <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
         {state === "notMember" ? (
           <>
-            <p className="text-sm font-semibold mb-2">This extension is for Demacia 5635&apos;s Onshape team.</p>
+            <p className="text-sm font-semibold mb-2">{tApp("notMemberTitle")}</p>
             <p className="text-xs text-zinc-500 mb-3">
-              You&apos;re signed in to Onshape{userName ? <> as <strong>{userName}</strong></> : ""}, who isn&apos;t in the team. Ask {adminName()} for access.
+              {userName ? <WithName text={tApp("notMemberNamed", { admin: adminName() })} name={userName} /> : tApp("notMember", { admin: adminName() })}
             </p>
           </>
         ) : (
           <>
-            <p className="text-sm text-red-500 mb-2">Couldn&apos;t check your Onshape team.</p>
+            <p className="text-sm text-red-500 mb-2">{tApp("teamCheckFailed")}</p>
             <p className="text-xs text-zinc-500 mb-3 break-words">
               <ErrorLines text={error} />
             </p>
@@ -94,7 +97,7 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
           onClick={tryAgain}
           className="px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white"
         >
-          Check again
+          {tApp("checkAgain")}
         </button>
       </div>
     );
@@ -105,24 +108,38 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
       <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
       {state === "error" ? (
         <>
-          <p className="text-sm text-red-500 mb-2">You're not signed in to Onshape.</p>
+          <p className="text-sm text-red-500 mb-2">{tApp("notSignedIn")}</p>
           {error && (
             <p className="text-xs text-zinc-500 mb-3 break-words">
               <ErrorLines text={error} />
             </p>
           )}
-          <p className="text-xs text-zinc-500 mb-3">Sign in to Onshape in this browser, then try again.</p>
+          <p className="text-xs text-zinc-500 mb-3">{tApp("signInThenRetry")}</p>
           <button
             type="button"
             onClick={tryAgain}
             className="px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white"
           >
-            Try again
+            {tApp("tryAgain")}
           </button>
         </>
       ) : (
-        <p className="text-sm text-zinc-500">Checking your Onshape sign-in and team...</p>
+        <p className="text-sm text-zinc-500">{tApp("checkingOnshape")}</p>
       )}
     </div>
+  );
+}
+
+/** The text with its {name} shown bold (and kept in its own direction). */
+function WithName({ text, name }: { text: string; name: string }) {
+  const [before, after = ""] = text.split("{name}");
+  return (
+    <>
+      {before}
+      <strong>
+        <bdi>{name}</bdi>
+      </strong>
+      {after}
+    </>
   );
 }
