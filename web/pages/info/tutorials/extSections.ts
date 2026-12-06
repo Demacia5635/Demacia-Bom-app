@@ -215,7 +215,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
             "If names or materials you edited differ from Onshape's, you choose which to publish for each one (Keep mine / Take Onshape's), then Continue to Publish.",
           ],
           he: [
-            "[[Publish BOM (N changes)]], או [[Ctrl+Shift+Enter]], בודק קודם שינויים ב-[[Onshape]] (העריכות שלכם נשמרות), אילו מק״טים כבר בשימוש, ואת צורות החלקים לשינויי גרסה. [[Cancel]] עוצר.",
+            "[[Publish BOM (N changes)]], או [[Ctrl+Shift+Enter]], בודק קודם שינויים ב-[[Onshape]] (העריכות שלכם נשמרות), אילו מק״טים כבר בשימוש, ואת צורות החלקים, כדי לדעת אם גרסת החלק עולה. [[Cancel]] עוצר.",
             "אם שמות או חומרים ששיניתם שונים מאלה שב-[[Onshape]], בוחרים לכל אחד מה לפרסם ([[Keep mine]] / [[Take Onshape's]]), ואז [[Continue to Publish]].",
           ],
         },
