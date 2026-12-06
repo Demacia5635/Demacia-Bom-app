@@ -6,6 +6,14 @@
           "version": "5.1.0",
           "update_link": "https://demacia5635.github.io/Demacia-Bom-app/firefox/demacia-bom-5.1.0.xpi",
           "update_hash": "sha256:74430e2961cdadd58789aa034ed65e4d276997ff27288f55823821ffcfbe9a2e"
+        },
+        {
+          "version": "6.0.0",
+          "update_link": "https://demacia5635.github.io/Demacia-Bom-app/firefox/demacia-bom-6.0.0.xpi",
+          "update_hash": "sha256:73d24ee2c11267dd0adb2c01399e593eb726e6721708e9b52bd0232a439805c3",
+          "applications": {
+            "gecko": { "strict_min_version": "140.0" }
+          }
         }
       ]
     }
