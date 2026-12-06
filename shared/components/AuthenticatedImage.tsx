@@ -27,8 +27,9 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
   // Both kept with the src they belong to, so a new src never shows the previous
   // image (its object URL is revoked by the cleanup below) or its failure.
   const [loaded, setLoaded] = useState<{ src: string; url: string } | null>(null);
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const error = failedSrc === src;
+  const [failed, setFailed] = useState<{ src: string; why: string } | null>(null);
+  const error = failed?.src === src;
+  const setFailedSrc = (s: string, why = "") => setFailed({ src: s, why });
   // Inline images need no fetching.
   const isInline = isDataImage(src);
   const imageSrc = isInline ? src : loaded?.src === src ? loaded.url : null;
@@ -64,7 +65,7 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
         const res = await fetchOnshapeImage(src, () => isMounted);
         if (!res) return; // went away while waiting its turn
 
-        if (!res.ok) throw new Error(`Failed to load image: ${res.statusText}`);
+        if (!res.ok) throw new Error(`Onshape or the extension answered ${res.status}${res.statusText ? ` ${res.statusText}` : ""}`);
 
         const blob = await imageBlobFromResponse(res);
 
@@ -73,8 +74,11 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
         if (!isMounted) return;
         objectUrl = URL.createObjectURL(blob);
         setLoaded({ src, url: objectUrl });
-      } catch {
-        if (isMounted) setFailedSrc(src);
+      } catch (err) {
+        // Why, on hover and in the console (6.1.0: every Part Studio picture failed, cause unseen).
+        const why = (err as Error)?.message || String(err);
+        console.warn("[image] couldn't load", src, why);
+        if (isMounted) setFailedSrc(src, why);
       }
     };
 
@@ -112,7 +116,11 @@ export function AuthenticatedImage({ src, alt, className, ...props }: Authentica
   }
 
   if (error) {
-    return <span className="text-zinc-600 text-sm">Image Load Failed</span>;
+    return (
+      <span className="text-zinc-600 text-sm" title={failed?.why ? `Couldn't load the picture: ${failed.why}` : undefined}>
+        Image Load Failed
+      </span>
+    );
   }
 
   if (!imageSrc) {

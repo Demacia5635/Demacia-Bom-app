@@ -24,6 +24,7 @@ import { usePanelThemeSetting } from "../app/theme";
 import { PANEL_BUILD, PANEL_VERSION, versionLine } from "../app/panelUpdate";
 import { useOnshapeContext } from "../onshape/onshapeHostShim";
 import { onshapeJson } from "../onshape/onshapeDirect";
+import { cancelImageVersionCheck } from "../onshape/imageCache";
 import { usePanelServerDown } from "../server/panelServerStatus";
 import { setTelemetryAssembly, withOperation } from "../telemetry/telemetry";
 import { showToast } from "../toasts/toastStore";
@@ -94,6 +95,13 @@ export default function PartStudioPage() {
   }, [rows]);
   /** Bumped by every load: answers from an older one are dropped. */
   const loadRun = useRef(0);
+
+  useEffect(() => {
+    // Cards don't use the BOM's model-change check: an assembly left before its
+    // check finished would otherwise hold every picture back 8 s, then send them
+    // all at once (6.1.0's "Image Load Failed").
+    cancelImageVersionCheck();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
