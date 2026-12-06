@@ -88,4 +88,28 @@ describe("createTranslator", () => {
     setLanguage("he");
     expect(s.t("clear", { label: isolate("Name") })).toBe("ניקוי הסינון מ„⁨Name⁩”");
   });
+
+  it("keeps the English of Hebrew texts for telemetry: whole, nested and joined", async () => {
+    const { defineStrings, setLanguage, toEnglish, rememberEnglish } = await load();
+    const s = defineStrings(
+      { failed: "Saving failed: {why}", busy: "The server is busy.", ok: "OK" },
+      { failed: "השמירה נכשלה: {why}", busy: "השרת עמוס.", ok: "אישור" }
+    );
+    setLanguage("he");
+    const busy = s.t("busy");
+    const failed = s.t("failed", { why: busy });
+    expect(failed).toBe("השמירה נכשלה: השרת עמוס.");
+    expect(toEnglish(failed)).toBe("Saving failed: The server is busy.");
+    expect(toEnglish(`${busy} ${s.t("failed", { why: "Bad catalog number" })}`)).toBe("The server is busy. Saving failed: Bad catalog number");
+    // Short texts only as a whole.
+    expect(toEnglish(s.t("ok"))).toBe("OK");
+    expect(toEnglish("לחצו אישור")).toBe("לחצו אישור");
+    // English shown: nothing to record.
+    setLanguage("en");
+    expect(toEnglish(s.t("busy"))).toBe("The server is busy.");
+    // The newest 500 are kept.
+    for (let i = 0; i < 501; i++) rememberEnglish(`טקסט ארוך מספר ${i}`, `long text ${i}`);
+    expect(toEnglish("טקסט ארוך מספר 0")).toBe("טקסט ארוך מספר 0");
+    expect(toEnglish("טקסט ארוך מספר 500")).toBe("long text 500");
+  });
 });
