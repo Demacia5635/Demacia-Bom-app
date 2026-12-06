@@ -1,6 +1,6 @@
 /**
  * Who may call what (the user's rules for the website's Google sign-in):
- * - open: reading BOMs and parts (and images, enums, health) with the
+ * - open: reading BOMs and parts (and images, health) with the
  *   client secret, signed in or not;
  * - signed in: everything else a team member does (every write, every
  *   work-order route including reads, /db/health);
@@ -43,7 +43,7 @@ function accessOf(method: string, path: string): Access {
         || p === "/db/part/revisions/init" || (method === "GET" && p.startsWith("/telemetry"))) return "admin";
     if (p === "/" || p.startsWith("/auth/")) return "open";
     if (method === "GET") {
-        if (p.startsWith("/db/bom") || p.startsWith("/db/part") || p.startsWith("/enum") || p.startsWith("/drive/file/id/") || p === "/db") return "open";
+        if (p.startsWith("/db/bom") || p.startsWith("/db/part") || p.startsWith("/drive/file/id/") || p === "/db") return "open";
         return "member";
     }
     // Read-only batch lookups.

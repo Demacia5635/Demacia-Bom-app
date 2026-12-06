@@ -36,7 +36,7 @@ Every `/api` route needs `x-client-secret` (and an allowed origin), as before. O
 
 | Access | Routes | Without a session |
 |---|---|---|
-| **Open** | `GET /api`, `/api/auth/*`, every GET under `/db/bom` and `/db/part` (except `/db/part/orphans`), `POST /db/bom/ids`, `/db/part/ids` and `/db/part/resolve`, `/enum/*`, `GET /drive/file/id/:id` (images) | allowed |
+| **Open** | `GET /api`, `/api/auth/*`, every GET under `/db/bom` and `/db/part` (except `/db/part/orphans`), `POST /db/bom/ids`, `/db/part/ids` and `/db/part/resolve`, `GET /drive/file/id/:id` (images) | allowed |
 | **Signed in** | everything else: every write, every `/db/workOrder` route including reads, `/db/health` | `401 { code: "SIGN_IN_REQUIRED" }` |
 | **Admin** | `/api/admin/*`, `/drive/organize*`, `/db/part/orphans` (list and delete), `/db/part/revisions/init`, GET `/telemetry/*` | an admin session or `x-admin-secret` (see Admin secret) |
 
@@ -71,7 +71,7 @@ For the website's "being updated" screen. All of these mean: show the screen and
 
 - **No answer at all** (a network error, or nothing within ~5 s): the server can't report this. Render is waking it from sleep (30–60 s) or switching to a new version, and Render's own 502/503 has no CORS headers, so `fetch` just fails. Poll `GET /api` every 5 s until it answers with `state: "ready"`.
 - **`503 DEPLOYING`** (`Retry-After: 15`, `Connection: close`): the server got SIGTERM (a redeploy). Every new request except `GET /api` gets this; requests already running finish. CORS headers are there, so the website can read it.
-- **`503 STARTING`** (`Retry-After: 5`): the server is up but MongoDB isn't connected yet. Only routes that need the database: `/api/db/*` (except `GET /api/db`), `/api/enum/*`, `/api/telemetry/*`. Answered right away instead of hanging.
+- **`503 STARTING`** (`Retry-After: 5`): the server is up but MongoDB isn't connected yet. Only routes that need the database: `/api/db/*` (except `GET /api/db`), `/api/telemetry/*`. Answered right away instead of hanging.
 - **`503 DB_UNAVAILABLE`** (`Retry-After: 10`): same routes, after the database connection was lost.
 
 These come before the client-secret and sign-in checks: they say only what `GET /api` already says publicly.
@@ -547,13 +547,6 @@ A job:
 - **Repeat runs:** running a sort again moves nothing.
 
 Drive requests are throttled to about 5 per second and retried on rate limits. The server log has a summary line for every run.
-
-## Fixed lists: `/api/enum`
-
-| Route | Reply |
-|---|---|
-| `GET /productionType/all` | The production types `[{ id, name, description }]` (`server/db/enum.ts`). |
-| `GET /productionType/id/:id` | One of them, or `404`. |
 
 ## Telemetry: `/api/telemetry`
 
