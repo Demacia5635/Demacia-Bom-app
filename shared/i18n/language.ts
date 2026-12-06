@@ -108,9 +108,63 @@ export function fillIn(text: string, vars?: Record<string, string | number>): st
  */
 export function createTranslator<K extends string>(en: Record<K, string>, he: Record<K, string>) {
   return (key: K, vars?: Record<string, string | number>): string => {
-    const text = (getLanguage() === "he" ? he[key] : undefined) || en[key] || key;
-    return fillIn(text, vars);
+    const hebrew = getLanguage() === "he" ? he[key] : undefined;
+    const text = hebrew || en[key] || key;
+    const shown = fillIn(text, vars);
+    if (hebrew) {
+      // Kept with its English (telemetry is always in English: toEnglish).
+      const englishVars = vars && Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === "string" ? toEnglish(v) : v]));
+      rememberEnglish(shown, fillIn(en[key] || key, englishVars));
+    }
+    return shown;
   };
+}
+
+/**
+ * Hebrew texts shown lately, with their English: telemetry (the panel's
+ * /tele reports) is always in English, whatever language is shown. Every
+ * translator here records what it returns in Hebrew; the newest
+ * ENGLISH_KEPT are kept.
+ */
+const ENGLISH_KEPT = 500;
+const englishOf = new Map<string, string>();
+
+/** Records a Hebrew text's English (t() does it for every Hebrew text it returns). */
+export function rememberEnglish(hebrew: string, english: string): void {
+  if (!hebrew || hebrew === english) return;
+  const known = englishOf.delete(hebrew); // newest last
+  englishOf.set(hebrew, english);
+  if (englishOf.size > ENGLISH_KEPT) englishOf.delete(englishOf.keys().next().value as string);
+  else if (known) return; // the same texts: the sorted parts still hold
+  partsByLength = null;
+}
+
+/** The recorded texts long enough to replace inside a message, longest first; rebuilt only when the texts change. */
+let partsByLength: string[] | null = null;
+
+/** Below this length a text is replaced only when it's the whole message (a short word could be part of another). */
+const MIN_PART = 8;
+
+/** Any Hebrew letter or mark. */
+const HEBREW = /\p{Script=Hebrew}/u;
+
+/**
+ * A message put back into English: whole, or the Hebrew texts inside it
+ * (joined or nested), longest first. Names, server words and anything not
+ * recorded stay as they are.
+ */
+export function toEnglish(text: string): string {
+  // Nothing in Hebrew (empty, a number, a name, an English text): as it is, and cheap
+  // (t() calls this for every text value in Hebrew, so big tables call it a lot).
+  if (!text || !HEBREW.test(text)) return text;
+  const whole = englishOf.get(text);
+  if (whole !== undefined) return whole;
+  let out = text;
+  partsByLength ??= [...englishOf.keys()].filter((h) => h.length >= MIN_PART).sort((a, b) => b.length - a.length);
+  for (const hebrew of partsByLength) {
+    if (out.includes(hebrew)) out = out.split(hebrew).join(englishOf.get(hebrew)!);
+  }
+  return out;
 }
 
 /**

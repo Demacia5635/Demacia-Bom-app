@@ -42,7 +42,7 @@ export const strings = defineStrings(
     slowServerHint: "כנראה שהשרת מתעורר: הוא נרדם כשאף אחד לא משתמש בו זמן מה. זה יכול לקחת עד דקה.",
     slowOnshapeHint: "Onshape עונה לאט; הרכבות גדולות וייצוא קבצים יכולים לקחת זמן.",
     onshape: "מתקשר עם Onshape",
-    onshapeBom: "קורא את ה־BOM מ־Onshape",
+    onshapeBom: "קורא את הבום מ־Onshape",
     onshapeStl: "מייצא STL מ־Onshape",
     onshapeParasolid: "מייצא Parasolid מ־Onshape",
     onshapeReadProps: "קורא מאפיינים מ־Onshape",
@@ -55,7 +55,7 @@ export const strings = defineStrings(
     partSave: "שומר חלק במסד הנתונים",
     bomsLoad: "טוען הרכבות ממסד הנתונים",
     bomSave: "שומר הרכבה במסד הנתונים",
-    workOrdersLoad: "טוען הזמנות עבודה",
-    workOrderSave: "שומר את הזמנת העבודה",
+    workOrdersLoad: "טוען הוראות עבודה",
+    workOrderSave: "שומר את הוראת העבודה",
   }
 );

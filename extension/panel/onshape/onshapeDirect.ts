@@ -12,6 +12,7 @@
  *
  * This is the only place the app talks to Onshape; the server never does.
  */
+import { configQuery } from "./configQuery";
 import type { ApiError } from "../../../shared/util/api/ApiService";
 import { recordOnshapeCall } from "../telemetry/telemetry";
 import { BridgeRequestError, isHostedPanel } from "../../common/bridge/client";
@@ -189,10 +190,12 @@ const pid = (partID: string) => encodeURIComponent(partID);
  * `rows` + `headerIdToValue` shape). `multiLevel` also lists everything
  * inside the sub-assemblies (the whole tree); without it, only the
  * assembly's own items. The table's `id` is the same either way.
+ * `configuration`: the one an instance of it uses (a sub-assembly's BOM
+ * line), so its items are that configuration's; none for the default.
  */
-export async function getBom(key: OnshapeElementKey, multiLevel = true): Promise<OnshapeBomTable> {
+export async function getBom(key: OnshapeElementKey, multiLevel = true, configuration?: string): Promise<OnshapeBomTable> {
   const res = await onshapeJson<{ bomTable: OnshapeBomTable }>(
-    `/assemblies/${seg(key)}/bom?multiLevel=${multiLevel}&indented=true`
+    `/assemblies/${seg(key)}/bom?multiLevel=${multiLevel}&indented=true${configQuery(configuration, "&")}`
   );
   return res.bomTable;
 }
@@ -392,10 +395,6 @@ export async function getPartMassesKg(key: OnshapeElementKey, partIDs: string[],
   return masses;
 }
 
-/** `?configuration=...` (or "") so exports match the configuration used in the assembly. */
-function configQuery(configuration: string | undefined, sep: "?" | "&"): string {
-  return configuration ? `${sep}configuration=${encodeURIComponent(configuration)}` : "";
-}
 
 /** Same defaults as the server: binary STL in meters. */
 export function exportPartStl(key: OnshapeElementKey, partID: string, configuration?: string): Promise<Blob> {

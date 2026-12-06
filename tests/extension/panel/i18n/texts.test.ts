@@ -91,6 +91,14 @@ describe("toEnglish (what telemetry sends)", () => {
     expect(toEnglish(english)).toBe(english);
   });
 
+  it("shares one record with the website's texts (a website message inside a panel one)", async () => {
+    const { createTranslator } = await import("../../../../shared/i18n/language");
+    const site = createTranslator({ down: "The server is waking up." }, { down: "השרת מתעורר עכשיו." });
+    setLanguage("he");
+    const shown = t("failed", { name: "Plate", step: lowerFirst(t("saving")), error: site("down") });
+    expect(toEnglish(shown)).toBe(`"Plate" failed while saving to the database: The server is waking up.`);
+  });
+
   it("leaves text it didn't make as it is", () => {
     expect(toEnglish("שלום עולם")).toBe("שלום עולם");
     expect(toEnglish("")).toBe("");

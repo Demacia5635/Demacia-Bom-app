@@ -3,7 +3,7 @@ import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import WorkOrderTable from "./WorkOrderTable";
 import type { WorkOrderRow } from "../../../shared/util/misc/models";
 import { fetchBomsByIds } from "../../../shared/util/api/records";
-import { recordImageSrc } from "../../../shared/util/parts/recordImage";
+import { withAssembly } from "./workOrderAssembly";
 import ErrorBanner from "../../components/ErrorBanner";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { useSearchShortcut } from "../../hooks/useSearchShortcut";
@@ -61,18 +61,7 @@ function WorkOrdersPage() {
                 const bomIds = list.map((wo) => wo.bomID || "").filter(Boolean);
                 const boms = await fetchBomsByIds(bomIds).catch(() => null);
                 if (boms && boms.size > 0) {
-                    setWorkOrders(list.map((wo) => {
-                        const bom = boms.get(wo.bomID || "");
-                        if (!bom) return wo;
-                        const bomImage = recordImageSrc(bom);
-                        return {
-                            ...wo,
-                            bomName: wo.bomName || bom.name,
-                            catalogNumber: wo.catalogNumber || bom.catalogNumber,
-                            // The assembly's current picture; the work order's own only as a fallback.
-                            ...(bomImage ? { avatarID: bomImage, driveFileId: undefined, thumbnailURL: undefined } : {}),
-                        } as WorkOrderRow;
-                    }));
+                    setWorkOrders(list.map((wo) => withAssembly(wo, boms.get(wo.bomID || ""))));
                 }
             } catch (err: any) {
                 console.error("Failed to fetch work orders:", err);

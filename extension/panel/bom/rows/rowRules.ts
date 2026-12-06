@@ -192,11 +192,58 @@ export function isHiddenByStandardToggle(row: AssemblyBomRow): boolean {
 }
 
 /**
- * Cells locked: everything for Standard Content and vendor parts; for parts
- * marked standard, everything except the mark itself (so it can be undone).
+ * Cells locked: everything for Standard Content, vendor parts and the insides
+ * of a bought sub-assembly; for parts marked standard, everything except the
+ * mark itself (so it can be undone).
  */
 export function isLockedRow(row: AssemblyBomRow): boolean {
-  return isExternalRow(row) || !!row.markedStandard;
+  return isExternalRow(row) || !!row.markedStandard || !!row.insideBought;
+}
+
+/**
+ * The rows (uses) inside a bought sub-assembly (one marked standard, which a
+ * vendor's always is), at any depth. They are the kit's contents: shown under
+ * it, but it is ordered and saved as one item.
+ */
+export function rowsInsideBought(rows: AssemblyBomRow[]): Set<AssemblyBomRow> {
+  // Every use of a sub-assembly has its id and its mark; its contents are listed once, under that id.
+  const boughtIds = new Set(rows.filter((r) => r.isAssembly && r.markedStandard).map((r) => r.id));
+  const inside = new Set<AssemblyBomRow>();
+  if (boughtIds.size === 0) return inside;
+  const parentsOf = new Map<string, (string | null)[]>();
+  for (const r of rows) parentsOf.set(r.id, [...(parentsOf.get(r.id) ?? []), r.parentId ?? null]);
+  // Whether an assembly id is a bought one or sits inside one (any of its uses).
+  const known = new Map<string, boolean>();
+  const isBoughtOrInside = (id: string, path: Set<string>): boolean => {
+    const done = known.get(id);
+    if (done !== undefined) return done;
+    if (boughtIds.has(id)) return known.set(id, true), true;
+    if (path.has(id)) return false; // contains itself
+    const next = new Set(path).add(id);
+    const result = (parentsOf.get(id) ?? []).some((p) => p !== null && isBoughtOrInside(p, next));
+    known.set(id, result);
+    return result;
+  };
+  for (const r of rows) if (r.parentId && isBoughtOrInside(r.parentId, new Set())) inside.add(r);
+  return inside;
+}
+
+/** The rows checked and published: all but the insides of bought sub-assemblies. */
+export function withoutBoughtInsides(rows: AssemblyBomRow[]): AssemblyBomRow[] {
+  const inside = rowsInsideBought(rows);
+  return inside.size === 0 ? rows : rows.filter((r) => !inside.has(r));
+}
+
+/**
+ * For the table: `insideBought` on the rows of items that are only used
+ * inside bought sub-assemblies (locked and greyed); the same array when there
+ * are none. An item also used elsewhere stays editable there.
+ */
+export function markBoughtInsides(rows: AssemblyBomRow[]): AssemblyBomRow[] {
+  const inside = rowsInsideBought(rows);
+  if (inside.size === 0) return rows;
+  const usedOutside = new Set(rows.filter((r) => !inside.has(r)).map((r) => r.id));
+  return rows.map((r) => (inside.has(r) && !usedOutside.has(r.id) ? { ...r, insideBought: true } : r));
 }
 
 /**

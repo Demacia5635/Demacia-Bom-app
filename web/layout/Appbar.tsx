@@ -8,6 +8,7 @@ import ThemePicker from "../../shared/theme/ThemePicker";
 import LanguageSwitch from "./LanguageSwitch";
 import { strings } from "./layout.strings";
 import { isRtl, useLanguage } from "../../shared/i18n/language";
+import { useServerDown } from "../util/serverStatus";
 
 // The running build's version (vite.config.ts). Not defined in the extension's
 // build, which doesn't use this bar.
@@ -19,6 +20,11 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
     const session = useSession();
     const t = strings.useT();
     const rtl = isRtl(useLanguage());
+    // While the server is updating / waking up, the notice covers the page
+    // under this bar (ServerUpdatingScreen, z-[100000]); the bar goes above it
+    // so the theme picker's popup (and the bar's other menus) still open.
+    // Only then: normally dialogs cover the bar.
+    const serverDown = useServerDown().down !== null;
 
     const headerBg = isLight 
         ? "bg-white border-zinc-200 text-zinc-900 shadow-sm" 
@@ -48,7 +54,7 @@ export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSide
     );
 
     return (
-        <header className={`print:hidden h-12 border-b px-2 sm:px-4 grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2 sticky top-0 z-35 transition-colors duration-200 ${headerBg}`}>
+        <header className={`print:hidden h-12 border-b px-2 sm:px-4 grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[1fr_auto_1fr] items-center gap-2 sticky top-0 ${serverDown ? "z-[100001]" : "z-35"} transition-colors duration-200 ${headerBg}`}>
             <div className="flex items-center gap-1 min-w-0">
                 {isSidebar && (
                     <button

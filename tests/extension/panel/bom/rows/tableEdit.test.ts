@@ -27,14 +27,21 @@ describe("applyTableEdit (a table edit applied to the rows)", () => {
     expect(edited).toBe(false);
   });
 
-  it("a sub-assembly marked standard loses its insides; unmarked, it asks for them", () => {
+  it("a sub-assembly marked standard keeps its insides, locked; unmarked, it says so (a tree saved without them loads them)", () => {
     const asm = loaded({ id: "a", isAssembly: true, source: "db" });
-    const child = loaded({ id: "c", parentId: "a", source: "db" });
-    const grandchild = loaded({ id: "g", parentId: "c", source: "db" });
+    const child = loaded({ id: "c", parentId: "a", isAssembly: true, source: "db" });
+    const grandchild = loaded({ id: "g", parentId: "c", name: "Slice", source: "db" });
     const marked = applyTableEdit([asm, child, grandchild], [{ ...asm, markedStandard: true }, child, grandchild], false);
-    expect(marked.nextRows.map((r) => r.id)).toEqual(["a"]);
-    const back = marked.nextRows[0];
-    const unmarked = applyTableEdit([back], [{ ...back, markedStandard: false }], false);
+    expect(marked.nextRows.map((r) => r.id)).toEqual(["a", "c", "g"]);
+    // Its insides can't be edited now (from the table or any other way), and the table's flag isn't kept.
+    const [a, c, g] = marked.nextRows;
+    const edit = applyTableEdit(marked.nextRows, [a, c, { ...g, name: "Other", insideBought: true }], false);
+    expect(edit.nextRows[2].name).toBe("Slice");
+    expect(edit.nextRows[2]).not.toHaveProperty("insideBought");
+    expect(applyTableEdit(marked.nextRows, [a, c, { ...g, name: "Other" }], false).blocked).toBe(true);
+    const unmarked = applyTableEdit([a, c, g], [{ ...a, markedStandard: false }, c, g], false);
     expect(unmarked.unmarkedNow.map((r) => r.id)).toEqual(["a"]);
+    // Unmarked: editable again.
+    expect(applyTableEdit(unmarked.nextRows, [unmarked.nextRows[0], c, { ...g, name: "Other" }], false).nextRows[2].name).toBe("Other");
   });
 });

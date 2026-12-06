@@ -7,7 +7,7 @@ import type { ApiError } from "../../../../shared/util/api/ApiService";
 import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import { getBomByOnshapeKey, getOnshapeBom, getPartByOnshapeKey, resolvePartRecords, type OnshapeKey } from "../api/bomApi";
 import type { OnshapeBomTable } from "./onshapeBom";
-import { keyString, recordId } from "../models/onshapeKeys";
+import { configTag, keyString, recordId } from "../models/onshapeKeys";
 import { normalizeCatalogNumber } from "../rows/sameParts";
 import { createPartResolver, type ResolvePart } from "./partResolver";
 import { describePanelError, errorText } from "../../errors/panelError";
@@ -21,8 +21,9 @@ export interface TreeSources {
    * The assembly's Onshape BOM. Only the top assembly is fetched multi-level
    * (its item count is the load's progress total); a sub-assembly's own items
    * are all the walk reads, so its BOM is fetched single-level.
+   * `configuration`: the instance's (instanceConfiguration), "" for the default.
    */
-  onshapeBom(key: OnshapeKey, multiLevel?: boolean): Promise<OnshapeBomTable>;
+  onshapeBom(key: OnshapeKey, multiLevel?: boolean, configuration?: string): Promise<OnshapeBomTable>;
   dbBom(key: OnshapeKey, bomID: string): Promise<BomModel>;
   /**
    * A part's record: by its catalog number (a made part's identity), else by
@@ -57,7 +58,7 @@ async function lookUpPart(resolve: ResolvePart, key: OnshapeKey, partID: string,
 }
 
 export const directSources: TreeSources = {
-  onshapeBom: (key, multiLevel = false) => getOnshapeBom(key, multiLevel),
+  onshapeBom: (key, multiLevel = false, configuration = "") => getOnshapeBom(key, multiLevel, configuration || undefined),
   dbBom: getBomByOnshapeKey,
   dbPart: (key, partID, catalogNumber) => lookUpPart(partResolver(), key, partID, catalogNumber),
 };
@@ -109,8 +110,10 @@ export function createCachedSources(limit: Limiter): TreeSources {
     return p;
   };
   return {
-    onshapeBom: (key, multiLevel = false) =>
-      once(`bom:${multiLevel ? "multi" : "single"}:${keyString(key)}`, () => getOnshapeBom(key, multiLevel)),
+    onshapeBom: (key, multiLevel = false, configuration = "") =>
+      once(`bom:${multiLevel ? "multi" : "single"}:${keyString(key)}${configTag(configuration)}`, () =>
+        getOnshapeBom(key, multiLevel, configuration || undefined)
+      ),
     dbBom: (key, bomID) => once(`dbBom:${keyString(key)}/${bomID}`, () => getBomByOnshapeKey(key, bomID)),
     dbPart: (key, partID, catalogNumber) =>
       once(

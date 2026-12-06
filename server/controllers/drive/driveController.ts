@@ -14,7 +14,8 @@ import { viaOf } from "../../services/records/audit";
 import { forgetMovedOff, rememberUpload, wasMovedOffRecently } from "../../services/auth/recentUploads";
 
 /** The part or BOM that still points at a Drive file, if any. */
-async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {
+/** The part or BOM that points at this Drive file, if any (the rule for trashing one). */
+export async function recordUsingFile(fileId: string): Promise<{ kind: "part" | "bom"; id: string; name?: string } | null> {
   const filter = { $or: FILE_FIELDS.map((field) => ({ [field]: fileId })) };
   const part = await Part.findOne(filter, { id: 1, name: 1 }).lean<Record<string, any>>();
   if (part) return { kind: "part", id: part.id, name: part.name };

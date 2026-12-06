@@ -48,6 +48,8 @@ import {
   countMissingCatalogNumbers,
   retrackRow,
   isStandardRow,
+  markBoughtInsides,
+  withoutBoughtInsides,
 } from "./rows/rowRules";
 import { findWorkOrderProblems, TOP_ASSEMBLY_ID } from "./problems/workOrderProblems";
 import { selectGridCell } from "./problems/problemNavigation";
@@ -317,8 +319,15 @@ export default function BomPage() {
         : null,
     [treeMode, rows, topAssembly, rootKey]
   );
+  /**
+   * The rows checked and published: a bought sub-assembly's insides are shown
+   * under it but it is one item (withoutBoughtInsides). The table shows them
+   * locked and greyed (tableRows).
+   */
+  const madeRows = useMemo(() => withoutBoughtInsides(rows), [rows]);
+  const tableRows = useMemo(() => markBoughtInsides(rows), [rows]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-  const workOrderProblems = useMemo(() => findWorkOrderProblems(rows, topAssembly, onshapeUserName), [rows, topAssembly, onshapeUserName, lang]);
+  const workOrderProblems = useMemo(() => findWorkOrderProblems(madeRows, topAssembly, onshapeUserName), [madeRows, topAssembly, onshapeUserName, lang]);
   const topProblem = workOrderProblems.get(TOP_ASSEMBLY_ID)?.get("catalogNumber");
   const problemCount = useMemo(
     () => Array.from(workOrderProblems.values()).reduce((n, byField) => n + byField.size, 0),
@@ -391,7 +400,7 @@ export default function BomPage() {
    * names = a mistake, flagged as a problem, combined only if the user says
    * so. Listed above the table and again in the Publish dialog.
    */
-  const sameNumberGroups = useMemo(() => findSameNumberGroups(rows), [rows]);
+  const sameNumberGroups = useMemo(() => findSameNumberGroups(madeRows), [madeRows]);
 
   /** "Combine": the parts with these catalog numbers become one part (copyRows.ts). An edit, saved on Publish BOM. */
   const combineGroups = useCallback(
@@ -413,7 +422,7 @@ export default function BomPage() {
   /** Publish's "Show them": only the made items without a catalog number (the problems button clears it). */
   const [showMissingNumbers, setMissingNumbersOnly] = useState(false);
   /** Made items without a catalog number (each item once): Publish waits for them. */
-  const missingCatalogNumbers = useMemo(() => countMissingCatalogNumbers(rows), [rows]);
+  const missingCatalogNumbers = useMemo(() => countMissingCatalogNumbers(madeRows), [madeRows]);
   // Once the last one is filled in, everything shows again.
   const missingNumbersOnly = showMissingNumbers && missingCatalogNumbers > 0;
   const searchFilter = useMemo(() => {
@@ -451,22 +460,24 @@ export default function BomPage() {
    * Standard Content gets no STL / Parasolid).
    */
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-  const publishPreview = useMemo(() => (publishOpen ? buildPublishPreview(rows, rootIsPublished) : null), [publishOpen, rows, rootIsPublished, lang]);
+  const publishPreview = useMemo(() => (publishOpen ? buildPublishPreview(madeRows, rootIsPublished) : null), [publishOpen, madeRows, rootIsPublished, lang]);
 
   /** Parts' shapes read when the Publish dialog opens (usePublishShapes.ts). */
   const { publishShapes, setPublishShapes, shapesProgress } = usePublishShapes(publishReady, currentRows);
 
   /** Every edited cell of the items Publish will save, for the dialog's "Changes" list. */
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-  const publishChanges = useMemo(() => (publishOpen ? listPublishChanges(rows, publishShapes) : []), [publishOpen, rows, publishShapes, lang]);
+  const publishChanges = useMemo(() => (publishOpen ? listPublishChanges(madeRows, publishShapes) : []), [publishOpen, madeRows, publishShapes, lang]);
 
   /** "Hide standard parts" / "Hide standard assemblies" (remembered in this browser). */
   const [hideStandardParts, setHideStandardParts] = usePersistentToggle("hideStandardParts");
   const [hideStandardAssemblies, setHideStandardAssemblies] = usePersistentToggle("hideStandardAssemblies");
   const hideRow = useMemo(() => {
     if (!hideStandardParts && !hideStandardAssemblies) return undefined;
+    // A bought sub-assembly's insides go with it.
     return (row: AssemblyBomRow) =>
-      row.isAssembly ? hideStandardAssemblies && !!row.markedStandard : hideStandardParts && isHiddenByStandardToggle(row);
+      (hideStandardAssemblies && !!row.insideBought) ||
+      (row.isAssembly ? hideStandardAssemblies && !!row.markedStandard : hideStandardParts && isHiddenByStandardToggle(row));
   }, [hideStandardParts, hideStandardAssemblies]);
   const standardPartCount = useMemo(() => rows.filter((r) => !r.isAssembly && isHiddenByStandardToggle(r)).length, [rows]);
   const standardAssemblyCount = useMemo(() => rows.filter((r) => r.isAssembly && r.markedStandard).length, [rows]);
@@ -629,9 +640,9 @@ export default function BomPage() {
 
   /** What the Publish dialog asks about: catalog numbers shared in this tree, and ones already used in the database. */
   const publishChecks = useMemo(
-    () => (publishOpen ? listPublishChecks(sameNumberGroups, savedRecords, rows, rootBomDB) : []),
+    () => (publishOpen ? listPublishChecks(sameNumberGroups, savedRecords, madeRows, rootBomDB) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-    [publishOpen, sameNumberGroups, savedRecords, rows, rootBomDB, lang]
+    [publishOpen, sameNumberGroups, savedRecords, madeRows, rootBomDB, lang]
   );
 
   /**
@@ -642,10 +653,10 @@ export default function BomPage() {
   const readyPartsPlan = useMemo(
     () =>
       publishOpen && savedRecords && savedRecords !== "failed" && publishShapes !== null
-        ? readyParts(rows, { groups: sameNumberGroups, savedRecords, rootBomDB, problems: workOrderProblems, shapes: publishShapes })
+        ? readyParts(madeRows, { groups: sameNumberGroups, savedRecords, rootBomDB, problems: workOrderProblems, shapes: publishShapes })
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-    [publishOpen, savedRecords, publishShapes, rows, sameNumberGroups, rootBomDB, workOrderProblems, lang]
+    [publishOpen, savedRecords, publishShapes, madeRows, sameNumberGroups, rootBomDB, workOrderProblems, lang]
   );
   /** The ready-parts run's progress line, while it runs. */
   const [readyStatus, setReadyStatus] = useState<string | null>(null);
@@ -1053,7 +1064,7 @@ export default function BomPage() {
           )}
           <div onContextMenuCapture={onTableContextMenu}>
           <Table
-            data={rows}
+            data={tableRows}
             columnsData={columns}
             setData={(newData) => handleTableEdit(newData as AssemblyBomRow[])}
             newRowFunction={undefined}
@@ -1067,8 +1078,8 @@ export default function BomPage() {
             onSelectionChange={setSelectedRows}
             // Ctrl+Z / Ctrl+Y are the page's own undo (useBomShortcuts), which also covers edits outside the table.
             history={false}
-            // Bought items (Standard Content, vendor parts, items marked standard) get a tinted row.
-            rowTone={(row) => (isStandardRow(row as AssemblyBomRow) ? "standard" : undefined)}
+            // Bought items (Standard Content, vendor parts, items marked standard, a bought sub-assembly's insides) get a tinted row.
+            rowTone={(row) => (isStandardRow(row as AssemblyBomRow) || (row as AssemblyBomRow).insideBought ? "standard" : undefined)}
           />
           </div>
           {rowMenu && (

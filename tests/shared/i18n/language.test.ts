@@ -88,4 +88,42 @@ describe("createTranslator", () => {
     setLanguage("he");
     expect(s.t("clear", { label: isolate("Name") })).toBe("ניקוי הסינון מ„⁨Name⁩”");
   });
+
+  it("keeps the English of Hebrew texts for telemetry: whole, nested and joined", async () => {
+    const { defineStrings, setLanguage, toEnglish, rememberEnglish } = await load();
+    const s = defineStrings(
+      { failed: "Saving failed: {why}", busy: "The server is busy.", ok: "OK" },
+      { failed: "השמירה נכשלה: {why}", busy: "השרת עמוס.", ok: "אישור" }
+    );
+    setLanguage("he");
+    const busy = s.t("busy");
+    const failed = s.t("failed", { why: busy });
+    expect(failed).toBe("השמירה נכשלה: השרת עמוס.");
+    expect(toEnglish(failed)).toBe("Saving failed: The server is busy.");
+    expect(toEnglish(`${busy} ${s.t("failed", { why: "Bad catalog number" })}`)).toBe("The server is busy. Saving failed: Bad catalog number");
+    // Short texts only as a whole.
+    expect(toEnglish(s.t("ok"))).toBe("OK");
+    expect(toEnglish("לחצו אישור")).toBe("לחצו אישור");
+    // English shown: nothing to record.
+    setLanguage("en");
+    expect(toEnglish(s.t("busy"))).toBe("The server is busy.");
+    // The newest 500 are kept.
+    for (let i = 0; i < 501; i++) rememberEnglish(`טקסט ארוך מספר ${i}`, `long text ${i}`);
+    expect(toEnglish("טקסט ארוך מספר 0")).toBe("טקסט ארוך מספר 0");
+    expect(toEnglish("טקסט ארוך מספר 500")).toBe("long text 500");
+  });
+
+  it("toEnglish: text with no Hebrew comes back as it is, and texts recorded later are found", async () => {
+    const { toEnglish, rememberEnglish } = await load();
+    expect(toEnglish("")).toBe("");
+    expect(toEnglish("9901-1234 · Bracket")).toBe("9901-1234 · Bracket");
+    rememberEnglish("השרת עמוס כרגע.", "The server is busy right now.");
+    expect(toEnglish("שגיאה: השרת עמוס כרגע.")).toBe("שגיאה: The server is busy right now.");
+    // Recorded after the first lookup: still replaced (the sorted parts are rebuilt).
+    rememberEnglish("השמירה נכשלה:", "Saving failed:");
+    expect(toEnglish("השמירה נכשלה: השרת עמוס כרגע.")).toBe("Saving failed: The server is busy right now.");
+    // Recorded again (same texts): still found.
+    rememberEnglish("השרת עמוס כרגע.", "The server is busy right now.");
+    expect(toEnglish("השמירה נכשלה: השרת עמוס כרגע.")).toBe("Saving failed: The server is busy right now.");
+  });
 });

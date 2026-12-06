@@ -130,7 +130,8 @@ export default function PublishPartModal({
               ) : (
                 ""
               )}{" "}
-              {t("fromOnshapeNote")}
+              {/* Its own direction: after the left-to-right mass and size, "(מ-Onshape)" keeps its brackets. */}
+              <bdi>{t("fromOnshapeNote")}</bdi>
             </li>
             <li>
               <span className="ps-muted">{t("filesLabel")}</span>{" "}
