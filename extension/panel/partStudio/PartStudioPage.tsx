@@ -21,6 +21,7 @@ import { isLockedRow } from "../bom/rows/rowRules";
 import { applyTableEdit } from "../bom/rows/tableEdit";
 import { partPageUrl } from "../bom/rows/websiteLinks";
 import { usePanelThemeSetting } from "../app/theme";
+import { createRunGate } from "./runGate";
 import { PANEL_BUILD, PANEL_VERSION, versionLine } from "../app/panelUpdate";
 import { useOnshapeContext } from "../onshape/onshapeHostShim";
 import { onshapeJson } from "../onshape/onshapeDirect";
@@ -106,6 +107,8 @@ export default function PartStudioPage() {
   } | null>(null);
   /** Stop pressed during "Publish all": it ends after the current part. */
   const stopAll = useRef(false);
+  /** One publish (single or all) at a time, even before `publishing` re-renders. */
+  const [publishGate] = useState(createRunGate);
   const [userName, setUserName] = useState("");
   /** Part IDs of the suppressed parts (helper parts); null while unknown or when the server can't say. */
   const [suppressed, setSuppressed] = useState<Set<string> | null>(null);
@@ -281,7 +284,8 @@ export default function PartStudioPage() {
   };
 
   /** Publishes the plan's parts one after another (each as its own Publish); a failure doesn't stop the rest. */
-  const doPublishAll = async () => {
+  const doPublishAll = () => publishGate.run(publishAll);
+  const publishAll = async () => {
     const plan = bulk?.plan;
     if (!plan || publishing) return;
     const results: PublishAllResult[] = [];
@@ -312,7 +316,8 @@ export default function PartStudioPage() {
     showToast(`Published ${ok} of ${total} part${total === 1 ? "" : "s"}${ok < results.length ? `; ${results.length - ok} failed` : ""}.`);
   };
 
-  const doPublish = async () => {
+  const doPublish = () => publishGate.run(publishOne);
+  const publishOne = async () => {
     const row = confirm && rowsRef.current.find((r) => r.id === confirm.rowId);
     if (!row || publishing) return;
     const facts = factsOf(row);
