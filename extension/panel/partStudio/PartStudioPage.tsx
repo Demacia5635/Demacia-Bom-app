@@ -21,6 +21,7 @@ import { isLockedRow } from "../bom/rows/rowRules";
 import { applyTableEdit } from "../bom/rows/tableEdit";
 import { partPageUrl } from "../bom/rows/websiteLinks";
 import { usePanelThemeSetting } from "../app/theme";
+import { createRunGate } from "./runGate";
 import { PANEL_BUILD, PANEL_VERSION, versionLine } from "../app/panelUpdate";
 import { useOnshapeContext } from "../onshape/onshapeHostShim";
 import { onshapeJson } from "../onshape/onshapeDirect";
@@ -32,6 +33,7 @@ import { loadPartStudio, readPartDetails, type SavedExtras } from "./loadPartStu
 import PartCard from "./PartCard";
 import {
   cardProblems,
+  heldBack,
   cardRecordId,
   cardStatus,
   isSuppressed,
@@ -100,12 +102,18 @@ export default function PartStudioPage() {
   const [bulk, setBulk] = useState<{
     plan: PublishAllPlan;
     checks: PublishCheck[];
+    /** The parts with a warning among the checks (Publish ready leaves them out). */
+    warned: ReadonlySet<string>;
     checking: boolean;
+    /** The parts being published (all ready ones, or only those with nothing to check). */
+    parts: AssemblyBomRow[] | null;
     run: PublishAllRun | null;
     results: PublishAllResult[] | null;
   } | null>(null);
   /** Stop pressed during "Publish all": it ends after the current part. */
   const stopAll = useRef(false);
+  /** One publish (single or all) at a time, even before `publishing` re-renders. */
+  const [publishGate] = useState(createRunGate);
   const [userName, setUserName] = useState("");
   /** Part IDs of the suppressed parts (helper parts); null while unknown or when the server can't say. */
   const [suppressed, setSuppressed] = useState<Set<string> | null>(null);
@@ -270,27 +278,42 @@ export default function PartStudioPage() {
     const plan = publishAllPlan(rowsRef.current, factsOf, suppressed);
     if (plan.ready.length === 0) return;
     stopAll.current = false;
-    setBulk({ plan, checks: [], checking: true, run: null, results: null });
+    setBulk({ plan, checks: [], warned: new Set(), checking: true, parts: null, run: null, results: null });
     // Each part's own checks (its number used elsewhere, its record under another part), named.
-    const checksFor = (records: Parameters<typeof partPublishChecks>[1]) =>
-      plan.ready.flatMap((row) => partPublishChecks(row, records).map((c) => ({ ...c, text: `${row.name}: ${c.text}` })));
+    const checked = (records: Parameters<typeof partPublishChecks>[1]) => {
+      const perPart = plan.ready.map((row) => ({ row, checks: partPublishChecks(row, records) }));
+      return {
+        checks: perPart.flatMap(({ row, checks }) => checks.map((c) => ({ ...c, text: `${row.name}: ${c.text}` }))),
+        warned: new Set(perPart.filter(({ checks }) => checks.some((c) => c.kind !== "note")).map(({ row }) => row.id)),
+        checking: false,
+      };
+    };
     getAllRecords().then(
-      (records) => setBulk((b) => (b && !b.run && !b.results ? { ...b, checks: checksFor(records), checking: false } : b)),
-      () => setBulk((b) => (b && !b.run && !b.results ? { ...b, checks: checksFor("failed"), checking: false } : b))
+      (records) => setBulk((b) => (b && !b.run && !b.results ? { ...b, ...checked(records) } : b)),
+      () => setBulk((b) => (b && !b.run && !b.results ? { ...b, ...checked("failed") } : b))
     );
   };
 
-  /** Publishes the plan's parts one after another (each as its own Publish); a failure doesn't stop the rest. */
-  const doPublishAll = async () => {
+  /**
+   * Publishes the plan's parts one after another (each as its own Publish); a
+   * failure doesn't stop the rest. `onlyReady`: only those with no warning or
+   * problem (Publish ready); the others stay New or Changed.
+   */
+  const doPublishAll = (onlyReady: boolean) => publishGate.run(() => publishAll(onlyReady));
+  const publishAll = async (onlyReady: boolean) => {
     const plan = bulk?.plan;
     if (!plan || publishing) return;
+    const held = onlyReady ? heldBack(plan, bulk.warned, problems) : new Set<string>();
+    const parts = plan.ready.filter((r) => !held.has(r.id));
+    if (parts.length === 0) return;
+    setBulk((b) => (b ? { ...b, parts } : b));
     const results: PublishAllResult[] = [];
-    const total = plan.ready.length;
+    const total = parts.length;
     await withOperation("Publish all parts", async () => {
       for (let i = 0; i < total; i++) {
         if (stopAll.current) break;
         // The row as it is now (edits are locked while this runs).
-        const row = rowsRef.current.find((r) => r.id === plan.ready[i].id) ?? plan.ready[i];
+        const row = rowsRef.current.find((r) => r.id === parts[i].id) ?? parts[i];
         const step = (s: string) => {
           setPublishing({ rowId: row.id, step: s });
           setBulk((b) => (b ? { ...b, run: { index: i, total, name: row.name, step: s, stopping: stopAll.current } } : b));
@@ -312,7 +335,8 @@ export default function PartStudioPage() {
     showToast(`Published ${ok} of ${total} part${total === 1 ? "" : "s"}${ok < results.length ? `; ${results.length - ok} failed` : ""}.`);
   };
 
-  const doPublish = async () => {
+  const doPublish = () => publishGate.run(publishOne);
+  const publishOne = async () => {
     const row = confirm && rowsRef.current.find((r) => r.id === confirm.rowId);
     if (!row || publishing) return;
     const facts = factsOf(row);
@@ -550,11 +574,13 @@ export default function PartStudioPage() {
           plan={bulk.plan}
           factsOf={factsOf}
           checks={bulk.checks}
+          held={bulk.checking ? null : heldBack(bulk.plan, bulk.warned, problems)}
+          parts={bulk.parts}
           checking={bulk.checking}
           run={bulk.run}
           results={bulk.results}
           onCancel={() => !bulk.run && setBulk(null)}
-          onPublish={() => void doPublishAll()}
+          onPublish={(onlyReady) => void doPublishAll(onlyReady)}
           onStop={() => {
             stopAll.current = true;
             setBulk((b) => (b?.run ? { ...b, run: { ...b.run, stopping: true } } : b));

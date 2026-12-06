@@ -62,6 +62,9 @@ import { usePanelServerDown } from "../server/panelServerStatus";
 import { setPanelActivity } from "../app/panelActivity";
 import { getOnshapeUserName, resolveWvm, rootBomSummary, type LoadedTree } from "./load/onshapeSession";
 import { runPublish } from "./publish/runPublish";
+import { publishPart, PublishPartError } from "./publish/publishPart";
+import { readyParts, withPublished } from "./publish/publishReadyParts";
+import { createRunGate } from "../partStudio/runGate";
 import { loadTree as loadTreeInto, type LoadTreeOptions } from "./load/loadTree";
 import { useBomShortcuts } from "./hooks/useBomShortcuts";
 import { applyTableEdit } from "./rows/tableEdit";
@@ -616,6 +619,67 @@ export default function BomPage() {
     [publishOpen, sameNumberGroups, savedRecords, rows, rootBomDB]
   );
 
+  /**
+   * "Publish ready parts" (publishReadyParts.ts): the parts with something to
+   * publish and nothing to check, once the dialog's checks are in (not when
+   * the database couldn't be checked: then nothing counts as checked).
+   */
+  const readyPartsPlan = useMemo(
+    () =>
+      publishOpen && savedRecords && savedRecords !== "failed" && publishShapes !== null
+        ? readyParts(rows, { groups: sameNumberGroups, savedRecords, rootBomDB, problems: workOrderProblems, shapes: publishShapes })
+        : null,
+    [publishOpen, savedRecords, publishShapes, rows, sameNumberGroups, rootBomDB, workOrderProblems]
+  );
+  /** The ready-parts run's progress line, while it runs. */
+  const [readyStatus, setReadyStatus] = useState<string | null>(null);
+  /** One run at a time, even before `publishing` re-renders (a double click). */
+  const [readyGate] = useState(createRunGate);
+
+  /** Publishes the ready parts one after another, each as the Part Studio's Publish; no assembly is saved. */
+  const publishReadyParts = () =>
+    readyGate.run(async () => {
+      const parts = readyPartsPlan?.ready ?? [];
+      if (parts.length === 0 || publishing) return;
+      setPublishing(true);
+      setPublishError(null);
+      const failed: string[] = [];
+      const notes: string[] = [];
+      let ok = 0;
+      await withOperation("Publish ready parts", async () => {
+        for (const [i, part] of parts.entries()) {
+          // The row as it is now (edits are locked while this runs).
+          const row = currentTreeRef.current.rows.find((r) => r.id === part.id) ?? part;
+          setReadyStatus(`${i + 1} of ${parts.length}: ${row.name}`);
+          try {
+            const result = await publishPart(row, {
+              server: context.server,
+              defaultEngineer: onshapeUserName,
+              fromBom: true,
+              onStep: (step) => setReadyStatus(`${i + 1} of ${parts.length}: ${row.name}, ${step.charAt(0).toLowerCase()}${step.slice(1)}…`),
+            });
+            saveRows(currentTreeRef.current.rows.map((use) => (use.id === row.id ? withPublished(use, row, result.row) : use)));
+            ok++;
+            if (result.problems.length > 0) notes.push(`"${row.name}": not everything was saved (${result.problems[0]}).`);
+          } catch (err) {
+            failed.push(`"${row.name}": ${err instanceof PublishPartError ? err.message : `Publish failed: ${(err as Error)?.message || err}`}`);
+          }
+        }
+      }).catch(() => {});
+      setReadyStatus(null);
+      setPublishing(false);
+      if (ok > 0) clearHistory(); // what's published can't be undone here
+      if (failed.length > 0) {
+        console.warn("[publish ready parts] failed:", failed, notes);
+        // Shown inside the dialog, which stays open.
+        setPublishError(`Published ${ok} of ${parts.length} ready parts; ${failed.length} failed. First: ${failed[0]}${failed.length > 1 ? " (the others are in the console)" : ""}`);
+        return;
+      }
+      setPublishOpen(false);
+      showToast(`Published ${ok} part${ok === 1 ? "" : "s"}. The BOM itself wasn't saved: Publish BOM saves its lines and quantities.`);
+      if (notes.length > 0) showToast(`Not everything was saved: ${notes[0]} Publish it again to retry.`);
+    });
+
   /** Publish from the dialog: the parts it said it would combine are combined first, then everything is published. */
   const handlePublishWithChecks = useCallback(
     (values: PublishBomFormValues) => {
@@ -1048,6 +1112,11 @@ export default function BomPage() {
               defaultEngineer: onshapeUserName,
             }}
             onCancel={() => (publishing ? undefined : setPublishOpen(false))}
+            readyParts={
+              readyPartsPlan && readyPartsPlan.ready.length > 0 && readyPartsPlan.held.length > 0
+                ? { parts: readyPartsPlan.ready, held: readyPartsPlan.held, onPublish: () => void publishReadyParts(), status: readyStatus }
+                : null
+            }
             onSubmit={handlePublishWithChecks}
             submitting={publishing}
             progress={publishProgress}

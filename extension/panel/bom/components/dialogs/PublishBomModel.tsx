@@ -6,6 +6,7 @@ import ProgressBar from "../header/ProgressBar";
 import { timeLeftSuffix } from "../../publish/publishTree";
 import { SHORTCUTS } from "../../hooks/shortcuts";
 import { useReturnFocus } from "../../hooks/useReturnFocus";
+import type AssemblyBomRow from "../../models/assemblyBomRow";
 
 export interface PublishBomFormValues {
   name: string;
@@ -106,6 +107,12 @@ interface PublishBomModalProps {
   phase?: "upload" | "save" | null;
   /** "■ Stop publishing" (only while uploading). */
   onStop?: () => void;
+  /**
+   * "Publish ready parts": only the parts with something to publish and
+   * nothing to check (`held`: the others), as records; the BOM isn't saved.
+   * Offered when some are held; `status` while it runs.
+   */
+  readyParts?: { parts: AssemblyBomRow[]; held: AssemblyBomRow[]; onPublish: () => void; status: string | null } | null;
 }
 
 export default function PublishBomModal({
@@ -128,6 +135,7 @@ export default function PublishBomModal({
   onStop,
   changes = [],
   checkingShapes = false,
+  readyParts = null,
 }: PublishBomModalProps) {
   useReturnFocus();
   const [name, setName] = useState(initialValues.name ?? "");
@@ -372,6 +380,32 @@ export default function PublishBomModal({
             </div>
           )}
 
+          {readyParts && !submitting && (
+            <details className="publish-ready-parts">
+              <summary>
+                Publish ready parts: {readyParts.parts.length} part{readyParts.parts.length === 1 ? "" : "s"} with nothing to check
+              </summary>
+              <p>
+                Saves only these parts' records, each as its own Publish would. The BOM itself (its lines, quantities and assemblies) isn't saved:
+                use Publish for that. Every BOM that already uses them shows their new values.
+              </p>
+              <ul>
+                {readyParts.parts.map((p) => (
+                  <li key={p.id}>
+                    {p.name} <span className="publish-ready-number">{p.catalogNumber}</span>
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Left as they are ({readyParts.held.length}): {readyParts.held.map((p) => p.name).join(", ")}.
+              </p>
+            </details>
+          )}
+          {readyParts?.status && (
+            <div className="publish-progress" role="status" aria-live="polite">
+              Publishing ready parts: {readyParts.status}
+            </div>
+          )}
           {!submitting && error && (
             <div className="publish-progress publish-progress-failed" role="alert">
               {error}
@@ -382,6 +416,17 @@ export default function PublishBomModal({
             <button type="button" className="publish-btn-secondary" onClick={onCancel} disabled={submitting} title="Close (Esc)">
               Cancel
             </button>
+            {readyParts && (
+              <button
+                type="button"
+                className="publish-btn-secondary"
+                onClick={readyParts.onPublish}
+                disabled={submitting || !!blockedReason || !!preparing}
+                title="Save only the parts with nothing to check, as records; the BOM itself isn't saved"
+              >
+                Publish ready parts ({readyParts.parts.length})
+              </button>
+            )}
             <button type="submit" className="publish-btn-primary" disabled={!canSubmit || submitting} title={`Publish (${SHORTCUTS.publish})`}>
               {submitting ? "Publishing..." : combines ? "Combine and publish" : "Publish"}
             </button>

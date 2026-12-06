@@ -4,6 +4,8 @@
  * change, the edits written to Onshape) and the ones it skips and why; then
  * its progress, stoppable; then what happened to each. Each part is
  * published as a single Publish would (publishPart), one after another.
+ * "Publish ready" publishes only the parts with no warning or problem, with
+ * no tick needed; the others are marked ⚠ and stay as they are.
  */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -36,6 +38,8 @@ export default function PublishAllModal({
   plan,
   factsOf,
   checks,
+  held,
+  parts,
   checking,
   run,
   results,
@@ -47,13 +51,18 @@ export default function PublishAllModal({
   factsOf: (row: AssemblyBomRow) => CardFacts;
   /** The catalog-number checks of the parts it publishes (each text names its part). */
   checks: PublishCheck[];
+  /** The parts with a warning or a problem (left out by Publish ready); null while checking. */
+  held: ReadonlySet<string> | null;
+  /** The parts being published, once started (all of plan.ready, or the ready ones). */
+  parts: AssemblyBomRow[] | null;
   checking: boolean;
   /** While publishing, else null. */
   run: PublishAllRun | null;
   /** When it's done (or stopped), else null. */
   results: PublishAllResult[] | null;
   onCancel: () => void;
-  onPublish: () => void;
+  /** `onlyReady`: Publish ready (only the parts with nothing to check). */
+  onPublish: (onlyReady: boolean) => void;
   onStop: () => void;
 }) {
   useReturnFocus();
@@ -62,6 +71,11 @@ export default function PublishAllModal({
   const running = run !== null;
   const done = results !== null && !running;
   const canPublish = !checking && !running && !done && plan.ready.length > 0 && (!needsAck || ack);
+  const readyCount = held ? plan.ready.length - plan.ready.filter((r) => held.has(r.id)).length : 0;
+  /** Offered only when it differs from Publish all: some parts held back, some not. */
+  const offerReady = held !== null && held.size > 0 && readyCount > 0;
+  const canPublishReady = offerReady && !running && !done;
+  const publishing = parts ?? plan.ready;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,7 +85,7 @@ export default function PublishAllModal({
       }
       if (e.key === "Enter" && e.ctrlKey && !e.altKey && canPublish) {
         e.preventDefault();
-        onPublish();
+        onPublish(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -80,7 +94,8 @@ export default function PublishAllModal({
 
   const failed = results?.filter((r) => !r.ok) ?? [];
   const published = results?.filter((r) => r.ok) ?? [];
-  const notReached = done ? plan.ready.length - (results?.length ?? 0) : 0;
+  const notReached = done ? publishing.length - (results?.length ?? 0) : 0;
+  const leftOut = done ? plan.ready.length - publishing.length : 0;
 
   return createPortal(
     <div className="publish-modal-overlay" onClick={running ? undefined : onCancel}>
@@ -92,9 +107,10 @@ export default function PublishAllModal({
           {done ? (
             <>
               <p className="ps-confirm-lead">
-                Published {published.length} of {plan.ready.length}
+                Published {published.length} of {publishing.length}
                 {failed.length > 0 ? `; ${failed.length} failed` : ""}
                 {notReached > 0 ? `; ${notReached} not started (stopped)` : ""}.
+                {leftOut > 0 ? ` ${leftOut} with a warning or problem left as they are.` : ""}
               </p>
               <ul className="ps-summary ps-results">
                 {results!.map((r) => (
@@ -114,9 +130,15 @@ export default function PublishAllModal({
                 {plan.ready.map((row) => {
                   const rev = revisionNote(row, factsOf(row));
                   const toOnshape = (row.modified ?? []).filter((f) => !DATABASE_ONLY_FIELDS.has(f) && !row.vendor);
-                  const current = run !== null && plan.ready[run.index]?.id === row.id;
+                  const current = run !== null && publishing[run.index]?.id === row.id;
+                  const warned = held?.has(row.id);
                   return (
                     <li key={row.id} className={current ? "ps-all-current" : undefined}>
+                      {warned && (
+                        <span className="ps-held" title="Has a warning or a problem: Publish ready leaves it out">
+                          ⚠{" "}
+                        </span>
+                      )}
                       <b>{row.name}</b> <span className="ps-mono-inline">{row.catalogNumber}</span>
                       <span className="ps-muted">
                         {" · "}
@@ -182,7 +204,18 @@ export default function PublishAllModal({
                 <button type="button" className="publish-btn-secondary" onClick={onCancel} title="Close (Esc)">
                   Cancel
                 </button>
-                <button type="button" className="publish-btn-primary" autoFocus disabled={!canPublish} onClick={onPublish} title="Publish them all (Ctrl+Enter)">
+                {offerReady && (
+                  <button
+                    type="button"
+                    className="publish-btn-secondary"
+                    disabled={!canPublishReady}
+                    onClick={() => onPublish(true)}
+                    title="Publish only the parts with no warning or problem (no tick needed); the ⚠ ones stay as they are"
+                  >
+                    Publish ready ({readyCount})
+                  </button>
+                )}
+                <button type="button" className="publish-btn-primary" autoFocus disabled={!canPublish} onClick={() => onPublish(false)} title="Publish them all (Ctrl+Enter)">
                   Publish {plan.ready.length}
                 </button>
               </>

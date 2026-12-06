@@ -164,3 +164,4 @@ body.light-theme-active .ps-publish-modal {
 .ps-all-current { background: var(--ps-blue-bg); border-radius: 4px; }
 .ps-mono-inline { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--ps-muted); }
 .ps-result-failed { color: var(--ps-red); }
+.ps-held { color: var(--ps-orange); }

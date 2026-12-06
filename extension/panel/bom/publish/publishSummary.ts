@@ -92,25 +92,34 @@ export function listPublishChecks(
   if (savedRecords === "failed") {
     checks.push({ kind: "note", text: "Couldn't check the database for catalog numbers already in use; publishing without that check." });
   } else if (savedRecords) {
-    // Catalog numbers of this tree, and the records that are this tree's own.
-    const numbersHere = new Map<string, string>();
-    for (const r of rows) if (isGrouped(r)) numbersHere.set(catalogKey(r), String(r.catalogNumber ?? "").trim());
-    const ownIds = new Set(rows.flatMap((r) => membersOf(r).map(recordIdOf)));
-    if (rootBomDB?.id) ownIds.add(rootBomDB.id);
-    const usedBy = new Map<string, string[]>();
-    const records = [...savedRecords.parts, ...savedRecords.boms] as Array<PartModel & { markedStandard?: boolean }>;
-    for (const rec of records) {
-      if (!rec?.id || ownIds.has(rec.id) || rec.isStandardContent || rec.markedStandard) continue;
-      const key = normalizeCatalogNumber(rec.catalogNumber);
-      if (!numbersHere.has(key)) continue;
-      const name = String(rec.name ?? rec.id).trim();
-      const names = usedBy.get(key) ?? [];
-      if (!names.includes(name)) names.push(name);
-      usedBy.set(key, names);
-    }
-    for (const [key, names] of usedBy) {
-      checks.push({ kind: "warning", text: `${numbersHere.get(key)} is already used in the database by ${quotedList(names)}, outside this assembly.` });
+    for (const { number, names } of numbersUsedOutside(savedRecords, rows, rootBomDB).values()) {
+      checks.push({ kind: "warning", text: `${number} is already used in the database by ${quotedList(names)}, outside this assembly.` });
     }
   }
   return checks;
+}
+
+/**
+ * This tree's catalog numbers that saved records outside it already use (by
+ * normalised number): the number as written here and those records' names.
+ */
+export function numbersUsedOutside(savedRecords: SavedRecords, rows: AssemblyBomRow[], rootBomDB: BomModel | null): Map<string, { number: string; names: string[] }> {
+  // Catalog numbers of this tree, and the records that are this tree's own.
+  const numbersHere = new Map<string, string>();
+  for (const r of rows) if (isGrouped(r)) numbersHere.set(catalogKey(r), String(r.catalogNumber ?? "").trim());
+  const ownIds = new Set(rows.flatMap((r) => membersOf(r).map(recordIdOf)));
+  if (rootBomDB?.id) ownIds.add(rootBomDB.id);
+  const usedBy = new Map<string, { number: string; names: string[] }>();
+  const records = [...savedRecords.parts, ...savedRecords.boms] as Array<PartModel & { markedStandard?: boolean }>;
+  for (const rec of records) {
+    if (!rec?.id || ownIds.has(rec.id) || rec.isStandardContent || rec.markedStandard) continue;
+    const key = normalizeCatalogNumber(rec.catalogNumber);
+    const number = numbersHere.get(key);
+    if (number === undefined) continue;
+    const entry = usedBy.get(key) ?? { number, names: [] };
+    const name = String(rec.name ?? rec.id).trim();
+    if (!entry.names.includes(name)) entry.names.push(name);
+    usedBy.set(key, entry);
+  }
+  return usedBy;
 }
