@@ -99,6 +99,12 @@ const calls: [string, () => Promise<unknown>][] = [
   ["team check", () => isDemaciaTeamMember("u1")],
   ["tab type", () => readTabKind({ server: "https://cad.onshape.com", documentId: D, wvmType: "w", wvmId: W, elementId: E, configuration: null })],
   ["assembly image", () => fetchOnshapeImage(onshape.assemblyShadedViewUrl(key), () => true)],
+  // The Part Studio view (2026-12-06): its parts, their masses, its name.
+  ["Part Studio parts", () => onshape.getPartStudioParts(key)],
+  ["Part Studio parts (configured)", () => onshape.getPartStudioParts(key, CONFIG)],
+  ["Part Studio masses", () => onshape.getPartMassesKg(key, PARTS)],
+  ["Part Studio masses (configured)", () => onshape.getPartMassesKg(key, PARTS, CONFIG)],
+  ["Part Studio name", () => onshape.onshapeJson(`/v9/documents/d/${D}/w/${W}/elements?elementId=${E}`)],
 ];
 for (const part of PARTS) {
   for (const config of [undefined, CONFIG]) {

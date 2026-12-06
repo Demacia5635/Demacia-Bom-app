@@ -25,6 +25,28 @@ describe("versionsInUse", () => {
       ["?", "", "dana", false],
     ]);
   });
+
+  it("takes latest from the released version: shown with nobody on it, everything below is old", () => {
+    const events = [ev({ user: "noa", version: "5.1.0", browser: "chrome" }), ev({ user: "amit", version: "5.0.0", browser: "firefox" })];
+    expect(versionsInUse(events, "6.0.0").map((r) => [r.version, r.browser, r.users.join(","), r.latest])).toEqual([
+      ["6.0.0", "", "", true],
+      ["5.1.0", "chrome", "noa", false],
+      ["5.0.0", "firefox", "amit", false],
+    ]);
+  });
+
+  it("marks users on the released version as latest, without an empty row", () => {
+    const rows = versionsInUse([ev({ user: "noa", version: "6.0.0", browser: "chrome" }), ev({ user: "amit", version: "5.1.0" })], "6.0.0");
+    expect(rows.map((r) => [r.version, r.users.join(","), r.latest])).toEqual([
+      ["6.0.0", "noa", true],
+      ["5.1.0", "amit", false],
+    ]);
+  });
+
+  it("doesn't call a test build newer than the release old", () => {
+    const rows = versionsInUse([ev({ user: "dev", version: "6.1.0" })], "6.0.0");
+    expect(rows.map((r) => [r.version, r.latest])).toEqual([["6.1.0", true], ["6.0.0", true]]);
+  });
 });
 
 describe("publishStats", () => {

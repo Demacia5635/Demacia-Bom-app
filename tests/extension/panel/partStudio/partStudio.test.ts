@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+
+// Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
+(globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
+const { partToBomItem } = await import("../../../../extension/panel/partStudio/loadPartStudio");
+const { cardChanges, cardStatus, formatMass, partPublishChecks, publishBlocker, revisionNote } = await import("../../../../extension/panel/partStudio/partCards");
+const { retrackRow, withChangeTracking } = await import("../../../../extension/panel/bom/rows/rowRules");
+const { testRow } = await import("../bom/rows/testRows");
+
+const key = { documentID: "a".repeat(24), wvmType: "w", wvmID: "b".repeat(24), elementID: "c".repeat(24) };
+
+/** A part saved as revision 2, then `edits` made here. */
+const savedPart = (edits: Record<string, unknown> = {}) =>
+  retrackRow({ ...withChangeTracking(testRow({ id: "p", source: "db", name: "Plate", catalogNumber: "2603-1101", revision: "2", mass: 0.1 }), null), ...edits });
+
+describe("a Part Studio part as a BOM line", () => {
+  it("reads Onshape's values, its material by name, and its mass in kg", () => {
+    const item = partToBomItem(
+      { partId: "JHD", name: "Plate", partNumber: "2603-1101", description: "Side", material: { displayName: "Aluminum 6061" } },
+      key,
+      "",
+      2,
+      0.25
+    );
+    expect(item.name).toBe("Plate");
+    expect(item.itemNumber).toBe("3");
+    expect(item.itemSource).toMatchObject({ documentId: key.documentID, wvmType: "w", elementId: key.elementID, partId: "JHD", isStandardContent: false });
+    expect(item.onshapeFields).toEqual({ partNumber: "2603-1101", description: "Side", material: "Aluminum 6061", mass: 0.25 });
+  });
+
+  it("leaves mass out when Onshape didn't give it, and reads price and comments only when the part has them", () => {
+    const plain = partToBomItem({ partId: "J/D" }, key, "Size=Big", 0, undefined);
+    expect(plain.onshapeFields).not.toHaveProperty("mass");
+    expect(plain.onshapeFields).not.toHaveProperty("price");
+    expect(plain.itemSource.configuration).toBe("Size=Big");
+    const custom = partToBomItem(
+      { partId: "JHD", customProperties: { "6617a03ef812b159a51a8786": "12.5", "66154a7f56997c7041994212": "cut on CNC" } },
+      key,
+      "",
+      0,
+      0
+    );
+    expect(custom.onshapeFields).toMatchObject({ price: 12.5, comments: "cut on CNC", mass: 0 });
+  });
+});
+
+describe("a card's status, changes and revision", () => {
+  it("a part not saved yet is new, revision 1 on Publish", () => {
+    const row = withChangeTracking(testRow({ name: "New" }), null);
+    expect(cardStatus(row)).toBe("new");
+    expect(cardChanges(row)).toEqual([]);
+    expect(revisionNote(row)).toEqual({ now: "—", next: "1" });
+  });
+
+  it("a saved part with nothing different is up to date", () => {
+    expect(cardStatus(savedPart(), { saved: { mass: 0.1 } })).toBe("current");
+  });
+
+  it("an edit makes it changed and is listed", () => {
+    const row = savedPart({ name: "Plate v2" });
+    expect(cardStatus(row)).toBe("changed");
+    expect(cardChanges(row)).toEqual([expect.objectContaining({ field: "name", from: "Plate", to: "Plate v2" })]);
+  });
+
+  it("Onshape's mass and size differing from the saved ones are changes", () => {
+    const row = { ...savedPart(), mass: 0.2, size: "20 × 10 × 5 mm" };
+    const changes = cardChanges(row, { saved: { mass: 0.1, size: "10 × 10 × 5 mm" } });
+    expect(changes.map((c) => c.field)).toEqual(["mass", "size"]);
+    expect(changes[0]).toMatchObject({ from: "100 g", to: "200 g" });
+  });
+
+  it("an unknown mass is never a change (nothing is sent for it)", () => {
+    const row = { ...savedPart(), mass: 0, massUnknown: true };
+    expect(cardChanges(row, { saved: { mass: 0.1 } })).toEqual([]);
+  });
+
+  it("only a shape change raises the revision", () => {
+    expect(revisionNote(savedPart({ name: "Plate v2" }), { modelChanged: true })).toEqual({ now: "2" });
+    expect(revisionNote(savedPart(), { shapeChanged: true, modelChanged: true })).toEqual({ now: "2", next: "3" });
+    expect(cardStatus(savedPart(), { modelChanged: true })).toBe("changed");
+  });
+
+  it("shows mass in grams below a kilogram", () => {
+    expect(formatMass(0.0123)).toBe("12.3 g");
+    expect(formatMass(0.25)).toBe("250 g");
+    expect(formatMass(1.5)).toBe("1.50 kg");
+    expect(formatMass(0)).toBe("—");
+  });
+});
+
+describe("what stops or warns before Publish", () => {
+  it("needs a valid catalog number, its own in this Part Studio", () => {
+    const a = testRow({ id: "a", catalogNumber: "" });
+    expect(publishBlocker(a, [a])).toMatch(/needs a catalog number/);
+    const b = testRow({ id: "b", catalogNumber: "abc" });
+    expect(publishBlocker(b, [b])).toMatch(/isn't a catalog number/);
+    const c = testRow({ id: "c", name: "Left", catalogNumber: "2603-1101" });
+    const d = testRow({ id: "d", name: "Right", catalogNumber: "2603-1101" });
+    expect(publishBlocker(c, [c, d])).toMatch(/also "Right"/);
+    expect(publishBlocker(c, [c])).toBeNull();
+  });
+
+  it("warns when its record was found under another Onshape part (publishing replaces it)", () => {
+    const row = testRow({ id: "here", recordId: "elsewhere", source: "db", catalogNumber: "2603-1101" });
+    expect(partPublishChecks(row, null)).toEqual([expect.objectContaining({ kind: "warning", text: expect.stringMatching(/replaces that saved part/) })]);
+  });
+});

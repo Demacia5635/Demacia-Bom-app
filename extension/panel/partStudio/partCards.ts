@@ -1,0 +1,121 @@
+/**
+ * What a Part Studio card shows, from the same row and rules as the BOM
+ * table: its status (new / changed / up to date), what changed since it was
+ * published, its problems (the table's work-order checks), and what its
+ * Publish dialog asks about. Pure.
+ */
+import type AssemblyBomRow from "../bom/models/assemblyBomRow";
+import { recordIdOf } from "../bom/models/onshapeKeys";
+import { findWorkOrderProblems } from "../bom/problems/workOrderProblems";
+import { listPublishChecks, type SavedRecords } from "../bom/publish/publishSummary";
+import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
+import { CATALOG_NUMBER_FORMAT } from "../../../shared/util/parts/catalogNumbers";
+import { describeFieldValue, FIELD_LABELS, hasNoRevision, isLockedRow, MATERIAL_IN_ONSHAPE_NOTE, needsCatalogNumber } from "../bom/rows/rowRules";
+import { normalizeCatalogNumber } from "../bom/rows/sameParts";
+import type { SavedExtras } from "./loadPartStudio";
+
+export type CardStatus = "new" | "changed" | "current";
+
+/** One line of a card's "since revision N" list. */
+export interface CardChange {
+  field: string;
+  label: string;
+  from: string;
+  to: string;
+  note?: string;
+}
+
+/** What's known about a card beyond its row. */
+export interface CardFacts {
+  saved?: SavedExtras;
+  /** Its own shape differs from the saved one (the revision goes up). */
+  shapeChanged?: boolean;
+  /** Its Part Studio changed since its files were saved (they're exported again). */
+  modelChanged?: boolean;
+}
+
+/** Mass as the card shows it: grams, from the row's kilograms. */
+export function formatMass(kg: number | undefined): string {
+  if (!kg) return "—";
+  const g = kg * 1000;
+  return g >= 1000 ? `${(g / 1000).toFixed(2)} kg` : `${g >= 100 ? Math.round(g) : Math.round(g * 10) / 10} g`;
+}
+
+/** What differs from the saved record: edits (and Onshape's changes), mass, size, shape. */
+export function cardChanges(row: AssemblyBomRow, facts: CardFacts = {}): CardChange[] {
+  if (row.source !== "db") return [];
+  const was = (row.baseline ?? {}) as Record<string, unknown>;
+  const now = row as unknown as Record<string, unknown>;
+  const list: CardChange[] = (row.modified ?? []).map((field) => ({
+    field,
+    label: FIELD_LABELS[field] ?? field,
+    from: describeFieldValue(field, was[field]),
+    to: describeFieldValue(field, now[field]),
+    ...(field === "material" && !isLockedRow(row) ? { note: MATERIAL_IN_ONSHAPE_NOTE } : {}),
+  }));
+  const saved = facts.saved;
+  if (saved && !row.massUnknown && saved.mass !== undefined && Math.abs((saved.mass || 0) - (row.mass || 0)) >= 0.0005) {
+    list.push({ field: "mass", label: "Mass", from: formatMass(saved.mass), to: formatMass(row.mass) });
+  }
+  if (saved?.size && row.size && row.sizeVersion === undefined && saved.size !== row.size) {
+    list.push({ field: "size", label: "Size", from: saved.size, to: row.size });
+  }
+  if (facts.shapeChanged) list.push({ field: "shape", label: "Shape", from: "saved", to: "changed in Onshape" });
+  return list;
+}
+
+export function cardStatus(row: AssemblyBomRow, facts: CardFacts = {}): CardStatus {
+  if (row.source !== "db") return "new";
+  return cardChanges(row, facts).length > 0 || facts.modelChanged ? "changed" : "current";
+}
+
+/** The revision the card shows, and what Publish makes it (only a shape change raises it: the server's rule). */
+export function revisionNote(row: AssemblyBomRow, facts: CardFacts = {}): { now: string; next?: string } {
+  if (hasNoRevision(row)) return { now: "—" };
+  if (row.source !== "db") return { now: "—", next: "1" };
+  const now = String(row.revision || "1");
+  if (!facts.shapeChanged) return { now };
+  const n = /^\d+$/.test(now) ? Number(now) : null;
+  return { now, next: n !== null ? String(n + 1) : "next" };
+}
+
+/** Each card's problems by field (the BOM table's work-order checks; no assembly around them). */
+export function cardProblems(rows: AssemblyBomRow[], defaultEngineer: string): Map<string, Map<string, string>> {
+  // No top assembly: an empty number skips the placement rules (they need a parent).
+  return findWorkOrderProblems(rows, { name: "", number: "" }, defaultEngineer);
+}
+
+/**
+ * Why Publish can't run for this card, if it can't: no catalog number, one
+ * that isn't a catalog number, or one another part of this Part Studio has
+ * (the database keeps one part per number).
+ */
+export function publishBlocker(row: AssemblyBomRow, rows: AssemblyBomRow[]): string | null {
+  if (isLockedRow(row) && !row.markedStandard) return "This part can't be published here.";
+  if (needsCatalogNumber(row)) return "It needs a catalog number first.";
+  const number = String(row.catalogNumber ?? "").trim();
+  if (!isLockedRow(row) && !CATALOG_NUMBER_FORMAT.test(number)) return `"${number}" isn't a catalog number like 2603-1101.`;
+  const key = normalizeCatalogNumber(number);
+  const twin = key ? rows.find((r) => r.id !== row.id && !isLockedRow(r) && normalizeCatalogNumber(r.catalogNumber) === key) : undefined;
+  if (twin) return `${number} is also "${twin.name}" in this Part Studio: give each part its own number first.`;
+  return null;
+}
+
+/**
+ * What the Publish dialog asks before saving one part: its number already
+ * used by another saved item (the BOM's own check), or its record found by
+ * catalog number under another Onshape part (publishing moves it here).
+ */
+export function partPublishChecks(row: AssemblyBomRow, savedRecords: SavedRecords | "failed" | null): PublishCheck[] {
+  const checks = listPublishChecks([], savedRecords, [row], null);
+  if (row.recordId && row.recordId !== row.id) {
+    checks.push({
+      kind: "warning",
+      text: `${row.catalogNumber} is already saved from another Onshape part (another Part Studio, document or workspace). Publishing replaces that saved part with this one.`,
+    });
+  }
+  return checks;
+}
+
+/** The record a card publishes to (its own, or the one found by its catalog number). */
+export const cardRecordId = (row: AssemblyBomRow): string => recordIdOf(row);

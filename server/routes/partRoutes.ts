@@ -5,6 +5,7 @@ import { deleteOrphanParts, getOrphanParts } from '../controllers/parts/orphanPa
 import { checkAdmin } from '../middleware/auth';
 import { initRevisions } from '../controllers/parts/partRevision';
 import { resolveParts } from '../controllers/parts/partResolve';
+import { getPartsUsedIn } from '../controllers/parts/partUsedIn';
 
 const router = express.Router();
 
@@ -14,6 +15,8 @@ router.get('/all', partController.getAllParts);
 router.post('/ids', partController.getPartsByIds);
 // Read-only: which saved part each Onshape part is, by catalog number, then key.
 router.post('/resolve', resolveParts);
+// Read-only, members only: { ids } -> the BOMs whose parts list has each part.
+router.post('/usedIn', getPartsUsedIn);
 // Parts no assembly uses (the website's /orphans page). Read-only.
 router.get('/orphans', checkAdmin, getOrphanParts);
 // Admin (x-admin-secret): deletes parts no BOM uses, re-checked one by one.

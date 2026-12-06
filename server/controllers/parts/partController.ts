@@ -11,6 +11,7 @@ import { makeGetByIds } from "../shared/getByIds";
 import { makeListAll } from "../shared/listAll";
 import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../../lib/catalogNumbers";
 import { imageFieldError } from "../../lib/imageFields";
+import { measureChangeError } from "../../lib/onshapeMeasures";
 
 interface OnshapeID {
   documentID: string;
@@ -123,6 +124,9 @@ export async function upsertPartByID(
     // Image fields: a Drive file ID, a data: image or empty (security review L9).
     const imageProblem = imageFieldError(updateData, existing);
     if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
+    // Mass and size: changed only by the extension's publish (the user's rule, onshapeMeasures.ts).
+    const measureProblem = measureChangeError(updateData, existing, res.locals.user);
+    if (measureProblem) return res.status(400).json({ code: "MEASURED_IN_ONSHAPE", message: measureProblem.message, fields: [measureProblem.field] });
     if (typeof updateData.geometryHash === "string" && updateData.geometryHash.trim() !== "") updateData.geometryHash = updateData.geometryHash.trim();
     else delete updateData.geometryHash;
 

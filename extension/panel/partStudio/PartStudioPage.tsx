@@ -1,0 +1,422 @@
+/**
+ * The side panel on a Part Studio tab (the user's feature #2, 2026-12-06):
+ * every part as a card; "Publish to BOM" saves that one part's record, so
+ * every BOM that uses it shows the latest. One part at a time; no BOM line is
+ * added. Edits follow the BOM table's rules (applyTableEdit) and stay in this
+ * panel until that part is published.
+ */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { setUpdatedBy } from "../../../shared/util/api/ApiService";
+import ThemePicker from "../../../shared/theme/ThemePicker";
+import { closeMenuOnOutsideEvents } from "../../../shared/table/hooks/useRowContextMenu";
+import { openExternal } from "../../../shared/util/misc/openExternal";
+import { getAllRecords, getPartsUsedIn, type OnshapeKey, type UsedInBom } from "../bom/api/bomApi";
+import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
+import { getOnshapeUserName } from "../bom/load/onshapeSession";
+import type AssemblyBomRow from "../bom/models/assemblyBomRow";
+import { buildOnshapeElementURL } from "../bom/models/onshapeKeys";
+import { publishPart, PublishPartError } from "../bom/publish/publishPart";
+import { mergeEdits } from "../bom/rows/mergeEdits";
+import { isLockedRow } from "../bom/rows/rowRules";
+import { applyTableEdit } from "../bom/rows/tableEdit";
+import { partPageUrl } from "../bom/rows/websiteLinks";
+import { usePanelThemeSetting } from "../app/theme";
+import { useOnshapeContext } from "../onshape/onshapeHostShim";
+import { onshapeJson } from "../onshape/onshapeDirect";
+import { usePanelServerDown } from "../server/panelServerStatus";
+import { setTelemetryAssembly, withOperation } from "../telemetry/telemetry";
+import { showToast } from "../toasts/toastStore";
+import { loadPartStudio, readPartDetails, type SavedExtras } from "./loadPartStudio";
+import PartCard from "./PartCard";
+import { cardProblems, cardRecordId, cardStatus, partPublishChecks, publishBlocker, revisionNote, type CardFacts, type CardStatus } from "./partCards";
+import PublishPartModal from "./PublishPartModal";
+import "./partStudio.css";
+
+type Filter = "all" | CardStatus | "problems";
+const FILTERS: [Filter, string][] = [
+  ["all", "All"],
+  ["new", "New"],
+  ["changed", "Changed"],
+  ["current", "Up to date"],
+  ["problems", "Problems"],
+];
+const ENGINEER_SUGGESTIONS_MAX = 30;
+
+export default function PartStudioPage() {
+  const context = useOnshapeContext();
+  const theme = usePanelThemeSetting();
+  const key = useMemo<OnshapeKey | null>(() => {
+    if (!context.documentId || !context.elementId) return null;
+    const wvm = context.workspaceId
+      ? { wvmType: "w", wvmID: context.workspaceId }
+      : context.versionId
+        ? { wvmType: "v", wvmID: context.versionId }
+        : context.microversionId
+          ? { wvmType: "m", wvmID: context.microversionId }
+          : null;
+    return wvm ? { documentID: context.documentId, elementID: context.elementId, ...wvm } : null;
+  }, [context.documentId, context.elementId, context.workspaceId, context.versionId, context.microversionId]);
+  const configuration = context.configuration ?? "";
+  const server = context.server;
+
+  const [rows, setRows] = useState<AssemblyBomRow[]>([]);
+  const [saved, setSaved] = useState<Map<string, SavedExtras>>(new Map());
+  const [shapeChanged, setShapeChanged] = useState<Set<string>>(new Set());
+  const [modelChanged, setModelChanged] = useState<Set<string>>(new Set());
+  const [usedIn, setUsedIn] = useState<Map<string, UsedInBom[]> | null>(null);
+  const [studioName, setStudioName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useState("");
+  const [menu, setMenu] = useState<{ rowId: string; x: number; y: number } | null>(null);
+  const [confirm, setConfirm] = useState<{ rowId: string; checks: PublishCheck[]; checking: boolean; error: string | null } | null>(null);
+  const [publishing, setPublishing] = useState<{ rowId: string; step: string } | null>(null);
+  const [userName, setUserName] = useState("");
+  const { down: serverDown } = usePanelServerDown();
+  /** The rows as last rendered, for handlers and the load (set after each render). */
+  const rowsRef = useRef(rows);
+  useLayoutEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+  /** Bumped by every load: answers from an older one are dropped. */
+  const loadRun = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    getOnshapeUserName().then((name) => {
+      setUpdatedBy(name || null); // the server records who saved
+      if (!cancelled) setUserName(name);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!key) return;
+    const run = ++loadRun.current;
+    const stale = () => run !== loadRun.current;
+    setLoading(true);
+    setError(null);
+    try {
+      onshapeJson<{ name?: string }[]>(
+        `/v9/documents/d/${key.documentID}/${key.wvmType}/${key.wvmID}/elements?elementId=${key.elementID}`
+      ).then(
+        (els) => {
+          if (stale()) return;
+          const name = (Array.isArray(els) && els[0]?.name) || "";
+          setStudioName(name);
+          setTelemetryAssembly(name || "Part Studio", key.documentID, key.elementID);
+        },
+        () => {}
+      );
+      const loaded = await withOperation("Load Part Studio", () => loadPartStudio(server, key, configuration, stale));
+      if (stale()) return;
+      // A refresh keeps the edits not published yet (as Refresh BOM).
+      const before = rowsRef.current;
+      const nextRows = before.length ? mergeEdits(before, loaded.rows).rows : loaded.rows;
+      setRows(nextRows);
+      setSaved(loaded.saved);
+      setShapeChanged(new Set());
+      setModelChanged(new Set());
+      setLoading(false);
+      getPartsUsedIn(nextRows.map(cardRecordId)).then((map) => !stale() && setUsedIn(map));
+      const details = await readPartDetails(
+        nextRows,
+        (rowId, size) => {
+          if (stale()) return;
+          // Read from Onshape now: not a saved one (sizeVersion undefined).
+          setRows((rs) => rs.map((r) => (r.id === rowId ? { ...r, size, sizeVersion: undefined } : r)));
+        },
+        stale
+      );
+      if (stale()) return;
+      setShapeChanged(details.shapeChanged);
+      setModelChanged(details.modelChanged);
+    } catch (err: any) {
+      if (stale()) return;
+      setError(err?.message || String(err));
+      setLoading(false);
+    }
+  }, [key, server, configuration]);
+
+  useEffect(() => {
+    const runs = loadRun;
+    // Loading is syncing with Onshape and the database: its loading state is set right away.
+    // eslint-disable-next-line react/set-state-in-effect
+    void load();
+    return () => {
+      runs.current++; // drop the answers of this load
+    };
+  }, [load]);
+
+  const factsOf = useCallback(
+    (row: AssemblyBomRow): CardFacts => ({ saved: saved.get(row.id), shapeChanged: shapeChanged.has(row.id), modelChanged: modelChanged.has(row.id) }),
+    [saved, shapeChanged, modelChanged]
+  );
+  const problems = useMemo(() => cardProblems(rows, userName), [rows, userName]);
+  const busy = loading || publishing !== null;
+  const publishOff = busy || !!serverDown;
+
+  const edit = (rowId: string, field: keyof AssemblyBomRow, value: string | boolean) => {
+    const { nextRows, blocked } = applyTableEdit(
+      rowsRef.current,
+      rowsRef.current.map((r) => (r.id === rowId ? ({ ...r, [field]: value } as AssemblyBomRow) : r)),
+      busy
+    );
+    if (blocked) showToast("That can't be changed here now.");
+    setRows(nextRows);
+  };
+  const revert = (rowId: string) =>
+    setRows((rs) =>
+      rs.map((r) => {
+        if (r.id !== rowId || !r.baseline) return r;
+        const back = { ...r, ...(r.source === "db" ? r.baseline : r.loaded) } as AssemblyBomRow;
+        return { ...back, modified: [] };
+      })
+    );
+
+  const openPublish = (rowId: string) => {
+    const row = rowsRef.current.find((r) => r.id === rowId);
+    if (!row) return;
+    setConfirm({ rowId, checks: [], checking: true, error: null });
+    getAllRecords().then(
+      (records) => setConfirm((c) => (c && c.rowId === rowId ? { ...c, checks: partPublishChecks(row, records), checking: false } : c)),
+      () => setConfirm((c) => (c && c.rowId === rowId ? { ...c, checks: partPublishChecks(row, "failed"), checking: false } : c))
+    );
+  };
+
+  const doPublish = async () => {
+    const row = confirm && rowsRef.current.find((r) => r.id === confirm.rowId);
+    if (!row || publishing) return;
+    const facts = factsOf(row);
+    setPublishing({ rowId: row.id, step: "Starting" });
+    setConfirm((c) => (c ? { ...c, error: null } : c));
+    try {
+      const result = await withOperation("Publish part", () =>
+        publishPart(row, { server, defaultEngineer: userName, onStep: (step) => setPublishing({ rowId: row.id, step }) })
+      );
+      setRows((rs) => rs.map((r) => (r.id === row.id ? result.row : r)));
+      setSaved((m) => new Map(m).set(row.id, { mass: result.row.massUnknown ? m.get(row.id)?.mass : result.row.mass, size: result.row.size || m.get(row.id)?.size }));
+      setShapeChanged((s) => {
+        const n = new Set(s);
+        n.delete(row.id);
+        return n;
+      });
+      setModelChanged((s) => {
+        const n = new Set(s);
+        n.delete(row.id);
+        return n;
+      });
+      setConfirm(null);
+      const rev = revisionNote(result.row, {}).now;
+      showToast(
+        `Published "${result.row.name}"${rev !== "—" ? ` (revision ${facts.shapeChanged ? revisionNote(row, facts).next : rev})` : ""}. Every BOM that uses it now shows it.`
+      );
+      if (result.problems.length > 0) {
+        console.warn("[publish part] problems:", result.problems);
+        showToast(`Not everything was saved (first: ${result.problems[0]}). Publish it again to retry.`);
+      }
+    } catch (err) {
+      const message = err instanceof PublishPartError ? err.message : `Publish failed: ${(err as Error)?.message || err}`;
+      setConfirm((c) => (c ? { ...c, error: message } : c));
+    } finally {
+      setPublishing(null);
+    }
+  };
+
+  // The card menu closes on a press outside it, Escape, scrolling or resizing.
+  useEffect(() => {
+    if (!menu) return;
+    const card = document.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(menu.rowId)}"]`);
+    const stop = closeMenuOnOutsideEvents((reason) => {
+      setMenu(null);
+      if (reason === "escape") card?.focus({ preventScroll: true });
+    });
+    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".ps-menu button:not(:disabled)")?.focus());
+    return stop;
+  }, [menu]);
+
+  const counts = useMemo(() => {
+    const c: Record<Filter, number> = { all: rows.length, new: 0, changed: 0, current: 0, problems: 0 };
+    for (const r of rows) {
+      c[cardStatus(r, factsOf(r))]++;
+      if (problems.has(r.id)) c.problems++;
+    }
+    return c;
+  }, [rows, problems, factsOf]);
+  const shown = rows.filter((r) => {
+    if (filter === "problems" ? !problems.has(r.id) : filter !== "all" && cardStatus(r, factsOf(r)) !== filter) return false;
+    const q = query.trim().toLowerCase();
+    return !q || [r.name, r.catalogNumber, r.material, r.engineer, r.description].some((s) => String(s ?? "").toLowerCase().includes(q));
+  });
+  const materials = useMemo(() => [...new Set(rows.map((r) => String(r.material ?? "").trim()).filter(Boolean))].sort(), [rows]);
+  const engineers = useMemo(
+    () => [...new Set([userName, ...rows.map((r) => String(r.engineer ?? "").trim())].filter((e) => e && e !== "Standard Part"))].slice(0, ENGINEER_SUGGESTIONS_MAX),
+    [rows, userName]
+  );
+  const menuRow = menu ? rows.find((r) => r.id === menu.rowId) : undefined;
+  const confirmRow = confirm ? rows.find((r) => r.id === confirm.rowId) : undefined;
+  const onshapeLink = (r: AssemblyBomRow) => r.onshapeURL || (key ? buildOnshapeElementURL(server, key) : "");
+
+  if (!key) return <div className="p-4 text-sm text-zinc-500">Open a Part Studio in a workspace or version to see its parts.</div>;
+
+  return (
+    <div className="ps-page">
+      <header className="ps-header">
+        <div className="ps-title-row">
+          <div className="ps-title">
+            <span className="ps-kind">Part Studio</span>
+            <span className="ps-name" title={studioName}>
+              {studioName || "…"}
+            </span>
+          </div>
+          <div className="ps-actions">
+            {theme && (
+              <ThemePicker
+                value={theme.theme}
+                onChange={theme.choose}
+                buttonClassName="p-1.5 rounded-md text-sm whitespace-nowrap text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors"
+              />
+            )}
+            <button type="button" className="ps-btn-secondary" onClick={() => void load()} disabled={busy} title="Read the parts from Onshape again (your edits are kept)">
+              {loading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+        </div>
+        <input className="ps-search" type="search" placeholder="Search parts…" aria-label="Search parts" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="ps-filters" role="tablist" aria-label="Show">
+          {FILTERS.map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={filter === k} className={`ps-chip ps-chip-${k}${filter === k ? " on" : ""}`} onClick={() => setFilter(k)}>
+              {label} <span className="ps-chip-n">{counts[k]}</span>
+            </button>
+          ))}
+        </div>
+        {serverDown && <p className="ps-note-line">The server is being updated or waking up: Publish is off until it's back.</p>}
+      </header>
+
+      {error ? (
+        <div className="ps-error" role="alert">
+          Couldn't read this Part Studio: {error}{" "}
+          <button type="button" className="ps-link" onClick={() => void load()}>
+            Try again
+          </button>
+        </div>
+      ) : loading && rows.length === 0 ? (
+        <p className="ps-empty">Reading the parts…</p>
+      ) : rows.length === 0 ? (
+        <p className="ps-empty">This Part Studio has no parts.</p>
+      ) : (
+        <div className="ps-cards">
+          {shown.map((row) => (
+            <PartCard
+              key={row.id}
+              row={row}
+              facts={factsOf(row)}
+              problems={problems.get(row.id)}
+              blocked={publishBlocker(row, rows)}
+              busy={publishOff}
+              publishing={publishing?.rowId === row.id ? publishing.step : null}
+              usedIn={usedIn ? usedIn.get(cardRecordId(row)) ?? [] : null}
+              defaultEngineer={userName}
+              materials={materials}
+              engineers={engineers}
+              onEdit={(field, value) => edit(row.id, field, value)}
+              onPublish={() => openPublish(row.id)}
+              onMenu={(x, y) => setMenu({ rowId: row.id, x, y })}
+            />
+          ))}
+          {shown.length === 0 && <p className="ps-empty">No parts match.</p>}
+        </div>
+      )}
+
+      {menu && menuRow && (
+        <div
+          className="context-menu ps-menu"
+          role="menu"
+          style={{ top: Math.min(menu.y, window.innerHeight - 200), left: Math.max(4, Math.min(menu.x, window.innerWidth - 230)) }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <MenuItem
+            label="Publish to BOM…"
+            disabled={publishOff || !!publishBlocker(menuRow, rows) || cardStatus(menuRow, factsOf(menuRow)) === "current"}
+            hint={publishBlocker(menuRow, rows) ?? undefined}
+            onClick={() => {
+              setMenu(null);
+              openPublish(menuRow.id);
+            }}
+          />
+          <MenuItem
+            label="Undo my edits"
+            disabled={busy || isLockedRow(menuRow) || !hasOwnEdits(menuRow)}
+            onClick={() => {
+              setMenu(null);
+              revert(menuRow.id);
+            }}
+          />
+          <MenuItem
+            label="Copy catalog number"
+            disabled={!String(menuRow.catalogNumber ?? "").trim()}
+            onClick={() => {
+              setMenu(null);
+              copy(String(menuRow.catalogNumber).trim(), "Catalog number");
+            }}
+          />
+          <MenuItem
+            label="Open on the website ↗"
+            disabled={menuRow.source !== "db"}
+            hint={menuRow.source !== "db" ? "Not published yet" : undefined}
+            onClick={() => {
+              setMenu(null);
+              openExternal(partPageUrl(cardRecordId(menuRow)));
+            }}
+          />
+          <MenuItem
+            label="Copy Onshape link"
+            onClick={() => {
+              setMenu(null);
+              copy(onshapeLink(menuRow), "Onshape link");
+            }}
+          />
+        </div>
+      )}
+
+      {confirm && confirmRow && (
+        <PublishPartModal
+          row={confirmRow}
+          facts={factsOf(confirmRow)}
+          usedIn={usedIn ? usedIn.get(cardRecordId(confirmRow)) ?? [] : null}
+          checks={confirm.checks}
+          checking={confirm.checking}
+          publishing={publishing?.rowId === confirmRow.id ? publishing.step : null}
+          error={confirm.error}
+          onCancel={() => !publishing && setConfirm(null)}
+          onPublish={() => void doPublish()}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Edits made in this panel (not values Onshape changed since the last publish). */
+function hasOwnEdits(row: AssemblyBomRow): boolean {
+  const loaded = (row.loaded ?? {}) as Record<string, unknown>;
+  const now = row as unknown as Record<string, unknown>;
+  return Object.keys(loaded).some((k) => String(loaded[k] ?? "") !== String(now[k] ?? ""));
+}
+
+function copy(text: string, what: string) {
+  navigator.clipboard.writeText(text).then(
+    () => showToast(`${what} copied.`),
+    () => showToast(`Couldn't copy the ${what.toLowerCase()}.`)
+  );
+}
+
+function MenuItem({ label, onClick, disabled, hint }: { label: string; onClick: () => void; disabled?: boolean; hint?: string }) {
+  return (
+    <button type="button" role="menuitem" disabled={disabled} title={hint} onClick={onClick}>
+      {label}
+    </button>
+  );
+}
