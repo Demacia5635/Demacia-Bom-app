@@ -83,14 +83,16 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
       onContextMenu={openMenu}
       onKeyDown={onKeyDown}
     >
+      {suppressed && (
+        // A large X over the whole card, corner to corner; clicks go through it (⋯ → Unsuppress).
+        <svg className="ps-card-x" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="0" x2="100" y2="100" vectorEffect="non-scaling-stroke" />
+          <line x1="100" y1="0" x2="0" y2="100" vectorEffect="non-scaling-stroke" />
+        </svg>
+      )}
       <div className="ps-card-top">
         <div className="ps-thumb-box">
           <AuthenticatedImage className="ps-thumb" src={row.avatar} alt="" />
-          {suppressed && (
-            <span className="ps-x" aria-hidden="true">
-              ✕
-            </span>
-          )}
         </div>
         <div className="ps-card-head">
           {field("name", "", {})}

@@ -15,7 +15,7 @@ import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
 import { getOnshapeUserName } from "../bom/load/onshapeSession";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { buildOnshapeElementURL } from "../bom/models/onshapeKeys";
-import { publishPart, PublishPartError } from "../bom/publish/publishPart";
+import { publishPart, PublishPartError, type PublishPartResult } from "../bom/publish/publishPart";
 import { mergeEdits } from "../bom/rows/mergeEdits";
 import { isLockedRow } from "../bom/rows/rowRules";
 import { applyTableEdit } from "../bom/rows/tableEdit";
@@ -30,8 +30,21 @@ import { setTelemetryAssembly, withOperation } from "../telemetry/telemetry";
 import { showToast } from "../toasts/toastStore";
 import { loadPartStudio, readPartDetails, type SavedExtras } from "./loadPartStudio";
 import PartCard from "./PartCard";
-import { cardProblems, cardRecordId, cardStatus, isSuppressed, partPublishChecks, publishBlocker, revisionNote, type CardFacts, type CardStatus } from "./partCards";
+import {
+  cardProblems,
+  cardRecordId,
+  cardStatus,
+  isSuppressed,
+  partPublishChecks,
+  publishAllPlan,
+  publishBlocker,
+  revisionNote,
+  type CardFacts,
+  type CardStatus,
+  type PublishAllPlan,
+} from "./partCards";
 import PublishPartModal from "./PublishPartModal";
+import PublishAllModal, { type PublishAllResult, type PublishAllRun } from "./PublishAllModal";
 import "./partStudio.css";
 
 type Filter = "all" | CardStatus | "problems";
@@ -83,6 +96,16 @@ export default function PartStudioPage() {
   const [menu, setMenu] = useState<{ rowId: string; x: number; y: number } | null>(null);
   const [confirm, setConfirm] = useState<{ rowId: string; checks: PublishCheck[]; checking: boolean; error: string | null } | null>(null);
   const [publishing, setPublishing] = useState<{ rowId: string; step: string } | null>(null);
+  /** "Publish all": its plan and checks, then its run, then each part's outcome. */
+  const [bulk, setBulk] = useState<{
+    plan: PublishAllPlan;
+    checks: PublishCheck[];
+    checking: boolean;
+    run: PublishAllRun | null;
+    results: PublishAllResult[] | null;
+  } | null>(null);
+  /** Stop pressed during "Publish all": it ends after the current part. */
+  const stopAll = useRef(false);
   const [userName, setUserName] = useState("");
   /** Part IDs of the suppressed parts (helper parts); null while unknown or when the server can't say. */
   const [suppressed, setSuppressed] = useState<Set<string> | null>(null);
@@ -178,6 +201,7 @@ export default function PartStudioPage() {
     [saved, shapeChanged, modelChanged]
   );
   const problems = useMemo(() => cardProblems(rows, userName, suppressed), [rows, userName, suppressed]);
+  const readyCount = useMemo(() => publishAllPlan(rows, factsOf, suppressed).ready.length, [rows, factsOf, suppressed]);
   const suppressedCount = useMemo(() => rows.filter((r) => isSuppressed(r, suppressed)).length, [rows, suppressed]);
 
   const toggleSuppressed = (row: AssemblyBomRow) => {
@@ -229,6 +253,65 @@ export default function PartStudioPage() {
     );
   };
 
+  /** A part was published: the card shows its saved state. */
+  const applyPublished = (row: AssemblyBomRow, result: PublishPartResult) => {
+    setRows((rs) => rs.map((r) => (r.id === row.id ? result.row : r)));
+    setSaved((m) => new Map(m).set(row.id, { mass: result.row.massUnknown ? m.get(row.id)?.mass : result.row.mass, size: result.row.size || m.get(row.id)?.size }));
+    const without = (set: Set<string>) => {
+      const n = new Set(set);
+      n.delete(row.id);
+      return n;
+    };
+    setShapeChanged(without);
+    setModelChanged(without);
+  };
+
+  const openPublishAll = () => {
+    const plan = publishAllPlan(rowsRef.current, factsOf, suppressed);
+    if (plan.ready.length === 0) return;
+    stopAll.current = false;
+    setBulk({ plan, checks: [], checking: true, run: null, results: null });
+    // Each part's own checks (its number used elsewhere, its record under another part), named.
+    const checksFor = (records: Parameters<typeof partPublishChecks>[1]) =>
+      plan.ready.flatMap((row) => partPublishChecks(row, records).map((c) => ({ ...c, text: `${row.name}: ${c.text}` })));
+    getAllRecords().then(
+      (records) => setBulk((b) => (b && !b.run && !b.results ? { ...b, checks: checksFor(records), checking: false } : b)),
+      () => setBulk((b) => (b && !b.run && !b.results ? { ...b, checks: checksFor("failed"), checking: false } : b))
+    );
+  };
+
+  /** Publishes the plan's parts one after another (each as its own Publish); a failure doesn't stop the rest. */
+  const doPublishAll = async () => {
+    const plan = bulk?.plan;
+    if (!plan || publishing) return;
+    const results: PublishAllResult[] = [];
+    const total = plan.ready.length;
+    await withOperation("Publish all parts", async () => {
+      for (let i = 0; i < total; i++) {
+        if (stopAll.current) break;
+        // The row as it is now (edits are locked while this runs).
+        const row = rowsRef.current.find((r) => r.id === plan.ready[i].id) ?? plan.ready[i];
+        const step = (s: string) => {
+          setPublishing({ rowId: row.id, step: s });
+          setBulk((b) => (b ? { ...b, run: { index: i, total, name: row.name, step: s, stopping: stopAll.current } } : b));
+        };
+        step("Starting");
+        try {
+          const result = await publishPart(row, { server, defaultEngineer: userName, onStep: step });
+          applyPublished(row, result);
+          results.push({ rowId: row.id, name: row.name, ok: true, ...(result.problems.length ? { message: `Not everything was saved: ${result.problems[0]}` } : {}) });
+        } catch (err) {
+          const message = err instanceof PublishPartError ? err.message : `Publish failed: ${(err as Error)?.message || err}`;
+          results.push({ rowId: row.id, name: row.name, ok: false, message });
+        }
+      }
+    }).catch(() => {});
+    setPublishing(null);
+    setBulk((b) => (b ? { ...b, run: null, results: [...results] } : b));
+    const ok = results.filter((r) => r.ok).length;
+    showToast(`Published ${ok} of ${total} part${total === 1 ? "" : "s"}${ok < results.length ? `; ${results.length - ok} failed` : ""}.`);
+  };
+
   const doPublish = async () => {
     const row = confirm && rowsRef.current.find((r) => r.id === confirm.rowId);
     if (!row || publishing) return;
@@ -239,18 +322,7 @@ export default function PartStudioPage() {
       const result = await withOperation("Publish part", () =>
         publishPart(row, { server, defaultEngineer: userName, onStep: (step) => setPublishing({ rowId: row.id, step }) })
       );
-      setRows((rs) => rs.map((r) => (r.id === row.id ? result.row : r)));
-      setSaved((m) => new Map(m).set(row.id, { mass: result.row.massUnknown ? m.get(row.id)?.mass : result.row.mass, size: result.row.size || m.get(row.id)?.size }));
-      setShapeChanged((s) => {
-        const n = new Set(s);
-        n.delete(row.id);
-        return n;
-      });
-      setModelChanged((s) => {
-        const n = new Set(s);
-        n.delete(row.id);
-        return n;
-      });
+      applyPublished(row, result);
       setConfirm(null);
       const rev = revisionNote(result.row, {}).now;
       showToast(
@@ -328,6 +400,15 @@ export default function PartStudioPage() {
                 buttonClassName="p-1.5 rounded-md text-sm whitespace-nowrap text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors"
               />
             )}
+            <button
+              type="button"
+              className="ps-btn-secondary"
+              onClick={openPublishAll}
+              disabled={publishOff || readyCount === 0}
+              title={readyCount === 0 ? "Nothing to publish: every part is up to date, suppressed or has a problem to fix first" : "Publish every new or changed part, one after another"}
+            >
+              Publish all ({readyCount})
+            </button>
             <button type="button" className="ps-btn-secondary" onClick={() => void load()} disabled={busy} title="Read the parts from Onshape again (your edits are kept)">
               {loading ? "Refreshing..." : "Refresh"}
             </button>
@@ -462,6 +543,23 @@ export default function PartStudioPage() {
             }}
           />
         </div>
+      )}
+
+      {bulk && (
+        <PublishAllModal
+          plan={bulk.plan}
+          factsOf={factsOf}
+          checks={bulk.checks}
+          checking={bulk.checking}
+          run={bulk.run}
+          results={bulk.results}
+          onCancel={() => !bulk.run && setBulk(null)}
+          onPublish={() => void doPublishAll()}
+          onStop={() => {
+            stopAll.current = true;
+            setBulk((b) => (b?.run ? { ...b, run: { ...b.run, stopping: true } } : b));
+          }}
+        />
       )}
 
       {confirm && confirmRow && (
