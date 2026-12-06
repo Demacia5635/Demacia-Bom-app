@@ -15,6 +15,8 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
+| [6.1.2](6.1.2/v6.1.2.md) | 2026-12-06 (hosted panel) | Part pictures in Part Studio cards fixed |
+| [6.1.1](6.1.1/v6.1.1.md) | 2026-12-06 (hosted panel) | Suppress helper parts, panel shows its own version, material no longer erased |
 | [6.1.0](6.1.0/v6.1.0.md) | 2026-12-06 (hosted panel; Chrome shell stays 6.0.0) | Part Studio view: parts as cards, publish one part at a time, mass read-only |
 | [6.0.0](6.0.0/v6.0.0.md) | 2026-12-05 (Chrome and Firefox) | The Chrome shell + the panel hosted on the website, Google sign-in, parts found by catalog number, Excel-style table, themes |
 | [5.1.0](5.1.0/v5.1.0.md) | 2026-11-30 23:43 (Firefox 5.1.0, signed by Mozilla 2026-11-30; Chrome 5.0.0; first build 2026-11-24, never signed) | Team check, Tree mode, shape-only revisions, Refresh keeps edits, stoppable publish, Firefox automatic updates |
