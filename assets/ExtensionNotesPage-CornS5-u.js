@@ -1,0 +1,245 @@
+import{n as e,r as t,t as n}from"./WhatsNewTabs-BXgxeBvT.js";import{E as r,F as i,O as a,T as o,c as s}from"./index-BMcJ7aNA.js";var c=`# Extension 1.0.0
+
+The first version of the extension, from November 14, 2026. It's the starting point for everything that came after; its first round of fixes arrived in 2.0.0.
+`,l=`# Extension 2.0.0
+
+Released November 15, 2026. The first official release, focused on safer publishing and correct quantities.
+
+## New
+
+- **You are the default engineer.** The panel reads your Onshape name and fills it in for made items with no engineer.
+- **Red cells explain themselves.** Hover over or click a red cell to see what's wrong.
+
+## Better
+
+- **Publishing won't overwrite newer work.** If someone published any of the items after your copy loaded, Publish BOM stops and asks you to press Refresh BOM.
+- **Safer when something fails.** If an item fails to save, the message names it, and publishing again retries the rest.
+- **Vendor parts count as bought.** Anything with a vendor set in Onshape is treated as a standard part.
+- **More reliable loading.** Switching Onshape tabs stops the previous load, and the Demacia button comes back after a temporary error.
+
+## Fixed
+
+- **Right quantities for reused sub-assemblies.** A sub-assembly used in several places is now saved under each parent, so work orders count its parts correctly.
+- **No more ghost rows.** Rows no longer pile up or multiply.
+- **Server problems are shown.** If the server is down while a BOM loads, you see an error instead of every item looking unpublished.
+`,u=`# Extension 3.0.0
+
+Released November 17, 2026. This version can show part sizes and makes problems easier to spot.
+
+## New
+
+- **Show part sizes.** Tick **Show size** to add a Size column with each made part's outer dimensions, longest side first (for example 25 × 8 × 8 mm). It helps tell spacers and shafts apart. A part drawn at an angle may show bigger than it really is.
+- **Sizes saved on publish.** Publish BOM saves each made part's size to the website, where work orders use it too.
+
+## Better
+
+- **Click again to close.** The toolbar icon and the BOM button on the Onshape page now close the panel as well as open it.
+- **Files follow the material.** Changing a part's material updates its file ticks: printing plastics get STL, aluminum and polycarbonate get Parasolid, and Delrin gets neither. You can still change them afterwards.
+- **Easier-to-see problems.** Red problem cells are a stronger red, also in frozen columns, and the problem warnings are a deeper red.
+- **Columns stay in place.** A column you show appears next to its neighbour, not at the far right.
+`,d=`# Extension 4.0.0
+
+Released November 21, 2026. This version helps you find and combine duplicate parts, adds a light mode, and makes publishing clearer and safer.
+
+## New
+
+- **Find duplicate parts.** Items with the same name and catalog number count as one part, even if they were drawn separately. A notice above the table lists them, and **Combine** turns them into one row with the total quantity. Nothing is combined unless you ask.
+- **Catalog number mix-ups.** If items with different names share a catalog number, their Catalog No. cells turn red and block a work order. Fix the number in Onshape, or press **Combine anyway**.
+- **Duplicate check when publishing.** Publish BOM also lists duplicates and catalog numbers already used by other parts on the website, and offers **Combine and publish**.
+- **Light mode.** The panel has the same light/dark button as the website. Until you click it, it follows your computer's setting, so it may turn light after this update.
+
+## Better
+
+- **Clearer publish errors.** If Publish BOM fails, the dialog explains what went wrong and what to do next.
+- **Old copies must be refreshed.** When the panel shows a copy saved earlier, press Refresh BOM before publishing, so old data can't overwrite newer work.
+- **Default engineer for new items.** The engineer in the Publish dialog only goes to items not saved yet.
+- **Faster loading.** Large assemblies download much less from Onshape.
+
+## Fixed
+
+- **Refresh BOM is sturdier.** One failed request no longer breaks the whole load, and it asks inside the panel before discarding unpublished edits.
+- **Panel buttons work reliably.** On Chrome, the icon and BOM button open and close the panel every time. On Firefox, the BOM button tells you to use the toolbar icon, and the sidebar follows the tab you switch to.
+`,f=`# Extension 5.0.0
+
+Released for Firefox on 24 November 2026, this big update brings Excel-style editing, undo, a right-click menu and keyboard shortcuts.
+
+## New
+
+- **Right-click menu.** Right-click a row to get a suggested fix for a problem, open the item on the website, or copy its Onshape link.
+- **Excel-style editing.** Select a range of cells, copy and paste to and from Excel, and fill down with Ctrl+D. With several rows selected, a bar at the bottom sets Material or Engineer for all of them.
+- **Undo and revert.** Ctrl+Z and Ctrl+Y undo and redo up to 50 steps. Revert puts a row back to its saved values, and Revert all does it for the whole table.
+- **Keyboard shortcuts.** Ctrl+F searches, Alt+R refreshes, Ctrl+Enter publishes, and "?" lists them all.
+- **Publish details.** The Publish dialog lists every change and shows the time left, and a desktop notification tells you when a long publish finishes.
+- **Status at a glance.** The header shows when the BOM was loaded, whether Onshape changed since then, and the server's status. Arrows next to the problem count jump between red cells.
+
+## Better
+
+- **Fits narrow sidebars.** The panel now works in Firefox's sidebar.
+- **You choose about statistics.** Firefox asks once before sending usage statistics. Firefox 140 or newer is needed.
+- **Clearer publish errors.** When a save is refused, the message explains why. If an assembly was already published from another workspace, the panel says so and offers a button to open the right one.
+`,p=`# Extension 5.1.0
+
+Released on 30 November 2026 (as 5.0.0 in Chrome), this version adds a tree view, keeps your edits when you refresh, and makes publishing safer.
+
+## New
+
+- **Tree view.** A Table | Tree switch shows the assembly as a tree diagram, like on the website, including unpublished edits.
+- **Team members only.** The extension checks that you are in the team's Onshape team.
+- **Smarter revisions.** A part's revision goes up only when its shape really changes.
+- **Stop a publish.** While files are uploading you can stop the publish, and nothing is saved.
+- **Update notices.** Firefox now updates automatically, and an "Update available" tag appears next to the panel title when a newer version is out.
+
+## Better
+
+- **Refresh keeps your edits.** Refresh BOM reloads from Onshape and puts your unpublished edits back. If you and Onshape changed the same cell, you choose which to keep.
+- **Publish checks Onshape first.** If a name, material or a cell you edited differs from Onshape, you choose which to keep before publishing.
+- **Server update banner.** While the server is updating or waking up, a banner asks you to wait and Publish is turned off.
+- **Clearer at a glance.** Server status, edited cells and problems show icons and words, not just colours.
+- **Material reminder.** Changing a material reminds you to change it in Onshape's Part Studio too.
+
+## Fixed
+
+- **One bad item no longer empties the BOM.** It is shown from Onshape and marked as a problem instead.
+`,m=`# Extension 6.0.0 (Chrome and Firefox)
+
+Released on 5 December 2026, this version makes the table work like Excel, adds colour themes and Google sign-in, and makes publishing clearer.
+
+## New
+
+- **Excel-style table.** Select cells and ranges, move with the arrow keys, and type to replace a cell. Copy and paste to and from Excel, drag the fill handle, sort and filter from each column header, and see the Sum and Average of your selection.
+- **New Publish shortcut.** Ctrl+Enter now fills every selected cell, as in Excel. Publish BOM moved to Ctrl+Shift+Enter.
+- **Six colour themes.** Pick Light, Dim, Ocean, Violet, Midnight or Dark from the palette icon in the header.
+- **Google sign-in.** You now sign in with your Google account before the extension does anything, and only team members can use it. Sign out is in the header.
+- **Catalog numbers from names.** If a part's catalog number is empty and its name starts with one (for example "9901-0000 Drivetrain"), it fills in by itself.
+- **Last manual install for Chrome.** From now on the Chrome panel updates itself from the website, waiting until you have no unpublished edits. Firefox keeps updating automatically.
+
+## Better
+
+- **Smoother publishing.** Publish BOM first checks Onshape for changes, shows any conflicts, and then opens the Publish dialog once. The progress bar moves steadily from the start.
+- **Catalog numbers required.** Every part and sub-assembly you make needs a catalog number before you can publish. "Show them" takes you to the missing ones.
+- **Parts found by catalog number.** A part keeps its saved revision and engineer even when Onshape changes its internal ID.
+- **Easier to read.** Standard parts have a teal row, and part pictures are always fully visible.
+- **Assembly tabs only.** On a Part Studio or another kind of tab, the panel tells you to open an assembly.
+
+## Fixed
+
+- **Engineer no longer goes blank.** The engineer now comes only from the BOM, never from Onshape, so saved engineers no longer show up empty. Change it in the BOM.
+`,h=`# Extension 6.1.0 (Chrome)
+
+Released on 6 December 2026, this version adds Part Studios to the panel. It updates itself: nothing to install. Firefox gets it with its next update.
+
+## New
+
+- **Part Studios in the panel.** The BOM button now also appears on Part Studio tabs. Each part is shown as a card, in the same order as in Onshape, with:
+  - whether it's up to date or changed;
+  - a Standard mark for standard parts;
+  - the fields you can edit;
+  - any problems;
+  - what changed since it was last published;
+  - the BOMs it's used in.
+- **Publish one part at a time.** "Publish to BOM" on a card saves just that part. Only the fields you edited are written back to Onshape.
+  - The revision goes up only when the part's shape changed.
+  - If its catalog number is already on another part, you get a warning first, then it replaces it.
+  - Edits you haven't published are lost when you close the panel.
+
+## Better
+
+- **Mass and size come only from Onshape.** They're read-only in the panel and on the website.
+`,g=`# Extension 6.1.1 (Chrome)
+
+Released on 6 December 2026. It updates itself: nothing to install.
+
+## New
+
+- **Suppress helper parts in Part Studios.** Some parts are only there to help make other parts and never go into an assembly. Choose "Suppress" in a card's ⋯ menu:
+  - the card is crossed out with an X and shows no errors or warnings;
+  - "Hide suppressed" (on by default) hides these cards;
+  - it's shared with the whole team. "Unsuppress" brings the part back.
+- **The panel shows its own version** in the header, for example "Panel 6.1.1 · extension 6.0.0". The installed Chrome extension stays 6.0.0: nothing to reinstall.
+
+## Fixed
+
+- **Material no longer erased.** When a part had no material in Onshape, its Part Studio card showed the saved material as "edited" and empty, so publishing would have erased it. Now the saved material stays unless Onshape has one.
+`,_=`# Extension 6.1.2 (Chrome)
+
+Released on 6 December 2026. It updates itself: nothing to install.
+
+## Fixed
+
+- **Part pictures in Part Studios load more reliably.** The panel now spreads its picture requests out instead of asking for them all at once, and it tries a picture again when it was too busy.
+- **When a picture still fails, you can see why.** Hover over "Image Load Failed" to see the reason. The text also no longer runs into the part's name.
+`,v=`# Extension 6.1.3 (Chrome)
+
+Released on 6 December 2026. It updates itself: nothing to install.
+
+## New
+
+- **Publish all in Part Studios.** "Publish all (N)", next to Refresh, publishes every new or changed part in one go.
+  - Suppressed parts and parts with a catalog-number problem are skipped.
+  - One confirm dialog lists what will be published, what goes to Onshape, any revision change, and what's skipped and why.
+  - Parts are published one after another, with progress. You can stop after the current part. A part that fails doesn't stop the rest, and a summary at the end shows what was published.
+
+## Better
+
+- **Suppressed cards are crossed out with one big X** across the whole card. The ⋯ menu still works, so you can unsuppress.
+
+## Fixed
+
+- **Colour themes in Part Studios.** The palette button changed colours only on assembly tabs. Themes now apply to the Part Studio view too.
+`,y=`# Extension 6.1.4 (Chrome)
+
+Released on 6 December 2026. It updates itself: nothing to install.
+
+## New
+
+- **Publish ready.** The publish dialog gets a second button that publishes only the parts with no problems or warnings, with no tick needed. The other parts are left as they are for you to fix later.
+  - In a Part Studio: "Publish ready (N)" in the Publish all dialog.
+  - In an assembly: "Publish ready parts (N)" in the Publish BOM dialog. It saves those parts only. The BOM itself (its part list, quantities and sub-assemblies) is saved by the next full Publish BOM.
+
+## Fixed
+
+- **No double publishing in Part Studios.** A fast double click or a double Ctrl+Enter on "Publish to BOM" or "Publish all" no longer starts the publish twice. Neither can start while the other is still running.
+- **No false catalog-number warning.** Publishing a part whose Onshape ID changed at some point no longer warns that its catalog number is "already saved from another Onshape part". The warning now appears only when the saved part really is linked to a different Onshape part.
+`,b=`# Extension 6.1.5 (Chrome)
+
+Released on 6 December 2026. It updates itself: nothing to install.
+
+## Better
+
+- **Errors in plain words.** When something goes wrong that you can't fix yourself, the panel now says "Something went wrong. Take a screenshot of this and send it to Eyal" instead of technical codes.
+  - A small grey line below it helps Eyal find the cause.
+  - Messages you can act on stay as they were, for example "Press Refresh", Onshape being busy, or a catalog number already in use.
+- **No more blank panel.** If the panel crashes, it shows that message and a "Reload the panel" button.
+`,x=`# Extension 6.1.6 (Chrome)
+
+Released on 6 December 2026. It updates itself: nothing to install.
+
+## Fixed
+
+- **All colour themes can be picked.** In a narrow panel the theme picker went off the screen, so Light, Dim and Ocean couldn't be chosen. It now fits the panel: in two rows of three when the panel is narrow.
+`,S=`# Extension 6.1.7 (Chrome)
+
+Released on 6 December 2026. It updates itself: nothing to install.
+
+## New
+
+- **The panel in Hebrew.** An ENG / עבר switch at the top left of the panel shows everything in Hebrew, right to left: headers, buttons, dialogs, cards, messages and errors. Names, catalog numbers and values from Onshape stay as they are. The choice is shared with the website: pick it once and both follow it.
+`,C=`# Extension 6.1.8 (Chrome)
+
+Released on 7 December 2026. It updates itself: nothing to install.
+
+## New
+
+- **Bought kits show what's inside.** A sub-assembly from a vendor (for example REV's MAXPlanetary), or one marked standard, still counts as one bought item, but now opens to show its parts. They are greyed out, can't be edited, and are left out of problem checks, catalog checks and publishing.
+- **Configurations count.** A sub-assembly's parts are read in the configuration chosen in the assembly (for example 3:1 / 4:1), and each configuration is its own item. Sub-assemblies with a non-default configuration that were published before show as not saved until the next Publish BOM; an admin cleanup then merges the old records (server 6.9.0).
+
+## Hebrew
+
+- Wording chosen by the team: בום (BOM), גרסה (revision), חזור (revert), הוראת עבודה (work order), חלקים סטנדרטיים (Standard Content). No English in brackets. "The others are in the console" reads השאר נמצאים בקונסול.
+- Part names in Hebrew sentences and "(מ-Onshape)" no longer scramble.
+- Error reports sent to the team stay in English (one shared English record with the website).
+
+## Fixed
+
+- Parts whose configuration contains ( ) ! or ' could not be checked for shape changes.
+`,w=(e,t)=>t[0]-e[0]||t[1]-e[1]||t[2]-e[2];function T(e){let t=new Set,n=[],r=null;for(let[i,a]of Object.entries(e)){if(/\/vNEXT\.md$/.test(i)){r={planned:(a.split(/\r?\n/,1)[0]??``).match(/planned (\d+\.\d+\.\d+)/)?.[1]??null,text:a};continue}let e=i.match(/\/v(\d+)\.(\d+)\.(\d+)\.md$/);if(!e)continue;let o=e.slice(1).map(Number),s=o.join(`.`);t.has(s)||(t.add(s),n.push({version:o,text:a}))}return n.sort((e,t)=>w(e.version,t.version)),{versions:n,next:r}}var E=i(),D=T(Object.assign({"../../../../publish/1.0.0/v1.0.0.md":c,"../../../../publish/2.0.0/v2.0.0.md":l,"../../../../publish/3.0.0/v3.0.0.md":u,"../../../../publish/4.0.0/v4.0.0.md":d,"../../../../publish/5.0.0 firefox/v5.0.0.md":f,"../../../../publish/5.1.0/v5.1.0.md":p,"../../../../publish/6.0.0/v6.0.0.md":m,"../../../../publish/6.1.0/v6.1.0.md":h,"../../../../publish/6.1.1/v6.1.1.md":g,"../../../../publish/6.1.2/v6.1.2.md":_,"../../../../publish/6.1.3/v6.1.3.md":v,"../../../../publish/6.1.4/v6.1.4.md":y,"../../../../publish/6.1.5/v6.1.5.md":b,"../../../../publish/6.1.6/v6.1.6.md":x,"../../../../publish/6.1.7/v6.1.7.md":S,"../../../../publish/6.1.8/v6.1.8.md":C}));function O(){let i=e.useT(),c=s(),l=r(),u=o(l),d=`rounded-xl border px-5 py-4 shadow-sm ${c.cardWithText}`;return(0,E.jsx)(`div`,{className:`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${c.page}`,children:(0,E.jsxs)(`div`,{className:`max-w-3xl mx-auto space-y-4`,children:[(0,E.jsx)(`h1`,{className:`text-2xl font-bold tracking-tight ${c.textHeading}`,children:i(`extensionTitle`)}),(0,E.jsx)(n,{}),u&&(0,E.jsx)(`p`,{className:`text-sm ${c.textValue}`,children:a(i(`extensionVersion`),{version:(0,E.jsx)(`bdi`,{dir:`ltr`,children:u})})}),(0,E.jsx)(`p`,{className:`text-sm ${c.textMuted}`,children:i(`extensionIntro`)}),D.next&&(0,E.jsxs)(`details`,{className:d,children:[(0,E.jsx)(`summary`,{className:`cursor-pointer font-semibold ${c.textHeading}`,children:D.next.planned?i(`nextVersionPlanned`,{planned:D.next.planned}):i(`nextVersion`)}),(0,E.jsx)(`div`,{className:`mt-3`,children:(0,E.jsx)(t,{text:D.next.text,skipTitle:!0})})]}),D.versions.map(({version:e,text:n},r)=>(0,E.jsxs)(`details`,{open:r<3,className:d,children:[(0,E.jsxs)(`summary`,{className:`cursor-pointer font-semibold ${c.textHeading}`,children:[i(`version`,{version:e.join(`.`)}),r===0&&(0,E.jsx)(`span`,{className:`ms-2 rounded-full bg-blue-500/15 px-2 py-0.5 text-xs font-semibold text-blue-500`,children:i(`latest`)})]}),(0,E.jsx)(`div`,{className:`mt-3`,children:(0,E.jsx)(t,{text:n,skipTitle:!0})})]},e.join(`.`)))]})})}export{O as default};
