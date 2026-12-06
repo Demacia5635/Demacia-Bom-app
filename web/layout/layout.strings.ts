@@ -49,7 +49,7 @@ export const strings = defineStrings(
     navHome: "דף הבית",
     navSearchParts: "חיפוש חלקים",
     navStandardParts: "חלקים סטנדרטיים",
-    navWorkOrders: "הזמנות עבודה",
+    navWorkOrders: "הוראות עבודה",
     navDataHealth: "תקינות הנתונים",
     loading: "טוען...",
     notOnTeamList: "{email} לא ברשימת הצוות. בקשו מאייל להוסיף אותו.",
