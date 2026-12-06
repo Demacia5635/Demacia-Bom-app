@@ -88,6 +88,21 @@ if (SESSION_SECRET && SESSION_SECRET.length < 32) {
 }
 /** The one admin account (lower case); not in the CSV, so editing the CSV can't make anyone admin. */
 export const ADMIN_EMAIL: string = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+/** Longest ADMIN_NAME the server starts with. */
+const MAX_ADMIN_NAME_LENGTH = 50;
+/**
+ * Who to send a screenshot of an unexpected error to ("Something went wrong.
+ * Take a screenshot of this and send it to <name>"), shown by the website and
+ * the extension panel; GET /api gives it as adminName. Plain text, spaces
+ * collapsed. Not set: "" and the clients say "the team's admin".
+ */
+export const ADMIN_NAME: string = (() => {
+    const name = (process.env.ADMIN_NAME ?? "").trim().replace(/\s+/g, " ");
+    if (name.length > MAX_ADMIN_NAME_LENGTH)
+        throw new Error(`ADMIN_NAME is too long (${name.length} characters): use at most ${MAX_ADMIN_NAME_LENGTH}, e.g. a first name.`);
+    if (/[\p{Cc}<>]/u.test(name)) throw new Error("ADMIN_NAME must be plain text: no control characters or < >.");
+    return name;
+})();
 /**
  * The CSV (email,name) of who may sign in: ALLOWED_EMAILS_FILE, else Render's
  * Secret File, else teamemails.csv at the repo root (git-ignored).

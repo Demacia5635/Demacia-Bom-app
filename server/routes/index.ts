@@ -2,7 +2,7 @@ import express from 'express';
 import dbRoutes from './dbRoutes';
 import driveRoutes from './driveRoutes';
 import telemetryRoutes from './telemetryRoutes';
-import { SERVER_VERSION, STARTED_AT } from '../config';
+import { ADMIN_NAME, SERVER_VERSION, STARTED_AT } from '../config';
 import { isConnected } from '../db/connection';
 import { serverState } from '../services/lifecycle';
 import adminRoutes from './adminRoutes';
@@ -14,6 +14,8 @@ const router = express.Router();
 // Shows which version runs, since when, and whether MongoDB is reachable,
 // e.g. after a Render redeploy, and the state (starting / ready / stopping)
 // for the website's "being updated" screen. Always 200 while the process is up.
+// adminName (ADMIN_NAME, left out when unset): who the clients' unexpected-error
+// message says to send a screenshot to.
 router.get('/', (req, res) => {
     res.status(200).json({
         status: 'online',
@@ -21,6 +23,7 @@ router.get('/', (req, res) => {
         version: SERVER_VERSION,
         startedAt: STARTED_AT,
         database: isConnected() ? 'connected' : 'disconnected',
+        ...(ADMIN_NAME ? { adminName: ADMIN_NAME } : {}),
     });
 });
 
