@@ -7,7 +7,7 @@ import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { getOnshapeThumbnailSrc, type OnshapeKey } from "../api/bomApi";
 import { parseOnshapeBomTable, type OnshapeBomTable, type OptionalBomField, type ParsedOnshapeBomRow } from "./onshapeBom";
-import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, itemKey, keyOf, keyString, recordId } from "../models/onshapeKeys";
+import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, configTag, instanceConfiguration, itemKey, keyOf, keyString, recordId } from "../models/onshapeKeys";
 import { createCachedSources, createLimiter, directSources, recordLookup, type TreeSources } from "./requestPool";
 import {
   catalogNumberInName,
@@ -60,13 +60,6 @@ interface ResolvedNode {
 }
 
 /**
- * Starts every request the tree walk will need, in parallel: each
- * sub-assembly's Onshape BOM and database record, and each part's record.
- * The insides of a sub-assembly the walk won't open (marked standard, or
- * from a vendor) are skipped. A failure is dropped from the cache, so the
- * walk asks again and reports it if it fails again.
- */
-/**
  * The catalog number a part's record is looked up by (a made part IS its
  * catalog number): Onshape's Part number, else a number at the start of its
  * name. None for bought items (Standard Content, vendor parts): they're found
@@ -78,6 +71,12 @@ function lookupCatalogNumber(item: ParsedOnshapeBomRow): string | undefined {
   return partNumber || catalogNumberInName(item.name) || undefined;
 }
 
+/**
+ * Starts every request the tree walk will need, in parallel: each
+ * sub-assembly's Onshape BOM (in its instance's configuration) and database
+ * record, and each part's record. A failure is dropped from the cache, so the
+ * walk asks again and reports it if it fails again.
+ */
 export async function prefetchTree(bom: OnshapeBomTable, src: TreeSources, seen = new Set<string>()): Promise<void> {
   await Promise.all(
     parseOnshapeBomTable(bom).map(async (item) => {
@@ -86,13 +85,14 @@ export async function prefetchTree(bom: OnshapeBomTable, src: TreeSources, seen 
         await src.dbPart(key, item.itemSource.partId || "", lookupCatalogNumber(item)).catch(() => {});
         return;
       }
-      if (seen.has(keyString(key))) return;
-      seen.add(keyString(key));
-      const sub = await src.onshapeBom(key).catch(() => null);
+      const configuration = instanceConfiguration(item);
+      const seenKey = keyString(key) + configTag(configuration);
+      if (seen.has(seenKey)) return;
+      seen.add(seenKey);
+      const sub = await src.onshapeBom(key, false, configuration).catch(() => null);
       if (!sub) return;
-      // Same test as the walk (resolveBomNode): a bought item's insides aren't loaded.
-      const record = await src.dbBom(key, bomIdOf(sub, key)).catch(() => null);
-      if (record?.markedStandard || record?.vendor || sub.bomSource?.element?.vendor) return;
+      // As the walk: a bought sub-assembly's insides are loaded too (shown, not published).
+      await src.dbBom(key, bomIdOf(sub, key) + configTag(configuration)).catch(() => null);
       await prefetchTree(sub, src, seen);
     })
   );
@@ -109,8 +109,10 @@ export async function resolveBomNode(
   /** Where Onshape/database data comes from (a per-load prefetching cache, or direct). */
   src: TreeSources = directSources
 ): Promise<{ node: ResolvedNode; dbBom: BomModel | null }> {
-  const onshapeBom = await src.onshapeBom(key, rootBom === 'root');
-  const bomID = bomIdOf(onshapeBom, key);
+  // The instance's configuration: its items, and its own row and record (configTag).
+  const configuration = parentItem ? instanceConfiguration(parentItem) : "";
+  const onshapeBom = await src.onshapeBom(key, rootBom === 'root', configuration);
+  const bomID = bomIdOf(onshapeBom, key) + configTag(configuration);
 
   const { record: dbBom, problem: lookupProblem } = await recordLookup(src.dbBom(key, bomID));
   const rowId = recordId(key, bomID);
@@ -122,8 +124,8 @@ export async function resolveBomNode(
   const pick = (field: OptionalBomField, dbValue: string | undefined, fallback = "") =>
     field in fromOnshape ? String(fromOnshape[field] ?? "") : dbValue || fallback;
   const vendor = dbBom?.vendor || onshapeBom.bomSource?.element?.vendor || "";
-  // Marked as a standard (bought) part: one item, its insides aren't loaded.
-  // One from a vendor always is.
+  // Marked as a standard (bought) part: one item; its insides are shown under
+  // it but not checked or published (withoutBoughtInsides). One from a vendor always is.
   const markedStandard = (!!dbBom?.markedStandard || vendor !== "") && rootBom !== "root";
 
   const row: AssemblyBomRow = {
@@ -158,6 +160,7 @@ export async function resolveBomNode(
     exportSTL: "",
     exportParasolid: "",
     vendor,
+    ...(configuration ? { configuration } : {}),
     markedStandard,
   };
 
@@ -296,7 +299,9 @@ export async function resolvePartRow(
  * contents are listed once: rows share the sub-assembly's id, and the table
  * shows those contents under every row with that id. `ancestors` (the
  * sub-assemblies above `node`) stops an assembly that contains itself. One
- * marked as a standard part is one bought item, so its insides aren't loaded.
+ * marked as a standard part is one bought item: its insides are listed too,
+ * for the table, and left out of checks and publishing (withoutBoughtInsides).
+ * Each configuration of a sub-assembly is its own item (configTag).
  */
 export async function expandTree(node: ResolvedNode, isRoot: boolean, ctx: ExpandContext, ancestors: ReadonlySet<string>): Promise<void> {
   const parsedItems = node.onshapeBom ? parseOnshapeBomTable(node.onshapeBom) : [];
@@ -306,7 +311,7 @@ export async function expandTree(node: ResolvedNode, isRoot: boolean, ctx: Expan
     ctx.onItem?.(item.name);
     if (item.isSubassembly) {
       const subKey = itemKey(item);
-      const subKeyId = assemblyKeyId(subKey);
+      const subKeyId = assemblyKeyId(subKey) + configTag(instanceConfiguration(item));
       if (ancestors.has(subKeyId)) continue; // contains itself
 
       // Another use of an already-loaded sub-assembly is served from the per-load cache.
@@ -314,7 +319,7 @@ export async function expandTree(node: ResolvedNode, isRoot: boolean, ctx: Expan
       ctx.out.push(subNode.row);
       if (ctx.visited.has(subKeyId)) continue; // its contents are already listed
       ctx.visited.add(subKeyId);
-      if (!subNode.row.markedStandard) await expandTree(subNode, false, ctx, new Set([...ancestors, subKeyId]));
+      await expandTree(subNode, false, ctx, new Set([...ancestors, subKeyId]));
     } else {
       ctx.out.push(await resolvePartRow(ctx.server, item, childParentId, ctx.src, ctx.lookupNumbers));
     }
@@ -323,8 +328,8 @@ export async function expandTree(node: ResolvedNode, isRoot: boolean, ctx: Expan
 
 /**
  * Loads the insides of one sub-assembly row (after its standard-part mark is
- * removed: they weren't loaded while it was marked). Rows already in the tree
- * aren't added again.
+ * removed, in a tree saved before bought sub-assemblies' insides were
+ * loaded). Rows already in the tree aren't added again.
  */
 export async function loadSubtree(
   row: AssemblyBomRow,
@@ -342,17 +347,17 @@ export async function loadSubtree(
   const limit = createLimiter(REFRESH_CONCURRENCY, opts.isCancelled);
   const src = createCachedSources(limit);
   const key = keyOf(row);
-  const onshapeBom = await src.onshapeBom(key);
-  // Sub-assemblies whose contents the tree already lists (not marked standard).
-  const visited = new Set(
-    existing.filter((r) => r.isAssembly && !r.markedStandard).map((r) => assemblyKeyId(r))
-  );
-  visited.add(assemblyKeyId(key));
+  const onshapeBom = await src.onshapeBom(key, false, row.configuration ?? "");
+  const idOf = (r: AssemblyBomRow) => assemblyKeyId(r) + configTag(r.configuration);
+  // Sub-assemblies whose contents the tree already lists (not marked standard, or with rows under them).
+  const parents = new Set(existing.map((r) => r.parentId));
+  const visited = new Set(existing.filter((r) => r.isAssembly && (!r.markedStandard || parents.has(r.id))).map(idOf));
+  visited.add(idOf(row));
   // This row and the assemblies above it (by parentId), for the cycle guard.
   const byId = new Map(existing.map((r) => [r.id, r]));
   const ancestors = new Set<string>();
-  for (let r: AssemblyBomRow | undefined = row; r && !ancestors.has(assemblyKeyId(r)); r = r.parentId ? byId.get(r.parentId) : undefined) {
-    ancestors.add(assemblyKeyId(r));
+  for (let r: AssemblyBomRow | undefined = row; r && !ancestors.has(idOf(r)); r = r.parentId ? byId.get(r.parentId) : undefined) {
+    ancestors.add(idOf(r));
   }
   ancestors.add(assemblyKeyId(opts.rootKey ?? key));
   const out: AssemblyBomRow[] = [];

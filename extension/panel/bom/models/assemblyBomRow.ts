@@ -12,16 +12,25 @@ export default interface AssemblyBomRow extends BomTableRow {
   source: BomRowSource;
   /** True for rows that represent a sub-assembly (bom) rather than a part. */
   isAssembly: boolean;
-  /** Onshape configuration of a part row (empty for the default); exports use it. */
+  /**
+   * Onshape configuration of the row's instance (empty for the default):
+   * a part's exports use it, a sub-assembly's items are read in it.
+   */
   configuration?: string;
   /** Onshape Standard Content (screws, nuts, washers...): bought, not made, and not editable. */
   isStandardContent?: boolean;
   /**
    * Marked as a standard (bought) part in this extension: a bearing, motor...
    * Locked like Standard Content. A marked sub-assembly is one bought item:
-   * its insides aren't loaded or published. Saved on Publish BOM.
+   * its insides are shown under it (locked, greyed) but not checked or
+   * published (withoutBoughtInsides). Saved on Publish BOM.
    */
   markedStandard?: boolean;
+  /**
+   * Display only, never saved: every use of this item is inside a bought
+   * sub-assembly (markBoughtInsides), so its cells are locked and greyed.
+   */
+  insideBought?: boolean;
   /**
    * Keys of editable cells whose value differs from `baseline`: what Publish
    * BOM would change. Edits stay local (and in the saved copy of the tree)

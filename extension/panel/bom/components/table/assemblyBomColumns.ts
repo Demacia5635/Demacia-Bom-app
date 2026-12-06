@@ -114,14 +114,15 @@ export default function buildAssemblyBomColumns(
       isModified: (row: AssemblyBomRow) => !!row.modified?.includes("wantParasolid"),
     },
     // Bought rather than made (a bearing, a motor...): locked like Standard
-    // Content, no files; a sub-assembly becomes one item (its insides drop out).
-    // Saved on Publish BOM. Onshape Standard Content already is; vendor parts and
-    // sub-assemblies are always marked (ticked, locked).
+    // Content, no files; a sub-assembly becomes one item (its insides stay
+    // under it, locked, and aren't published). Saved on Publish BOM. Onshape
+    // Standard Content already is; vendor parts and sub-assemblies are always
+    // marked (ticked, locked).
     {
       key: "markedStandard",
       label: t("colStandardPart"),
       type: "boolean",
-      isDisabled: (row: AssemblyBomRow) => row.vendor !== "" || !!row.isStandardContent,
+      isDisabled: (row: AssemblyBomRow) => row.vendor !== "" || !!row.isStandardContent || !!row.insideBought,
       isModified: (row: AssemblyBomRow) => !!row.modified?.includes("markedStandard"),
     },
   ];

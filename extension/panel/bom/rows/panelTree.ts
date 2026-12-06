@@ -48,8 +48,8 @@ export function treeInputFromRows(rows: AssemblyBomRow[], root: PanelTreeRoot): 
   };
 
   const assembly = (row: AssemblyBomRow, path: string[]): TreeInput => {
-    // Marked standard (bought whole): its insides aren't loaded or shown.
-    const open = !row.markedStandard && !path.includes(row.id);
+    // Marked standard (bought whole): still one bought box, with its insides in it.
+    const open = !path.includes(row.id);
     const inside = open ? contents(row.id, [...path, row.id]) : { parts: [], subs: [] };
     return {
       id: row.id,

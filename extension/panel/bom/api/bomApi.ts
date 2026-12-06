@@ -190,9 +190,12 @@ export async function setPartSuppressed(documentID: string, elementID: string, p
 /* (extension/panel/onshape/onshapeDirect.ts). The server never calls Onshape.       */
 /* ---------------------------------------------------------------------- */
 
-/** `multiLevel`: the whole tree (for the top assembly), or just its own items. */
-export function getOnshapeBom(key: OnshapeKey, multiLevel = true): Promise<OnshapeBomTable> {
-  return onshapeDirect.getBom(key, multiLevel);
+/**
+ * `multiLevel`: the whole tree (for the top assembly), or just its own items.
+ * `configuration`: the instance's (a sub-assembly's BOM line), none for the default.
+ */
+export function getOnshapeBom(key: OnshapeKey, multiLevel = true, configuration?: string): Promise<OnshapeBomTable> {
+  return onshapeDirect.getBom(key, multiLevel, configuration);
 }
 
 export function updateOnshapePartMetadata(

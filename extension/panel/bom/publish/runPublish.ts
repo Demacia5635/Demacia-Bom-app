@@ -31,7 +31,7 @@ import { treeCacheKey, writeTreeCache } from "../load/treeCache";
 import { REFRESH_CONCURRENCY } from "../load/treeLoader";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { bomIdOf, buildOnshapeElementURL, recordId, recordIdOf } from "../models/onshapeKeys";
-import { editableValues, stampOf } from "../rows/rowRules";
+import { editableValues, stampOf, withoutBoughtInsides } from "../rows/rowRules";
 import { errorCodeOf, reportOperation } from "../../telemetry/telemetry";
 import { describePublishError, lowerFirst } from "./publishErrors";
 import { createPublishFill, estimateSecondsLeft } from "./publishFill";
@@ -97,7 +97,9 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
     setRootBomDB,
     setRootIsPublished,
   } = run;
-    const { rows, rootBomDB, rootOnshapeBom } = currentTreeRef.current;
+    const { rows: allRows, rootBomDB, rootOnshapeBom } = currentTreeRef.current;
+    // A bought sub-assembly is one item: its insides (shown under it) aren't saved.
+    const rows = withoutBoughtInsides(allRows);
     if (!rootKey || !rootOnshapeBom) return;
     setPublishing(true);
     setPublishError(null);
@@ -374,7 +376,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       // Rows expanded or collapsed during the publish keep their new state
       // (cell edits are blocked while publishing; expanding isn't).
       const expandedNow = new Map(currentTreeRef.current.rows.map((r) => [r.id, r.isExpanded]));
-      const nextRows = rows.map((snapshot) => {
+      const nextRows = allRows.map((snapshot) => {
         const isExpanded = expandedNow.get(snapshot.id) ?? snapshot.isExpanded;
         return isExpanded === snapshot.isExpanded ? snapshot : { ...snapshot, isExpanded };
       }).map((r) =>
