@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { inLanguage, type Language } from "../i18n/language";
 import { issuesFolderUrl, subscribeIssuesFolderUrl, unexpectedMessage } from "../util/api/friendlyError";
 import { strings } from "../util/api/api.strings";
+import { openExternal } from "../util/misc/openExternal";
 
 const LANGUAGES: Language[] = ["en", "he"];
 
@@ -63,7 +64,17 @@ export function IssuesFolderLink({ url, lang }: { url: string; lang: Language })
   return (
     <span>
       {before}
-      <a href={url} target="_blank" rel="noopener noreferrer" className="underline font-semibold">
+      {/* Opened through openExternal: in the hosted panel (an iframe) the shell opens the tab; elsewhere window.open. The href stays, for copying. */}
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => {
+          e.preventDefault();
+          openExternal(url);
+        }}
+        className="underline font-semibold"
+      >
         {inLanguage(lang, () => strings.t("issuesFolderLink"))}
       </a>
       {after}
