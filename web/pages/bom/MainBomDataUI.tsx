@@ -76,7 +76,7 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
           { label: t("catalogNo"), value: <CatalogNumber value={bom.catalogNumber} onHover={false} /> },
           { label: t("engineer"), value: bom.engineer ? <bdi>{bom.engineer}</bdi> : t("notAvailable") },
           // When the BOM was last saved, and by whom once the server records it (QW22).
-          ...(publishedAt ? [{ label: t("lastPublished"), value: bom.updatedBy ? t("publishedBy", { date: isolate(publishedAt), name: isolate(bom.updatedBy) }) : publishedAt }] : []),
+          ...(publishedAt ? [{ label: t("lastPublished"), value: bom.updatedBy ? t("publishedBy", { date: isolate(publishedAt), name: isolate(bom.updatedBy) }) : isolate(publishedAt) }] : []),
         ]}
         actions={
           <>
