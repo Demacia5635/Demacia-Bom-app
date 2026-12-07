@@ -61,6 +61,16 @@ export function allowedAccount(email: string): { email: string; name: string; ro
     return { email: key, name: list.get(key) ?? "", role: admin ? "admin" : "member" };
 }
 
+/** The team list's rows (email lower case, name as written), for the shared account's name pick. */
+export function teamMembers(): { email: string; name: string }[] {
+    return [...fresh()].map(([email, name]) => ({ email, name }));
+}
+
+/** Whether this email is a row of the team list (not just ADMIN_EMAIL). */
+export function onTeamList(email: string): boolean {
+    return fresh().has(email.trim().toLowerCase());
+}
+
 /** How many emails the list has (for the startup line). Never the emails themselves. */
 export function allowedCount(): number {
     return fresh().size;

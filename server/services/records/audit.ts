@@ -8,6 +8,7 @@ import type { Request, Response } from "express";
 import AuditEntry from "../../models/AuditEntry";
 import { isExtensionOrigin } from "../../middleware/access";
 import { updatedByOf } from "../../controllers/shared/upsert";
+import { actedViaNow } from "./requestContext";
 
 type Rec = Record<string, any>;
 interface Change { field: string; before: unknown; after: unknown }
@@ -126,8 +127,11 @@ export function recordAudit(req: Request, res: Response, entry: AuditInput): voi
 export function writeAudit(meta: { who: string; via: string; requestId?: string }, entry: AuditInput): void {
     const changes = entry.changes ?? diffRecords(entry.before ?? null, entry.after ?? null);
     if (entry.action === "update" && changes.length === 0) return;
+    const actedVia = actedViaNow();
     AuditEntry.create({
         ...meta,
+        // Done on the team's shared account (the member picked their name there).
+        ...(actedVia ? { actedVia } : {}),
         action: entry.action,
         collection: entry.collection,
         recordId: entry.recordId,

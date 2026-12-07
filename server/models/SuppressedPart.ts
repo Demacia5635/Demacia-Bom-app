@@ -15,6 +15,8 @@ const suppressedPartSchema = new mongoose.Schema(
         /** Who suppressed it: the Onshape user name the extension sent, else the signed-in name. */
         by: { type: String, default: "" },
         at: { type: Date, required: true },
+        /** "shared account" when suppressed on the team's shared account (by is then the picked name). */
+        actedVia: { type: String },
     },
     { versionKey: false },
 );

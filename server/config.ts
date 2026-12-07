@@ -88,6 +88,31 @@ if (SESSION_SECRET && SESSION_SECRET.length < 32) {
 }
 /** The one admin account (lower case); not in the CSV, so editing the CSV can't make anyone admin. */
 export const ADMIN_EMAIL: string = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+/**
+ * The team's shared Google account (lower case), or "" (off). Signing in with
+ * it asks for a first name from the team list, and the session then acts as
+ * that member (services/auth/sharedAccount.ts). Never a session of its own,
+ * and never the admin.
+ */
+export const TEAM_SHARED_EMAIL: string = (() => {
+    const email = (process.env.TEAM_SHARED_EMAIL ?? "").trim().toLowerCase();
+    if (!email) return "";
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error("TEAM_SHARED_EMAIL must be an email address: the team's shared Google account.");
+    if (email === ADMIN_EMAIL) throw new Error("TEAM_SHARED_EMAIL can't be ADMIN_EMAIL: the admin signs in with their own account.");
+    return email;
+})();
+/**
+ * Kill switch: shared-account sessions whose Google sign-in was before this
+ * time stop working (ms; 0 = none). Set it to now to sign everyone on the
+ * shared account out without changing SESSION_SECRET.
+ */
+export const SHARED_SESSIONS_SINCE: number = (() => {
+    const raw = (process.env.SHARED_SESSIONS_SINCE ?? "").trim();
+    if (!raw) return 0;
+    const at = Date.parse(raw);
+    if (Number.isNaN(at)) throw new Error("SHARED_SESSIONS_SINCE must be a date and time, e.g. 2026-12-08T18:00:00Z. Leave it empty for none.");
+    return at;
+})();
 /** Longest ADMIN_NAME the server starts with. */
 const MAX_ADMIN_NAME_LENGTH = 50;
 /**

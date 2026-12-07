@@ -36,6 +36,8 @@ const telemetryEventSchema = new mongoose.Schema(
     problems: { type: Number },
     /** "chrome" or "firefox". */
     browser: { type: String, default: "" },
+    /** "shared account": sent from a session picked on the team's shared account (user is then the picked name). */
+    actedVia: { type: String },
     /** The installed extension shell's version, when the hosted panel sent the event (then `version` is the panel's). */
     shell: { type: String },
   },

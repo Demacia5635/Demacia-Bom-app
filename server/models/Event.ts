@@ -13,6 +13,8 @@ const eventSchema = new mongoose.Schema(
         kind: { type: String, required: true },
         /** Who did it (X-Updated-By), when known. */
         who: { type: String },
+        /** "shared account" when the member picked their name on the team's shared Google account. */
+        actedVia: { type: String },
         /** The record it's about. */
         record: {
             kind: { type: String },
