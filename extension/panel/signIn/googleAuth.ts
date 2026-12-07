@@ -27,15 +27,14 @@ const nameRequiredListeners = new Set<() => void>();
 /**
  * Every server call carries the session; the server saying "sign in" signs
  * out. "Name required" (the team's shared account with no member picked,
- * sharedAccount.ts) asks for the name instead: onNameRequired is Web's
- * optional hook in ApiService.
+ * sharedAccount.ts) asks for the name instead (ApiService's onNameRequired).
  */
 setAuthHooks({
   getToken: () => current?.token ?? null,
   // The session is no longer valid: usage waits for the next sign-in.
   onSignInRequired: () => void signOutOfGoogle({ sendUsage: false }),
   onNameRequired: () => nameRequiredListeners.forEach((l) => l()),
-} as Parameters<typeof setAuthHooks>[0]);
+});
 
 /** Calls back when the server asks who is using the team's shared account. */
 export function onNameRequired(listener: () => void): () => void {

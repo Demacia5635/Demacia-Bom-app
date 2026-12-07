@@ -6,6 +6,8 @@
 export interface Toast {
   id: number;
   message: string;
+  /** Kept up (its error Details are open): closed by its own button. */
+  pinned?: boolean;
 }
 
 type Listener = (toasts: Toast[]) => void;
@@ -13,6 +15,7 @@ type Listener = (toasts: Toast[]) => void;
 let toasts: Toast[] = [];
 let nextId = 1;
 const listeners = new Set<Listener>();
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
 const TOAST_MS = 5000;
 
 function emit() {
@@ -23,10 +26,23 @@ export function showToast(message: string): void {
   const id = nextId++;
   toasts = [...toasts, { id, message }];
   emit();
-  setTimeout(() => {
-    toasts = toasts.filter((t) => t.id !== id);
-    emit();
-  }, TOAST_MS);
+  timers.set(id, setTimeout(() => dismissToast(id), TOAST_MS));
+}
+
+/** Closes a toast now. */
+export function dismissToast(id: number): void {
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+  toasts = toasts.filter((t) => t.id !== id);
+  emit();
+}
+
+/** Keeps a toast up (its error Details were opened) until it's closed. */
+export function pinToast(id: number): void {
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+  toasts = toasts.map((t) => (t.id === id ? { ...t, pinned: true } : t));
+  emit();
 }
 
 /** The toasts shown now. */
