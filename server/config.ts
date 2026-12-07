@@ -103,6 +103,36 @@ export const ADMIN_NAME: string = (() => {
     if (/[\p{Cc}<>]/u.test(name)) throw new Error("ADMIN_NAME must be plain text: no control characters or < >.");
     return name;
 })();
+/** Longest ISSUES_FOLDER_URL accepted. */
+const MAX_ISSUES_FOLDER_URL_LENGTH = 500;
+/**
+ * ISSUES_FOLDER_URL, checked: the Google Drive folder where people put
+ * screenshots of problems (GET /api gives it as issuesFolderUrl). Only an
+ * https link on drive.google.com; anything else is ignored ("" and a
+ * `problem` that server.ts warns about at startup), so a typo can't send
+ * people to another site.
+ */
+export function issuesFolderUrl(raw: string | undefined): { url: string; problem?: string } {
+    const value = (raw ?? "").trim();
+    if (!value) return { url: "" };
+    const ignored = (why: string) => ({ url: "", problem: `ISSUES_FOLDER_URL ignored: ${why}. Use the folder's https://drive.google.com/... link.` });
+    if (value.length > MAX_ISSUES_FOLDER_URL_LENGTH) return ignored(`longer than ${MAX_ISSUES_FOLDER_URL_LENGTH} characters`);
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        return ignored("not a link");
+    }
+    if (url.protocol !== "https:") return ignored("not https");
+    if (url.hostname !== "drive.google.com" || url.port) return ignored("not on drive.google.com");
+    if (url.username || url.password) return ignored("it has a user name or password");
+    return { url: url.href };
+}
+const ISSUES_FOLDER = issuesFolderUrl(process.env.ISSUES_FOLDER_URL);
+/** The issues folder's link, or "" (not set, or ignored). */
+export const ISSUES_FOLDER_URL: string = ISSUES_FOLDER.url;
+/** Why ISSUES_FOLDER_URL was ignored (warned at startup), if it was. */
+export const ISSUES_FOLDER_URL_PROBLEM: string | undefined = ISSUES_FOLDER.problem;
 /**
  * The CSV (email,name) of who may sign in: ALLOWED_EMAILS_FILE, else Render's
  * Secret File, else teamemails.csv at the repo root (git-ignored).

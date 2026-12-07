@@ -2,7 +2,7 @@ import express from 'express';
 import dbRoutes from './dbRoutes';
 import driveRoutes from './driveRoutes';
 import telemetryRoutes from './telemetryRoutes';
-import { ADMIN_NAME, SERVER_VERSION, STARTED_AT } from '../config';
+import { ADMIN_NAME, ISSUES_FOLDER_URL, SERVER_VERSION, STARTED_AT } from '../config';
 import { isConnected } from '../db/connection';
 import { serverState } from '../services/lifecycle';
 import adminRoutes from './adminRoutes';
@@ -15,7 +15,8 @@ const router = express.Router();
 // e.g. after a Render redeploy, and the state (starting / ready / stopping)
 // for the website's "being updated" screen. Always 200 while the process is up.
 // adminName (ADMIN_NAME, left out when unset): who the clients' unexpected-error
-// message says to send a screenshot to.
+// message says to send a screenshot to. issuesFolderUrl (ISSUES_FOLDER_URL,
+// left out when unset or ignored): the Drive folder to put such screenshots in.
 router.get('/', (req, res) => {
     res.status(200).json({
         status: 'online',
@@ -24,6 +25,7 @@ router.get('/', (req, res) => {
         startedAt: STARTED_AT,
         database: isConnected() ? 'connected' : 'disconnected',
         ...(ADMIN_NAME ? { adminName: ADMIN_NAME } : {}),
+        ...(ISSUES_FOLDER_URL ? { issuesFolderUrl: ISSUES_FOLDER_URL } : {}),
     });
 });
 
