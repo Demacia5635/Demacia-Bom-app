@@ -20,6 +20,22 @@ interface ApiErrorDetails {
   requestId?: string;
   /** Problems by field name, when the server names them. */
   fields?: Record<string, unknown>;
+  about?: ErrorAbout;
+}
+
+/**
+ * What the problem is about, from the server's reply (its conflictsWith /
+ * usedBy / deletion), for messages that name it: plain text values only.
+ */
+export interface ErrorAbout {
+  /** The other item's name (catalog number taken, file in use, same name). */
+  name?: string;
+  /** The other item's catalog number. */
+  catalogNumber?: string;
+  /** "part" or "bom" (the item using a file). */
+  kind?: string;
+  /** A deleted work order's deletion state ("pending" = waiting for the admin). */
+  deletionState?: string;
 }
 
 /**
@@ -32,6 +48,7 @@ export class ApiRequestError extends Error implements ApiError {
   code?: string;
   requestId?: string;
   fields?: Record<string, unknown>;
+  about?: ErrorAbout;
   constructor(message: string, statusCode?: number, details: ApiErrorDetails = {}) {
     super(message);
     this.name = "ApiRequestError";
@@ -39,17 +56,30 @@ export class ApiRequestError extends Error implements ApiError {
     this.code = details.code;
     this.requestId = details.requestId;
     this.fields = details.fields;
+    this.about = details.about;
   }
 }
 
 /** The error reply's code / requestId / fields, keeping only values of the right type. */
 function errorDetails(body: unknown): ApiErrorDetails {
   if (!body || typeof body !== "object" || Array.isArray(body)) return {};
-  const { code, requestId, fields } = body as Record<string, unknown>;
+  const { code, requestId, fields, conflictsWith, usedBy, deletion } = body as Record<string, unknown>;
+  const text = (o: unknown, key: string): string | undefined => {
+    const v = o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined;
+    return typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : undefined;
+  };
+  const about: ErrorAbout = {
+    name: text(conflictsWith, "name") ?? text(usedBy, "name"),
+    catalogNumber: text(conflictsWith, "catalogNumber"),
+    kind: text(usedBy, "kind"),
+    deletionState: text(deletion, "state"),
+  };
+  const known = Object.values(about).some((v) => v !== undefined);
   return {
     code: typeof code === "string" ? code : undefined,
     requestId: typeof requestId === "string" ? requestId : undefined,
     fields: fields && typeof fields === "object" && !Array.isArray(fields) ? (fields as Record<string, unknown>) : undefined,
+    ...(known ? { about } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import { CheckFailed } from "../../../../shared/util/api/friendlyError";
 import { describe, expect, it } from "vitest";
 import { catalogTree, isBoughtAssembly, workOrderLines, type BomTree } from "../../../../shared/util/bom/bomTree";
 import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
@@ -49,13 +50,16 @@ describe("workOrderLines", () => {
   });
 
   it("throws for an assembly that contains itself", () => {
-    const t = tree({ top: { subAssemblies: [{ bomID: "loop", quantity: 1 }] }, loop: { parts: [{ partID: "z", quantity: 1 }], subAssemblies: [{ bomID: "top", quantity: 1 }] } });
-    expect(() => workOrderLines(t)).toThrow("Assembly top contains itself (via top > loop)");
+    const t = tree({ top: { name: "Drive", subAssemblies: [{ bomID: "loop", quantity: 1 }] }, loop: { name: "Gearbox", parts: [{ partID: "z", quantity: 1 }], subAssemblies: [{ bomID: "top", quantity: 1 }] } });
+    // By names, not ids; shown to the user as it is (CheckFailed).
+    const err = (() => { try { workOrderLines(t); } catch (e) { return e as Error; } })();
+    expect(err).toBeInstanceOf(CheckFailed);
+    expect(err?.message.replace(/[⁨⁩]/g, "")).toBe('"Drive" is inside itself (Drive > Gearbox > Drive). Fix the assembly in Onshape, then publish it again.');
   });
 
   it("throws for a sub-assembly that isn't saved", () => {
-    const t = tree({ top: { subAssemblies: [{ bomID: "gone", quantity: 1 }] } });
-    expect(() => workOrderLines(t)).toThrow("Assembly gone isn't saved");
+    const t = tree({ top: { name: "Drive", subAssemblies: [{ bomID: "gone", quantity: 1 }] } });
+    expect(() => workOrderLines(t)).toThrow(/A sub-assembly of "⁨Drive⁩" hasn't been published yet/);
   });
 });
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
-import { ADMIN_NAME_FALLBACK, adminName, CheckFailed, describeError, errorSentence, setAdminName, unexpectedMessage } from "../../../../shared/util/api/friendlyError";
+import { ADMIN_NAME_FALLBACK, adminName, CheckFailed, describeError, issuesFolderUrl, setIssuesFolderUrl, errorSentence, setAdminName, unexpectedMessage } from "../../../../shared/util/api/friendlyError";
 
 // A small in-memory localStorage (the tests run without a browser).
 const store = new Map<string, string>();
@@ -86,28 +86,48 @@ describe("loadAdminName", () => {
   });
 });
 
-describe("describeError: expected problems keep the server's words", () => {
+describe("describeError: the server's expected problems, in our own words", () => {
   it.each([
-    [401, "Sign in with your team Google account to change parts.", "SIGN_IN_REQUIRED"],
-    [403, "This account isn't on the team list.", "NOT_ALLOWED"],
-    [404, "Part not found", "NOT_FOUND"],
-    [429, "Too many reads. Try again in a minute.", "TOO_MANY_REQUESTS"],
-    [400, "Mass comes from Onshape and can't be changed here.", "MEASURED_IN_ONSHAPE"],
-    [409, "That catalog number is taken by 9901-0001.", "CATALOG_NUMBER_TAKEN"],
-  ])("%i %s", (status, message, code) => {
-    expect(describeError(api(status, message, { code, requestId: "abcdef1234" }), "Saving a part")).toEqual({ expected: true, message, detail: "" });
+    [401, "SIGN_IN_REQUIRED", undefined, "You need to be signed in to do this. Sign in with your team Google account, then try again."],
+    [403, "NOT_ALLOWED", undefined, "This Google account isn't on the team list. Sign in with your team account, or ask the team's admin to add this one."],
+    [403, "ADMIN_ONLY", undefined, "Only the team's admin can do this."],
+    [403, "FORBIDDEN", undefined, "You don't have permission to do this. Ask the team's admin if you need it."],
+    [404, "NOT_FOUND", undefined, "This wasn't found: it may have been deleted or moved. Reload the page and try again."],
+    [413, "TOO_LARGE", undefined, "The file is too big to upload. Use a smaller file."],
+    [415, "UNSUPPORTED_TYPE", undefined, "This kind of file can't be uploaded here. For a picture, use a PNG, JPEG, GIF or WebP file."],
+    [429, "TOO_MANY_REQUESTS", undefined, "Too many tries in a short time. Wait a few minutes, then try again."],
+    [400, "MEASURED_IN_ONSHAPE", undefined, "Mass and size come from Onshape, so they can't be typed in here. Change the part in Onshape, then publish the BOM from the extension."],
+    [409, "CONFLICT", undefined, "Someone else changed this at the same moment. Reload the page to see their change, then try again."],
+    [409, "PART_IN_USE", undefined, "This part can't be deleted while an assembly still uses it. Remove it from the assembly in Onshape and publish the BOM again first."],
+    [409, "CATALOG_NUMBER_TAKEN", { name: "Corner gusset", catalogNumber: "9901-0001" }, 'Catalog number ⁨9901-0001⁩ already belongs to the part "⁨Corner gusset⁩". Each part needs its own number: change one of them, then save again.'],
+    [409, "CATALOG_NUMBER_TAKEN", { name: "Gearbox" }, 'This catalog number is already used by the assembly "⁨Gearbox⁩". Give this assembly its own number in Onshape, then publish again.'],
+    [409, "FILE_IN_USE", { name: "Top plate", kind: "part" }, "This file can't be deleted: \"⁨Top plate⁩\" still uses it."],
+    [409, "WORK_ORDER_DELETED", { deletionState: "pending" }, "This work order is waiting for the team's admin to approve its deletion, so it can't be changed right now."],
+  ])("%i %s", (status, code, about, message) => {
+    const d = describeError(new ApiRequestError("The server's English, with ids 0123abcd", status, { code, requestId: "abcdef1234", about }), "Saving a part");
+    expect(d).toEqual({ expected: true, message, detail: "" });
+  });
+
+  it("the two 400s a person can act on: a text too long, a BOM changed meanwhile", () => {
+    expect(describeError(api(400, "comments may be up to 2000 characters", { code: "BAD_REQUEST" })).message).toBe("This text is too long: it can have at most 2000 characters.");
+    expect(describeError(api(400, "Not in the work order's BOM: a_b_c. Reload", { code: "BAD_REQUEST" })).message).toBe("The BOM changed since this page was opened. Reload the page, then try again.");
   });
 
   it("keeps a 400 that names its fields", () => {
     expect(describeError(api(400, "Invalid value for price", { code: "BAD_REQUEST", fields: { price: "x" } })).expected).toBe(true);
   });
 
-  it("says the server is restarting, in plain words", () => {
-    for (const code of ["DEPLOYING", "STARTING", "DB_UNAVAILABLE", "NO_ANSWER"]) {
-      const d = describeError(api(code === "NO_ANSWER" ? undefined : 503, "Failed to fetch", { code }));
-      expect(d.expected).toBe(true);
-      expect(d.message).toMatch(/restarting or can't be reached/);
-    }
+  it("keeps the app's own message for an error it made (no code)", () => {
+    expect(describeError(new ApiRequestError("This assembly hasn't been published yet.", 404)).message).toBe("This assembly hasn't been published yet.");
+  });
+
+  it("says the server is starting, the data can't be reached, or no answer came, in plain words", () => {
+    expect(describeError(api(503, "x", { code: "DEPLOYING" })).message).toMatch(/starting up or being updated/);
+    expect(describeError(api(503, "x", { code: "STARTING" })).message).toMatch(/starting up or being updated/);
+    expect(describeError(api(503, "x", { code: "DB_UNAVAILABLE" })).message).toMatch(/saved data can't be reached/);
+    const d = describeError(api(undefined, "Failed to fetch", { code: "NO_ANSWER" }));
+    expect(d.expected).toBe(true);
+    expect(d.message).toMatch(/didn't answer|offline/);
   });
 
   it("asks for a reload when a page's code is gone after a deploy", () => {
@@ -170,5 +190,19 @@ describe("describeError: the app's own checks (CheckFailed)", () => {
     expect(d.expected).toBe(false);
     expect(d.detail).toBe("Error · Creating a work order · #/bom/1");
     expect(JSON.stringify(d)).not.toContain("internal detail");
+  });
+});
+
+describe("issuesFolderUrl: the folder for screenshots of problems", () => {
+  afterEach(() => setIssuesFolderUrl(null));
+
+  it("keeps an https link, and nothing else", () => {
+    expect(issuesFolderUrl()).toBeNull();
+    setIssuesFolderUrl("  https://drive.google.com/drive/folders/abc  ");
+    expect(issuesFolderUrl()).toBe("https://drive.google.com/drive/folders/abc");
+    for (const bad of ["http://example.com/x", "javascript:alert(1)", "not a link", "", `https://x.com/${"a".repeat(600)}`]) {
+      setIssuesFolderUrl(bad);
+      expect(issuesFolderUrl(), bad).toBeNull();
+    }
   });
 });

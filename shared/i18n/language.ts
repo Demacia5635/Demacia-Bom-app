@@ -56,6 +56,21 @@ export function setLanguage(lang: Language): void {
   notify(lang);
 }
 
+/**
+ * Runs `fn` with the texts in `lang`, then goes back (nothing is stored,
+ * applied or told): for showing one text in both languages at once, e.g. the
+ * development page of every error text (#/dev/errors).
+ */
+export function inLanguage<T>(lang: Language, fn: () => T): T {
+  const before = getLanguage();
+  current = lang;
+  try {
+    return fn();
+  } finally {
+    current = before;
+  }
+}
+
 let watchingOtherTabs = false;
 function watchOtherTabs(): void {
   if (watchingOtherTabs || typeof window === "undefined") return;
