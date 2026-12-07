@@ -6,7 +6,7 @@ import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import { CheckFailed } from "../../../../shared/util/api/friendlyError";
 import { catalogTree, loadBomTree, workOrderLines, type BomTree } from "../../../../shared/util/bom/bomTree";
 import { isPurchasedPart, type PartModel, type WorkOrderModel, type WorkOrderPartModel } from "../../../../shared/util/misc/models";
-import { checkCatalogTree } from "../../../../shared/util/parts/catalogNumbers";
+import { workOrderCatalogProblems } from "./workOrderCatalog";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { isolate } from "../../../../shared/i18n/language";
@@ -68,12 +68,13 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
 
     /**
      * Checks every catalog number in the assembly against the numbering rules
-     * (shared/util/parts/catalogNumbers.ts, the same the BOM extension shows) and throws
+     * (shared/util/parts/catalogNumbers.ts, the same the BOM extension shows; any
+     * assembly level may be the top: workOrderCatalog.ts) and throws
      * listing the problems, if any.
      */
     function checkCatalogNumbers(tree: BomTree) {
         const { root, names } = catalogTree(tree);
-        const problems = checkCatalogTree(root);
+        const problems = workOrderCatalogProblems(root);
         if (problems.length === 0) return;
         const shown = problems.slice(0, 5).map((p) => `• "${isolate(names.get(p.id) ?? p.id)}": ${catalogProblemText(p)}`);
         const more = problems.length > 5 ? `\n${t("andMore", { count: problems.length - 5 })}` : "";
