@@ -80,6 +80,9 @@ function uniqueParts(parts: unknown): unknown {
   });
 }
 
+/** Most unknown line IDs a LINES_NOT_IN_BOM reply lists (the message names 5). */
+const MAX_LISTED_UNKNOWN = 50;
+
 /** Caps on the work order's own text fields (security review L15); the website's form has none. */
 const WORK_ORDER_TEXT_CAPS: Record<string, number> = {
   name: 200,
@@ -90,13 +93,22 @@ const WORK_ORDER_TEXT_CAPS: Record<string, number> = {
   comments: 4000,
 };
 
+/** A field too long: its message, plus a code and the limit the clients can show in their own words. */
+const tooLong = (field: string, max: number) => ({ message: `${field} may be up to ${max} characters`, field, code: "TEXT_TOO_LONG" as const, max });
+
+/** A check's code (and limit) for the 400 reply, when it has one. */
+const codeOf = (problem: { code?: string; max?: number }) => ({
+  ...(problem.code ? { code: problem.code } : {}),
+  ...(problem.max !== undefined ? { max: problem.max } : {}),
+});
+
 /** Why the work order's own fields can't be saved, or null. */
-function workOrderFieldError(fields: Record<string, unknown>) {
+function workOrderFieldError(fields: Record<string, unknown>): { message: string; field: string; code?: string; max?: number } | null {
   for (const [field, cap] of Object.entries(WORK_ORDER_TEXT_CAPS)) {
     const value = fields[field];
     if (value === undefined || value === null) continue;
     if (typeof value !== "string") return { message: `${field} must be text`, field };
-    if (value.length > cap) return { message: `${field} may be up to ${cap} characters`, field };
+    if (value.length > cap) return tooLong(field, cap);
   }
   return null;
 }
@@ -110,7 +122,7 @@ function workOrderFieldError(fields: Record<string, unknown>) {
  * on the list, which is dropped (the line gets the default) rather than
  * refusing the whole work order.
  */
-async function newOrderLines(parts: unknown, bomID: unknown): Promise<{ entries: Record<string, unknown>[] } | { error: string }> {
+async function newOrderLines(parts: unknown, bomID: unknown): Promise<{ entries: Record<string, unknown>[] } | { error: string; code?: string; max?: number; partIDs?: string[] }> {
   if (!Array.isArray(parts)) return { error: "parts must be a list of lines" };
   if (parts.length === 0) return { entries: [] };
   if (typeof bomID !== "string" || bomID === "") return { error: "A work order with parts needs its bomID" };
@@ -129,13 +141,17 @@ async function newOrderLines(parts: unknown, bomID: unknown): Promise<{ entries:
     for (const field of EDITABLE_PART_FIELDS) if (Object.hasOwn(line, field)) kept[field] = line[field];
     const { statusCode, ...rest } = kept;
     const invalid = partChangeError(statusCode === 0 ? rest : kept, undefined);
-    if (invalid) return { error: `Line ${partID}: ${invalid.message}` };
+    if (invalid) return { error: `Line ${partID}: ${invalid.message}`, ...codeOf(invalid) };
     entries.push(kept);
   }
   const inBom = await bomLineIDs(bomID);
   const unknown = entries.map((p) => p.partID as string).filter((p) => !inBom.has(p));
   if (unknown.length > 0)
-    return { error: `Not in the work order's BOM: ${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ""}. Reload the assembly and try again.` };
+    return {
+      error: `Not in the work order's BOM: ${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ""}. Reload the assembly and try again.`,
+      code: "LINES_NOT_IN_BOM",
+      partIDs: unknown.slice(0, MAX_LISTED_UNKNOWN),
+    };
   return { entries };
 }
 
@@ -154,12 +170,15 @@ export async function upsertWorkOrderByID(
     // an older copy can't undo someone's merge.
     const { parts, cncGroups: _ignored, ...fields } = cleanUpdateBody(req.body);
     const fieldError = workOrderFieldError(fields);
-    if (fieldError) return res.status(400).json({ message: fieldError.message, fields: [fieldError.field] });
+    if (fieldError) return res.status(400).json({ message: fieldError.message, fields: [fieldError.field], ...codeOf(fieldError) });
     const update: Record<string, unknown> = { $set: { ...fields, ...updatedByOf(req), id: id } };
     // Lines are written only on create, so they're checked (and used) only then.
     if (parts !== undefined && !(await WorkOrder.exists({ id }))) {
       const lines = await newOrderLines(uniqueParts(parts), fields.bomID);
-      if ("error" in lines) return res.status(400).json({ message: lines.error, fields: ["parts"] });
+      if ("error" in lines) {
+        const { error, partIDs, ...codes } = lines;
+        return res.status(400).json({ message: error, fields: ["parts"], ...codeOf(codes), ...(partIDs ? { partIDs } : {}) });
+      }
       // A new work order also records each part's revision and quantity now (#/stale).
       const snapshot = await creationSnapshot(fields.bomID as string, lines.entries.map((p) => p.partID as string));
       const now = new Date();
@@ -234,7 +253,7 @@ const MAX_PART_TEXT_LENGTH = 4000;
  * order's status from before the current lists still saves when the website
  * sends it back unchanged with another edit.
  */
-function partChangeError(changes: Record<string, unknown>, stored: Record<string, unknown> | undefined) {
+function partChangeError(changes: Record<string, unknown>, stored: Record<string, unknown> | undefined): { message: string; field: string; code?: string; max?: number } | null {
   for (const [field, value] of Object.entries(changes)) {
     if (stored && Object.hasOwn(stored, field) && stored[field] === value) continue;
     const choices = PART_FIELD_CHOICES[field];
@@ -243,8 +262,7 @@ function partChangeError(changes: Record<string, unknown>, stored: Record<string
       if (value !== "" && !choices.has(value)) return { message: `${field} must be one of: ${[...choices].join(", ")}`, field };
     } else if (PART_TEXT_FIELDS.includes(field)) {
       if (value !== null && typeof value !== "string") return { message: `${field} must be text`, field };
-      if (typeof value === "string" && value.length > MAX_PART_TEXT_LENGTH)
-        return { message: `${field} may be up to ${MAX_PART_TEXT_LENGTH} characters`, field };
+      if (typeof value === "string" && value.length > MAX_PART_TEXT_LENGTH) return tooLong(field, MAX_PART_TEXT_LENGTH);
     }
   }
   return null;
@@ -278,7 +296,7 @@ export async function updateWorkOrderPart(
     // The line before the change, for the audit log.
     const beforeOrder = await WorkOrder.findOne({ id }, { name: 1, parts: { $elemMatch: { partID } } }).lean<Record<string, any>>();
     const invalid = partChangeError(changes, beforeOrder?.parts?.[0]);
-    if (invalid) return res.status(400).json({ message: invalid.message, fields: [invalid.field] });
+    if (invalid) return res.status(400).json({ message: invalid.message, fields: [invalid.field], ...codeOf(invalid) });
     const now = new Date();
     const by = updatedByOf(req);
     const set = Object.fromEntries(Object.entries({ ...changes, ...by }).map(([k, v]) => [`parts.$.${k}`, v]));
@@ -366,7 +384,7 @@ export async function updateCncGroup(
     if (body.links !== undefined && typeof body.links !== "string")
       return res.status(400).json({ message: "links must be text", fields: ["links"] });
     if (typeof body.links === "string" && body.links.length > MAX_LINKS_LENGTH)
-      return res.status(400).json({ message: `links may be up to ${MAX_LINKS_LENGTH} characters`, fields: ["links"] });
+      return res.status(400).json({ message: `links may be up to ${MAX_LINKS_LENGTH} characters`, fields: ["links"], code: "TEXT_TOO_LONG", max: MAX_LINKS_LENGTH });
     const partIDs = keepParts ? [] : [...new Set(body.partIDs as string[])];
     const groupID = (body.groupID as string | undefined) ?? randomUUID();
     if (body.groupID === undefined && partIDs.length < 2)
@@ -382,7 +400,12 @@ export async function updateCncGroup(
         unknown.splice(0, unknown.length, ...unknown.filter((p) => !lines.has(p)));
       }
       if (unknown.length > 0)
-        return res.status(400).json({ message: `Not in this work order or its BOM: ${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ""}`, fields: ["partIDs"] });
+        return res.status(400).json({
+          message: `Not in this work order or its BOM: ${unknown.slice(0, 5).join(", ")}${unknown.length > 5 ? ` and ${unknown.length - 5} more` : ""}`,
+          fields: ["partIDs"],
+          code: "LINES_NOT_IN_BOM",
+          partIDs: unknown.slice(0, MAX_LISTED_UNKNOWN),
+        });
       // The CNC rule (cncMergeCheck, as the website checks before merging) when
       // parts join a group. Taking parts out isn't checked, so a group made
       // before a part's size or material changed can still be shrunk.

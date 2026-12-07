@@ -161,9 +161,11 @@ describe("POST /id/:id/part", () => {
         for (const field of ["comments", "links", "productionMakingOwner"]) {
             const r = await editPart("p1", { [field]: "x".repeat(4001) });
             expect(r.status).toBe(400);
-            expect((await r.json()).message).toBe(`${field} may be up to 4000 characters`);
+            expect(await r.json()).toMatchObject({ message: `${field} may be up to 4000 characters`, code: "TEXT_TOO_LONG", max: 4000, fields: [field] });
         }
         expect((await editPart("p1", { comments: "x".repeat(4000) })).status).toBe(200);
+        // Other refusals keep the generic code.
+        expect((await (await editPart("p1", { Priority: "Urgent" })).json()).code).toBe("BAD_REQUEST");
         expect((await editPart("p1", { comments: 5 })).status).toBe(400);
     });
     it("takes a cleared value (\"\")", async () => {
@@ -196,6 +198,13 @@ describe("POST /id/:id/cncGroup", () => {
         const body = await r.json();
         expect(body.fields).toEqual(["partIDs"]);
         expect(body.message).toBe("Not in this work order or its BOM: intruder");
+        expect(body).toMatchObject({ code: "LINES_NOT_IN_BOM", partIDs: ["intruder"] });
+        expect(groupWrites).toBe(0);
+    });
+    it("refuses links over 4000 characters: TEXT_TOO_LONG with the max", async () => {
+        const r = await setGroup({ partIDs: ["p1", "p2", "p4"], links: "x".repeat(4001) });
+        expect(r.status).toBe(400);
+        expect(await r.json()).toMatchObject({ code: "TEXT_TOO_LONG", max: 4000, fields: ["links"] });
         expect(groupWrites).toBe(0);
     });
     it("refuses parts the CNC rule doesn't allow (aluminum with polycarbonate)", async () => {
@@ -290,6 +299,7 @@ describe("POST /id/:id (creating a work order)", () => {
         const body = await r.json();
         expect(body.fields).toEqual(["parts"]);
         expect(body.message).toContain("Not in the work order's BOM: intruder");
+        expect(body).toMatchObject({ code: "LINES_NOT_IN_BOM", partIDs: ["intruder"] });
         expect(order("wo-x")).toBeUndefined();
     });
     it("refuses a bad line: a status off the list, a non-text status, oversize text, a long or missing partID", async () => {
@@ -308,6 +318,10 @@ describe("POST /id/:id (creating a work order)", () => {
         }
         expect(order("wo-x")).toBeUndefined();
     });
+    it("a line's text too long: TEXT_TOO_LONG with the max", async () => {
+        const r = await create("wo-x", formBody("wo-x", [{ ...formLine("p1", false), comments: "x".repeat(4001) }]));
+        expect(await r.json()).toMatchObject({ message: "Line p1: comments may be up to 4000 characters", code: "TEXT_TOO_LONG", max: 4000, fields: ["parts"] });
+    });
     it("needs a bomID when it has lines", async () => {
         const r = await create("wo-x", formBody("wo-x", [formLine("p1", false)], { bomID: undefined }));
         expect(r.status).toBe(400);
@@ -317,7 +331,8 @@ describe("POST /id/:id (creating a work order)", () => {
         for (const [field, length] of [["name", 201], ["workOrderOwner", 201], ["description", 4001], ["comments", 4001]] as const) {
             const r = await create("wo-x", formBody("wo-x", [], { [field]: "x".repeat(length) }));
             expect(r.status).toBe(400);
-            expect((await r.json()).message).toBe(`${field} may be up to ${field === "name" || field === "workOrderOwner" ? 200 : 4000} characters`);
+            const max = field === "name" || field === "workOrderOwner" ? 200 : 4000;
+            expect(await r.json()).toMatchObject({ message: `${field} may be up to ${max} characters`, code: "TEXT_TOO_LONG", max, fields: [field] });
         }
         expect((await create("wo-x", formBody("wo-x", [], { name: 5 }))).status).toBe(400);
         expect((await create("wo-x", formBody("wo-x", [], { name: "x".repeat(200), description: "x".repeat(4000) }))).status).toBe(201);
