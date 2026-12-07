@@ -29,8 +29,8 @@ interface BomClash {
     code: "CATALOG_NUMBER_TAKEN" | "ASSEMBLY_NAME_TAKEN" | "ASSEMBLY_PUBLISHED_ELSEWHERE";
     message: string;
     fields: string[];
-    /** The other assembly record that has the catalog number, name or Onshape assembly. */
-    conflictsWith: { id: string; name?: string };
+    /** The other assembly record that has the catalog number, name or Onshape assembly (and its catalog number, as the part route's reply). */
+    conflictsWith: { id: string; name?: string; catalogNumber?: string };
     /** ASSEMBLY_PUBLISHED_ELSEWHERE: where it was published (the record's Onshape key and link). */
     publishedFrom?: OnshapeKey & { onshapeURL: string };
 }
@@ -139,7 +139,7 @@ export async function bomSaveClash(id: string, body: BomRecord): Promise<BomClas
     // same Onshape assembly and workspace, e.g. after its BOM table ID
     // changed, is the same assembly.)
     if (catalogNumber) {
-        const others = await Bom.find({ catalogNumber, id: { $ne: id } }, { id: 1, name: 1, onshapeID: 1 }).lean<BomRecord[]>();
+        const others = await Bom.find({ catalogNumber, id: { $ne: id } }, { id: 1, name: 1, catalogNumber: 1, onshapeID: 1 }).lean<BomRecord[]>();
         const other = others.find((record) => {
             const otherKey = onshapeKeyOf(record);
             return !(key && otherKey && otherKey.documentID === key.documentID && otherKey.elementID === key.elementID
@@ -151,7 +151,7 @@ export async function bomSaveClash(id: string, body: BomRecord): Promise<BomClas
                 message: `Catalog number ${catalogNumber} is already used by another assembly, "${other.name || other.id}". `
                     + "Give this assembly its own catalog number in Onshape, then publish again. Nothing was saved.",
                 fields: ["catalogNumber"],
-                conflictsWith: { id: other.id, name: other.name },
+                conflictsWith: { id: other.id, name: other.name, catalogNumber: trimmed(other.catalogNumber) || catalogNumber },
             };
         }
     }

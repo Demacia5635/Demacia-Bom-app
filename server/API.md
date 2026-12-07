@@ -396,7 +396,7 @@ In the sorted Drive folders, every assembly has its own folder, named by its cat
 | `CATALOG_NUMBER_TAKEN` | Another assembly has this catalog number. | `fields: ["catalogNumber"]` |
 | `ASSEMBLY_NAME_TAKEN` | It has no catalog number, and another sub-assembly of the same parent has no catalog number and the same name. | `fields: ["name", "catalogNumber"]` |
 
-Each reply also has `conflictsWith: { id, name }` (the other record) and a `message` to show as is. For example: "Catalog number 2714-1000 is already used by another assembly, "Arm". Give this assembly its own catalog number in Onshape, then publish again. Nothing was saved." Saving the same record again is fine, and so is a record of the same Onshape assembly and workspace (if its BOM table ID changed).
+Each reply also has `conflictsWith: { id, name }` (the other record; for `CATALOG_NUMBER_TAKEN` also its `catalogNumber`, as the part route's reply) and a `message` to show as is. For example: "Catalog number 2714-1000 is already used by another assembly, "Arm". Give this assembly its own catalog number in Onshape, then publish again. Nothing was saved." Saving the same record again is fine, and so is a record of the same Onshape assembly and workspace (if its BOM table ID changed).
 
 A BOM lists its parts as `parts: [{ partID, quantity }]` and its sub-assemblies as `subAssemblies: [{ bomID, quantity }]`.
 
@@ -425,6 +425,11 @@ The server makes one query per level, then one for all the parts. A sub-assembly
 | `POST /id/:id/part` | `{ partID, changes: { field: value } }` | Changes one part of the work order (it is added if missing). Returns that part. Editable fields: `statusCode`, `Priority`, `manufacturingMethod`, `productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`, `quantityMade`. Checked (security review L14), see below. |
 | `POST /id/:id/cncGroup` | `{ groupID?, partIDs?, links? }` | Creates, changes or dissolves a CNC group (parts cut together that share one G-code link). Returns `{ groupID, cncGroups }`. |
 | `DELETE /id/:id` | | Soft delete (see Deleting a work order below): `202 { id, deletion }`, or `404`. |
+
+Codes on these `400` replies, so clients can word them themselves (other refusals have the generic `BAD_REQUEST`; show their `message`):
+
+- **`TEXT_TOO_LONG`**, with `max` (the limit in characters): a text field is too long. On the part route and on `POST /id/:id`, `fields` names the field (`["parts"]` for a new work order's line, whose `message` starts "Line <partID>:"); on the CNC-group route it's `["links"]`.
+- **`LINES_NOT_IN_BOM`**, with `partIDs` (the unknown IDs, at most 50; the `message` names 5): lines that aren't in the work order's BOM, on create (`fields: ["parts"]`) and on the CNC-group route (`fields: ["partIDs"]`).
 
 What the part route accepts (security review L14). Anything else answers `400 { message, fields: [field] }` and saves nothing:
 
