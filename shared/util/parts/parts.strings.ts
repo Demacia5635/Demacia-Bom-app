@@ -25,7 +25,7 @@ export const strings = defineStrings(
     tooDeep: "{label} is already at the deepest level, so it can't hold another sub-assembly ({number}). Move {number} one level up in Onshape.",
     wrongLevel: "{number} is numbered at the wrong level: a sub-assembly right inside {label} should be numbered like {example}.",
     subOutsideRange: "{number} doesn't fit in {label}: the sub-assemblies in it are numbered {range}. Change the number, or move the sub-assembly.",
-    duplicate: "{number} is also used by {others}. Each part and assembly needs its own number.",
+    duplicate: "The catalog number {number} is also used by {others}. Each part and assembly needs its own number.",
     rangeSpan: "{from} to {to}",
   },
   {
@@ -42,7 +42,8 @@ export const strings = defineStrings(
     tooDeep: `${I}{label}${O} כבר ברמה העמוקה ביותר, אז אי אפשר לשים בה עוד תת־הרכבה (${I}{number}${O}). העבירו את ${I}{number}${O} רמה אחת למעלה ב־Onshape.`,
     wrongLevel: `${I}{number}${O} ממוספר ברמה הלא נכונה: תת־הרכבה שנמצאת ישירות בתוך ${I}{label}${O} צריכה מק״ט כמו ${I}{example}${O}.`,
     subOutsideRange: `${I}{number}${O} לא מתאים ל־${I}{label}${O}: תתי־ההרכבות שבה ממוספרות {range}. שנו את המק״ט, או העבירו את תת־ההרכבה.`,
-    duplicate: `${I}{number}${O} משמש גם את ${I}{others}${O}. לכל חלק והרכבה צריך מק״ט משלו.`,
+    // {others} in Hebrew: the problem's othersHe (otherItemsText, catalogNumbers.ts), e.g. את החלק "A" ואת ההרכבה "B".
+    duplicate: `המק״ט ${I}{number}${O} משמש גם {others}. לכל חלק והרכבה צריך מק״ט משלו.`,
     rangeSpan: `${I}{from}${O} עד ${I}{to}${O}`,
   }
 );
@@ -60,6 +61,8 @@ export function catalogProblemText(problem: Pick<CatalogProblem, "code" | "vars"
   const v = problem.vars ?? {};
   return strings.t(code, {
     ...v,
+    // The other items' list in the language shown (a problem made before othersHe existed: its English list).
+    others: (getLanguage() === "he" ? v.othersHe : undefined) ?? v.others ?? "",
     range: rangeText(v.rangeFrom, v.rangeTo),
     subRange: rangeText(v.subRangeFrom, v.subRangeTo),
   });
