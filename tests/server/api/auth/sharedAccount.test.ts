@@ -5,6 +5,9 @@
  * member's session (always a plain member, 12 hours from the Google sign-in,
  * actedVia "shared account" on the audit log, events, telemetry and
  * suppressed parts). Runs the real app; Google and the database are stubbed.
+ * The extension instead gets a 12-hour name-pending token as a 200; its pick
+ * is kept per sign-in, and refresh with any token of that sign-in gives the
+ * picked member.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -45,6 +48,10 @@ let events: Rec[] = [];
 let audits: Rec[] = [];
 let telemetry: Rec[] = [];
 let suppressed: Rec[] = [];
+/** The SharedPick collection: sid -> record. */
+const sharedPicks = new Map<string, Rec>();
+/** When set, saving a pick fails. */
+let picksDown = false;
 /** Google ID tokens the stubbed verifier accepts: token -> its claims. */
 const google = new Map<string, Rec>();
 let tokenCount = 0;
@@ -82,6 +89,13 @@ beforeAll(async () => {
     ((await import("../../../../server/models/AuditEntry")).default as any).create = async (e: Rec) => { audits.push(e); return e; };
     ((await import("../../../../server/models/TelemetryEvent")).default as any).insertMany = async (rows: Rec[]) => { telemetry.push(...rows); return rows; };
     ((await import("../../../../server/models/SuppressedPart")).default as any).updateOne = async (_q: Rec, update: Rec) => { suppressed.push(update); return {}; };
+    const SharedPick = (await import("../../../../server/models/SharedPick")).default as any;
+    SharedPick.updateOne = async (q: Rec, update: Rec) => {
+        if (picksDown) throw new Error("database down");
+        sharedPicks.set(q._id, { _id: q._id, ...update.$set });
+        return {};
+    };
+    SharedPick.findOne = (q: Rec) => ({ lean: async () => structuredClone(sharedPicks.get(q._id) ?? null) });
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none() });
     let part: Rec | null = null;
     const Part = (await import("../../../../server/models/Part")).default as any;
@@ -111,6 +125,8 @@ beforeEach(() => {
     audits = [];
     telemetry = [];
     suppressed = [];
+    sharedPicks.clear();
+    picksDown = false;
     shared.wrongNames.clear();
     shared.picks.clear();
 });
@@ -304,21 +320,141 @@ describe("switching person and renewing", () => {
 });
 
 describe("the extension", () => {
-    const NONCE = "shared_nonce_abcdefghijkl";
-    it("its pick needs the sign-in's nonce; the nonce signs in once", async () => {
-        const credential = googleToken(SHARED, { nonce: NONCE });
-        const r = await call("/auth/google", { body: { credential, client: "extension", nonce: NONCE } });
-        expect(r.status).toBe(403);
-        const { pendingToken } = await r.json();
-        // The same Google token and nonce again: refused.
-        const replay = await call("/auth/google", { body: { credential, client: "extension", nonce: NONCE } });
+    let nonces = 0;
+    /** The extension's sign-in with the shared account: 200 with a name-pending session. */
+    async function extensionSignIn(): Promise<{ token: string; expiresAt: string; user: Rec }> {
+        const nonce = `shared_nonce_${String(++nonces).padStart(12, "0")}`;
+        const r = await call("/auth/google", { body: { credential: googleToken(SHARED, { nonce }), client: "extension", nonce } });
+        expect(r.status).toBe(200);
+        return r.json();
+    }
+    const refresh = async (token: string) => call("/auth/refresh", { method: "POST", token });
+
+    it("signing in: 200 with a name-pending session for 12 hours; the nonce signs in once", async () => {
+        const nonce = "shared_nonce_abcdefghijkl";
+        const credential = googleToken(SHARED, { nonce });
+        const r = await call("/auth/google", { body: { credential, client: "extension", nonce } });
+        expect(r.status).toBe(200);
+        const body = await r.json();
+        expect(body.user).toEqual({ email: SHARED, name: "", role: "member", client: "extension", namePending: true });
+        expect(new Date(body.expiresAt).getTime() - Date.now()).toBeGreaterThan(12 * H - 60_000);
+        expect(new Date(body.expiresAt).getTime() - Date.now()).toBeLessThanOrEqual(12 * H);
+        const replay = await call("/auth/google", { body: { credential, client: "extension", nonce } });
         expect(replay.status).toBe(401);
-        expect((await pick(pendingToken, "Dana")).status).toBe(401);
-        expect((await pick(pendingToken, "Dana", { nonce: "another_nonce_abcdefgh" })).status).toBe(401);
-        const ok = await pick(pendingToken, "Dana", { nonce: NONCE });
-        expect(ok.status).toBe(200);
-        const body = await ok.json();
-        expect(body.user).toMatchObject({ email: "dana@example.com", client: "extension", actedVia: "shared account" });
+        // The website still gets the 403 + pending token.
+        expect((await call("/auth/google", { body: { credential: googleToken(SHARED), client: "website" } })).status).toBe(403);
+    });
+    it("the name-pending token is never a user: NAME_REQUIRED everywhere but the name pick and refresh", async () => {
+        const { token } = await extensionSignIn();
+        for (const [path, init] of [
+            ["/auth/me", {}],
+            ["/db/workOrder/all", {}],
+            [`/db/part/id/${"a".repeat(24)}_w_${"b".repeat(24)}_${"c".repeat(24)}_JHD`, { body: { name: "Plate" } }],
+            ["/telemetry/events", { body: { events: [] } }],
+            ["/admin/status", {}],
+        ] as const) {
+            const r = await call(path, { token, ...init });
+            if (path === "/admin/status") expect(r.status).not.toBe(200);
+            else expect(await r.json()).toMatchObject({ code: "NAME_REQUIRED" });
+        }
+    });
+    it("refresh before a pick: 200, still name-pending, the same end", async () => {
+        const first = await extensionSignIn();
+        const r = await refresh(first.token);
+        expect(r.status).toBe(200);
+        const body = await r.json();
+        expect(body.user).toMatchObject({ email: SHARED, namePending: true });
+        expect(body.expiresAt).toBe(first.expiresAt);
+        // The renewed token is name-pending too, and refreshes again.
+        expect((await refresh(body.token)).status).toBe(200);
+    });
+    it("the pick, with no nonce, is kept: refresh with the old token gives the member, same end", async () => {
+        const pending = await extensionSignIn();
+        const r = await pick(pending.token, "dana");
+        expect(r.status).toBe(200);
+        const picked = await r.json();
+        expect(picked.user).toMatchObject({ email: "dana@example.com", role: "member", client: "extension", actedVia: "shared account" });
+        expect(picked.expiresAt).toBe(pending.expiresAt);
+        expect(sharedPicks.size).toBe(1);
+        expect(events).toEqual([expect.objectContaining({ kind: "auth.sharedPick", who: "Dana Bar" })]);
+        // The shell still holds the name-pending token.
+        const renewed = await (await refresh(pending.token)).json();
+        expect(renewed.user).toMatchObject({ email: "dana@example.com", name: "Dana Bar", actedVia: "shared account" });
+        expect(renewed.user.namePending).toBeUndefined();
+        expect(renewed.expiresAt).toBe(pending.expiresAt);
+        expect((await call("/auth/me", { token: renewed.token })).status).toBe(200);
+        // The name-pending token is not used up.
+        expect((await pick(pending.token, "Noa Levi")).status).toBe(200);
+    });
+    it("409, 400 and 429 as for the website", async () => {
+        const { token } = await extensionSignIn();
+        const ambiguous = await pick(token, "Noa");
+        expect(ambiguous.status).toBe(409);
+        expect((await ambiguous.json()).matches).toEqual(["Noa Cohen", "Noa Levi"]);
+        expect((await pick(token, "Nobody")).status).toBe(400);
+        for (let i = 0; i < 9; i++) await pick(token, `Nobody${i}`);
+        expect((await pick(token, "Dana")).status).toBe(429);
+        expect(sharedPicks.size).toBe(0);
+    });
+    it("switch person: the name on the member's session, then refresh with the old token", async () => {
+        const pending = await extensionSignIn();
+        const dana = await (await pick(pending.token, "Dana")).json();
+        events = [];
+        const r = await pick(dana.token, "Noa Cohen");
+        expect(r.status).toBe(200);
+        expect(events).toEqual([expect.objectContaining({ kind: "auth.sharedSwitch", details: { from: "Dana Bar", to: "Noa Cohen", client: "extension" } })]);
+        // The shell holds Dana's token (or the name-pending one): both give Noa now.
+        for (const old of [dana.token, pending.token]) {
+            const renewed = await (await refresh(old)).json();
+            expect(renewed.user).toMatchObject({ email: "noa.cohen@example.com", actedVia: "shared account" });
+            expect(renewed.expiresAt).toBe(pending.expiresAt);
+        }
+        // From the name-pending token too, logged as a switch from the one picked before.
+        events = [];
+        expect((await pick(pending.token, "Dana")).status).toBe(200);
+        expect(events).toEqual([expect.objectContaining({ kind: "auth.sharedSwitch", details: { from: "Noa Cohen", to: "Dana Bar", client: "extension" } })]);
+    });
+    it("the pick belongs to its own sign-in", async () => {
+        const one = await extensionSignIn();
+        const two = await extensionSignIn();
+        await pick(one.token, "Dana");
+        expect((await (await refresh(two.token)).json()).user).toMatchObject({ namePending: true });
+        // A record that isn't this sign-in's (another sub or time) is ignored.
+        for (const record of sharedPicks.values()) record.authAt -= 1;
+        expect((await (await refresh(one.token)).json()).user).toMatchObject({ namePending: true });
+    });
+    it("a lost pick falls back to name-pending; a pick that can't be saved is 503", async () => {
+        const pending = await extensionSignIn();
+        const dana = await (await pick(pending.token, "Dana")).json();
+        sharedPicks.clear();
+        expect((await (await refresh(pending.token)).json()).user).toMatchObject({ namePending: true });
+        // The member's own token still renews as itself.
+        expect((await (await refresh(dana.token)).json()).user).toMatchObject({ email: "dana@example.com" });
+        picksDown = true;
+        const r = await pick(pending.token, "Noa Levi");
+        expect(r.status).toBe(503);
+        expect((await r.json()).code).toBe("PICK_NOT_SAVED");
+    });
+    it("a picked member no longer on the list: refresh is name-pending again", async () => {
+        const pending = await extensionSignIn();
+        await pick(pending.token, "Dana");
+        for (const record of sharedPicks.values()) record.email = "gone@example.com";
+        expect((await (await refresh(pending.token)).json()).user).toMatchObject({ namePending: true });
+    });
+    it("after 12 hours: 401, back to Google; the kill switch and role rules hold", async () => {
+        const old = shared.createNamePending({ sub: `sub-${SHARED}`, authAt: Date.now() - 12 * H - 1000 }).token;
+        expect((await refresh(old)).status).toBe(401);
+        expect((await pick(old, "Dana")).status).toBe(401);
+        // The admin's row: a plain member, also after refresh.
+        const pending = await extensionSignIn();
+        await pick(pending.token, "Eyal Admin");
+        const renewed = await (await refresh(pending.token)).json();
+        expect(renewed.user).toMatchObject({ email: "admin@example.com", role: "member" });
+    });
+    it("a website pending token isn't name-pending: refresh says NAME_REQUIRED", async () => {
+        const r = await refresh(await pendingFor());
+        expect(r.status).toBe(401);
+        expect((await r.json()).code).toBe("NAME_REQUIRED");
     });
 });
 

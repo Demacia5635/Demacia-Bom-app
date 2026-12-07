@@ -16,6 +16,16 @@
  *   pick must send again; a nonce signs in once.
  * Name pick limits, per pending token / sign-in and per IP: 10 wrong names in
  * 15 minutes; per Google account and per IP: 30 picks or switches an hour.
+ *
+ * The extension (its frozen 6.0.0 shell keeps only a 200's token, and can't
+ * take a new one from the panel) gets a NAME-PENDING token instead, as a 200:
+ * the same format and key with typ "shared-name-pending", lasting the
+ * sign-in's 12 hours, not single use (the shell refreshes with it). Like the
+ * pending token it is never a user: only POST /auth/shared/name and POST
+ * /auth/refresh take it, every other signed-in route answers NAME_REQUIRED.
+ * The sign-in's nonce is spent at sign-in. The pick is kept per sign-in
+ * (services/auth/sharedPicks.ts), and refresh with any token of that sign-in
+ * gives the picked member's session.
  */
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { SESSION_SECRET, SHARED_SESSIONS_SINCE, TEAM_SHARED_EMAIL } from "../../config";
@@ -31,10 +41,12 @@ export const MAX_NAME_LENGTH = 60;
 
 const PREFIX = "pending";
 const TYP = "shared-pending";
+/** The extension's name-pending token (12 hours, reusable). */
+const NAME_PENDING_TYP = "shared-name-pending";
 const AUD = "/auth/shared/name";
 
 export interface PendingSignIn {
-    typ: typeof TYP;
+    typ: typeof TYP | typeof NAME_PENDING_TYP;
     aud: typeof AUD;
     /** This pending token (single use). */
     jti: string;
@@ -65,6 +77,24 @@ export function createPending(input: { sub: string; client: SessionClient; nonce
     return { token: `${PREFIX}.${body}.${signPending(body)}`, expiresAt: new Date(pending.exp).toISOString(), pending };
 }
 
+/**
+ * The extension's name-pending token for a shared-account Google sign-in
+ * (client "extension"): until SHARED_SESSION_MS after the sign-in. Renewed
+ * with the same sign-in (sid, sub, authAt) and end.
+ */
+export function createNamePending(input: { sub: string; sid?: string; authAt?: number }, now = Date.now()): { token: string; expiresAt: string; pending: PendingSignIn } {
+    const authAt = input.authAt ?? now;
+    const pending: PendingSignIn = {
+        typ: NAME_PENDING_TYP, aud: AUD, jti: randomUUID(), sid: input.sid ?? randomUUID(), sub: input.sub, client: "extension", authAt,
+        exp: authAt + SHARED_SESSION_MS,
+    };
+    const body = Buffer.from(JSON.stringify(pending)).toString("base64url");
+    return { token: `${PREFIX}.${body}.${signPending(body)}`, expiresAt: new Date(pending.exp).toISOString(), pending };
+}
+
+/** True for the extension's 12-hour name-pending token (not single use). */
+export const isNamePending = (pending: PendingSignIn) => pending.typ === NAME_PENDING_TYP;
+
 /** Pending tokens already used for a pick (jti -> its expiry). */
 const usedPending = new Map<string, number>();
 /** Sign-in nonces already used (hash -> when it may be forgotten). */
@@ -91,10 +121,13 @@ export function readPending(token: string, now = Date.now()): PendingSignIn | nu
     } catch {
         return null;
     }
-    if (p.typ !== TYP || p.aud !== AUD || typeof p.jti !== "string" || typeof p.sid !== "string" || typeof p.sub !== "string") return null;
+    if ((p.typ !== TYP && p.typ !== NAME_PENDING_TYP) || p.aud !== AUD || typeof p.jti !== "string" || typeof p.sid !== "string" || typeof p.sub !== "string") return null;
     if (p.client !== "website" && p.client !== "extension") return null;
     if (typeof p.exp !== "number" || p.exp <= now || typeof p.authAt !== "number" || p.authAt < SHARED_SESSIONS_SINCE) return null;
-    if (usedPending.has(p.jti)) return null;
+    if (p.typ === NAME_PENDING_TYP) {
+        // Only the extension's, and never past the sign-in's 12 hours.
+        if (p.client !== "extension" || p.exp > p.authAt + SHARED_SESSION_MS) return null;
+    } else if (usedPending.has(p.jti)) return null;
     return p as PendingSignIn;
 }
 

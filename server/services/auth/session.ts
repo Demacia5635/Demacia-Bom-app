@@ -131,8 +131,14 @@ export function attachSession(req: Request, res: Response, next: NextFunction) {
     if (match) {
         const user = readSession(match[1]);
         if (user) res.locals.user = user;
-        else if (readPending(match[1])) res.locals.namePending = true;
-        else res.locals.badToken = true;
+        else {
+            const pending = readPending(match[1]);
+            if (pending) {
+                res.locals.namePending = true;
+                // For the two auth routes that take it (shared/name, refresh).
+                res.locals.pendingSignIn = pending;
+            } else res.locals.badToken = true;
+        }
     }
     runWithContext({ actedVia: res.locals.user?.actedVia }, next);
 }
