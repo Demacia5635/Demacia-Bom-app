@@ -26,7 +26,7 @@ describe("explainPublishError: our server", () => {
   it("keeps the expected ones: missing records, a concurrent save, the server restarting", () => {
     expect(explainPublishError(new ApiRequestError("no", 404)).next).toMatch(/Refresh BOM/);
     expect(explainPublishError(new ApiRequestError("dup", 409)).cause).toMatch(/same moment/);
-    expect(explainPublishError(withCode("down", 503, "DEPLOYING")).cause).toMatch(/restarting/);
+    expect(explainPublishError(withCode("down", 503, "DEPLOYING")).cause).toMatch(/starting up or being updated/);
   });
 
   it("a refused key, a refused value with no fields and a server failure are unexpected, with the request's ref", () => {

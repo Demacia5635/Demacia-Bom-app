@@ -146,11 +146,11 @@ export function checkCatalogTree(root: CatalogNode): CatalogProblem[] {
 
   const top = parse(root.number);
   if (!top) {
-    if (root.number.trim()) problem(root, "topNotNumber", { number: root.number }, `"${root.number}" isn't a catalog number like 2603-1000 (AABB-CDEF).`);
-    else problem(root, "topMissing", {}, "The top assembly needs a catalog number like 2603-1000 (AABB-C000) or 2603-0000.");
+    if (root.number.trim()) problem(root, "topNotNumber", { number: root.number }, `"${root.number}" isn't a catalog number. Catalog numbers look like 2603-1000: change it in Onshape.`);
+    else problem(root, "topMissing", {}, "This assembly has no catalog number. Give it one in Onshape, like 2603-1000 for a main assembly or 2603-0000 for the whole project.");
   } else if (top.digits[3] !== 0 || levelOf(top) > 1) {
     const example = `${top.aabb}-${top.digits[0] || 1}000`;
-    problem(root, "topWrongLevel", { example, number: top.text }, `The top assembly should be AABB-0000 (whole project) or AABB-C000 (main assembly), e.g. ${example}; "${top.text}" isn't.`);
+    problem(root, "topWrongLevel", { example, number: top.text }, `"${top.text}" is a sub-assembly's number, but this is the top assembly. Give it a main assembly number like ${example}.`);
   }
 
   /**
@@ -174,8 +174,8 @@ export function checkCatalogTree(root: CatalogNode): CatalogProblem[] {
       if (child.exempt) continue;
       const p = parse(child.number);
       if (!p) {
-        if (child.number.trim()) problem(child, "notNumber", { number: child.number }, `"${child.number}" isn't a catalog number like 2603-1101 (AABB-CDEF).`);
-        else problem(child, "missing", {}, "Needs a catalog number like 2603-1101 (AABB-CDEF).");
+        if (child.number.trim()) problem(child, "notNumber", { number: child.number }, `"${child.number}" isn't a catalog number. Catalog numbers look like 2603-1101: change it in Onshape.`);
+        else problem(child, "missing", {}, "No catalog number. Give it one in Onshape, like 2603-1101.");
         if (child.isAssembly) visit(child, null, null, null, project);
         continue;
       }
@@ -187,18 +187,18 @@ export function checkCatalogTree(root: CatalogNode): CatalogProblem[] {
       }
       const wrongProject = !!project && p.aabb !== project.aabb;
       if (wrongProject) {
-        problem(child, "wrongProject", { project: project!.aabb, actual: p.aabb }, `Made for this project, so it should start with ${project!.aabb}- (not ${p.aabb}-), unless it's reused from an earlier year.`);
+        problem(child, "wrongProject", { project: project!.aabb, actual: p.aabb }, `Made for this project, so its number should start with ${project!.aabb}- (not ${p.aabb}-). Only things reused from an earlier year keep their old number.`);
       }
 
       if (!child.isAssembly) {
         if (p.digits[3] === 0) {
-          problem(child, "partEndsInZero", { number: p.text }, `${p.text} ends in 0, which is for assemblies; part numbers end in 1-9.`);
+          problem(child, "partEndsInZero", { number: p.text }, `${p.text} ends in 0, but numbers ending in 0 are for assemblies. Give this part a number ending in 1 to 9.`);
         } else if (!wrongProject && range && level !== null) {
           const owner = subRanges.find((s) => s.range.contains(p));
           if (!range.contains(p)) {
-            problem(child, "partOutsideRange", { number: p.text, label, ...rangeVars(range) }, `${p.text} doesn't belong in ${label}: its parts are numbered ${range.describe}.`);
+            problem(child, "partOutsideRange", { number: p.text, label, ...rangeVars(range) }, `${p.text} doesn't fit in ${label}: the parts in it are numbered ${range.describe}. Change the number, or move the part.`);
           } else if (owner) {
-            problem(child, "partInSubRange", { number: p.text, sub: owner.parsed.text, label, ...rangeVars(owner.range, "subRange") }, `${p.text} is in the numbers of sub-assembly ${owner.parsed.text} (${owner.range.describe}), but it's used directly in ${label}.`);
+            problem(child, "partInSubRange", { number: p.text, sub: owner.parsed.text, label, ...rangeVars(owner.range, "subRange") }, `${p.text} is numbered as a part of sub-assembly ${owner.parsed.text} (${owner.range.describe}), but it's used directly in ${label}. Move it into ${owner.parsed.text}, or change its number.`);
           }
         }
         continue;
@@ -208,15 +208,15 @@ export function checkCatalogTree(root: CatalogNode): CatalogProblem[] {
       const childLevel = levelOf(p);
       if (p.digits[3] !== 0) {
         const example = `${p.aabb}-${p.digits.slice(0, 3).join("")}0`;
-        problem(child, "assemblyNotEndInZero", { number: p.text, example }, `${p.text} doesn't end in 0; assembly numbers end in 0 (e.g. ${example}).`);
+        problem(child, "assemblyNotEndInZero", { number: p.text, example }, `${p.text} is an assembly, so its number should end in 0, like ${example}.`);
       } else if (!wrongProject && self && level !== null && range) {
         if (level >= 3) {
-          problem(child, "tooDeep", { label, number: p.text }, `${label} is already the deepest assembly level (AABB-CDE0), so it can't hold the sub-assembly ${p.text}.`);
+          problem(child, "tooDeep", { label, number: p.text }, `${label} is already at the deepest level, so it can't hold another sub-assembly (${p.text}). Move ${p.text} one level up in Onshape.`);
         } else if (childLevel !== level + 1) {
           const example = exampleBelow(self, level);
-          problem(child, "wrongLevel", { number: p.text, label, example }, `${p.text} should be one level below ${label}, like ${example}.`);
+          problem(child, "wrongLevel", { number: p.text, label, example }, `${p.text} is numbered at the wrong level: a sub-assembly right inside ${label} should be numbered like ${example}.`);
         } else if (!range.contains(p)) {
-          problem(child, "subOutsideRange", { number: p.text, label, ...rangeVars(range) }, `${p.text} doesn't belong in ${label}: its sub-assemblies are numbered ${range.describe}.`);
+          problem(child, "subOutsideRange", { number: p.text, label, ...rangeVars(range) }, `${p.text} doesn't fit in ${label}: the sub-assemblies in it are numbered ${range.describe}. Change the number, or move the sub-assembly.`);
         }
       }
       const own = subRanges.find((s) => s.node === child);
@@ -250,7 +250,7 @@ export function checkCatalogTree(root: CatalogNode): CatalogProblem[] {
     if (items.size < 2) continue;
     for (const node of items.values()) {
       const others = [...items.values()].filter((n) => n !== node).map((n) => `"${n.name}"`).join(", ");
-      problem(node, "duplicate", { number, others }, `${number} is also used by ${others}; each item needs its own number.`);
+      problem(node, "duplicate", { number, others }, `${number} is also used by ${others}. Each part and assembly needs its own number.`);
     }
   }
 

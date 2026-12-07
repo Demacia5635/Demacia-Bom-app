@@ -19,7 +19,8 @@ describe("adminErrorMessage", () => {
     );
     // Anything else is unexpected: plain words, a screenshot for the admin, and the technical line.
     expect(adminErrorMessage(new ApiRequestError("Boom", 500))).toBe(
-      "Couldn't delete. Something went wrong. Take a screenshot of this and send it to the team's admin. (500 · Deleting)"
+      // The technical line kept left to right (U+2066 … U+2069) inside a Hebrew sentence.
+      "Couldn't delete. Something went wrong. Take a screenshot of this and send it to the team's admin. ⁦(500 · Deleting)⁩"
     );
   });
 });

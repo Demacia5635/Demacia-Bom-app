@@ -7,6 +7,8 @@
  * places is loaded once.
  */
 import { ApiRequestError, fetchFromApi } from "../api/ApiService";
+import { CheckFailed } from "../api/friendlyError";
+import { isolate } from "../../i18n/language";
 import type { CatalogNode } from "../parts/catalogNumbers";
 import { isPurchasedPart, type BomModel, type PartModel } from "../misc/models";
 import { fetchBomsByIds, fetchPartsByIds } from "../api/records";
@@ -106,11 +108,17 @@ export function workOrderLines(tree: BomTree): { totals: Map<string, number>; bo
   const add = (id: string, quantity: number) => totals.set(id, (totals.get(id) || 0) + quantity);
 
   const walk = (bomId: string, multiplier: number, path: string[]) => {
+    // Named by their names (an id means nothing to people).
+    const nameOf = (id: string) => isolate(bomOf(tree, id)?.name || "?");
     if (path.includes(bomId)) {
-      throw new ApiRequestError(strings.t("containsItself", { id: bomId, path: path.join(" > ") }));
+      const loop = [...path.slice(path.indexOf(bomId)), bomId].map(nameOf).join(" > ");
+      throw new CheckFailed(strings.t("containsItself", { name: nameOf(bomId), path: loop }));
     }
     const bom = bomOf(tree, bomId);
-    if (!bom) throw new ApiRequestError(strings.t("notSaved", { id: bomId }), 404);
+    if (!bom) {
+      const parent = path.at(-1);
+      throw new ApiRequestError(parent ? strings.t("subNotSaved", { parent: nameOf(parent) }) : strings.t("notSaved"), 404);
+    }
     if (path.length > 0 && isBoughtAssembly(bom)) {
       bought.set(bomId, bom);
       add(bomId, multiplier);

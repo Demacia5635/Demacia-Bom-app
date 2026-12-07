@@ -108,12 +108,15 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
 
             if (!isPurchased) {
                 // Catalog numbers were checked for the whole tree first (checkCatalogNumbers).
-                // Non-purchased parts need a material and an engineer.
+                // Non-purchased parts need a material and an engineer (a line
+                // without a saved part has neither: it was never published).
+                if (!partRecord) throw new CheckFailed(t("partNotPublished"));
+                const vars = { name: isolate(partRecord.name || partID), catalog: isolate(catalogNumber) };
                 if (!material) {
-                    throw new CheckFailed(t("missingMaterial", { name: isolate(partRecord?.name || partID), catalog: isolate(catalogNumber) }));
+                    throw new CheckFailed(t(catalogNumber ? "missingMaterial" : "missingMaterialNoNumber", vars));
                 }
                 if (!engineer) {
-                    throw new CheckFailed(t("missingEngineer", { name: isolate(partRecord?.name || partID), catalog: isolate(catalogNumber) }));
+                    throw new CheckFailed(t(catalogNumber ? "missingEngineer" : "missingEngineerNoNumber", vars));
                 }
             }
 
