@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
-import { ADMIN_NAME_FALLBACK, adminName, describeError, errorSentence, setAdminName, unexpectedMessage } from "../../../../shared/util/api/friendlyError";
+import { ADMIN_NAME_FALLBACK, adminName, CheckFailed, describeError, errorSentence, setAdminName, unexpectedMessage } from "../../../../shared/util/api/friendlyError";
 
 // A small in-memory localStorage (the tests run without a browser).
 const store = new Map<string, string>();
@@ -153,5 +153,22 @@ describe("errorSentence", () => {
     expect(errorSentence("Couldn't save", { expected: true, message: "Part not found", detail: "" })).toBe("Couldn't save: Part not found");
     expect(errorSentence("Couldn't save", { expected: false, message: "Something went wrong.", detail: "500" })).toBe("Couldn't save. Something went wrong.");
     expect(errorSentence("Couldn't save", { expected: true, message: "", detail: "" })).toBe("Couldn't save");
+  });
+});
+
+describe("describeError: the app's own checks (CheckFailed)", () => {
+  // The live bug of website 4.1.0: creating a work order whose BOM failed a
+  // check said only "Something went wrong (Error · Creating a work order · …)".
+  it("shows a failed check's words, so the user can fix the BOM", () => {
+    const msg = 'Part "Top plate" (9901-1201) has no material.';
+    expect(describeError(new CheckFailed(msg), "Creating a work order", { page: "#/bom/1" })).toEqual({ expected: true, message: msg, detail: "" });
+    expect(errorSentence("The work order wasn't created", describeError(new CheckFailed(msg)))).toBe(`The work order wasn't created: ${msg}`);
+  });
+
+  it("a plain Error is still a bug: its message stays hidden", () => {
+    const d = describeError(new Error("internal detail"), "Creating a work order", { page: "#/bom/1" });
+    expect(d.expected).toBe(false);
+    expect(d.detail).toBe("Error · Creating a work order · #/bom/1");
+    expect(JSON.stringify(d)).not.toContain("internal detail");
   });
 });

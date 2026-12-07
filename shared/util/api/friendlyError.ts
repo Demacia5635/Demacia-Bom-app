@@ -125,6 +125,15 @@ export interface ErrorContext {
 }
 
 /**
+ * A check of the app's own failed, with words for the user (e.g. "a part has
+ * no material"): describeError shows its message as it is. A plain Error is
+ * treated as a bug and its message is hidden.
+ */
+export class CheckFailed extends Error {
+  override name = "CheckFailed";
+}
+
+/**
  * Plain words for a failure: our server's errors (ApiRequestError) and any
  * other thrown value (unexpected: its kind only, e.g. "TypeError"). `action`
  * says what was being done ("Saving a part"), for the technical line:
@@ -136,8 +145,9 @@ export function describeError(err: unknown, action = "", context: ErrorContext =
   const name = typeof e?.name === "string" ? e.name : "";
   const text = typeof e?.message === "string" ? e.message : typeof err === "string" ? err : "";
 
-  // A string is the app's own message (e.g. a check before sending): shown as it is.
+  // A string or a CheckFailed is the app's own message (e.g. a check before sending): shown as it is.
   if (typeof err === "string") return { expected: true, message: err, detail: "" };
+  if (err instanceof CheckFailed) return { expected: true, message: err.message, detail: "" };
   if (name === "AbortError") return { expected: true, message: "", detail: "" };
   if (STALE_CHUNK.test(text)) return { expected: true, message: t("reload"), detail: "" };
 
