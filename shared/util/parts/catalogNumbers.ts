@@ -132,6 +132,25 @@ function exampleBelow(a: Parsed, level: number): string {
   return `${a.aabb}-${digits.join("")}`;
 }
 
+/**
+ * The other items with the same catalog number, for "The catalog number X is
+ * also used by …" / "המק״ט X משמש גם …" (website, panel and server alike):
+ * - en: `the part "A"`, `the part "A" and the assembly "B"`, `the part "A", the part "B" and the assembly "C"`;
+ * - he: `את החלק "A"`, `את החלק "A" ואת ההרכבה "B"`, `את החלק "A", את החלק "B" ואת ההרכבה "C"`
+ *   (names kept whole, U+2068 … U+2069).
+ * Both languages here, not in a strings file: this file imports no language
+ * files (the server uses it).
+ */
+export function otherItemsText(items: { name: string; isAssembly: boolean }[], lang: "en" | "he"): string {
+  const words =
+    lang === "he"
+      ? items.map((n) => `את ${n.isAssembly ? "ההרכבה" : "החלק"} "⁨${n.name}⁩"`)
+      : items.map((n) => `the ${n.isAssembly ? "assembly" : "part"} "${n.name}"`);
+  if (words.length < 2) return words.join("");
+  const and = lang === "he" ? " ו" : " and ";
+  return `${words.slice(0, -1).join(", ")}${and}${words[words.length - 1]}`;
+}
+
 /** Problems with the numbers in a tree (the root is the top assembly). */
 export function checkCatalogTree(root: CatalogNode): CatalogProblem[] {
   const problems: CatalogProblem[] = [];
@@ -249,8 +268,9 @@ export function checkCatalogTree(root: CatalogNode): CatalogProblem[] {
   for (const [number, items] of byNumber) {
     if (items.size < 2) continue;
     for (const node of items.values()) {
-      const others = [...items.values()].filter((n) => n !== node).map((n) => `"${n.name}"`).join(", ");
-      problem(node, "duplicate", { number, others }, `${number} is also used by ${others}. Each part and assembly needs its own number.`);
+      const list = [...items.values()].filter((n) => n !== node);
+      const others = otherItemsText(list, "en");
+      problem(node, "duplicate", { number, others, othersHe: otherItemsText(list, "he") }, `The catalog number ${number} is also used by ${others}. Each part and assembly needs its own number.`);
     }
   }
 

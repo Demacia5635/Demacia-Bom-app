@@ -99,8 +99,8 @@ describe("describeError: the server's expected problems, in our own words", () =
     [400, "MEASURED_IN_ONSHAPE", undefined, "Mass and size come from Onshape, so they can't be typed in here. Change the part in Onshape, then publish the BOM from the extension."],
     [409, "CONFLICT", undefined, "Someone else changed this at the same moment. Reload the page to see their change, then try again."],
     [409, "PART_IN_USE", undefined, "This part can't be deleted while an assembly still uses it. Remove it from the assembly in Onshape and publish the BOM again first."],
-    [409, "CATALOG_NUMBER_TAKEN", { name: "Corner gusset", catalogNumber: "9901-0001" }, 'Catalog number ⁨9901-0001⁩ already belongs to the part "⁨Corner gusset⁩". Each part needs its own number: change one of them, then try again.'],
-    [409, "CATALOG_NUMBER_TAKEN", { name: "Gearbox" }, 'This catalog number is already used by the assembly "⁨Gearbox⁩". Give this assembly its own number in Onshape, then publish again.'],
+    [409, "CATALOG_NUMBER_TAKEN", { name: "Corner gusset", catalogNumber: "9901-0001" }, 'The catalog number ⁨9901-0001⁩ is also used by the part "⁨Corner gusset⁩". Each part needs its own number: change one of them, then try again.'],
+    [409, "CATALOG_NUMBER_TAKEN", { name: "Gearbox" }, 'This catalog number is also used by the assembly "⁨Gearbox⁩". Give this assembly its own number in Onshape, then publish again.'],
     [409, "FILE_IN_USE", { name: "Top plate", kind: "part" }, "This file can't be deleted: \"⁨Top plate⁩\" still uses it."],
     [409, "WORK_ORDER_DELETED", { deletionState: "pending" }, "This work order is waiting for the team's admin to approve its deletion, so it can't be changed right now."],
   ])("%i %s", (status, code, about, message) => {
