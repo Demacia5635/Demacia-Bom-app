@@ -60,6 +60,11 @@ export function requireAccess(req: Request, res: Response, next: NextFunction) {
     const access = accessOf(req.method, req.path);
     if (access === "open" || access === "admin") return next();
     if (res.locals.user) return next();
+    // A shared-account sign-in without its name yet: never a session, and never
+    // the extension's old unsigned rights either.
+    if (res.locals.namePending) {
+        return res.status(401).json({ code: "NAME_REQUIRED", message: "You signed in with the team's shared account: enter your first name to continue." });
+    }
     const origin = req.get("Origin");
     if (access === "extension" && (!origin || isExtensionOrigin(origin))) {
         // The old rights, without signing in, are counted for #/server (plan C);

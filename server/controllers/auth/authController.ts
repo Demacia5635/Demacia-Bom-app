@@ -2,12 +2,21 @@
  * Google sign-in for the website and the extension (services/auth/session.ts,
  * services/auth/allowedEmails.ts). Both send a Google ID token and get the same
  * kind of session token; the extension's says client "extension".
+ * The team's shared account (TEAM_SHARED_EMAIL) gets a pending token instead,
+ * turned into a member's session by POST /auth/shared/name
+ * (services/auth/sharedAccount.ts).
  */
 import type { NextFunction, Request, Response } from "express";
 import { OAuth2Client } from "google-auth-library";
-import { GOOGLE_SIGNIN_CLIENT_IDS, SESSION_SECRET } from "../../config";
+import { GOOGLE_SIGNIN_CLIENT_IDS, SESSION_SECRET, TEAM_SHARED_EMAIL } from "../../config";
 import { allowedAccount } from "../../services/auth/allowedEmails";
-import { createSession, type SessionClient } from "../../services/auth/session";
+import { createSession, publicUser, SHARED_ACTED_VIA, type SessionClient, type SharedSignIn } from "../../services/auth/session";
+import {
+    MAX_NAME_LENGTH, cleanName, consumePending, createPending, firstUseOfNonce, hashNonce, pickMember, picks, readPending, wrongNames,
+    type PendingSignIn,
+} from "../../services/auth/sharedAccount";
+import { limitKey } from "../../middleware/auth";
+import { recordEvent } from "../../services/records/events";
 
 // google-auth-library (pinned to the version @googleapis/drive uses): checks Google's
 // signature with its published keys (cached), and the audience, issuer and expiry.
@@ -69,6 +78,8 @@ export async function signInWithGoogle(req: Request, res: Response, next: NextFu
         if (!payload || !idTokenAccepted(payload, nonce)) {
             return res.status(401).json({ code: "BAD_CREDENTIAL", message: "Google sign-in failed. Try again." });
         }
+        // The team's shared account: never a session of its own; a name comes first.
+        if (TEAM_SHARED_EMAIL && String(payload.email).toLowerCase() === TEAM_SHARED_EMAIL) return sharedSignIn(res, payload, client, nonce);
         const account = allowedAccount(payload.email);
         if (!account) {
             return res.status(403).json({
@@ -93,23 +104,137 @@ export async function signInWithGoogle(req: Request, res: Response, next: NextFu
 }
 
 /**
+ * A Google sign-in with the team's shared account: 403 NAME_REQUIRED with a
+ * pending token (10 minutes, single use) for POST /auth/shared/name. 403, not
+ * 200, so a client that doesn't know the name step shows the message instead
+ * of keeping a token that works nowhere. Its nonce signs in once, and the
+ * pick must send it again.
+ */
+function sharedSignIn(res: Response, payload: Record<string, any>, client: SessionClient, nonce: string | undefined) {
+    if (typeof payload.sub !== "string" || !payload.sub) {
+        return res.status(401).json({ code: "BAD_CREDENTIAL", message: "Google sign-in failed. Try again." });
+    }
+    if (nonce !== undefined && !firstUseOfNonce(nonce)) {
+        return res.status(401).json({ code: "BAD_CREDENTIAL", message: "This sign-in was already used. Sign in again." });
+    }
+    const { token, expiresAt } = createPending({ sub: payload.sub, client, nonce });
+    console.log(`[sign-in ${res.locals.requestId}] shared account signed in (${client}): name required`);
+    return res.status(403).json({
+        code: "NAME_REQUIRED",
+        message: "You signed in with the team's shared account: enter your first name to continue.",
+        pendingToken: token,
+        expiresAt,
+    });
+}
+
+const bearerOf = (req: Request) => /^Bearer\s+(\S+)$/i.exec(req.get("Authorization") ?? "")?.[1] ?? "";
+
+/**
+ * POST /api/auth/shared/name { name, nonce? } (Authorization: Bearer <pending
+ * token, or a session picked on the shared account>): the member this name
+ * stands for (pickMember). With a pending token: the pick (the token is then
+ * used up; from the extension, `nonce` must be its sign-in's). With a shared
+ * session: switch person, keeping the sign-in's 12 hours.
+ * 200 { token, expiresAt, user }; 400 BAD_NAME / NAME_NOT_FOUND; 409
+ * NAME_AMBIGUOUS { matches }; 401 SIGN_IN_REQUIRED (no or a dead token, or the
+ * extension's nonce doesn't match); 403 NOT_SHARED_ACCOUNT (a normal
+ * session); 429 TOO_MANY_TRIES; 503 when the shared account isn't set up.
+ */
+export function pickSharedName(req: Request, res: Response) {
+    if (!signInConfigured() || !TEAM_SHARED_EMAIL) return res.status(503).json({ message: "The team's shared account isn't set up on the server." });
+    const pending: PendingSignIn | null = readPending(bearerOf(req));
+    const current = res.locals.user;
+    let signIn: SharedSignIn;
+    let client: SessionClient;
+    if (pending) {
+        signIn = { authAt: pending.authAt, sid: pending.sid, sub: pending.sub };
+        client = pending.client;
+    } else if (current?.shared) {
+        signIn = current.shared;
+        client = current.client;
+    } else if (current) {
+        return res.status(403).json({ code: "NOT_SHARED_ACCOUNT", message: "Only a sign-in with the team's shared account picks a name." });
+    } else {
+        return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in with Google." });
+    }
+
+    const ip = limitKey(req);
+    const tooMany = (seconds: number) => {
+        res.setHeader("Retry-After", String(seconds));
+        return res.status(429).json({ code: "TOO_MANY_TRIES", message: `Too many tries. Try again in ${Math.ceil(seconds / 60)} minute(s).` });
+    };
+    const wrongWait = wrongNames.waitSeconds([`sid:${signIn.sid}`, `ip:${ip}`]);
+    if (wrongWait) return tooMany(wrongWait);
+    const pickWait = picks.waitSeconds([`sub:${signIn.sub}`, `ip:${ip}`]);
+    if (pickWait) return tooMany(pickWait);
+
+    const name = cleanName(req.body?.name);
+    if (!name) return res.status(400).json({ code: "BAD_NAME", message: `Type your first name (up to ${MAX_NAME_LENGTH} characters).`, fields: ["name"] });
+    // The extension's pick belongs to its own sign-in: the same nonce again.
+    if (pending?.nh !== undefined) {
+        const nonce = req.body?.nonce;
+        if (typeof nonce !== "string" || hashNonce(nonce) !== pending.nh) {
+            return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "This sign-in doesn't match. Sign in again." });
+        }
+    }
+
+    const result = pickMember(name);
+    if ("none" in result) {
+        wrongNames.add([`sid:${signIn.sid}`, `ip:${ip}`]);
+        return res.status(400).json({ code: "NAME_NOT_FOUND", message: `No team member is called "${name}". Type your first name as on the team list.`, fields: ["name"] });
+    }
+    if ("ambiguous" in result) {
+        const same = result.ambiguous.length === 1 || new Set(result.ambiguous.map((n) => n.toLowerCase())).size < result.ambiguous.length;
+        return res.status(409).json({
+            code: "NAME_AMBIGUOUS",
+            message: same
+                ? `Several team members are listed as "${result.ambiguous[0]}". Ask the team admin to tell them apart on the team list.`
+                : `Several team members are called ${name}: pick yours, or type your full name.`,
+            matches: result.ambiguous,
+        });
+    }
+
+    const member = result.member;
+    if (pending) consumePending(pending);
+    picks.add([`sub:${signIn.sub}`, `ip:${ip}`]);
+    const user = { email: member.email, name: member.name, role: "member" as const, client, shared: signIn };
+    const { token, expiresAt } = createSession(user);
+    const switched = pending ? undefined : current?.name;
+    recordEvent(switched === undefined
+        ? { kind: "auth.sharedPick", who: member.name, actedVia: SHARED_ACTED_VIA, message: `${member.name} signed in on the team's shared account`, details: { client } }
+        : { kind: "auth.sharedSwitch", who: member.name, actedVia: SHARED_ACTED_VIA, message: `${switched} switched to ${member.name} on the team's shared account`, details: { from: switched, to: member.name, client } });
+    console.log(`[sign-in ${res.locals.requestId}] shared account: ${switched === undefined ? "picked" : `switched from "${switched}" to`} "${member.name}" (${client})`);
+    return res.status(200).json({ token, expiresAt, user: publicUser({ ...user, actedVia: SHARED_ACTED_VIA }) });
+}
+
+/** A pending shared-account token where a session is needed: say a name is missing. */
+const nameRequired = (res: Response) =>
+    res.status(401).json({ code: "NAME_REQUIRED", message: "You signed in with the team's shared account: enter your first name to continue." });
+
+/**
  * POST /api/auth/refresh (Authorization: Bearer <token>): a fresh token for
  * the same person and app, while the token is valid and the email is still
- * on the team list, so a sign-in lasts as long as it's used.
- * 200 { token, expiresAt, user }, or 401 SIGN_IN_REQUIRED.
+ * on the team list, so a sign-in lasts as long as it's used. A shared-account
+ * session keeps its end (12 hours from its Google sign-in).
+ * 200 { token, expiresAt, user }, or 401 SIGN_IN_REQUIRED / NAME_REQUIRED.
  */
 export function refreshSession(req: Request, res: Response) {
     const current = res.locals.user;
-    if (!current) return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in with Google." });
-    const { expiresAt: _old, ...user } = current;
+    if (!current) {
+        if (res.locals.namePending) return nameRequired(res);
+        return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in with Google." });
+    }
+    const { expiresAt: _old, actedVia: _via, ...user } = current;
     const { token, expiresAt } = createSession(user);
-    return res.status(200).json({ token, expiresAt, user });
+    return res.status(200).json({ token, expiresAt, user: publicUser(current) });
 }
 
-/** GET /api/auth/me: the signed-in user, or 401 SIGN_IN_REQUIRED (no token, expired, or no longer allowed). */
+/** GET /api/auth/me: the signed-in user, or 401 SIGN_IN_REQUIRED (no token, expired, or no longer allowed) / NAME_REQUIRED. */
 export function getMe(req: Request, res: Response) {
     const user = res.locals.user;
-    if (!user) return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in with Google." });
-    const { expiresAt, ...rest } = user;
-    return res.status(200).json({ user: rest, expiresAt });
+    if (!user) {
+        if (res.locals.namePending) return nameRequired(res);
+        return res.status(401).json({ code: "SIGN_IN_REQUIRED", message: "Sign in with Google." });
+    }
+    return res.status(200).json({ user: publicUser(user), expiresAt: user.expiresAt });
 }

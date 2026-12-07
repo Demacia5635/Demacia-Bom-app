@@ -42,10 +42,14 @@ export async function setSuppressedPart(req: Request, res: Response, next: NextF
         if (!suppressed) {
             await SuppressedPart.deleteOne({ _id });
         } else {
-            const who = (typeof by === "string" && by.trim() ? by.trim() : updatedByOf(req).updatedBy ?? "").slice(0, MAX_BY);
+            // On the team's shared account the sent name is the shared Onshape account's: the picked member's name instead.
+            const shared = res.locals.user?.actedVia ? res.locals.user : null;
+            const who = (shared ? String(shared.name) : typeof by === "string" && by.trim() ? by.trim() : updatedByOf(req).updatedBy ?? "").slice(0, MAX_BY);
             await SuppressedPart.updateOne(
                 { _id },
-                { $set: { documentID, elementID, partID, by: who, at: new Date() } },
+                shared
+                    ? { $set: { documentID, elementID, partID, by: who, at: new Date(), actedVia: shared.actedVia } }
+                    : { $set: { documentID, elementID, partID, by: who, at: new Date() }, $unset: { actedVia: "" } },
                 { upsert: true },
             );
         }

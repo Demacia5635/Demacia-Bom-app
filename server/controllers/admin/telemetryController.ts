@@ -55,7 +55,11 @@ export async function addEvents(req: Request, res: Response, next: NextFunction)
     const events = Array.isArray(req.body?.events) ? req.body.events : [];
     if (events.length === 0) return res.status(400).json({ message: "No events" });
     if (events.length > MAX_BATCH) return res.status(400).json({ message: `At most ${MAX_BATCH} events per request` });
-    await TelemetryEvent.insertMany(events.map(sanitize), { ordered: false });
+    // On the team's shared account the client's user (its Onshape account) is
+    // the shared one: the picked member's name is who it was.
+    const shared = res.locals.user?.actedVia ? res.locals.user : null;
+    const rows = events.map((raw: unknown) => ({ ...sanitize(raw), ...(shared ? { user: String(shared.name), actedVia: shared.actedVia } : {}) }));
+    await TelemetryEvent.insertMany(rows, { ordered: false });
     return res.status(201).json({ saved: events.length });
   } catch (err) {
     return next(err);
