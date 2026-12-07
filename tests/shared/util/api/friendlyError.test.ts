@@ -10,7 +10,7 @@ vi.stubGlobal("localStorage", {
   removeItem: (k: string) => void store.delete(k),
 });
 
-const api = (status: number | undefined, message: string, details: { code?: string; requestId?: string; fields?: Record<string, unknown> } = {}) =>
+const api = (status: number | undefined, message: string, details: { code?: string; requestId?: string; fields?: Record<string, unknown>; about?: ApiRequestError["about"] } = {}) =>
   new ApiRequestError(message, status, details);
 
 afterEach(() => setAdminName(null));
@@ -100,6 +100,7 @@ describe("describeError: the server's expected problems, in our own words", () =
     [409, "CONFLICT", undefined, "Someone else changed this at the same moment. Reload the page to see their change, then try again."],
     [409, "PART_IN_USE", undefined, "This part can't be deleted while an assembly still uses it. Remove it from the assembly in Onshape and publish the BOM again first."],
     [409, "CATALOG_NUMBER_TAKEN", { name: "Corner gusset", catalogNumber: "9901-0001" }, 'The catalog number ⁨9901-0001⁩ is also used by the part "⁨Corner gusset⁩". Each part needs its own number: change one of them, then try again.'],
+    [409, "CATALOG_NUMBER_TAKEN", { name: "Gearbox", catalogNumber: "9901-2000", kind: "bom" }, 'The catalog number ⁨9901-2000⁩ is also used by the assembly "⁨Gearbox⁩". Give this assembly its own number in Onshape, then publish again.'],
     [409, "CATALOG_NUMBER_TAKEN", { name: "Gearbox" }, 'This catalog number is also used by the assembly "⁨Gearbox⁩". Give this assembly its own number in Onshape, then publish again.'],
     [409, "FILE_IN_USE", { name: "Top plate", kind: "part" }, "This file can't be deleted: \"⁨Top plate⁩\" still uses it."],
     [409, "WORK_ORDER_DELETED", { deletionState: "pending" }, "This work order is waiting for the team's admin to approve its deletion, so it can't be changed right now."],
@@ -109,8 +110,10 @@ describe("describeError: the server's expected problems, in our own words", () =
   });
 
   it("the two 400s a person can act on: a text too long, a BOM changed meanwhile", () => {
-    expect(describeError(api(400, "comments may be up to 2000 characters", { code: "BAD_REQUEST" })).message).toBe("This text is too long: it can have at most 2000 characters.");
-    expect(describeError(api(400, "Not in the work order's BOM: a_b_c. Reload", { code: "BAD_REQUEST" })).message).toBe("The BOM changed since this page was opened. Reload the page, then try again.");
+    expect(describeError(api(400, "comments may be up to 2000 characters", { code: "TEXT_TOO_LONG", about: { max: 2000 } })).message).toBe("This text is too long: it can have at most 2000 characters.");
+    expect(describeError(api(400, "Not in the work order's BOM: a_b_c. Reload", { code: "LINES_NOT_IN_BOM" })).message).toBe("The BOM changed since this page was opened. Reload the page, then try again.");
+    // English is no longer matched: a BAD_REQUEST with those words is the app's own mistake.
+    expect(describeError(api(400, "comments may be up to 2000 characters", { code: "BAD_REQUEST" })).expected).toBe(false);
   });
 
   it("keeps a 400 that names its fields", () => {

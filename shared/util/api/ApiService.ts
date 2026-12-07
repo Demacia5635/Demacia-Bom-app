@@ -33,8 +33,13 @@ export interface ErrorAbout {
   name?: string;
   /** The other item's catalog number. */
   catalogNumber?: string;
-  /** "part" or "bom" (the item using a file). */
+  /**
+   * "part" or "bom": the item using a file (usedBy.kind), or the one whose
+   * catalog number this would take (from the route: /db/bom/… is an assembly).
+   */
   kind?: string;
+  /** The longest a text may be, in characters (TEXT_TOO_LONG). */
+  max?: number;
   /** A deleted work order's deletion state ("pending" = waiting for the admin). */
   deletionState?: string;
 }
@@ -62,9 +67,9 @@ export class ApiRequestError extends Error implements ApiError {
 }
 
 /** The error reply's code / requestId / fields, keeping only values of the right type. */
-function errorDetails(body: unknown): ApiErrorDetails {
+function errorDetails(body: unknown, endpoint = ""): ApiErrorDetails {
   if (!body || typeof body !== "object" || Array.isArray(body)) return {};
-  const { code, requestId, fields, conflictsWith, usedBy, deletion } = body as Record<string, unknown>;
+  const { code, requestId, fields, conflictsWith, usedBy, deletion, max } = body as Record<string, unknown>;
   const text = (o: unknown, key: string): string | undefined => {
     const v = o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined;
     return typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : undefined;
@@ -72,7 +77,8 @@ function errorDetails(body: unknown): ApiErrorDetails {
   const about: ErrorAbout = {
     name: text(conflictsWith, "name") ?? text(usedBy, "name"),
     catalogNumber: text(conflictsWith, "catalogNumber"),
-    kind: text(usedBy, "kind"),
+    kind: text(usedBy, "kind") ?? (conflictsWith && typeof conflictsWith === "object" ? (endpoint.startsWith("/db/bom") ? "bom" : "part") : undefined),
+    max: typeof max === "number" && Number.isFinite(max) && max > 0 ? max : undefined,
     deletionState: text(deletion, "state"),
   };
   const known = Object.values(about).some((v) => v !== undefined);
@@ -223,7 +229,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
       // The read limit (database reads without a session) doesn't apply to signed-in
       // members: say so to a visitor. Not on other 429s (e.g. wrong admin secrets).
       if (response.status === 429 && !authToken && endpoint.startsWith("/db/")) message += " Signing in removes this limit.";
-      const details = errorDetails(parsedData);
+      const details = errorDetails(parsedData, endpoint);
       recordApi(method, endpoint, response.status, Date.now() - started, details.requestId);
       throw new ApiRequestError(message, response.status, details);
     }

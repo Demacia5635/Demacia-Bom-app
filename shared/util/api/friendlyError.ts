@@ -199,7 +199,6 @@ function serverWords(err: ApiRequestError): string | null {
   if (!code) return null;
   const about = err.about ?? {};
   const name = about.name ? isolate(about.name) : "";
-  const text = err.message || "";
   switch (code) {
     case "SIGN_IN_REQUIRED":
     case "UNAUTHORIZED":
@@ -216,8 +215,12 @@ function serverWords(err: ApiRequestError): string | null {
     case "MEASURED_IN_ONSHAPE":
       return t("measuredInOnshape");
     case "CATALOG_NUMBER_TAKEN":
-      if (name && about.catalogNumber) return t("catalogTakenByPart", { number: isolate(about.catalogNumber), other: name });
-      if (name) return t("catalogTakenByAssembly", { other: name });
+      if (name && about.catalogNumber) {
+        const vars = { number: isolate(about.catalogNumber), other: name };
+        return about.kind === "bom" ? t("catalogTakenByAssembly", vars) : t("catalogTakenByPart", vars);
+      }
+      // An older server: an assembly's clash named only the other assembly.
+      if (name) return t("catalogTakenByAssemblyUnnumbered", { other: name });
       return t("catalogTaken");
     case "ASSEMBLY_NAME_TAKEN":
       return name ? t("assemblyNameTaken", { name }) : null;
@@ -241,13 +244,10 @@ function serverWords(err: ApiRequestError): string | null {
       return t("tooMany");
     case "CONFLICT":
       return t("conflict");
-    case "BAD_REQUEST": {
-      // The two a person can do something about; the rest are the app's own mistakes.
-      const max = /may be up to (\d+) characters/.exec(text);
-      if (max) return t("tooLong", { max: max[1] });
-      if (/^Not in the work order's BOM/.test(text)) return t("bomChanged");
-      return null;
-    }
+    case "TEXT_TOO_LONG":
+      return about.max ? t("tooLong", { max: about.max }) : null;
+    case "LINES_NOT_IN_BOM":
+      return t("bomChanged");
     default:
       return null;
   }
