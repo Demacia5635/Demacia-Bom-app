@@ -11,8 +11,15 @@ import { AlertTriangle } from "lucide-react";
 import ErrorMessage from "../../../shared/components/ErrorMessage";
 import { TECH_LINE } from "./panelError";
 
-export default function ErrorLines({ text, icon = false }: { text: string; icon?: boolean }) {
+export default function ErrorLines({ text, icon = false, onDetailsOpen }: {
+  text: string;
+  icon?: boolean;
+  /** The error's Details were opened (a toast then stays up). */
+  onDetailsOpen?: () => void;
+}) {
   const lines = text.split("\n");
+  // The technical line, also for the Details under "Something went wrong…".
+  const technical = lines.filter((l) => l.startsWith(TECH_LINE)).map((l) => l.slice(TECH_LINE.length)).join(" · ");
   return (
     <>
       {lines.map((line, i) =>
@@ -24,7 +31,7 @@ export default function ErrorLines({ text, icon = false }: { text: string; icon?
         ) : (
           <span key={i} className="panel-error-words">
             {icon && i === 0 && <AlertTriangle className="panel-error-icon" aria-hidden="true" />}
-            <ErrorMessage text={line} />
+            <ErrorMessage text={line} detail={technical || undefined} onDetailsOpen={onDetailsOpen} />
           </span>
         )
       )}

@@ -103,6 +103,8 @@ export default function SharedNamePrompt({
               <button
                 key={m}
                 type="button"
+                // A person's name: never in an error's Details.
+                data-trail-label="Team member's name"
                 disabled={busy}
                 onClick={() => void send(m)}
                 className="px-3 py-1.5 text-xs font-semibold rounded-md bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 text-zinc-100"

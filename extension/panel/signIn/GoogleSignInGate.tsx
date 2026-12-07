@@ -14,6 +14,7 @@ import { adminName } from "../../../shared/util/api/friendlyError";
 import { GoogleSignInError, loadGoogleSession, onGoogleSession, onNameRequired, signInWithGoogle, signOutOfGoogle } from "./googleAuth";
 import { GoogleUserContext, isNamePending, type PanelUser } from "./googleUser";
 import SharedNamePrompt from "./SharedNamePrompt";
+import { recordPage } from "../../../shared/util/debug/trail";
 import { useLanguage } from "../i18n/language";
 import { tApp } from "../i18n/texts/app";
 
@@ -45,6 +46,12 @@ export default function GoogleSignInGate({ children }: { children: ReactNode }) 
       (err: unknown) => setProblem(err instanceof GoogleSignInError && err.reason === "not-on-team" ? "not-on-team" : "failed")
     ).finally(() => setBusy(false));
   };
+
+  // The screen, for an error's Details.
+  const screen = session === undefined ? null : !session ? "sign-in" : isNamePending(session.user) ? "team-name" : null;
+  useEffect(() => {
+    if (screen) recordPage(`#/panel/${screen}`);
+  }, [screen]);
 
   if (session) {
     const user: PanelUser = session.user;
@@ -88,7 +95,7 @@ export default function GoogleSignInGate({ children }: { children: ReactNode }) 
 /** "Hello, Dana (team account) · Not Dana? Switch person" (the shared account, after a member was picked). */
 function SharedAccountBar({ name, onSwitch }: { name: string; onSwitch: () => void }) {
   return (
-    <div className="shared-account-bar flex flex-wrap items-center gap-x-2 px-4 py-1.5 text-xs text-zinc-400 border-b border-zinc-800">
+    <div data-trail="off" className="shared-account-bar flex flex-wrap items-center gap-x-2 px-4 py-1.5 text-xs text-zinc-400 border-b border-zinc-800">
       <span>{tApp("sharedHello", { name })}</span>
       <span aria-hidden="true">·</span>
       <span>{tApp("sharedNotYou", { name })}</span>

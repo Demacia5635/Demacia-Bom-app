@@ -15,6 +15,7 @@
 import { configQuery } from "./configQuery";
 import type { ApiError } from "../../../shared/util/api/ApiService";
 import { recordOnshapeCall } from "../telemetry/telemetry";
+import { recordApi } from "../../../shared/util/debug/trail";
 import { BridgeRequestError, isHostedPanel } from "../../common/bridge/client";
 import { pacedBridgeFetch } from "../../common/bridge/pace";
 import type { OnshapeBomTable } from "../bom/load/onshapeBom";
@@ -89,6 +90,24 @@ async function readErrorDetail(res: Response): Promise<string> {
 async function onshapeFetch(
   path: string,
   init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; accept?: string } = {}
+): Promise<Response> {
+  // For an unexpected error's Details (shared/util/debug/trail.ts): its shape
+  // only ("GET onshape/d/:id/w/:id/e/:id/bom · 200 · 84 ms"), never a query or a name.
+  const started = Date.now();
+  const step = (status: number) => recordApi(init.method ?? "GET", `onshape${path}`, status, Date.now() - started);
+  try {
+    const res = await onshapeFetchOnce(path, init);
+    step(res.status);
+    return res;
+  } catch (err) {
+    step(typeof (err as OnshapeApiError)?.onshapeStatus === "number" ? (err as OnshapeApiError).onshapeStatus : 0);
+    throw err;
+  }
+}
+
+async function onshapeFetchOnce(
+  path: string,
+  init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; accept?: string }
 ): Promise<Response> {
   const method = init.method ?? "GET";
   // The hosted panel (website, inside the Chrome shell) goes through the shell,
