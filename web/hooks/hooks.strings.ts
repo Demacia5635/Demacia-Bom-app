@@ -4,12 +4,12 @@ import { defineStrings } from "../../shared/i18n/language";
 export const strings = defineStrings(
   {
     leaveUnsaved: "Some edits aren't saved yet. Leave this page anyway?",
-    partNotSaved: "That part isn't saved in the database (yet).",
+    partNotSaved: "This part hasn't been published yet. Publish its BOM from the extension first.",
     couldNotOpenPart: "Couldn't open the part",
   },
   {
     leaveUnsaved: "חלק מהשינויים עוד לא נשמרו. לעזוב את הדף בכל זאת?",
-    partNotSaved: "החלק הזה (עדיין) לא שמור במסד הנתונים.",
+    partNotSaved: "החלק הזה עדיין לא פורסם. פרסמו קודם את הבום שלו מהתוסף.",
     couldNotOpenPart: "לא הצלחנו לפתוח את החלק",
   }
 );

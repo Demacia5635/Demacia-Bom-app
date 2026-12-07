@@ -17,6 +17,7 @@ import { takeSavedEngineer } from "../rows/rowRules";
 import { beginImageVersionCheck, cancelImageVersionCheck, setImageVersions } from "../../onshape/imageCache";
 import { errorCodeOf, reportOperation, setTelemetryAssembly, withOperation } from "../../telemetry/telemetry";
 import { showToast } from "../../toasts/toastStore";
+import { tLoad } from "../../i18n/texts/load";
 import { computeImageVersions, computeModelVersions, partFilesVersion, type ModelVersions } from "./modelVersions";
 import type { OnshapeBomTable } from "./onshapeBom";
 import { rootBomSummary, type LoadedTree } from "./onshapeSession";
@@ -135,7 +136,7 @@ export async function loadTree(options: LoadTreeOptions, page: TreeLoad): Promis
     // The server wouldn't look the top assembly up: it's shown from Onshape, but say so
     // (the header would otherwise just say it isn't in the database).
     if (rootNode.row.lookupProblem) {
-      showToast(`⚠ Couldn't read this assembly's saved data (the server said: ${rootNode.row.lookupProblem}). It's shown from Onshape only.`);
+      showToast(tLoad("lookupProblemTop", { problem: rootNode.row.lookupProblem }));
     }
     if (rootNode.onshapeBom) void prefetchTree(rootNode.onshapeBom, src);
     setTelemetryAssembly(assemblyNameOf(rootNode.onshapeBom) || dbBom?.name || "", rootKey.documentID, rootKey.elementID);

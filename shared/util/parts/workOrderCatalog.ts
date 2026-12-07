@@ -1,4 +1,4 @@
-import { checkCatalogTree, type CatalogNode, type CatalogProblem } from "../../../../shared/util/parts/catalogNumbers";
+import { checkCatalogTree, type CatalogNode, type CatalogProblem } from "./catalogNumbers";
 
 /**
  * The catalog-number problems that stop a work order: every rule of

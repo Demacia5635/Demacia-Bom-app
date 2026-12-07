@@ -11,6 +11,7 @@ import { BridgeRequestError, bridgeRequest, isHostedPanel, onBridgeSession } fro
 import * as local from "../../common/googleSession";
 import { flushBeforeSignOut, setTelemetrySession } from "../telemetry/telemetry";
 import type { GoogleSession, SignInFailure } from "../../common/googleSession";
+import { isNamePending } from "./googleUser";
 
 let current: GoogleSession | null = null;
 const listeners = new Set<(session: GoogleSession | null) => void>();
@@ -21,12 +22,25 @@ function set(session: GoogleSession | null): void {
   listeners.forEach((l) => l(session));
 }
 
-/** Every server call carries the session; the server saying "sign in" signs out. */
+const nameRequiredListeners = new Set<() => void>();
+
+/**
+ * Every server call carries the session; the server saying "sign in" signs
+ * out. "Name required" (the team's shared account with no member picked,
+ * sharedAccount.ts) asks for the name instead (ApiService's onNameRequired).
+ */
 setAuthHooks({
   getToken: () => current?.token ?? null,
   // The session is no longer valid: usage waits for the next sign-in.
   onSignInRequired: () => void signOutOfGoogle({ sendUsage: false }),
+  onNameRequired: () => nameRequiredListeners.forEach((l) => l()),
 });
+
+/** Calls back when the server asks who is using the team's shared account. */
+export function onNameRequired(listener: () => void): () => void {
+  nameRequiredListeners.add(listener);
+  return () => nameRequiredListeners.delete(listener);
+}
 
 /** Calls back when the session changes (signed in, out, renewed, or another panel did). */
 export function onGoogleSession(listener: (session: GoogleSession | null) => void): () => void {
@@ -34,9 +48,37 @@ export function onGoogleSession(listener: (session: GoogleSession | null) => voi
   return () => listeners.delete(listener);
 }
 
-// Changes made elsewhere (another panel, the background's renewal).
-if (isHostedPanel()) onBridgeSession((session) => set(session as GoogleSession | null));
-else if (typeof chrome !== "undefined" && chrome.storage) local.onSessionChange(set);
+/**
+ * A change made elsewhere (another panel, the background's renewal). The
+ * shared account's name-pending session doesn't replace the member picked
+ * here from the same sign-in: an older renewal can arrive after the pick.
+ */
+function setFromElsewhere(session: GoogleSession | null): void {
+  if (session && current && isNamePending(session.user) && !isNamePending(current.user) && session.expiresAt === current.expiresAt) return;
+  set(session);
+}
+if (isHostedPanel()) onBridgeSession((session) => setFromElsewhere(session as GoogleSession | null));
+else if (typeof chrome !== "undefined" && chrome.storage) local.onSessionChange(setFromElsewhere);
+
+/**
+ * The team member picked (or switched to) on the shared account: their
+ * session is used here at once, and the stored one is renewed to it (the
+ * server remembers the pick for this sign-in), so the shell, other panels
+ * and Onshape calls have it too. Null from the renewal: the sign-in is over.
+ */
+export async function adoptPickedSession(session: GoogleSession): Promise<void> {
+  set(session);
+  let renewed: GoogleSession | null;
+  try {
+    renewed = isHostedPanel()
+      ? ((await bridgeRequest<{ session: GoogleSession | null }>("session.refresh")).session ?? null)
+      : await local.refreshIfNeeded(true);
+  } catch {
+    return; // the member's session is used here until the next renewal
+  }
+  if (!renewed) set(null);
+  else if (!isNamePending(renewed.user)) set(renewed);
+}
 
 /** The stored session, renewed quietly when it's due (null: not signed in). */
 export async function loadGoogleSession(): Promise<GoogleSession | null> {

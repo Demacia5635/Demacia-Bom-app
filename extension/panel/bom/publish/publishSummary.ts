@@ -9,7 +9,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import { recordIdOf } from "../models/onshapeKeys";
 import { membersOf, pickRecordRow } from "../rows/copyRows";
 import { describeFieldValue, FIELD_LABELS, isStandardRow, MATERIAL_IN_ONSHAPE_NOTE, revisionChange } from "../rows/rowRules";
-import { catalogKey, type findSameNumberGroups, isGrouped, normalizeCatalogNumber, quotedList } from "../rows/sameParts";
+import { catalogKey, type findSameNumberGroups, isGrouped, itemsText, normalizeCatalogNumber, quotedList } from "../rows/sameParts";
 import { distinctRows } from "./publishPlan";
 import { tPublish } from "../../i18n/texts/publish";
 
@@ -85,16 +85,16 @@ export function listPublishChecks(
       checks.push({ kind: "combine", text: tPublish("checkCopies", { number: g.catalogNumber, n: g.items.length, names }) });
     } else if (g.combinable) {
       const kept = pickRecordRow(g.items.flatMap(membersOf)).name;
-      checks.push({ kind: "combine", text: tPublish("checkCombinable", { number: g.catalogNumber, names, kept: String(kept ?? "") }) });
+      checks.push({ kind: "combine", text: tPublish("checkCombinable", { number: g.catalogNumber, items: itemsText(g.items), kept: String(kept ?? "") }) });
     } else {
-      checks.push({ kind: "warning", text: tPublish("checkWithAssembly", { number: g.catalogNumber, names }) });
+      checks.push({ kind: "warning", text: tPublish("checkWithAssembly", { number: g.catalogNumber, items: itemsText(g.items) }) });
     }
   }
   if (savedRecords === "failed") {
     checks.push({ kind: "note", text: tPublish("checkFailed") });
   } else if (savedRecords) {
-    for (const { number, names } of numbersUsedOutside(savedRecords, rows, rootBomDB).values()) {
-      checks.push({ kind: "warning", text: tPublish("checkUsedOutside", { number, names: quotedList(names) }) });
+    for (const { number, items } of numbersUsedOutside(savedRecords, rows, rootBomDB).values()) {
+      checks.push({ kind: "warning", text: tPublish("checkUsedOutside", { number, items: itemsText(items) }) });
     }
   }
   return checks;
@@ -102,24 +102,26 @@ export function listPublishChecks(
 
 /**
  * This tree's catalog numbers that saved records outside it already use (by
- * normalised number): the number as written here and those records' names.
+ * normalised number): the number as written here and those records (name, and whether it's an assembly).
  */
-export function numbersUsedOutside(savedRecords: SavedRecords, rows: AssemblyBomRow[], rootBomDB: BomModel | null): Map<string, { number: string; names: string[] }> {
+export function numbersUsedOutside(savedRecords: SavedRecords, rows: AssemblyBomRow[], rootBomDB: BomModel | null): Map<string, { number: string; items: { name: string; isAssembly: boolean }[] }> {
   // Catalog numbers of this tree, and the records that are this tree's own.
   const numbersHere = new Map<string, string>();
   for (const r of rows) if (isGrouped(r)) numbersHere.set(catalogKey(r), String(r.catalogNumber ?? "").trim());
   const ownIds = new Set(rows.flatMap((r) => membersOf(r).map(recordIdOf)));
   if (rootBomDB?.id) ownIds.add(rootBomDB.id);
-  const usedBy = new Map<string, { number: string; names: string[] }>();
+  const usedBy = new Map<string, { number: string; items: { name: string; isAssembly: boolean }[] }>();
+  const boms = new Set<unknown>(savedRecords.boms);
   const records = [...savedRecords.parts, ...savedRecords.boms] as Array<PartModel & { markedStandard?: boolean }>;
   for (const rec of records) {
     if (!rec?.id || ownIds.has(rec.id) || rec.isStandardContent || rec.markedStandard) continue;
     const key = normalizeCatalogNumber(rec.catalogNumber);
     const number = numbersHere.get(key);
     if (number === undefined) continue;
-    const entry = usedBy.get(key) ?? { number, names: [] };
+    const entry = usedBy.get(key) ?? { number, items: [] };
     const name = String(rec.name ?? rec.id).trim();
-    if (!entry.names.includes(name)) entry.names.push(name);
+    const isAssembly = boms.has(rec);
+    if (!entry.items.some((i) => i.name === name && i.isAssembly === isAssembly)) entry.items.push({ name, isAssembly });
     usedBy.set(key, entry);
   }
   return usedBy;

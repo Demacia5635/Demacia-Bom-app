@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { describeError } from "../../shared/util/api/friendlyError";
+import ErrorMessage from "../../shared/components/ErrorMessage";
 import { strings } from "./components.strings";
 
 /**
@@ -31,7 +32,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
           <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-red-300" />
           {t("pageFailed")}
         </p>
-        <p>{d.message}</p>
+        <p><ErrorMessage text={d.message} detail={d.detail} /></p>
         {d.detail && <p dir="ltr" className="text-[11px] font-mono opacity-60 break-all select-all">{d.detail}</p>}
         <button type="button" onClick={() => location.reload()} className="rounded-lg bg-red-700 hover:bg-red-600 px-3 py-1.5 text-sm font-semibold text-white">
           {t("reload")}

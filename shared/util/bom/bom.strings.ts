@@ -3,11 +3,13 @@ import { defineStrings } from "../../i18n/language";
 /** Loading a BOM's tree (bomTree.ts): its errors. (Not imported by the server.) */
 export const strings = defineStrings(
   {
-    containsItself: "Assembly {id} contains itself (via {path}). Fix the BOM and publish it again.",
-    notSaved: "Assembly {id} isn't saved in the database. Publish the BOM again.",
+    containsItself: "\"{name}\" is inside itself ({path}). Fix the assembly in Onshape, then publish it again.",
+    subNotSaved: "A sub-assembly of \"{parent}\" hasn't been published yet. Open \"{parent}\" in the extension and publish it, then try again.",
+    notSaved: "This assembly hasn't been published yet. Open it in the extension and publish it, then try again.",
   },
   {
-    containsItself: "ההרכבה \u2068{id}\u2069 מכילה את עצמה (דרך \u2068{path}\u2069). תקנו את הבום ופרסמו אותו שוב.",
-    notSaved: "ההרכבה \u2068{id}\u2069 לא שמורה במסד הנתונים. פרסמו את הבום שוב.",
+    containsItself: "\"{name}\" נמצאת בתוך עצמה ({path}). תקנו את ההרכבה ב־Onshape ופרסמו אותה שוב.",
+    subNotSaved: "תת־הרכבה של \"{parent}\" עדיין לא פורסמה. פתחו את \"{parent}\" בתוסף ופרסמו אותה, ואז נסו שוב.",
+    notSaved: "ההרכבה הזו עדיין לא פורסמה. פתחו אותה בתוסף ופרסמו אותה, ואז נסו שוב.",
   }
 );

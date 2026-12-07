@@ -14,6 +14,8 @@ const auditSchema = new mongoose.Schema(
         /** How: "website" (signed in), "extension", "admin-secret" or "script". */
         via: { type: String },
         requestId: { type: String },
+        /** "shared account" when the member picked their name on the team's shared Google account. */
+        actedVia: { type: String },
         /** "create", "update", "delete", or an admin action ("repair", "init", "sort"...). */
         action: { type: String, required: true },
         /** "part", "bom", "workOrder", "driveFile" or "system". */

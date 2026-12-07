@@ -125,7 +125,7 @@ describe("suppressed helper parts", () => {
     const real = helper("A", "2714-3005");
     const neg = helper("B", "2714-3005 negative");
     const both = cardProblems([real, neg], "Me");
-    expect(both.get("A")?.get("catalogNumber")).toMatch(/also used by "2714-3005 negative".*suppress the ones that are only helper parts/);
+    expect(both.get("A")?.get("catalogNumber")).toMatch(/also used by the part "2714-3005 negative".*suppress the ones that are only helper parts/);
     expect(both.get("A")?.get("catalogNumber")).not.toMatch(/Combine anyway|table/);
 
     const suppressed = new Set(["B"]);

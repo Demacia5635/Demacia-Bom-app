@@ -28,6 +28,8 @@ const DeletesPage = lazy(() => import('./pages/admin/deletes/DeletesPage'));
 const ChangeLogPage = lazy(() => import('./pages/info/changeLog/ChangeLogPage'));
 const AssemblyTreePage = lazy(() => import('./pages/bom/AssemblyTreePage'));
 const TutorialsPage = lazy(() => import('./pages/info/tutorials/TutorialsPage'));
+// Development only: every error text, for review (not in the production build).
+const ErrorTextsPage = import.meta.env.DEV ? lazy(() => import('./pages/dev/errors/ErrorTextsPage')) : null;
 
 // A new id in the address is a new page (key): nothing of the previous BOM or
 // work order stays in its state, so the pages don't reset it by hand.
@@ -81,6 +83,7 @@ export default function App() {
           <Route path="/changes" element={<AdminGate needsSecret><ChangeLogPage /></AdminGate>} />
           <Route path="/whatsnew" element={<WhatsNewPage />} />
           <Route path="/tutorials" element={<SignInGate what="the tutorials"><TutorialsPage /></SignInGate>} />
+          {ErrorTextsPage && <Route path="/dev/errors" element={<ErrorTextsPage />} />}
           <Route path="/whatsnew/extension" element={<ExtensionNotesPage />} />
           {/* A mistyped address goes to Home, and the address bar says so. */}
           <Route path="*" element={<Navigate to="/home" replace />} />

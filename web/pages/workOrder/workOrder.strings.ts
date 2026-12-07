@@ -59,14 +59,14 @@ export const strings = defineStrings(
     showSize: "Show size",
     showSizeTitle:
       "Each made part's size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought parts and parts published before sizes were saved.",
-    errorLoading: "Error Loading Work Order Data",
+    errorLoading: "Couldn't load this work order",
     loadingParts: "Loading the work order's parts…",
     noAssembly: "This work order isn't linked to an assembly, so it has no parts to show.",
     noParts: "This work order has no parts.",
     noMatch: "No parts match the filters.",
     bought: "Bought",
     couldntSaveChange: "Couldn't save the change to \"{name}\"",
-    notSavedYet: "\"{name}\" isn't saved in the database yet. Publish the BOM from the extension first.",
+    notSavedYet: "\"{name}\" hasn't been published yet. Publish the BOM from the extension first.",
     couldntLoadPart: "Couldn't load \"{name}\"",
     showPartData: "Show Part Data",
 
@@ -171,14 +171,14 @@ export const strings = defineStrings(
     showSize: "הצגת מידות",
     showSizeTitle:
       "המידות של כל חלק מיוצר ב־Onshape (התיבה החוסמת, הצלע הארוכה קודם), נשמרות בפרסום הבום. ריק לחלקים נקנים ולחלקים שפורסמו לפני שהתחלנו לשמור מידות.",
-    errorLoading: "שגיאה בטעינת הוראת העבודה",
+    errorLoading: "לא הצלחנו לטעון את הוראת העבודה הזו",
     loadingParts: "טוענים את החלקים של הוראת העבודה…",
     noAssembly: "הוראת העבודה הזו לא מקושרת להרכבה, אז אין בה חלקים להצגה.",
     noParts: "בהוראת העבודה הזו אין חלקים.",
     noMatch: "אין חלקים שמתאימים למסננים.",
     bought: "נקנה",
     couldntSaveChange: "לא הצלחנו לשמור את השינוי ב־\"{name}\"",
-    notSavedYet: "\"{name}\" עוד לא שמור במסד הנתונים. פרסמו קודם את הבום מהתוסף.",
+    notSavedYet: "\"{name}\" עדיין לא פורסם. פרסמו קודם את הבום מהתוסף.",
     couldntLoadPart: "לא הצלחנו לטעון את \"{name}\"",
     showPartData: "הצגת נתוני החלק",
 

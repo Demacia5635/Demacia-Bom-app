@@ -37,10 +37,11 @@ describe("friendlyError in Hebrew", () => {
     expect(d.detail).toBe("500 INTERNAL · Saving a part · #/bom/1");
   });
 
-  it("keeps the server's own words for expected problems, translates its own", async () => {
+  it("says the server's problems in Hebrew, and keeps the app's own message", async () => {
     const m = await load();
     m.setLanguage("he");
     expect(m.describeError(new m.ApiRequestError("Not signed in.", 401)).message).toBe("Not signed in.");
-    expect(m.describeError(new m.ApiRequestError("", 503, { code: "DEPLOYING" })).message).toBe("השרת מופעל מחדש או לא זמין כרגע. נסו שוב בעוד דקה.");
+    expect(m.describeError(new m.ApiRequestError("Sign in with Google.", 401, { code: "SIGN_IN_REQUIRED" })).message).toBe("צריך להתחבר כדי לעשות את זה. התחברו עם חשבון Google של הקבוצה ונסו שוב.");
+    expect(m.describeError(new m.ApiRequestError("", 503, { code: "DEPLOYING" })).message).toBe("השרת עולה או מתעדכן. חכו דקה ונסו שוב.");
   });
 });

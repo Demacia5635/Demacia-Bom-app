@@ -15,7 +15,8 @@
  * marked standard), which aren't numbered by the team.
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
-import { isRtl } from "../../i18n/language";
+import { otherItemsText } from "../../../../shared/util/parts/catalogNumbers";
+import { getLanguage, isRtl } from "../../i18n/language";
 import { tRows } from "../../i18n/texts/rows";
 
 /** "A" in quotes (in Hebrew, kept left to right: a name may be English). */
@@ -25,6 +26,24 @@ export const quoted = (name: unknown): string => (isRtl() ? `"\u2068${String(nam
 export function quotedList(names: string[]): string {
   const q = names.map(quoted);
   return q.length <= 1 ? q.join("") : tRows("listAnd", { list: q.slice(0, -1).join(", "), last: q[q.length - 1] });
+}
+
+/**
+ * `the part "A", the part "B" and the assembly "C"` (Hebrew: `את החלק "A", …
+ * ואת ההרכבה "C"`), in the language shown: the user's wording for one catalog
+ * number on several items (Web's otherItemsText). Each item once (by name and kind).
+ */
+export function itemsText(items: { name?: unknown; isAssembly?: boolean }[]): string {
+  const seen = new Set<string>();
+  const list: { name: string; isAssembly: boolean }[] = [];
+  for (const i of items) {
+    const item = { name: String(i.name ?? "").trim(), isAssembly: !!i.isAssembly };
+    const key = `${item.isAssembly}\n${item.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(item);
+  }
+  return otherItemsText(list, getLanguage());
 }
 
 export interface SameNumberGroup {

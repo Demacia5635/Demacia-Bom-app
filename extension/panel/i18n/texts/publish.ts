@@ -13,7 +13,7 @@ export const tPublish = texts(
     waitThen: ["Wait a minute, then {retry}", "חכו דקה, ואז {retry}"],
     onshapeUnreachable: ["Onshape could not be reached.", "לא ניתן היה להתחבר ל-Onshape."],
     checkConnectionThen: ["Check your internet connection, then {retry}", "בדקו את החיבור לאינטרנט, ואז {retry}"],
-    onshapeRefused: ["Onshape refused the request (no permission).", "Onshape סירב לבקשה (אין הרשאה)."],
+    onshapeRefused: ["Onshape didn't allow this: you may not have permission to edit this document.", "Onshape לא איפשר את זה: ייתכן שאין לכם הרשאה לערוך את המסמך."],
     onshapeRefusedNext: [
       "Make sure you are signed in to Onshape in this browser and can edit this document, then publish again.",
       "ודאו שאתם מחוברים ל-Onshape בדפדפן הזה ושיש לכם הרשאה לערוך את המסמך, ואז פרסמו שוב.",
@@ -25,7 +25,7 @@ export const tPublish = texts(
     refreshBomThen: ["Press Refresh BOM, then publish again.", "לחצו על רענון בום, ואז פרסמו שוב."],
     refreshThen: ["Press Refresh, then publish again.", "לחצו על רענון, ואז פרסמו שוב."],
     savedSameMoment: ["Someone else saved the same item at the same moment.", "מישהו אחר שמר את אותו פריט באותו רגע."],
-    serverNotFound: ["The BOM server could not find a saved record.", "שרת הבום לא מצא רשומה שמורה."],
+    serverNotFound: ["Something this BOM uses was deleted or changed since it was loaded.", "משהו שהבום הזה משתמש בו נמחק או השתנה מאז שהוא נטען."],
     serverUnreachable: [
       "The BOM server could not be reached (you may be offline, or it may be starting up).",
       "לא ניתן היה להתחבר לשרת הבום (ייתכן שאין חיבור לאינטרנט, או שהשרת עולה כרגע).",
@@ -53,9 +53,9 @@ export const tPublish = texts(
     stepStarting: ["Starting", "מתחיל"],
     stepWriteOnshape: ["Writing edits to Onshape", "כתיבת השינויים ל-Onshape"],
     stepThumbnail: ["Making its thumbnail", "יצירת התמונה הממוזערת"],
-    stepSaveDb: ["Saving to the database", "שמירה במסד הנתונים"],
+    stepSaveDb: ["Saving its data", "שמירת הנתונים שלו"],
     stepSaveStandard: ["Saving as a standard part", "שמירה כחלק סטנדרטי"],
-    stepRemoveStandard: ["Removing its standard-part record", "הסרת רשומת החלק הסטנדרטי"],
+    stepRemoveStandard: ["Removing it from the standard parts", "הסרתו מהחלקים הסטנדרטיים"],
     stepExporting: ["Exporting {list}", "ייצוא {list}"],
     thumbnailWord: ["thumbnail", "תמונה ממוזערת"],
     stepSize: ["Reading its size", "קריאת המידות"],
@@ -69,7 +69,7 @@ export const tPublish = texts(
     minutesLeft: [" - about {n} min left", ` - נותרו כ-${v("n")} דק׳`],
     writeEditsFailed: ['Writing the edits of "{name}" to Onshape failed: {error}', `כתיבת השינויים של "${v("name")}" ל-Onshape נכשלה: {error}`],
     thumbnailOf: ['Thumbnail of "{name}"', `התמונה הממוזערת של "${v("name")}"`],
-    removeStandardFailed: ['Removing the standard-part record of "{name}": {error}', `הסרת רשומת החלק הסטנדרטי של "${v("name")}": {error}`],
+    removeStandardFailed: ['Couldn\'t remove "{name}" from the standard parts: {error}', `לא ניתן היה להסיר את "${v("name")}" מהחלקים הסטנדרטיים: {error}`],
 
     // runPublish.ts
     andMore: [" and {n} more", ` ועוד ${v("n")}`],
@@ -97,7 +97,7 @@ export const tPublish = texts(
     otherProblemOne: [" {n} other problem (see the console).", ` עוד ${v("n")} בעיה (נמצאת בקונסול).`],
     otherProblemsMany: [" {n} other problems (see the console).", ` עוד ${v("n")} בעיות (נמצאות בקונסול).`],
     savedItemsKept: [" The items that were saved are kept.", " הפריטים שנשמרו נשארים שמורים."],
-    publishedToDb: ['"{name}" was published to the database.', `"${v("name")}" פורסמה למסד הנתונים.`],
+    publishedToDb: ['"{name}" was published.', `"${v("name")}" פורסמה.`],
     notFullySavedOne: [
       "{n} item could not be fully saved (first: {first}). Publish BOM again to retry.",
       `${v("n")} פריט לא נשמר במלואו (הראשון: {first}). פרסמו את הבום שוב כדי לנסות שוב.`,
@@ -108,7 +108,7 @@ export const tPublish = texts(
     ],
     seePanelOne: ["{n} item could not be fully saved; see the panel.", `${v("n")} פריט לא נשמר במלואו; פרטים בחלונית.`],
     seePanelMany: ["{n} items could not be fully saved; see the panel.", `${v("n")} פריטים לא נשמרו במלואם; פרטים בחלונית.`],
-    allSaved: ["Everything was saved to the database.", "הכול נשמר במסד הנתונים."],
+    allSaved: ["Everything was published.", "הכול פורסם."],
     publishFailed: ["Publish failed: {error}", "הפרסום נכשל: {error}"],
     publishFailedWhile: ["Publish failed while {step}: {error}", "הפרסום נכשל בזמן {step}: {error}"],
 
@@ -119,20 +119,20 @@ export const tPublish = texts(
       `${v("number")}: ${v("n")} החלקים בשם {names} יאוחדו לחלק אחד.`,
     ],
     checkCombinable: [
-      '{number} is used by {names}, with different names. Unless you fix it in Onshape first, they will be combined into one part named "{kept}".',
-      `המק״ט ${v("number")} משמש את {names}, עם שמות שונים. אם לא תתקנו את זה קודם ב-Onshape, הם יאוחדו לחלק אחד בשם "${v("kept")}".`,
+      'The catalog number {number} is used by {items}, which have different names. Unless you fix it in Onshape first, they will be combined into one part named "{kept}".',
+      `המק״ט ${v("number")} משמש {items}, עם שמות שונים. אם לא תתקנו את זה קודם ב-Onshape, הם יאוחדו לחלק אחד בשם "${v("kept")}".`,
     ],
     checkWithAssembly: [
-      "{number} is used by {names}, including an assembly. Fix it in Onshape; they will be published as they are.",
-      `המק״ט ${v("number")} משמש את {names}, כולל הרכבה. תקנו את זה ב-Onshape; הם יפורסמו כמו שהם.`,
+      "The catalog number {number} is used by {items}. Give each its own catalog number in Onshape; until then they will be published as they are.",
+      `המק״ט ${v("number")} משמש {items}. תנו לכל אחד מק״ט משלו ב-Onshape; עד אז הם יפורסמו כמו שהם.`,
     ],
     checkFailed: [
-      "Couldn't check the database for catalog numbers already in use; publishing without that check.",
-      "לא ניתן היה לבדוק במסד הנתונים אילו מק״טים כבר בשימוש; הפרסום ימשיך בלי הבדיקה הזו.",
+      "Couldn't check which catalog numbers are already taken. You can still publish, without that check.",
+      "לא ניתן היה לבדוק אילו מק״טים כבר תפוסים. אפשר לפרסם גם בלי הבדיקה הזו.",
     ],
     checkUsedOutside: [
-      "{number} is already used in the database by {names}, outside this assembly.",
-      `המק״ט ${v("number")} כבר בשימוש במסד הנתונים על ידי {names}, מחוץ להרכבה הזו.`,
+      "The catalog number {number} is also used by {items}, outside this assembly. If that's a mistake, give this one its own number in Onshape.",
+      `המק״ט ${v("number")} משמש גם {items}, מחוץ להרכבה הזו. אם זו טעות, תנו לזה מק״ט משלו ב-Onshape.`,
     ],
   },
   "publish"

@@ -50,6 +50,30 @@ describe("fetchFromApi errors", () => {
     expect(err.fields).toBeUndefined();
     expect(err.message).toBe("Boom");
   });
+
+  it("CATALOG_NUMBER_TAKEN: the other item is an assembly on the BOM routes, a part on the part routes", async () => {
+    const conflictsWith = { id: "x1", name: "Gearbox", catalogNumber: "9901-2000" };
+    replyWith(409, { code: "CATALOG_NUMBER_TAKEN", message: "Taken", conflictsWith });
+    expect((await errorOf(fetchFromApi("/db/bom/id/b1", { method: "POST", body: "{}" }))).about).toEqual({ name: "Gearbox", catalogNumber: "9901-2000", kind: "bom" });
+    replyWith(409, { code: "CATALOG_NUMBER_TAKEN", message: "Taken", conflictsWith });
+    expect((await errorOf(fetchFromApi("/db/part/id/p1", { method: "POST", body: "{}" }))).about?.kind).toBe("part");
+  });
+
+  it("NAME_REQUIRED (the team's shared account): keeps the pending token for the sign-in only", async () => {
+    replyWith(403, { code: "NAME_REQUIRED", message: "Who is it?", pendingToken: "pend-1", expiresAt: "2026-12-08T12:10:00Z" });
+    const err = await errorOf(fetchFromApi("/auth/google", { method: "POST", body: "{}" }));
+    expect(err.pendingPick).toEqual({ token: "pend-1", expiresAt: "2026-12-08T12:10:00Z" });
+    expect(err.message).not.toContain("pend-1");
+    replyWith(403, { code: "NOT_ALLOWED", message: "No", pendingToken: "pend-2" });
+    expect((await errorOf(fetchFromApi("/auth/google", { method: "POST", body: "{}" }))).pendingPick).toBeUndefined();
+  });
+
+  it("TEXT_TOO_LONG: its max, when it's a positive number", async () => {
+    replyWith(400, { code: "TEXT_TOO_LONG", message: "comments may be up to 2000 characters", max: 2000 });
+    expect((await errorOf(fetchFromApi("/db/workOrder/id/w1", { method: "POST", body: "{}" }))).about?.max).toBe(2000);
+    replyWith(400, { code: "TEXT_TOO_LONG", message: "too long", max: "2000" });
+    expect((await errorOf(fetchFromApi("/db/workOrder/id/w1", { method: "POST", body: "{}" }))).about).toBeUndefined();
+  });
 });
 
 describe("fetchFromApi: the server's newer refusals (security review L8, H4)", () => {
@@ -67,6 +91,22 @@ describe("fetchFromApi: the server's newer refusals (security review L8, H4)", (
     const err = await errorOf(fetchFromApi("/db/part/all"));
     expect(err.statusCode).toBe(429);
     expect(err.message).toBe("Too many requests in a short time. Try again in 12 s. Signing in removes this limit.");
+    expect(onSignInRequired).not.toHaveBeenCalled();
+  });
+
+  it("401 NAME_REQUIRED (shared team account, no person picked): asks for a name, doesn't sign out", async () => {
+    const onSignInRequired = vi.fn();
+    const onNameRequired = vi.fn();
+    setAuthHooks({ getToken: () => "tok", onSignInRequired, onNameRequired });
+    replyWith(401, { code: "NAME_REQUIRED", message: "Pick who you are." });
+    const err = await errorOf(fetchFromApi("/db/part/all"));
+    expect(err.code).toBe("NAME_REQUIRED");
+    expect(onNameRequired).toHaveBeenCalledTimes(1);
+    expect(onSignInRequired).not.toHaveBeenCalled();
+    // Without the hook: only the error.
+    setAuthHooks({ getToken: () => "tok", onSignInRequired });
+    replyWith(401, { code: "NAME_REQUIRED", message: "Pick who you are." });
+    expect((await errorOf(fetchFromApi("/db/part/all"))).code).toBe("NAME_REQUIRED");
     expect(onSignInRequired).not.toHaveBeenCalled();
   });
 

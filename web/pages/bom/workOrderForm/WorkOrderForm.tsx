@@ -6,11 +6,12 @@ import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import { CheckFailed } from "../../../../shared/util/api/friendlyError";
 import { catalogTree, loadBomTree, workOrderLines, type BomTree } from "../../../../shared/util/bom/bomTree";
 import { isPurchasedPart, type PartModel, type WorkOrderModel, type WorkOrderPartModel } from "../../../../shared/util/misc/models";
-import { workOrderCatalogProblems } from "./workOrderCatalog";
+import { workOrderCatalogProblems } from "../../../../shared/util/parts/workOrderCatalog";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { isolate } from "../../../../shared/i18n/language";
 import { strings } from "../bom.strings";
+import { getSession } from "../../../auth/auth";
 import { catalogProblemText } from "../../../../shared/util/parts/parts.strings";
 
 /**
@@ -52,7 +53,8 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
 
     const [formData, setFormData] = useState<WorkOrderFormData>({
         name: "",
-        workOrderOwner: "",
+        // The signed-in person (on the team's shared account: the one picked); they can change it.
+        workOrderOwner: getSession()?.user.name ?? "",
         description: "",
         comments: "",
     });
@@ -69,7 +71,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
     /**
      * Checks every catalog number in the assembly against the numbering rules
      * (shared/util/parts/catalogNumbers.ts, the same the BOM extension shows; any
-     * assembly level may be the top: workOrderCatalog.ts) and throws
+     * assembly level may be the top: shared/util/parts/workOrderCatalog.ts) and throws
      * listing the problems, if any.
      */
     function checkCatalogNumbers(tree: BomTree) {
@@ -108,12 +110,15 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
 
             if (!isPurchased) {
                 // Catalog numbers were checked for the whole tree first (checkCatalogNumbers).
-                // Non-purchased parts need a material and an engineer.
+                // Non-purchased parts need a material and an engineer (a line
+                // without a saved part has neither: it was never published).
+                if (!partRecord) throw new CheckFailed(t("partNotPublished"));
+                const vars = { name: isolate(partRecord.name || partID), catalog: isolate(catalogNumber) };
                 if (!material) {
-                    throw new CheckFailed(t("missingMaterial", { name: isolate(partRecord?.name || partID), catalog: isolate(catalogNumber) }));
+                    throw new CheckFailed(t(catalogNumber ? "missingMaterial" : "missingMaterialNoNumber", vars));
                 }
                 if (!engineer) {
-                    throw new CheckFailed(t("missingEngineer", { name: isolate(partRecord?.name || partID), catalog: isolate(catalogNumber) }));
+                    throw new CheckFailed(t(catalogNumber ? "missingEngineer" : "missingEngineerNoNumber", vars));
                 }
             }
 

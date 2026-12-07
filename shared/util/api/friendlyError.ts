@@ -12,6 +12,8 @@
  */
 import { ApiRequestError, fetchFromApi } from "./ApiService";
 import { strings } from "./api.strings";
+import { isolate } from "../../i18n/language";
+import { errorKind, recordError, setDebugVersion } from "../debug/trail";
 
 const { t } = strings;
 
@@ -66,14 +68,68 @@ export function setAdminName(name: string | null | undefined): void {
  */
 export function loadAdminName(): Promise<string> {
   if (!adminNameLoading) {
-    adminNameLoading = fetchFromApi<{ adminName?: unknown }>("/")
+    adminNameLoading = fetchFromApi<{ adminName?: unknown; issuesFolderUrl?: unknown; version?: unknown }>("/")
       .then((info) => {
+        setDebugVersion("server", info?.version);
         setAdminName(clean(info?.adminName));
+        setIssuesFolderUrl(cleanUrl(info?.issuesFolderUrl));
         return adminName();
       })
       .catch(() => adminName());
   }
   return adminNameLoading;
+}
+
+/** Where the last issues-folder link the server gave is kept (like the admin's name). */
+const ISSUES_URL_KEY = "issuesFolderUrl";
+
+/** Only an https link, of a sensible length, is used. */
+const cleanUrl = (url: unknown): string | null => {
+  if (typeof url !== "string") return null;
+  const u = url.trim();
+  if (!u || u.length > 500) return null;
+  try {
+    return new URL(u).protocol === "https:" ? u : null;
+  } catch {
+    return null;
+  }
+};
+
+let issuesUrlValue: string | null | undefined;
+const issuesUrlListeners = new Set<() => void>();
+
+/**
+ * The shared folder for screenshots of problems (the server's ISSUES_FOLDER_URL,
+ * from GET /api with the admin's name), or null when there is none: the
+ * unexpected-error text then links to it (shared/components/ErrorMessage.tsx).
+ */
+export function issuesFolderUrl(): string | null {
+  if (issuesUrlValue === undefined) {
+    try {
+      issuesUrlValue = cleanUrl(localStorage.getItem(ISSUES_URL_KEY));
+    } catch {
+      issuesUrlValue = null;
+    }
+  }
+  return issuesUrlValue;
+}
+
+/** Sets the issues folder's link and keeps it for next time (loadAdminName does it; a test or the preview page may too). */
+export function setIssuesFolderUrl(url: string | null | undefined): void {
+  issuesUrlValue = cleanUrl(url);
+  try {
+    if (issuesUrlValue) localStorage.setItem(ISSUES_URL_KEY, issuesUrlValue);
+    else localStorage.removeItem(ISSUES_URL_KEY);
+  } catch {
+    /* not kept */
+  }
+  issuesUrlListeners.forEach((fn) => fn());
+}
+
+/** Tells `fn` when the issues folder's link changes (for useSyncExternalStore). */
+export function subscribeIssuesFolderUrl(fn: () => void): () => void {
+  issuesUrlListeners.add(fn);
+  return () => issuesUrlListeners.delete(fn);
 }
 
 /** The plain-words message for an unexpected problem. */
@@ -124,6 +180,81 @@ export interface ErrorContext {
   version?: string;
 }
 
+/** The server is starting / being updated / without its database, or didn't answer. */
+function busyMessage(code: string): string {
+  if (code === "DB_UNAVAILABLE") return t("dbUnavailable");
+  if (code === "NO_ANSWER") return typeof navigator !== "undefined" && navigator.onLine === false ? t("offline") : t("noAnswer");
+  return t("serverBusy");
+}
+
+/**
+ * Our own words (in the language shown) for a problem the server answered
+ * with its code: people can act on them, and they name no ids or codes. Null
+ * for a reply this doesn't know, and for an error the app made itself (no
+ * code: its message is already ours). The server's English message is kept
+ * only where it says something these can't (a 400 naming a field).
+ */
+function serverWords(err: ApiRequestError): string | null {
+  const code = err.code;
+  if (!code) return null;
+  const about = err.about ?? {};
+  const name = about.name ? isolate(about.name) : "";
+  switch (code) {
+    case "SIGN_IN_REQUIRED":
+    case "UNAUTHORIZED":
+      return t("signIn");
+    case "NAME_REQUIRED":
+      return t("nameRequired");
+    case "BAD_CREDENTIAL":
+      return t("badCredential");
+    case "NOT_ALLOWED":
+      return t("notAllowed", { admin: adminName() });
+    case "ADMIN_ONLY":
+      return t("adminOnly");
+    case "FILE_CHANGE_NEEDS_SIGN_IN":
+    case "FILE_DELETE_NEEDS_SIGN_IN":
+      return t("fileNeedsSignIn");
+    case "MEASURED_IN_ONSHAPE":
+      return t("measuredInOnshape");
+    case "CATALOG_NUMBER_TAKEN":
+      if (name && about.catalogNumber) {
+        const vars = { number: isolate(about.catalogNumber), other: name };
+        return about.kind === "bom" ? t("catalogTakenByAssembly", vars) : t("catalogTakenByPart", vars);
+      }
+      // An older server: an assembly's clash named only the other assembly.
+      if (name) return t("catalogTakenByAssemblyUnnumbered", { other: name });
+      return t("catalogTaken");
+    case "ASSEMBLY_NAME_TAKEN":
+      return name ? t("assemblyNameTaken", { name }) : null;
+    case "ASSEMBLY_PUBLISHED_ELSEWHERE":
+      return name ? t("publishedElsewhere", { name }) : null;
+    case "PART_IN_USE":
+      return t("partInUse");
+    case "FILE_IN_USE":
+      return name ? t("fileInUse", { name }) : t("fileInUseUnnamed");
+    case "WORK_ORDER_DELETED":
+      return about.deletionState === "pending" ? t("workOrderDeletePending", { admin: adminName() }) : t("workOrderDeleted", { admin: adminName() });
+    case "FORBIDDEN":
+      return t("noAccess", { admin: adminName() });
+    case "NOT_FOUND":
+      return t("notFound");
+    case "TOO_LARGE":
+      return t("tooLarge");
+    case "UNSUPPORTED_TYPE":
+      return t("wrongFileType");
+    case "TOO_MANY_REQUESTS":
+      return t("tooMany");
+    case "CONFLICT":
+      return t("conflict");
+    case "TEXT_TOO_LONG":
+      return about.max ? t("tooLong", { max: about.max }) : null;
+    case "LINES_NOT_IN_BOM":
+      return t("bomChanged");
+    default:
+      return null;
+  }
+}
+
 /**
  * A check of the app's own failed, with words for the user (e.g. "a part has
  * no material"): describeError shows its message as it is. A plain Error is
@@ -154,7 +285,9 @@ export function describeError(err: unknown, action = "", context: ErrorContext =
   if (err instanceof ApiRequestError) {
     const status = err.statusCode;
     const code = err.code ?? "";
-    if (SERVER_BUSY_CODES.has(code)) return { expected: true, message: t("serverBusy"), detail: "" };
+    if (SERVER_BUSY_CODES.has(code)) return { expected: true, message: busyMessage(code), detail: "" };
+    const words = serverWords(err);
+    if (words) return { expected: true, message: words, detail: "" };
     const expected =
       !ALWAYS_UNEXPECTED_CODES.has(code) &&
       (status === 401 || status === 403 || status === 404 || status === 429 ||
@@ -162,11 +295,14 @@ export function describeError(err: unknown, action = "", context: ErrorContext =
       (status === 400 && !!err.fields && Object.keys(err.fields).length > 0));
     if (expected && text) return { expected: true, message: text, detail: "" };
     const detail = [status ? `${status}${code ? ` ${code}` : ""}` : code, ...where, err.requestId ? `ref ${err.requestId.slice(0, 8)}` : ""];
+    // For the details' trail: its status and code only.
+    recordError([status, code].filter(Boolean).join(" ") || "no answer", err);
     return { expected: false, message: unexpectedMessage(), detail: detail.filter(Boolean).join(" · ") };
   }
 
   // Our own code failed (a TypeError, a PDF that couldn't be made…): its kind,
   // never its message or stack.
+  recordError(errorKind(err), err);
   return { expected: false, message: unexpectedMessage(), detail: [name || "Error", ...where].filter(Boolean).join(" · ") };
 }
 

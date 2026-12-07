@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { describeError } from "../../shared/util/api/friendlyError";
 import { strings } from "./components.strings";
+import ErrorMessage from "../../shared/components/ErrorMessage";
 
 /**
  * The red error box. `className` sets its size and spacing (padding, corners,
@@ -25,7 +26,7 @@ export default function ErrorBanner({ title, className = "p-4 rounded-lg", onDis
   const body = (
     <>
       {error !== undefined && error !== null && <ErrorText error={error} action={action ?? title ?? ""} />}
-      {children}
+      {typeof children === "string" ? <ErrorMessage text={children} /> : children}
     </>
   );
   const icon = <AlertTriangle aria-hidden="true" className="mt-[0.2em] h-[1.1em] w-[1.1em] shrink-0 text-red-400" />;
@@ -58,7 +59,7 @@ export function ErrorText({ error, action = "" }: { error: unknown; action?: str
   const d = describeError(error, action);
   return (
     <>
-      <p>{d.message}</p>
+      <p><ErrorMessage text={d.message} detail={d.detail} /></p>
       {d.detail && <p dir="ltr" className="mt-1 text-[11px] font-mono opacity-60 break-all select-all">{d.detail}</p>}
     </>
   );

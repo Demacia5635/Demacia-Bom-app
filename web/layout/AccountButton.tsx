@@ -1,8 +1,10 @@
 import { errorLine } from "../util/errorToast";
 import { useEffect, useRef, useState } from "react";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, ShieldCheck, Users } from "lucide-react";
 import { useThemeSync } from "../hooks/useThemeSync";
-import { isAdmin, signInWithGoogleCredential, signOut, useSession } from "../auth/auth";
+import { isAdmin, isSharedAccount, signInWithGoogleCredential, signOut, useSession } from "../auth/auth";
+import { openSwitchPrompt } from "../auth/sharedAccount";
+import { strings as authStrings } from "../auth/auth.strings";
 import { GOOGLE_SIGNIN_CLIENT_ID, renderGoogleButton } from "../auth/googleSignIn";
 import { fillInNodes } from "../components/fillInNodes";
 import { strings } from "./layout.strings";
@@ -52,6 +54,7 @@ export function SignInButton({ wide = false }: { wide?: boolean }) {
         const result = await signInWithGoogleCredential(credential);
         setBusy(false);
         if (result.ok === true) return;
+        if (result.reason === "name-required") return; // the name prompt is open (SharedNamePrompt)
         if (result.reason === "not-allowed") setNote({ kind: "not-allowed", email: result.email });
         else setNote({ kind: "error", message: result.message });
       },
@@ -127,6 +130,9 @@ function AccountMenu() {
   const firstName = user.name.trim().split(/\s+/)[0] || user.email.split("@")[0];
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
   const hover = isLight ? "hover:bg-zinc-100" : "hover:bg-gray-800";
+  // Signed in with the team's shared Google account, acting as this member.
+  const shared = isSharedAccount(session);
+  const a = authStrings.t;
 
   return (
     <div ref={box} className="relative">
@@ -135,7 +141,9 @@ function AccountMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={`${user.name} (${user.email})`}
+        title={shared ? a("sharedHello", { name: user.name }) : `${user.name} (${user.email})`}
+        // Its text is a person's name: the Details trail gets this instead.
+        data-trail-label="Account menu"
         className={`flex items-center gap-2 rounded-full ps-0.5 pe-0.5 sm:pe-2.5 py-0.5 transition-colors ${hover}`}
       >
         {user.picture ? (
@@ -144,7 +152,9 @@ function AccountMenu() {
           <span className="w-7 h-7 rounded-full bg-blue-600 text-white text-sm font-bold flex items-center justify-center">{initial}</span>
         )}
         {/* "Hello, Noa"; phones keep just the picture. */}
-        <span className="hidden sm:inline text-sm font-medium max-w-[12rem] truncate">{fillInNodes(t("hello"), { name: <bdi>{firstName}</bdi> })}</span>
+        <span className={`hidden sm:inline text-sm font-medium truncate ${shared ? "max-w-[18rem]" : "max-w-[12rem]"}`}>
+          {fillInNodes(shared ? a("sharedHello") : t("hello"), { name: <bdi>{firstName}</bdi> })}
+        </span>
       </button>
       {open && (
         <div
@@ -156,12 +166,30 @@ function AccountMenu() {
           <div className="px-3 py-2">
             <div className="text-sm font-semibold truncate"><bdi>{user.name}</bdi></div>
             <div className={`text-xs truncate ${isLight ? "text-zinc-500" : "text-gray-400"}`}><bdi dir="ltr">{user.email}</bdi></div>
+            {shared && <div className="mt-1 text-xs font-semibold text-amber-500">{a("sharedBadge")}</div>}
             {isAdmin(session) && (
               <div className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-blue-500">
                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> {t("admin")}
               </div>
             )}
           </div>
+          {shared && (
+            <button
+              type="button"
+              role="menuitem"
+              data-trail-label="Switch person"
+              onClick={() => {
+                setOpen(false);
+                openSwitchPrompt();
+              }}
+              className={`w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm text-start ${hover}`}
+            >
+              <Users className="w-4 h-4" aria-hidden="true" />
+              <span>
+                {fillInNodes(a("sharedNotYou"), { name: <bdi>{firstName}</bdi> })} <span className="font-semibold">{a("sharedSwitch")}</span>
+              </span>
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

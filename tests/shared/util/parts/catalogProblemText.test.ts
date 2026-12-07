@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { checkCatalogTree, type CatalogNode, type CatalogProblem } from "../../../../shared/util/parts/catalogNumbers";
+import { checkCatalogTree, otherItemsText, type CatalogNode, type CatalogProblem } from "../../../../shared/util/parts/catalogNumbers";
 import { catalogProblemText, strings } from "../../../../shared/util/parts/parts.strings";
 import { setLanguage } from "../../../../shared/i18n/language";
 
@@ -53,5 +53,29 @@ describe("catalogProblemText", () => {
 
   it("falls back to the message for an unknown code", () => {
     expect(catalogProblemText({ code: "nope" as never, vars: {}, message: "As it was." })).toBe("As it was.");
+  });
+});
+
+describe("the same catalog number on several items (the user's wording)", () => {
+  afterEach(() => setLanguage("en"));
+  const A = { name: "A", isAssembly: false };
+  const B = { name: "B", isAssembly: false };
+  const C = { name: "C", isAssembly: true };
+  const bare = (t: string) => t.replace(/[⁨⁩]/g, "");
+
+  it("lists the other items by kind and name", () => {
+    expect(otherItemsText([A], "en")).toBe('the part "A"');
+    expect(otherItemsText([A, C], "en")).toBe('the part "A" and the assembly "C"');
+    expect(otherItemsText([A, B, C], "en")).toBe('the part "A", the part "B" and the assembly "C"');
+    expect(bare(otherItemsText([A], "he"))).toBe('את החלק "A"');
+    expect(bare(otherItemsText([A, B, C], "he"))).toBe('את החלק "A", את החלק "B" ואת ההרכבה "C"');
+  });
+
+  it("says it in both languages", () => {
+    const root = asm("root", "2603-1000", [part("Spacer A", "2603-1001"), asm("Gearbox", "2603-1100"), part("Spacer B", "2603-1001")]);
+    const p = checkCatalogTree(root).find((x) => x.code === "duplicate" && x.id === "Spacer A")!;
+    expect(catalogProblemText(p)).toBe('The catalog number 2603-1001 is also used by the part "Spacer B". Each part and assembly needs its own number.');
+    setLanguage("he");
+    expect(bare(catalogProblemText(p))).toBe('המק״ט 2603-1001 משמש גם את החלק "Spacer B". לכל חלק והרכבה צריך מק״ט משלו.');
   });
 });

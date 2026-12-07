@@ -5,6 +5,8 @@ export interface ActivityEvent {
   at: string;
   kind: string;
   who?: string;
+  /** "shared account": done on the team's shared Google account, as `who`. */
+  actedVia?: string;
   record?: { kind: "part" | "bom" | "workOrder"; id: string; name?: string };
   /** One line ready to show, e.g. "Dana saved Plate (rev 3 → 4: material, mass)". */
   message: string;

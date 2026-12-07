@@ -88,6 +88,31 @@ if (SESSION_SECRET && SESSION_SECRET.length < 32) {
 }
 /** The one admin account (lower case); not in the CSV, so editing the CSV can't make anyone admin. */
 export const ADMIN_EMAIL: string = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
+/**
+ * The team's shared Google account (lower case), or "" (off). Signing in with
+ * it asks for a first name from the team list, and the session then acts as
+ * that member (services/auth/sharedAccount.ts). Never a session of its own,
+ * and never the admin.
+ */
+export const TEAM_SHARED_EMAIL: string = (() => {
+    const email = (process.env.TEAM_SHARED_EMAIL ?? "").trim().toLowerCase();
+    if (!email) return "";
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new Error("TEAM_SHARED_EMAIL must be an email address: the team's shared Google account.");
+    if (email === ADMIN_EMAIL) throw new Error("TEAM_SHARED_EMAIL can't be ADMIN_EMAIL: the admin signs in with their own account.");
+    return email;
+})();
+/**
+ * Kill switch: shared-account sessions whose Google sign-in was before this
+ * time stop working (ms; 0 = none). Set it to now to sign everyone on the
+ * shared account out without changing SESSION_SECRET.
+ */
+export const SHARED_SESSIONS_SINCE: number = (() => {
+    const raw = (process.env.SHARED_SESSIONS_SINCE ?? "").trim();
+    if (!raw) return 0;
+    const at = Date.parse(raw);
+    if (Number.isNaN(at)) throw new Error("SHARED_SESSIONS_SINCE must be a date and time, e.g. 2026-12-08T18:00:00Z. Leave it empty for none.");
+    return at;
+})();
 /** Longest ADMIN_NAME the server starts with. */
 const MAX_ADMIN_NAME_LENGTH = 50;
 /**
@@ -103,6 +128,36 @@ export const ADMIN_NAME: string = (() => {
     if (/[\p{Cc}<>]/u.test(name)) throw new Error("ADMIN_NAME must be plain text: no control characters or < >.");
     return name;
 })();
+/** Longest ISSUES_FOLDER_URL accepted. */
+const MAX_ISSUES_FOLDER_URL_LENGTH = 500;
+/**
+ * ISSUES_FOLDER_URL, checked: the Google Drive folder where people put
+ * screenshots of problems (GET /api gives it as issuesFolderUrl). Only an
+ * https link on drive.google.com; anything else is ignored ("" and a
+ * `problem` that server.ts warns about at startup), so a typo can't send
+ * people to another site.
+ */
+export function issuesFolderUrl(raw: string | undefined): { url: string; problem?: string } {
+    const value = (raw ?? "").trim();
+    if (!value) return { url: "" };
+    const ignored = (why: string) => ({ url: "", problem: `ISSUES_FOLDER_URL ignored: ${why}. Use the folder's https://drive.google.com/... link.` });
+    if (value.length > MAX_ISSUES_FOLDER_URL_LENGTH) return ignored(`longer than ${MAX_ISSUES_FOLDER_URL_LENGTH} characters`);
+    let url: URL;
+    try {
+        url = new URL(value);
+    } catch {
+        return ignored("not a link");
+    }
+    if (url.protocol !== "https:") return ignored("not https");
+    if (url.hostname !== "drive.google.com" || url.port) return ignored("not on drive.google.com");
+    if (url.username || url.password) return ignored("it has a user name or password");
+    return { url: url.href };
+}
+const ISSUES_FOLDER = issuesFolderUrl(process.env.ISSUES_FOLDER_URL);
+/** The issues folder's link, or "" (not set, or ignored). */
+export const ISSUES_FOLDER_URL: string = ISSUES_FOLDER.url;
+/** Why ISSUES_FOLDER_URL was ignored (warned at startup), if it was. */
+export const ISSUES_FOLDER_URL_PROBLEM: string | undefined = ISSUES_FOLDER.problem;
 /**
  * The CSV (email,name) of who may sign in: ALLOWED_EMAILS_FILE, else Render's
  * Secret File, else teamemails.csv at the repo root (git-ignored).

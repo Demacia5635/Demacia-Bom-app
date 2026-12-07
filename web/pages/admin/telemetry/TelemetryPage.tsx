@@ -12,11 +12,14 @@ import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import TelemetryCharts from "./TelemetryCharts";
 import ExtensionStatsCards from "./ExtensionStatsCards";
+import TeamAccountTag from "../../../components/TeamAccountTag";
 
 interface TelemetryEvent {
   _id: string;
   at: string;
   user: string;
+  /** "shared account": sent from the team's shared Google account, by `user`. */
+  actedVia?: string;
   action: string;
   assembly: string;
   documentID: string;
@@ -256,7 +259,10 @@ export default function TelemetryPage() {
               {shown.map((e) => (
                 <tr key={e._id} className={`border-b last:border-0 ${theme.border}`}>
                   <td className={`${cell} ${theme.textMuted}`}>{new Date(e.at).toLocaleString()}</td>
-                  <td className={cell}>{e.user || "(unknown)"}</td>
+                  <td className={cell}>
+                    {e.user || "(unknown)"}
+                    <TeamAccountTag via={e.actedVia} />
+                  </td>
                   <td className={`${cell} font-medium`}>{e.action}</td>
                   <td className={cell} title={e.documentID}>{e.assembly}</td>
                   <td className={cell}>{e.total}</td>

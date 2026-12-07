@@ -22,13 +22,39 @@ The website signs in with Google (Google Identity Services), and the extension w
 | Route | Body | Reply |
 |---|---|---|
 | `POST /api/auth/google` | `{ credential, client?, nonce? }`: the Google ID token; `client` is `"website"` (the default) or `"extension"`; `nonce` (16-128 of `A-Z a-z 0-9 _ -`) is the one sent to Google, **required for the extension**, and the ID token must carry the same one | `200 { token, expiresAt, user: { email, name, picture?, role: "member" \| "admin", client } }`. `400`: a missing credential, an unknown client, or a missing or malformed nonce. `401 BAD_CREDENTIAL`: an invalid or expired token, the wrong audience, an unverified email, or a nonce that doesn't match. `403 NOT_ALLOWED` (with `email`): a valid Google account that isn't on the team list. `503`: sign-in isn't set up (`GOOGLE_SIGNIN_CLIENT_ID` or `SESSION_SECRET` missing). |
-| `POST /api/auth/refresh` | none (`Authorization: Bearer <token>`) | `200 { token, expiresAt, user }`: a new 30-day token for the same person and `client`, while the token is valid and the email is still on the list. `401 SIGN_IN_REQUIRED` otherwise. The extension calls it quietly when less than 15 days are left, so a sign-in lasts as long as it's used. |
+| `POST /api/auth/refresh` | none (`Authorization: Bearer <token>`) | `200 { token, expiresAt, user }`: a new 30-day token for the same person and `client`, while the token is valid and the email is still on the list. `401 SIGN_IN_REQUIRED` otherwise. (The extension on the shared account: see below.) The extension calls it quietly when less than 15 days are left, so a sign-in lasts as long as it's used. |
 | `GET /api/auth/me` | | `200 { user, expiresAt }`, or `401 SIGN_IN_REQUIRED` when the token is missing, expired, tampered with, or the email has been removed from the list. |
+| `POST /api/auth/shared/name` | `{ name, nonce? }` (`Authorization: Bearer <pendingToken>` or a shared-account session) | The team's shared account: picks or switches the member (below). `200 { token, expiresAt, user }`. |
 
 - **Checking Google's token:** google-auth-library checks it against Google's published keys, plus the audience `GOOGLE_SIGNIN_CLIENT_ID`, the issuer and the expiry. The email must also be verified. The website and the extension use the same Google OAuth client; its redirect URIs list the extension's `https://<chrome-extension-id>.chromiumapp.org/` and Firefox's `identity.getRedirectURL()`. `GOOGLE_SIGNIN_CLIENT_ID` may list several client IDs, comma-separated.
 - **Who may sign in:** the team CSV (`email,name`), read from `ALLOWED_EMAILS_FILE`, else Render's Secret File `/etc/secrets/teamemails.csv`, else `teamemails.csv` at the repo root. It's re-read every 5 minutes. `ADMIN_EMAIL` is the one admin (`role: "admin"`) and may sign in without being in the CSV.
 - **Privacy:** emails are never logged, only how many are on the list.
 - **The session token:** signed by the server (HMAC-SHA256, `SESSION_SECRET`), valid for 30 days, and records which app signed in (`client`, shown in the audit log's `via`). It's stateless: changing `SESSION_SECRET` signs everyone out. Every request re-checks the email against the list, so removing someone takes effect within 5 minutes. Sign-out happens in the app, which just drops the token.
+
+### The team's shared account (`TEAM_SHARED_EMAIL`)
+
+Signing in with the team's shared Google account (`TEAM_SHARED_EMAIL`) asks for a first name, and the session then acts as that team member.
+
+1. `POST /api/auth/google` with the shared account (from the website; the extension: see **In the extension** below) answers **`403 { code: "NAME_REQUIRED", message, pendingToken, expiresAt }`**, not a session (an older client then just shows the message). The pending token lasts 10 minutes and is used up by one pick. Anywhere else it isn't a session: `GET /auth/me`, `POST /auth/refresh` and every route that needs a session answer `401 { code: "NAME_REQUIRED" }` (the extension's old unsigned rights don't apply either); open reads work as without a token. The extension's sign-in `nonce` signs in once (the same Google token and nonce again: `401 BAD_CREDENTIAL`).
+2. `POST /api/auth/shared/name { name }` with `Authorization: Bearer <pendingToken>` (from the extension also `nonce`: the one of that sign-in, else `401 SIGN_IN_REQUIRED`):
+   - `name` is trimmed, its spaces collapsed and NFC-normalized, at most 60 characters, no control characters (else `400 BAD_NAME`). It's compared as plain text, case-insensitively, with each name on the team list: a whole name, else its first word. Hebrew names are compared as written.
+   - One member: **`200 { token, expiresAt, user }`**, a session of that member. `user` is `{ email, name, role: "member", client, actedVia: "shared account" }`.
+   - Several: **`409 { code: "NAME_AMBIGUOUS", message, matches: [full names] }`**: show them as buttons and send the chosen full name. Two rows with the very same full name can't be told apart (the message says to ask the admin).
+   - None: **`400 { code: "NAME_NOT_FOUND", message, fields: ["name"] }`**.
+   - Never picked: the shared account's own row and rows without a name. The admin's own row may be picked, but only as a plain member: such a session never has admin rights (`x-admin-secret` works as always).
+3. The session lasts **12 hours from the Google sign-in**, whatever renews it: `POST /auth/refresh` keeps its `expiresAt`. Then sign in with Google again.
+4. **Switch person:** `POST /api/auth/shared/name { name }` with the shared-account session itself (no Google). A new token for the other member, with the same `expiresAt`. A member's own session gets `403 NOT_SHARED_ACCOUNT`.
+5. **Limits** (`429 { code: "TOO_MANY_TRIES" }` with `Retry-After`): 10 wrong names in 15 minutes per sign-in and per IP; 30 picks or switches an hour per Google account and per IP.
+6. **Counts as the member:** records, `updatedBy`, work orders and the audit log's `who` are the member's. The audit log and events also get `actedVia: "shared account"`. Telemetry events get `user` = the member's name and `actedVia`, and suppressed parts `by` = the member's name and `actedVia`, whatever the client sent (the shared Onshape account's name). Each pick is an `auth.sharedPick` event, each switch `auth.sharedSwitch` (`{ from, to, client }`).
+7. **Ending it:** a shared session stops when its member leaves the list, when `TEAM_SHARED_EMAIL` is unset, or when its Google sign-in was before `SHARED_SESSIONS_SINCE` (the kill switch: set it to now to sign everyone on the shared account out).
+
+**In the extension** (`client: "extension"`). Its installed shell (6.0.0, frozen) keeps a token only from a `200`, and can't take a new token from the panel, so:
+
+- **Sign-in:** `POST /api/auth/google` answers **`200 { token, expiresAt, user: { email: <shared address>, name: "", role: "member", client: "extension", namePending: true } }`**. This *name-pending* token lasts the sign-in's 12 hours and isn't used up, but it is never a session: only `POST /auth/shared/name` and `POST /auth/refresh` take it; `GET /auth/me` and every route that needs a session answer `401 NAME_REQUIRED`, and it is never admin. The `nonce` is checked and spent here.
+- **Pick:** `POST /api/auth/shared/name { name }` with the name-pending token, no `nonce`: the same replies as above. The server keeps the pick for that Google sign-in (the `sharedPicks` collection, removed when its 12 hours end); `503 PICK_NOT_SAVED` when it can't be kept.
+- **Refresh:** `POST /auth/refresh` with **any** token of that sign-in (the name-pending one, or an earlier member's) gives the member picked last: `200` with `user.actedVia` and the same `expiresAt`. No pick yet (or it was lost, or that member left the list): `200` with a name-pending token again, so the panel asks for the name. After the 12 hours: `401 SIGN_IN_REQUIRED`.
+- **Switch person:** `POST /api/auth/shared/name { name }` with the name-pending token or the member's session, then refresh. Logged as `auth.sharedSwitch` from the member picked before.
+- The limits, the plain-member rule, `actedVia` and the kill switch are as above.
 
 ### Who may call what
 
@@ -93,7 +119,7 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 
 | Route | Reply |
 |---|---|
-| `GET /api` | `200 { status: "online", state: "starting" \| "ready" \| "stopping", version, startedAt, database: "connected" \| "disconnected" }`. Public. `state`: starting = MongoDB not connected yet since the process started; stopping = shutting down for a redeploy (see "While the server is updating or starting"). A changed `version` means a new deploy is live. `adminName` (`ADMIN_NAME`, left out when not set): who the website's and the extension's unexpected-error message says to send a screenshot to; without it they say "the team's admin". |
+| `GET /api` | `200 { status: "online", state: "starting" \| "ready" \| "stopping", version, startedAt, database: "connected" \| "disconnected" }`. Public. `state`: starting = MongoDB not connected yet since the process started; stopping = shutting down for a redeploy (see "While the server is updating or starting"). A changed `version` means a new deploy is live. `adminName` (`ADMIN_NAME`, left out when not set): who the website's and the extension's unexpected-error message says to send a screenshot to; without it they say "the team's admin". `issuesFolderUrl` (`ISSUES_FOLDER_URL`, left out when not set): the Google Drive folder to put screenshots of problems in, for a link next to that message. Only an `https://drive.google.com/...` link is given; anything else is ignored, with a warning in the server log at startup. |
 | `GET /api/db` | `200 { connected: true }`, or `503 { connected: false }`. |
 | `GET /api/admin/check` | **Admin:** `204` when `x-admin-secret` is right; `404` when it's missing or wrong, as for every admin route. For the website's admin unlock (below). |
 | `GET /api/admin/status` | **Admin.** How the server is doing (the website's `#/server`), described below. |
@@ -315,7 +341,8 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
   - `source`: `Chrome extension`, `Firefox extension`, or `no Origin (Chrome|Firefox|other browser)`.
   - `who`: the `X-Updated-By` name the old extension sent (`""` if none). It shows who still has to update. `byWho` has one row per name and `source`, so a name that used two browsers has two rows.
   - `route`: the method and the first path segments, IDs as `:id`.
-  - `refused`: the attempts refused in `required` mode.
+  - `refused`: the attempts refused in `required` mode. They are counted by day and source only, under the route `POST|DELETE an extension route` and no name (security review H2b), so a caller can't make new rows with its own name or path.
+  - At most 200 kinds of rows are kept per 30 s; writes of further new kinds are only logged as not counted.
   - They're saved in MongoDB (`unsignedwrites`, rows expire 35 days after their last write), so restarts and sleep don't reset them. New writes show within 30 s.
 - **Memory:** everything else here is kept in memory, and a restart starts it over.
 
@@ -377,7 +404,7 @@ In the sorted Drive folders, every assembly has its own folder, named by its cat
 | `CATALOG_NUMBER_TAKEN` | Another assembly has this catalog number. | `fields: ["catalogNumber"]` |
 | `ASSEMBLY_NAME_TAKEN` | It has no catalog number, and another sub-assembly of the same parent has no catalog number and the same name. | `fields: ["name", "catalogNumber"]` |
 
-Each reply also has `conflictsWith: { id, name }` (the other record) and a `message` to show as is. For example: "Catalog number 2714-1000 is already used by another assembly, "Arm". Give this assembly its own catalog number in Onshape, then publish again. Nothing was saved." Saving the same record again is fine, and so is a record of the same Onshape assembly and workspace (if its BOM table ID changed).
+Each reply also has `conflictsWith: { id, name }` (the other record; for `CATALOG_NUMBER_TAKEN` also its `catalogNumber`, as the part route's reply) and a `message` to show as is. For example: "Catalog number 2714-1000 is already used by another assembly, "Arm". Give this assembly its own catalog number in Onshape, then publish again. Nothing was saved." Saving the same record again is fine, and so is a record of the same Onshape assembly and workspace (if its BOM table ID changed).
 
 A BOM lists its parts as `parts: [{ partID, quantity }]` and its sub-assemblies as `subAssemblies: [{ bomID, quantity }]`.
 
@@ -406,6 +433,11 @@ The server makes one query per level, then one for all the parts. A sub-assembly
 | `POST /id/:id/part` | `{ partID, changes: { field: value } }` | Changes one part of the work order (it is added if missing). Returns that part. Editable fields: `statusCode`, `Priority`, `manufacturingMethod`, `productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`, `quantityMade`. Checked (security review L14), see below. |
 | `POST /id/:id/cncGroup` | `{ groupID?, partIDs?, links? }` | Creates, changes or dissolves a CNC group (parts cut together that share one G-code link). Returns `{ groupID, cncGroups }`. |
 | `DELETE /id/:id` | | Soft delete (see Deleting a work order below): `202 { id, deletion }`, or `404`. |
+
+Codes on these `400` replies, so clients can word them themselves (other refusals have the generic `BAD_REQUEST`; show their `message`):
+
+- **`TEXT_TOO_LONG`**, with `max` (the limit in characters): a text field is too long. On the part route and on `POST /id/:id`, `fields` names the field (`["parts"]` for a new work order's line, whose `message` starts "Line <partID>:"); on the CNC-group route it's `["links"]`.
+- **`LINES_NOT_IN_BOM`**, with `partIDs` (the unknown IDs, at most 50; the `message` names 5): lines that aren't in the work order's BOM, on create (`fields: ["parts"]`) and on the CNC-group route (`fields: ["partIDs"]`).
 
 What the part route accepts (security review L14). Anything else answers `400 { message, fields: [field] }` and saves nothing:
 

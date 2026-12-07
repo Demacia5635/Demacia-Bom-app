@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 import type { Server } from 'node:http';
 import mongoose from 'mongoose';
-import { ADMIN_EMAIL, ADMIN_NAME, ADMIN_SECRET, EXTENSION_SIGNIN, TRUST_PROXY_HOPS, GOOGLE_SIGNIN_CLIENT_IDS, PORT, SERVER_VERSION, SESSION_SECRET, allowedOrigins, google } from './config';
+import { ADMIN_EMAIL, ADMIN_NAME, ADMIN_SECRET, ISSUES_FOLDER_URL, ISSUES_FOLDER_URL_PROBLEM, SHARED_SESSIONS_SINCE, TEAM_SHARED_EMAIL, EXTENSION_SIGNIN, TRUST_PROXY_HOPS, GOOGLE_SIGNIN_CLIENT_IDS, PORT, SERVER_VERSION, SESSION_SECRET, allowedOrigins, google } from './config';
 import { allowedCount } from './services/auth/allowedEmails';
 import app from './app';
 import { markStopping } from './services/lifecycle';
@@ -22,7 +22,9 @@ function settingsSummary(): string {
     `admin routes ${ADMIN_SECRET ? "on" : "off (ADMIN_SECRET not set)"}`,
     `sign-in ${GOOGLE_SIGNIN_CLIENT_IDS.length && SESSION_SECRET ? `on (${allowedCount()} allowed emails, admin email ${ADMIN_EMAIL ? "set" : "MISSING"})` : "off (GOOGLE_SIGNIN_CLIENT_ID or SESSION_SECRET not set)"}`,
     `extension sign-in ${EXTENSION_SIGNIN}`,
+    `shared account ${TEAM_SHARED_EMAIL ? `on${SHARED_SESSIONS_SINCE ? ` (sessions since ${new Date(SHARED_SESSIONS_SINCE).toISOString()})` : ""}` : "off"}`,
     `admin name ${ADMIN_NAME ? "set" : "not set"}`,
+    `issues folder ${ISSUES_FOLDER_URL ? "set" : ISSUES_FOLDER_URL_PROBLEM ? "ignored (see the warning)" : "not set"}`,
     `trust proxy ${TRUST_PROXY_HOPS} hops`,
   ].join(" | ");
 }
@@ -75,6 +77,7 @@ async function startServer(): Promise<void> {
       if (ADMIN_SECRET && ADMIN_SECRET.length < 32) {
         console.warn(`>>> [SETTINGS WARNING] ADMIN_SECRET is only ${ADMIN_SECRET.length} characters: use at least 32 random characters (e.g. openssl rand -hex 24).`);
       }
+      if (ISSUES_FOLDER_URL_PROBLEM) console.warn(`>>> [SETTINGS WARNING] ${ISSUES_FOLDER_URL_PROBLEM}`);
     });
     await connect();
     // Abandoned publishes' staged files (services/drive/publishStaging.ts).

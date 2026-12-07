@@ -26,11 +26,25 @@ import { loadAdminName } from "../../../shared/util/api/friendlyError";
 import LanguageSwitch from "../i18n/LanguageSwitch";
 import { useLanguage } from "../i18n/language";
 import { tApp } from "../i18n/texts/app";
+import { recordPage, setDebugVersion, startTrail } from "../../../shared/util/debug/trail";
+import { setCopyText } from "../../../shared/util/misc/copyText";
+import { bridgeRequest, isHostedPanel } from "../../common/bridge/client";
+import { extensionVersion, PANEL_RELEASE, PANEL_VERSION } from "./panelUpdate";
 
 // Table images load straight from Onshape; count them for the footprint page (/tele).
 setOnshapeImageListener((url, ok) => recordOnshapeCall("GET", url, ok));
 // ...and are kept until their model changes, so reopening doesn't render them again.
 setOnshapeImageCache({ get: getCachedImage, put: putCachedImage });
+// The steps before an unexpected error, for its Details (Web's shared/util/debug/trail.ts; kept in memory only).
+startTrail();
+setDebugVersion("panel", PANEL_RELEASE || PANEL_VERSION);
+// "Copy details" in the hosted panel (a frame that may not have the clipboard): through the shell.
+if (isHostedPanel()) {
+  setCopyText(async (text) => {
+    await bridgeRequest("copy", { text });
+    return true;
+  });
+}
 
 function Message({ children }: { children: ReactNode }) {
   return (
@@ -60,9 +74,15 @@ function BomForActiveTab({ loading, location }: { loading: boolean; location: On
     };
   }, [key, location]);
 
+  const current = kind?.key === key ? kind.kind : null;
+  // The view, for an error's Details: its kind only (never the document).
+  const view = loading ? "reading" : !location ? "no-document" : (current ?? "reading");
+  useEffect(() => {
+    recordPage(`#/panel/${view}`);
+  }, [view, key]);
+
   if (loading) return <Message>{tApp("readingTab")}</Message>;
   if (!location) return <Message>{tApp("openAssembly")}</Message>;
-  const current = kind?.key === key ? kind.kind : null;
   if (current === null) return <Message>{tApp("readingTab")}</Message>;
   if (current === "other") return <Message>{TAB_KIND_MESSAGES[current]}</Message>;
   // A Part Studio: its parts as cards, each published on its own.
@@ -83,6 +103,8 @@ export default function PanelApp() {
   // Who error messages name ("…send it to <admin>"): once, kept for when the server is down.
   useEffect(() => {
     void loadAdminName();
+    // The shell's version is known once it has said hello.
+    setDebugVersion("extension", extensionVersion());
   }, []);
 
   return (

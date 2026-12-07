@@ -2,6 +2,7 @@ import { apiUrl, serverUrl } from "../../../src/util/backendHost";
 import { showToast } from "../misc/toast";
 import { describeError, errorSentence } from "./friendlyError";
 import { strings } from "./api.strings";
+import { recordApi } from "../debug/trail";
 
 const { t } = strings;
 
@@ -20,6 +21,38 @@ interface ApiErrorDetails {
   requestId?: string;
   /** Problems by field name, when the server names them. */
   fields?: Record<string, unknown>;
+  about?: ErrorAbout;
+  pendingPick?: PendingPick;
+}
+
+/**
+ * POST /auth/google with the team's shared account (403 NAME_REQUIRED): the
+ * token that picks the member (10 minutes, one pick; not a session). Only
+ * read by the sign-in; never shown.
+ */
+export interface PendingPick {
+  token: string;
+  expiresAt?: string;
+}
+
+/**
+ * What the problem is about, from the server's reply (its conflictsWith /
+ * usedBy / deletion), for messages that name it: plain text values only.
+ */
+export interface ErrorAbout {
+  /** The other item's name (catalog number taken, file in use, same name). */
+  name?: string;
+  /** The other item's catalog number. */
+  catalogNumber?: string;
+  /**
+   * "part" or "bom": the item using a file (usedBy.kind), or the one whose
+   * catalog number this would take (from the route: /db/bom/… is an assembly).
+   */
+  kind?: string;
+  /** The longest a text may be, in characters (TEXT_TOO_LONG). */
+  max?: number;
+  /** A deleted work order's deletion state ("pending" = waiting for the admin). */
+  deletionState?: string;
 }
 
 /**
@@ -32,6 +65,8 @@ export class ApiRequestError extends Error implements ApiError {
   code?: string;
   requestId?: string;
   fields?: Record<string, unknown>;
+  about?: ErrorAbout;
+  pendingPick?: PendingPick;
   constructor(message: string, statusCode?: number, details: ApiErrorDetails = {}) {
     super(message);
     this.name = "ApiRequestError";
@@ -39,17 +74,35 @@ export class ApiRequestError extends Error implements ApiError {
     this.code = details.code;
     this.requestId = details.requestId;
     this.fields = details.fields;
+    this.about = details.about;
+    if (details.pendingPick) this.pendingPick = details.pendingPick;
   }
 }
 
 /** The error reply's code / requestId / fields, keeping only values of the right type. */
-function errorDetails(body: unknown): ApiErrorDetails {
+function errorDetails(body: unknown, endpoint = ""): ApiErrorDetails {
   if (!body || typeof body !== "object" || Array.isArray(body)) return {};
-  const { code, requestId, fields } = body as Record<string, unknown>;
+  const { code, requestId, fields, conflictsWith, usedBy, deletion, max, pendingToken, expiresAt } = body as Record<string, unknown>;
+  const text = (o: unknown, key: string): string | undefined => {
+    const v = o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined;
+    return typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : undefined;
+  };
+  const about: ErrorAbout = {
+    name: text(conflictsWith, "name") ?? text(usedBy, "name"),
+    catalogNumber: text(conflictsWith, "catalogNumber"),
+    kind: text(usedBy, "kind") ?? (conflictsWith && typeof conflictsWith === "object" ? (endpoint.startsWith("/db/bom") ? "bom" : "part") : undefined),
+    max: typeof max === "number" && Number.isFinite(max) && max > 0 ? max : undefined,
+    deletionState: text(deletion, "state"),
+  };
+  const known = Object.values(about).some((v) => v !== undefined);
   return {
     code: typeof code === "string" ? code : undefined,
     requestId: typeof requestId === "string" ? requestId : undefined,
     fields: fields && typeof fields === "object" && !Array.isArray(fields) ? (fields as Record<string, unknown>) : undefined,
+    ...(known ? { about } : {}),
+    ...(code === "NAME_REQUIRED" && typeof pendingToken === "string" && pendingToken
+      ? { pendingPick: { token: pendingToken, ...(typeof expiresAt === "string" ? { expiresAt } : {}) } }
+      : {}),
   };
 }
 
@@ -84,6 +137,11 @@ export function updatedByHeader(): Record<string, string> {
 interface AuthHooks {
   getToken: () => string | null;
   onSignInRequired: () => void;
+  /**
+   * 401 NAME_REQUIRED: signed in with the shared team account but no person
+   * picked yet: ask for a first name (not a sign-out). The error is still thrown.
+   */
+  onNameRequired?: () => void;
 }
 let authHooks: AuthHooks | null = null;
 
@@ -130,6 +188,8 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
   }
 
   const targetUrl = apiUrl(endpoint);
+  const method = (options.method ?? "GET").toUpperCase();
+  const started = Date.now();
   const authToken = authHooks?.getToken() ?? null;
 
   // Still waiting after 5 s: the screen checks whether the server answers at all.
@@ -149,6 +209,8 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
     });
 
     clearTimeout(slowTimer);
+    // The trail of steps for an unexpected error's details (shape only: no ids, query or body).
+    if (response.ok) recordApi(method, endpoint, response.status, Date.now() - started);
     // Safely read response as text first to prevent HTML parsing crashes
     const text = await response.text();
     let parsedData: any = null;
@@ -178,11 +240,14 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
 
     if (!response.ok) {
       if (response.status === 401 && parsedData?.code === "SIGN_IN_REQUIRED" && authToken) authHooks?.onSignInRequired();
+      if (response.status === 401 && parsedData?.code === "NAME_REQUIRED" && authToken) authHooks?.onNameRequired?.();
       let message: string = parsedData?.message || `Failed request to ${endpoint}: ${response.statusText}`;
       // The read limit (database reads without a session) doesn't apply to signed-in
       // members: say so to a visitor. Not on other 429s (e.g. wrong admin secrets).
       if (response.status === 429 && !authToken && endpoint.startsWith("/db/")) message += " Signing in removes this limit.";
-      throw new ApiRequestError(message, response.status, errorDetails(parsedData));
+      const details = errorDetails(parsedData, endpoint);
+      recordApi(method, endpoint, response.status, Date.now() - started, details.requestId);
+      throw new ApiRequestError(message, response.status, details);
     }
 
     return parsedData as T;
@@ -193,6 +258,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
     // No answer at all: the server is asleep or switching versions (Render's own
     // 502 / 503 has no CORS headers, so fetch just fails).
     serverHooks?.onTrouble("NO_ANSWER");
+    recordApi(method, endpoint, undefined, Date.now() - started);
     throw new ApiRequestError(err?.message || "Network error occurred.", undefined, { code: "NO_ANSWER" });
   }
 }

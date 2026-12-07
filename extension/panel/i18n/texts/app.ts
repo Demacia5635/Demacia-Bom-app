@@ -42,6 +42,32 @@ export const tApp = texts(
     tryAgain: ["Try again", "ניסיון נוסף"],
     useAnotherAccount: ["Use another account", "חשבון אחר"],
     signInWithGoogle: ["Sign in with Google", "התחברות עם Google"],
+    // SharedNamePrompt / SharedAccountBar: the team's shared Google account
+    sharedTitle: ["Who's using the team account?", "מי משתמש בחשבון הקבוצה?"],
+    sharedIntro: [
+      "You signed in with the team's shared Google account. Type your first name, so your changes are saved under your name.",
+      "התחברתם עם חשבון ה-Google המשותף של הקבוצה. הקלידו את השם הפרטי שלכם, כדי שהשינויים יישמרו בשמכם.",
+    ],
+    sharedSwitchIntro: ["Type the first name of the person using the panel now.", "הקלידו את השם הפרטי של מי שמשתמש בפאנל עכשיו."],
+    sharedNameLabel: ["First name", "שם פרטי"],
+    sharedContinue: ["Continue", "המשך"],
+    sharedChecking: ["Checking…", "בודקים…"],
+    sharedWhichOne: ["More than one person on the team has that name. Which one are you?", "יש בקבוצה יותר מאדם אחד בשם הזה. מי מהם אתם?"],
+    sharedNotFound: [
+      "That name isn't on the team list. Check the spelling, or ask {admin} to add you.",
+      "השם הזה לא נמצא ברשימת הקבוצה. בדקו את האיות, או בקשו מ⁨{admin}⁩ להוסיף אתכם.",
+    ],
+    sharedBadName: ["Type just your name (up to 60 letters).", "הקלידו רק את השם שלכם (עד 60 תווים)."],
+    sharedTooMany: ["Too many tries. Wait a few minutes, then try again.", "יותר מדי ניסיונות. חכו כמה דקות ונסו שוב."],
+    sharedNotSetUp: ["The team account isn't set up yet. Ask {admin}.", "חשבון הקבוצה עדיין לא מוגדר. פנו ל⁨{admin}⁩."],
+    sharedFailed: [
+      "Couldn't check the name. Check your internet connection, then try again.",
+      "לא ניתן היה לבדוק את השם. בדקו את החיבור לאינטרנט ונסו שוב.",
+    ],
+    sharedNotSaved: ["Your name couldn't be saved just now. Wait a minute, then try again.", "לא ניתן היה לשמור את השם כרגע. חכו דקה ונסו שוב."],
+    sharedHello: ["Hello, {name} (team account)", "שלום, ⁨{name}⁩ (חשבון הקבוצה)"],
+    sharedNotYou: ["Not {name}?", "לא ⁨{name}⁩?"],
+    sharedSwitch: ["Switch person", "החלפת משתמש"],
     // OnshapeSignInCheck
     notMemberTitle: ["This extension is for Demacia 5635's Onshape team.", "התוסף הזה מיועד לצוות ה-Onshape של Demacia 5635."],
     notMemberNamed: [

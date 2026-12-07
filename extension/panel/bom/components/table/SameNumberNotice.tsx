@@ -1,4 +1,4 @@
-import { quotedList, type SameNumberGroup } from "../../rows/sameParts";
+import { itemsText, quotedList, type SameNumberGroup } from "../../rows/sameParts";
 import { useLanguage } from "../../../i18n/language";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
@@ -36,9 +36,9 @@ export default function SameNumberNotice({
                 {g.kind === "copies" ? (
                   t("sameCopies", { count: g.items.length, names: quotedList(names) })
                 ) : g.combinable ? (
-                  t("sameConflict", { names: quotedList(names) })
+                  t("sameConflict", { items: itemsText(g.items) })
                 ) : (
-                  t("sameWithAssembly", { names: quotedList(names) })
+                  t("sameWithAssembly", { items: itemsText(g.items) })
                 )}
               </span>
               {g.combinable && (
