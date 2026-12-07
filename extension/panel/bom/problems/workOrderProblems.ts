@@ -7,7 +7,7 @@ import type { CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
 import { workOrderCatalogProblems } from "../../../../shared/util/parts/workOrderCatalog";
 import { catalogProblemText } from "../../../../shared/util/parts/parts.strings";
 import { isLockedRow, STANDARD_PART_ENGINEER } from "../rows/rowRules";
-import { findSameNumberGroups, quoted } from "../rows/sameParts";
+import { findSameNumberGroups, itemsText } from "../rows/sameParts";
 import { tProblems } from "../../i18n/texts/problems";
 
 /** Row ID used for the top assembly (which has no row) in the problem list. */
@@ -60,11 +60,11 @@ export function findWorkOrderProblems(
   for (const group of findSameNumberGroups(rows)) {
     if (group.kind !== "conflict") continue;
     for (const item of group.items) {
-      const others = group.items.filter((o) => o !== item).map((o) => `${quoted(o.name)}${o.isAssembly ? tProblems("assemblyTag") : ""}`);
+      const others = itemsText(group.items.filter((o) => o !== item));
       add(
         item.id,
         "catalogNumber",
-        tProblems("alsoUsedBy", { number: group.catalogNumber, others: others.join(", ") }) +
+        tProblems("alsoUsedBy", { number: group.catalogNumber, others }) +
           (group.combinable && sameNumberHint ? tProblems("orHint", { hint: sameNumberHint }) : ".")
       );
     }

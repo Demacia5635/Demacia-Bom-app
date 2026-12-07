@@ -36,7 +36,7 @@ export const tBom = texts(
     readingBom: ["Reading the BOM from Onshape...", "קוראים את הבום מ-Onshape..."],
     itemsProgress: ["{done} of {total} items", "⁨{done}⁩ מתוך ⁨{total}⁩ פריטים"],
     refreshingFromOnshape: ["Refreshing from Onshape...", "מרעננים מ-Onshape..."],
-    savingToDatabase: ["Saving to the database", "שומרים במסד הנתונים"],
+    savingToDatabase: ["Saving", "שומרים"],
     uploadingFiles: ["Uploading the files (nothing saved yet)", "מעלים את הקבצים (עדיין לא נשמר כלום)"],
     itemsAtOnce: [" - {n} items at once", " - ⁨{n}⁩ פריטים במקביל"],
     problemsCount: ["{n} problems", "⁨{n}⁩ בעיות"],
@@ -60,7 +60,7 @@ export const tBom = texts(
 
     // Publish checks
     checkingOnshape: ["Checking Onshape for changes… Your unpublished edits are kept.", "בודקים שינויים ב-Onshape… השינויים שלכם שלא פורסמו נשמרים."],
-    checkingNumbers: ["Checking which catalog numbers are already used in the database...", "בודקים אילו מק״טים כבר בשימוש במסד הנתונים..."],
+    checkingNumbers: ["Checking which catalog numbers are already taken...", "בודקים אילו מק״טים כבר תפוסים..."],
     checkingShapes: ["Checking parts' shapes for revision changes…", "בודקים אם צורות החלקים השתנו (לקביעת גרסת החלק)…"],
     publishBlocked: [
       "Couldn't check Onshape for changes, so this can't be published yet. Close this dialog and try Publish BOM again.",

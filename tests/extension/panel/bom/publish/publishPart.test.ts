@@ -76,7 +76,7 @@ describe("publishing one part of a Part Studio", () => {
 
   it("a failed save aborts the staged files and says where it failed", async () => {
     api.upsertPartById.mockRejectedValue(new Error("boom"));
-    await expect(publishPart(edited(), opts)).rejects.toThrow(/wasn't published: it failed while saving to the database/);
+    await expect(publishPart(edited(), opts)).rejects.toThrow(/wasn't published: it failed while saving its data/);
     expect(api.abortStaging).toHaveBeenCalled();
   });
 

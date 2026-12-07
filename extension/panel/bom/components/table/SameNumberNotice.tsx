@@ -36,9 +36,9 @@ export default function SameNumberNotice({
                 {g.kind === "copies" ? (
                   t("sameCopies", { count: g.items.length, names: quotedList(names) })
                 ) : g.combinable ? (
-                  t("sameConflict", { names: quotedList(names) })
+                  t("sameConflict", { items: itemsText(g.items) })
                 ) : (
-                  t("sameWithAssembly", { names: quotedList(names) })
+                  t("sameWithAssembly", { items: itemsText(g.items) })
                 )}
               </span>
               {g.combinable && (
