@@ -6,7 +6,7 @@ import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import { CheckFailed } from "../../../../shared/util/api/friendlyError";
 import { catalogTree, loadBomTree, workOrderLines, type BomTree } from "../../../../shared/util/bom/bomTree";
 import { isPurchasedPart, type PartModel, type WorkOrderModel, type WorkOrderPartModel } from "../../../../shared/util/misc/models";
-import { workOrderCatalogProblems } from "./workOrderCatalog";
+import { workOrderCatalogProblems } from "../../../../shared/util/parts/workOrderCatalog";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { isolate } from "../../../../shared/i18n/language";
@@ -69,7 +69,7 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
     /**
      * Checks every catalog number in the assembly against the numbering rules
      * (shared/util/parts/catalogNumbers.ts, the same the BOM extension shows; any
-     * assembly level may be the top: workOrderCatalog.ts) and throws
+     * assembly level may be the top: shared/util/parts/workOrderCatalog.ts) and throws
      * listing the problems, if any.
      */
     function checkCatalogNumbers(tree: BomTree) {

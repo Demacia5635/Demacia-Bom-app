@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkCatalogTree, type CatalogNode } from "../../../../../shared/util/parts/catalogNumbers";
-import { workOrderCatalogProblems } from "../../../../../web/pages/bom/workOrderForm/workOrderCatalog";
+import { checkCatalogTree, type CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
+import { workOrderCatalogProblems } from "../../../../shared/util/parts/workOrderCatalog";
 
 const asm = (id: string, number: string, children: CatalogNode[] = []): CatalogNode => ({ id, name: id, number, isAssembly: true, exempt: false, children });
 const part = (id: string, number: string): CatalogNode => ({ id, name: id, number, isAssembly: false, exempt: false, children: [] });
