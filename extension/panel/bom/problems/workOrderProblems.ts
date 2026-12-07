@@ -3,7 +3,8 @@
  * CreatingWO checks, shown on the cells before publishing.
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
-import { checkCatalogTree, type CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
+import type { CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
+import { workOrderCatalogProblems } from "../../../../shared/util/parts/workOrderCatalog";
 import { catalogProblemText } from "../../../../shared/util/parts/parts.strings";
 import { isLockedRow, STANDARD_PART_ENGINEER } from "../rows/rowRules";
 import { findSameNumberGroups, quoted } from "../rows/sameParts";
@@ -68,8 +69,10 @@ export function findWorkOrderProblems(
       );
     }
   }
-  // In the language shown (Web's parts.strings.ts; the server keeps p.message, in English).
-  for (const p of checkCatalogTree(root)) add(p.id, "catalogNumber", catalogProblemText(p));
+  // A work order can be made from an assembly at any level (the open BOM is the
+  // top): the website's rule. In the language shown (Web's parts.strings.ts;
+  // the server keeps p.message, in English).
+  for (const p of workOrderCatalogProblems(root)) add(p.id, "catalogNumber", catalogProblemText(p));
 
   // Made parts also need a material and an engineer.
   const seen = new Set<string>();
