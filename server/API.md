@@ -333,7 +333,8 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
   - `source`: `Chrome extension`, `Firefox extension`, or `no Origin (Chrome|Firefox|other browser)`.
   - `who`: the `X-Updated-By` name the old extension sent (`""` if none). It shows who still has to update. `byWho` has one row per name and `source`, so a name that used two browsers has two rows.
   - `route`: the method and the first path segments, IDs as `:id`.
-  - `refused`: the attempts refused in `required` mode.
+  - `refused`: the attempts refused in `required` mode. They are counted by day and source only, under the route `POST|DELETE an extension route` and no name (security review H2b), so a caller can't make new rows with its own name or path.
+  - At most 200 kinds of rows are kept per 30 s; writes of further new kinds are only logged as not counted.
   - They're saved in MongoDB (`unsignedwrites`, rows expire 35 days after their last write), so restarts and sleep don't reset them. New writes show within 30 s.
 - **Memory:** everything else here is kept in memory, and a restart starts it over.
 

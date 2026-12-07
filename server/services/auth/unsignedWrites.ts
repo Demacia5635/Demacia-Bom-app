@@ -9,6 +9,13 @@ import { isConnected } from "../../db/connection";
 
 const FLUSH_EVERY_MS = 30_000;
 const SHOWN_DAYS = 7;
+/**
+ * Most distinct rows kept between two flushes, so at most this many new rows
+ * a flush (security review H2b): further new kinds are only counted as dropped.
+ */
+export const MAX_ROWS_PER_FLUSH = 200;
+/** A refused write's route: one fixed name, not the caller's path (H2b). */
+export const REFUSED_ROUTE = "an extension route";
 
 /** Where an unsigned write came from: the extension's Origin, or none, and the browser. */
 export function sourceOf(origin: string | undefined, userAgent: string | undefined): string {
@@ -44,13 +51,17 @@ const pending = new Map<string, { day: string; source: string; route: string; wh
  * Counts one unsigned write (in memory; added to the database within 30 s).
  * Call it while handling the request: the route is read from req.path, which
  * Express changes back to the full path once the request is done.
+ * A REFUSED one (EXTENSION_SIGNIN=required) is counted by day and source
+ * only, under a fixed route and no name (security review H2b): anyone can send
+ * those, and their own X-Updated-By or path must not make new rows.
  */
 export function countUnsignedWrite(req: Request, outcome: "allowed" | "refused", now = new Date()): void {
+    const refused = outcome === "refused";
     const row = {
         day: now.toISOString().slice(0, 10),
         source: sourceOf(req.get("Origin"), req.get("User-Agent")),
-        route: routeOf(req.method, req.path),
-        who: whoOf(req.get("X-Updated-By")),
+        route: refused ? `${req.method === "DELETE" ? "DELETE" : "POST"} ${REFUSED_ROUTE}` : routeOf(req.method, req.path),
+        who: refused ? "" : whoOf(req.get("X-Updated-By")),
         outcome,
     };
     addRow(row, now);
@@ -75,8 +86,15 @@ export function countUnsignedWriteIfDone(req: Request, res: Response): void {
     });
 }
 
+/** New kinds of rows not kept since the last flush (over MAX_ROWS_PER_FLUSH). */
+let dropped = 0;
+
 function addRow(row: { day: string; source: string; route: string; who: string; outcome: string }, now: Date): void {
     const key = JSON.stringify(row);
+    if (!pending.has(key) && pending.size >= MAX_ROWS_PER_FLUSH) {
+        dropped++;
+        return;
+    }
     const entry = pending.get(key) ?? { ...row, count: 0, lastAt: now };
     entry.count++;
     entry.lastAt = now;
@@ -88,6 +106,10 @@ export async function flushUnsignedWrites(): Promise<void> {
     if (!pending.size || !isConnected()) return;
     const rows = [...pending.values()];
     pending.clear();
+    if (dropped) {
+        console.warn(`[unsigned writes] ${dropped} write(s) of new kinds not counted: more than ${MAX_ROWS_PER_FLUSH} kinds in 30 s`);
+        dropped = 0;
+    }
     try {
         await UnsignedWrite.bulkWrite(rows.map(({ count, lastAt, ...key }) => ({
             updateOne: { filter: key, update: { $inc: { count }, $max: { lastAt } }, upsert: true },
