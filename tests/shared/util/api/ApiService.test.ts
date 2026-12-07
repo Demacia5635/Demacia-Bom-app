@@ -70,6 +70,22 @@ describe("fetchFromApi: the server's newer refusals (security review L8, H4)", (
     expect(onSignInRequired).not.toHaveBeenCalled();
   });
 
+  it("401 NAME_REQUIRED (shared team account, no person picked): asks for a name, doesn't sign out", async () => {
+    const onSignInRequired = vi.fn();
+    const onNameRequired = vi.fn();
+    setAuthHooks({ getToken: () => "tok", onSignInRequired, onNameRequired });
+    replyWith(401, { code: "NAME_REQUIRED", message: "Pick who you are." });
+    const err = await errorOf(fetchFromApi("/db/part/all"));
+    expect(err.code).toBe("NAME_REQUIRED");
+    expect(onNameRequired).toHaveBeenCalledTimes(1);
+    expect(onSignInRequired).not.toHaveBeenCalled();
+    // Without the hook: only the error.
+    setAuthHooks({ getToken: () => "tok", onSignInRequired });
+    replyWith(401, { code: "NAME_REQUIRED", message: "Pick who you are." });
+    expect((await errorOf(fetchFromApi("/db/part/all"))).code).toBe("NAME_REQUIRED");
+    expect(onSignInRequired).not.toHaveBeenCalled();
+  });
+
   it("429 when signed in: no sign-in hint (the limit is only for visitors)", async () => {
     setAuthHooks({ getToken: () => "tok", onSignInRequired: () => undefined });
     replyWith(429, { message: "Too many requests in a short time. Try again in 12 s." });

@@ -3,7 +3,10 @@ import { inLanguage, type Language } from "../../../../shared/i18n/language";
 import { issuesFolderUrl, setIssuesFolderUrl } from "../../../../shared/util/api/friendlyError";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
-import { errorSamples, type ErrorSample } from "./errorSamples";
+import { errorSamples, sampleTrail, type ErrorSample } from "./errorSamples";
+import { strings as partsStrings } from "../../parts/searchParts/searchParts.strings";
+import ErrorMessage from "../../../../shared/components/ErrorMessage";
+import { describeError } from "../../../../shared/util/api/friendlyError";
 
 /** A made-up folder for the preview (the real one is the server's ISSUES_FOLDER_URL). */
 const SAMPLE_FOLDER = "https://drive.google.com/drive/folders/sample-issues-folder";
@@ -56,6 +59,19 @@ export default function ErrorTextsPage() {
           </div>
         </header>
 
+        <section className="space-y-3">
+          <h2 className={`text-lg font-semibold border-b pb-1 ${theme.textHeading}`}>Details of an unexpected error</h2>
+          <p className={`text-sm ${theme.textMuted}`}>
+            Every "Something went wrong" message ends with "Details". Here it is open, with a made-up trail: opening a BOM, editing a part, then a save the server failed.
+          </p>
+          <div className={`grid gap-x-4 gap-y-3 ${langs.length === 2 ? "md:grid-cols-[14rem_1fr_1fr]" : "md:grid-cols-[14rem_1fr]"}`}>
+            <p className={`text-xs ${theme.textMuted} md:pt-3`}>Saving a part failed on the server (500)</p>
+            {langs.map((lang) => (
+              <DetailsSample key={lang} lang={lang} />
+            ))}
+          </div>
+        </section>
+
         {areas.map((area) => (
           <section key={area} className="space-y-3">
             <h2 className={`text-lg font-semibold border-b pb-1 ${theme.textHeading}`}>{area}</h2>
@@ -83,6 +99,21 @@ function Sample({ sample, lang }: { sample: ErrorSample; lang: Language }) {
     <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang}>
       <ErrorBanner className="p-3 rounded-lg text-sm whitespace-pre-line" title={title}>
         {text}
+      </ErrorBanner>
+    </div>
+  );
+}
+
+/** The unexpected-error box with its details open (a made-up trail). */
+function DetailsSample({ lang }: { lang: Language }) {
+  const [trail] = useState(() => sampleTrail());
+  const message = inLanguage(lang, () => describeError(new Error("sample")).message);
+  return (
+    <div dir={lang === "he" ? "rtl" : "ltr"} lang={lang}>
+      <ErrorBanner className="p-3 rounded-lg text-sm" title={inLanguage(lang, () => partsStrings.t("partNotSaved"))}>
+        <p>
+          <ErrorMessage text={message} detail={trail.technical} sampleTrail={trail} />
+        </p>
       </ErrorBanner>
     </div>
   );

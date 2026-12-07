@@ -2,6 +2,7 @@ import { apiUrl, serverUrl } from "../../../src/util/backendHost";
 import { showToast } from "../misc/toast";
 import { describeError, errorSentence } from "./friendlyError";
 import { strings } from "./api.strings";
+import { recordApi } from "../debug/trail";
 
 const { t } = strings;
 
@@ -114,6 +115,11 @@ export function updatedByHeader(): Record<string, string> {
 interface AuthHooks {
   getToken: () => string | null;
   onSignInRequired: () => void;
+  /**
+   * 401 NAME_REQUIRED: signed in with the shared team account but no person
+   * picked yet: ask for a first name (not a sign-out). The error is still thrown.
+   */
+  onNameRequired?: () => void;
 }
 let authHooks: AuthHooks | null = null;
 
@@ -160,6 +166,8 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
   }
 
   const targetUrl = apiUrl(endpoint);
+  const method = (options.method ?? "GET").toUpperCase();
+  const started = Date.now();
   const authToken = authHooks?.getToken() ?? null;
 
   // Still waiting after 5 s: the screen checks whether the server answers at all.
@@ -179,6 +187,8 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
     });
 
     clearTimeout(slowTimer);
+    // The trail of steps for an unexpected error's details (shape only: no ids, query or body).
+    if (response.ok) recordApi(method, endpoint, response.status, Date.now() - started);
     // Safely read response as text first to prevent HTML parsing crashes
     const text = await response.text();
     let parsedData: any = null;
@@ -208,11 +218,14 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
 
     if (!response.ok) {
       if (response.status === 401 && parsedData?.code === "SIGN_IN_REQUIRED" && authToken) authHooks?.onSignInRequired();
+      if (response.status === 401 && parsedData?.code === "NAME_REQUIRED" && authToken) authHooks?.onNameRequired?.();
       let message: string = parsedData?.message || `Failed request to ${endpoint}: ${response.statusText}`;
       // The read limit (database reads without a session) doesn't apply to signed-in
       // members: say so to a visitor. Not on other 429s (e.g. wrong admin secrets).
       if (response.status === 429 && !authToken && endpoint.startsWith("/db/")) message += " Signing in removes this limit.";
-      throw new ApiRequestError(message, response.status, errorDetails(parsedData));
+      const details = errorDetails(parsedData);
+      recordApi(method, endpoint, response.status, Date.now() - started, details.requestId);
+      throw new ApiRequestError(message, response.status, details);
     }
 
     return parsedData as T;
@@ -223,6 +236,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
     // No answer at all: the server is asleep or switching versions (Render's own
     // 502 / 503 has no CORS headers, so fetch just fails).
     serverHooks?.onTrouble("NO_ANSWER");
+    recordApi(method, endpoint, undefined, Date.now() - started);
     throw new ApiRequestError(err?.message || "Network error occurred.", undefined, { code: "NO_ANSWER" });
   }
 }

@@ -12,6 +12,8 @@ interface Toast {
   kind: ToastKind;
   /** A small technical line under the message (an unexpected error's, friendlyError.ts). */
   detail?: string;
+  /** Stays until clicked (its details were opened). */
+  pinned?: boolean;
 }
 
 type Listener = () => void;
@@ -31,12 +33,20 @@ export function dismissToast(id: number): void {
   emit();
 }
 
+/** Keeps a toast up until it's clicked (e.g. while its error details are read). */
+export function pinToast(id: number): void {
+  toasts = toasts.map((t) => (t.id === id ? { ...t, pinned: true } : t));
+  emit();
+}
+
 /** Shows a toast for about 5 seconds (one with a technical line stays 15 s: time to screenshot it). */
 export function showToast(message: string, kind: ToastKind = "info", detail?: string): void {
   const id = nextId++;
   toasts = [...toasts, { id, message, kind, ...(detail ? { detail } : {}) }];
   emit();
-  setTimeout(() => dismissToast(id), detail ? 3 * TOAST_MS : TOAST_MS);
+  setTimeout(() => {
+    if (!toasts.find((t) => t.id === id)?.pinned) dismissToast(id);
+  }, detail ? 3 * TOAST_MS : TOAST_MS);
 }
 
 /** The toasts shown now (a new array whenever they change). */
