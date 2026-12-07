@@ -64,6 +64,7 @@ export const tApp = texts(
       "Couldn't check the name. Check your internet connection, then try again.",
       "לא ניתן היה לבדוק את השם. בדקו את החיבור לאינטרנט ונסו שוב.",
     ],
+    sharedNotSaved: ["Your name couldn't be saved just now. Wait a minute, then try again.", "לא ניתן היה לשמור את השם כרגע. חכו דקה ונסו שוב."],
     sharedHello: ["Hello, {name} (team account)", "שלום, ⁨{name}⁩ (חשבון הקבוצה)"],
     sharedNotYou: ["Not {name}?", "לא ⁨{name}⁩?"],
     sharedSwitch: ["Switch person", "החלפת משתמש"],

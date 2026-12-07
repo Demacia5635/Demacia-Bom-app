@@ -28,6 +28,8 @@ export type PickResult =
   | { kind: "sign-in" }
   /** The server has no shared account set up. */
   | { kind: "not-set-up" }
+  /** The server couldn't save the pick just now: try again. */
+  | { kind: "not-saved" }
   /** No answer, or one this doesn't know. */
   | { kind: "failed" };
 
@@ -56,7 +58,8 @@ export async function pickSharedName(name: string): Promise<PickResult> {
   if (res.status === 400) return code === "BAD_NAME" ? { kind: "bad-name" } : { kind: "not-found" };
   if (res.status === 429) return { kind: "too-many" };
   if (res.status === 401 || res.status === 403) return { kind: "sign-in" };
-  // 503 is also the server starting or being updated: then it's "try again".
-  if (res.status === 503 && !["DEPLOYING", "STARTING", "DB_UNAVAILABLE"].includes(code)) return { kind: "not-set-up" };
+  if (res.status === 503 && code === "PICK_NOT_SAVED") return { kind: "not-saved" };
+  // 503 without a code: not set up; with one, the server is starting or being updated ("try again").
+  if (res.status === 503 && !code) return { kind: "not-set-up" };
   return { kind: "failed" };
 }

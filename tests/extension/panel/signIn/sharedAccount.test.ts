@@ -20,7 +20,8 @@ const { adoptPickedSession, onGoogleSession } = await import("../../../../extens
 const { authHeader } = await import("../../../../shared/util/api/ApiService");
 
 const EXPIRES = "2026-12-08T22:00:00.000Z";
-const pending = { token: "pending-token", expiresAt: EXPIRES, user: { email: "team@gmail.com", namePending: true } };
+// As Serv's server sends them (52b33ba).
+const pending = { token: "pending-token", expiresAt: EXPIRES, user: { email: "team@gmail.com", name: "", role: "member", client: "extension", namePending: true } };
 const dana = { token: "dana-token", expiresAt: EXPIRES, user: { email: "dana@x.org", name: "Dana Levi", role: "member", actedVia: "shared account" } };
 
 function reply(status: number, body: unknown) {
@@ -53,7 +54,9 @@ describe("pickSharedName: the server's answers (Serv's POST /api/auth/shared/nam
       [400, { code: "BAD_NAME" }, { kind: "bad-name" }],
       [429, { code: "TOO_MANY_TRIES" }, { kind: "too-many" }],
       [401, { code: "SIGN_IN_REQUIRED" }, { kind: "sign-in" }],
-      [503, { code: "NOT_SET_UP" }, { kind: "not-set-up" }],
+      [503, { message: "The team's shared account isn't set up on the server." }, { kind: "not-set-up" }],
+      [503, { code: "PICK_NOT_SAVED" }, { kind: "not-saved" }],
+      [403, { code: "NOT_SHARED_ACCOUNT" }, { kind: "sign-in" }],
       [503, { code: "DEPLOYING" }, { kind: "failed" }],
       [500, { code: "INTERNAL" }, { kind: "failed" }],
     ];

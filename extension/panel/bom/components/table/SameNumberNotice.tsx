@@ -1,4 +1,4 @@
-import { quotedList, type SameNumberGroup } from "../../rows/sameParts";
+import { itemsText, quotedList, type SameNumberGroup } from "../../rows/sameParts";
 import { useLanguage } from "../../../i18n/language";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 

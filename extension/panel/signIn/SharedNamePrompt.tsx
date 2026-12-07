@@ -20,6 +20,7 @@ const PROBLEM_TEXT: Record<Exclude<Shown, null>, () => string> = {
   "bad-name": () => tApp("sharedBadName"),
   "too-many": () => tApp("sharedTooMany"),
   "not-set-up": () => tApp("sharedNotSetUp", { admin: adminName() }),
+  "not-saved": () => tApp("sharedNotSaved"),
   failed: () => tApp("sharedFailed"),
 };
 
