@@ -1,0 +1,1 @@
+import{I as e}from"./index-DaA-Dxf0.js";var t=e();function n({via:e}){return e?(0,t.jsx)(`span`,{className:`ms-1 inline-block whitespace-nowrap rounded border border-amber-500/50 bg-amber-500/10 px-1.5 py-px text-[11px] font-semibold text-amber-500 align-middle`,children:`via team account`}):null}export{n as t};
