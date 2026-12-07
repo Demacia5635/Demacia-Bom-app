@@ -59,7 +59,7 @@ export function ErrorText({ error, action = "" }: { error: unknown; action?: str
   const d = describeError(error, action);
   return (
     <>
-      <p><ErrorMessage text={d.message} /></p>
+      <p><ErrorMessage text={d.message} detail={d.detail} /></p>
       {d.detail && <p dir="ltr" className="mt-1 text-[11px] font-mono opacity-60 break-all select-all">{d.detail}</p>}
     </>
   );

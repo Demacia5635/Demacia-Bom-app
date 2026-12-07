@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { AlertTriangle } from "lucide-react";
-import { currentToasts, dismissToast, subscribeToasts } from "../../shared/util/misc/toast";
+import { currentToasts, dismissToast, pinToast, subscribeToasts } from "../../shared/util/misc/toast";
 import { strings } from "./components.strings";
 import ErrorMessage from "../../shared/components/ErrorMessage";
 
@@ -35,7 +35,7 @@ export default function Toasts() {
         >
           {toast.kind === "error" && <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />}
           <span className="min-w-0">
-            {toast.kind === "error" ? <ErrorMessage text={toast.message} /> : toast.message}
+            {toast.kind === "error" ? <ErrorMessage text={toast.message} detail={toast.detail} onDetailsOpen={() => pinToast(toast.id)} /> : toast.message}
             {toast.detail && <span dir="ltr" className="block mt-1 text-[11px] font-mono opacity-70 break-all">{toast.detail}</span>}
           </span>
         </div>

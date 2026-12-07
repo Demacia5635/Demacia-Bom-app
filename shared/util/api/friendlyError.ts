@@ -13,6 +13,7 @@
 import { ApiRequestError, fetchFromApi } from "./ApiService";
 import { strings } from "./api.strings";
 import { isolate } from "../../i18n/language";
+import { errorKind, recordError, setDebugVersion } from "../debug/trail";
 
 const { t } = strings;
 
@@ -67,8 +68,9 @@ export function setAdminName(name: string | null | undefined): void {
  */
 export function loadAdminName(): Promise<string> {
   if (!adminNameLoading) {
-    adminNameLoading = fetchFromApi<{ adminName?: unknown; issuesFolderUrl?: unknown }>("/")
+    adminNameLoading = fetchFromApi<{ adminName?: unknown; issuesFolderUrl?: unknown; version?: unknown }>("/")
       .then((info) => {
+        setDebugVersion("server", info?.version);
         setAdminName(clean(info?.adminName));
         setIssuesFolderUrl(cleanUrl(info?.issuesFolderUrl));
         return adminName();
@@ -291,11 +293,14 @@ export function describeError(err: unknown, action = "", context: ErrorContext =
       (status === 400 && !!err.fields && Object.keys(err.fields).length > 0));
     if (expected && text) return { expected: true, message: text, detail: "" };
     const detail = [status ? `${status}${code ? ` ${code}` : ""}` : code, ...where, err.requestId ? `ref ${err.requestId.slice(0, 8)}` : ""];
+    // For the details' trail: its status and code only.
+    recordError([status, code].filter(Boolean).join(" ") || "no answer", err);
     return { expected: false, message: unexpectedMessage(), detail: detail.filter(Boolean).join(" · ") };
   }
 
   // Our own code failed (a TypeError, a PDF that couldn't be made…): its kind,
   // never its message or stack.
+  recordError(errorKind(err), err);
   return { expected: false, message: unexpectedMessage(), detail: [name || "Error", ...where].filter(Boolean).join(" · ") };
 }
 

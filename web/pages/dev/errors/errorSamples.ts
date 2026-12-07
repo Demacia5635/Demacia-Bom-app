@@ -14,6 +14,7 @@ import { catalogProblemText } from "../../../../shared/util/parts/parts.strings"
 import { workOrderCatalogProblems } from "../../../../shared/util/parts/workOrderCatalog";
 import { cncProblemText } from "../../../../shared/util/workOrders/workOrders.strings";
 import { isolate } from "../../../../shared/i18n/language";
+import type { TrailStep } from "../../../../shared/util/debug/trail";
 import { errorNote } from "../../../util/errorToast";
 import { strings as bomStrings } from "../../bom/bom.strings";
 import { strings as bomsStrings } from "../../boms/boms.strings";
@@ -177,4 +178,28 @@ export function errorSamples(): ErrorSample[] {
     { area: "Unexpected (a bug)", when: "Anything the app didn't expect: with the admin's name, the issues folder link and the technical line", text: () => errorNote(workOrderStrings.t("couldntExportPdf"), new TypeError("x is undefined"), "Exporting the PDF") },
     { area: "Unexpected (a bug)", when: "The server failed", text: () => errorNote(partsStrings.t("partNotSaved"), new ApiRequestError("boom", 500, { code: "INTERNAL", requestId: "3f2a9c1e-77aa" }), "Saving a part") },
   ];
+}
+
+/**
+ * A made-up "Details" trail for the preview: opening a BOM, editing a part,
+ * then a save the server failed (500). Shapes and labels only, as recorded.
+ */
+export function sampleTrail(at = Date.now()): { at: number; steps: TrailStep[]; technical: string } {
+  const steps: [number, TrailStep["kind"], string][] = [
+    [52_400, "page", "#/boms"],
+    [52_100, "api", "GET /db/boms · 200 · 182 ms"],
+    [41_800, "click", "link #/bom/:id"],
+    [41_700, "page", "#/bom/:id"],
+    [41_500, "api", "GET /db/boms/:id · 200 · 240 ms"],
+    [41_300, "api", "GET /db/parts · 200 · 315 ms"],
+    [22_000, "click", '"Edit part"'],
+    [6_200, "click", '"Save"'],
+    [5_900, "api", "PUT /db/parts/:id · 500 · 212 ms · ref 3f2a9c1e"],
+    [5_900, "error", "500 INTERNAL"],
+  ];
+  return {
+    at,
+    steps: steps.map(([ago, kind, text]) => ({ at: at - ago, kind, text })),
+    technical: "500 INTERNAL · Saving a part · #/bom/9901-1000 · ref 3f2a9c1e",
+  };
 }

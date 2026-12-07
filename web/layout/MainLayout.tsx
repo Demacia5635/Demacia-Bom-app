@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { loadAdminName } from "../../shared/util/api/friendlyError";
+import { recordPage, setDebugVersion, startTrail } from "../../shared/util/debug/trail";
 import { Appbar } from "./Appbar";
 import { Sidebar } from "./Sidebar";
 import Toasts from "../components/Toasts";
@@ -21,6 +22,12 @@ export default function MainLayout() {
     // Who error messages say to send a screenshot to (the server's ADMIN_NAME).
     useEffect(() => { void loadAdminName(); }, []);
     const { pathname } = useLocation();
+    // The steps before an unexpected error, for its "Details" (memory only, shared/util/debug/trail.ts).
+    useEffect(() => {
+        setDebugVersion("website", typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "");
+        return startTrail();
+    }, []);
+    useEffect(() => { recordPage(`#${pathname}`); }, [pathname]);
 
     // Every page has the sidebar (the old in-Onshape "/onshape" page didn't).
     const isSidebar = true;
