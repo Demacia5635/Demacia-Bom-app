@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { inLanguage, type Language } from "../../../../shared/i18n/language";
+import { inLanguage, useLanguage, type Language } from "../../../../shared/i18n/language";
 import { issuesFolderUrl, setIssuesFolderUrl } from "../../../../shared/util/api/friendlyError";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { errorSamples, sampleTrail, type ErrorSample } from "./errorSamples";
+import { SharedNameForm } from "../../../auth/SharedNamePrompt";
+import type { PickResult, PromptMode } from "../../../auth/sharedAccount";
 import { strings as partsStrings } from "../../parts/searchParts/searchParts.strings";
 import ErrorMessage from "../../../../shared/components/ErrorMessage";
 import { describeError } from "../../../../shared/util/api/friendlyError";
@@ -31,6 +33,7 @@ export default function ErrorTextsPage() {
     return () => setIssuesFolderUrl(before);
   }, [withFolder]);
 
+  const siteLang = useLanguage();
   const samples = useMemo(() => errorSamples(), []);
   const areas = [...new Set(samples.map((s) => s.area))];
   const langs: Language[] = shown === "both" ? ["en", "he"] : [shown];
@@ -68,6 +71,24 @@ export default function ErrorTextsPage() {
             <p className={`text-xs ${theme.textMuted} md:pt-3`}>Saving a part failed on the server (500)</p>
             {langs.map((lang) => (
               <DetailsSample key={lang} lang={lang} />
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className={`text-lg font-semibold border-b pb-1 ${theme.textHeading}`}>Team account prompt</h2>
+          <p className={`text-sm ${theme.textMuted}`}>
+            Signing in with the team&apos;s shared Google account asks who is using it; &quot;Switch person&quot; asks the same. In the site&apos;s language (ENG / עבר at the top).
+            Made-up answers: &quot;Demo&quot; matches two people, &quot;Zz&quot; nobody, &quot;!!&quot; isn&apos;t a name; anything else answers that the team account isn&apos;t set up (this page signs nobody in).
+          </p>
+          <div className="grid gap-4 md:grid-cols-2">
+            {PROMPT_STATES.map((s) => (
+              <div key={s.label} className="space-y-1">
+                <p className={`text-xs ${theme.textMuted}`}>{s.label}</p>
+                <div dir={siteLang === "he" ? "rtl" : "ltr"} lang={siteLang}>
+                  <SharedNameForm mode={s.mode} initial={s.initial} send={sampleSend} onPicked={() => {}} onCancel={() => {}} />
+                </div>
+              </div>
             ))}
           </div>
         </section>
@@ -117,4 +138,22 @@ function DetailsSample({ lang }: { lang: Language }) {
       </ErrorBanner>
     </div>
   );
+}
+
+/** The prompt's states for the preview (made-up names). */
+const PROMPT_STATES: { label: string; mode: PromptMode; initial: { name: string; result: PickResult | null } }[] = [
+  { label: "After signing in with the team account", mode: "pick", initial: { name: "", result: null } },
+  { label: "Switch person", mode: "switch", initial: { name: "", result: null } },
+  { label: "Two people have that name", mode: "pick", initial: { name: "Demo", result: { kind: "ambiguous", matches: ["Demo Cohen", "Demo Levi"] } } },
+  { label: "The name isn't on the team list", mode: "pick", initial: { name: "Zz", result: { kind: "not-found" } } },
+  { label: "The sign-in ran out", mode: "pick", initial: { name: "Demo", result: { kind: "sign-in" } } },
+];
+
+/** A made-up server for the preview, a little slow so "Checking…" shows. */
+async function sampleSend(name: string): Promise<PickResult> {
+  await new Promise((r) => setTimeout(r, 600));
+  if (/^demo$/i.test(name)) return { kind: "ambiguous", matches: ["Demo Cohen", "Demo Levi"] };
+  if (/^zz$/i.test(name)) return { kind: "not-found" };
+  if (!/^[\p{L} .'-]+$/u.test(name)) return { kind: "bad-name" };
+  return { kind: "not-set-up" };
 }

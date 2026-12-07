@@ -59,6 +59,15 @@ describe("fetchFromApi errors", () => {
     expect((await errorOf(fetchFromApi("/db/part/id/p1", { method: "POST", body: "{}" }))).about?.kind).toBe("part");
   });
 
+  it("NAME_REQUIRED (the team's shared account): keeps the pending token for the sign-in only", async () => {
+    replyWith(403, { code: "NAME_REQUIRED", message: "Who is it?", pendingToken: "pend-1", expiresAt: "2026-12-08T12:10:00Z" });
+    const err = await errorOf(fetchFromApi("/auth/google", { method: "POST", body: "{}" }));
+    expect(err.pendingPick).toEqual({ token: "pend-1", expiresAt: "2026-12-08T12:10:00Z" });
+    expect(err.message).not.toContain("pend-1");
+    replyWith(403, { code: "NOT_ALLOWED", message: "No", pendingToken: "pend-2" });
+    expect((await errorOf(fetchFromApi("/auth/google", { method: "POST", body: "{}" }))).pendingPick).toBeUndefined();
+  });
+
   it("TEXT_TOO_LONG: its max, when it's a positive number", async () => {
     replyWith(400, { code: "TEXT_TOO_LONG", message: "comments may be up to 2000 characters", max: 2000 });
     expect((await errorOf(fetchFromApi("/db/workOrder/id/w1", { method: "POST", body: "{}" }))).about?.max).toBe(2000);

@@ -31,6 +31,8 @@ export const strings = defineStrings(
     // The server's expected problems, in our own words (friendlyError.ts, by the server's code).
     signIn: "You need to be signed in to do this. Sign in with your team Google account, then try again.",
     badCredential: "Signing in with Google didn't work. Try again.",
+    // The team's shared Google account, before a person is picked (NAME_REQUIRED).
+    nameRequired: "Who's using the team account? Type your first name first, then try again.",
     notAllowed: "This Google account isn't on the team list. Sign in with your team account, or ask {admin} to add this one.",
     adminOnly: "Only the team's admin can do this.",
     noAccess: "You don't have permission to do this. Ask {admin} if you need it.",
@@ -94,6 +96,7 @@ export const strings = defineStrings(
     reload: "האתר עודכן הרגע. טענו את העמוד מחדש.",
     signIn: "צריך להתחבר כדי לעשות את זה. התחברו עם חשבון Google של הקבוצה ונסו שוב.",
     badCredential: "ההתחברות עם Google לא הצליחה. נסו שוב.",
+    nameRequired: "מי משתמש בחשבון הקבוצה? הקלידו קודם את השם הפרטי שלכם ונסו שוב.",
     notAllowed: "חשבון ה־Google הזה לא ברשימת הקבוצה. התחברו עם החשבון של הקבוצה, או בקשו מ{admin} להוסיף אותו.",
     adminOnly: "רק מנהל האתר בקבוצה יכול לעשות את זה.",
     noAccess: "אין לכם הרשאה לעשות את זה. פנו ל{admin} אם צריך.",

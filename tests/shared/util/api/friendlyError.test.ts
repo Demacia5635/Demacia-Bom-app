@@ -89,6 +89,7 @@ describe("loadAdminName", () => {
 describe("describeError: the server's expected problems, in our own words", () => {
   it.each([
     [401, "SIGN_IN_REQUIRED", undefined, "You need to be signed in to do this. Sign in with your team Google account, then try again."],
+    [401, "NAME_REQUIRED", undefined, "Who's using the team account? Type your first name first, then try again."],
     [403, "NOT_ALLOWED", undefined, "This Google account isn't on the team list. Sign in with your team account, or ask the team's admin to add this one."],
     [403, "ADMIN_ONLY", undefined, "Only the team's admin can do this."],
     [403, "FORBIDDEN", undefined, "You don't have permission to do this. Ask the team's admin if you need it."],

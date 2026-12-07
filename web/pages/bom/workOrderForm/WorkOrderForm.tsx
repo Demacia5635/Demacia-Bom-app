@@ -11,6 +11,7 @@ import ErrorBanner from "../../../components/ErrorBanner";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { isolate } from "../../../../shared/i18n/language";
 import { strings } from "../bom.strings";
+import { getSession } from "../../../auth/auth";
 import { catalogProblemText } from "../../../../shared/util/parts/parts.strings";
 
 /**
@@ -52,7 +53,8 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
 
     const [formData, setFormData] = useState<WorkOrderFormData>({
         name: "",
-        workOrderOwner: "",
+        // The signed-in person (on the team's shared account: the one picked); they can change it.
+        workOrderOwner: getSession()?.user.name ?? "",
         description: "",
         comments: "",
     });

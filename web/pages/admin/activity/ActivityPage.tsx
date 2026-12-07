@@ -7,6 +7,7 @@
  * Route /activity - in the sidebar's ADMIN section only.
  */
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import TeamAccountTag from "../../../components/TeamAccountTag";
 import { Link } from "react-router-dom";
 import {
   ClipboardList, FilePlus2, FileX2, FolderSync, GitCompareArrows, Layers, Link2, ListChecks, Lock, Merge, Sparkles, Trash2, Upload, type LucideProps,
@@ -191,6 +192,7 @@ export default function ActivityPage() {
                     ) : (
                       message(e)
                     )}
+                    <TeamAccountTag via={e.actedVia} />
                   </div>
                   <div className={`text-xs ${theme.textMuted}`}>
                     <span title={new Date(e.at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}>{timeAgo(e.at, now)}</span>

@@ -11,6 +11,8 @@ export interface AuditEntry {
   at: string;
   who?: string;
   via?: string;
+  /** "shared account": done on the team's shared Google account, as `who`. */
+  actedVia?: string;
   requestId?: string;
   action: "create" | "update" | "delete" | "repair" | "init" | string;
   collection: "part" | "bom" | "workOrder" | "driveFile" | "system" | string;

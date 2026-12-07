@@ -203,6 +203,8 @@ function serverWords(err: ApiRequestError): string | null {
     case "SIGN_IN_REQUIRED":
     case "UNAUTHORIZED":
       return t("signIn");
+    case "NAME_REQUIRED":
+      return t("nameRequired");
     case "BAD_CREDENTIAL":
       return t("badCredential");
     case "NOT_ALLOWED":

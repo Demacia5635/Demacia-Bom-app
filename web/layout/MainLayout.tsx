@@ -6,6 +6,7 @@ import { recordPage, setDebugVersion, startTrail } from "../../shared/util/debug
 import { Appbar } from "./Appbar";
 import { Sidebar } from "./Sidebar";
 import Toasts from "../components/Toasts";
+import SharedNamePrompt from "../auth/SharedNamePrompt";
 import ServerUpdatingScreen from "./ServerUpdatingScreen";
 import { strings } from "./layout.strings";
 import DriveFileMenu from "../components/DriveFileMenu";
@@ -54,6 +55,8 @@ export default function MainLayout() {
             <Toasts />
             {/* The server is updating / waking up / reconnecting: a notice over the page (util/serverStatus.ts). */}
             <ServerUpdatingScreen />
+            {/* The team's shared Google account: who's using it (web/auth/sharedAccount.ts). */}
+            <SharedNamePrompt />
             {/* Right-click on a saved image or file: "Open … in Google Drive". */}
             <DriveFileMenu />
         </div>
