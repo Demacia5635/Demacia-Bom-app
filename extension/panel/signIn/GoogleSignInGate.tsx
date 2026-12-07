@@ -4,12 +4,16 @@
  * a session, nothing else runs (no Onshape, no team check, no server calls,
  * no usage statistics); the Chrome shell enforces it too. Wording approved
  * by the user (2026-12-01).
+ * The team's shared Google account (sharedAccount.ts): until a member types
+ * their name, the name prompt shows instead of the panel; then a line says
+ * who it is, with "Switch person".
  */
 import { useEffect, useState, type ReactNode } from "react";
 import type { GoogleSession } from "../../common/googleSession";
 import { adminName } from "../../../shared/util/api/friendlyError";
-import { GoogleSignInError, loadGoogleSession, onGoogleSession, signInWithGoogle, signOutOfGoogle } from "./googleAuth";
-import { GoogleUserContext } from "./googleUser";
+import { GoogleSignInError, loadGoogleSession, onGoogleSession, onNameRequired, signInWithGoogle, signOutOfGoogle } from "./googleAuth";
+import { GoogleUserContext, isNamePending, type PanelUser } from "./googleUser";
+import SharedNamePrompt from "./SharedNamePrompt";
 import { useLanguage } from "../i18n/language";
 import { tApp } from "../i18n/texts/app";
 
@@ -19,12 +23,18 @@ export default function GoogleSignInGate({ children }: { children: ReactNode }) 
   const [session, setSession] = useState<GoogleSession | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
+  /** The name prompt over the panel: "Switch person", or the server asked for a name. */
+  const [asking, setAsking] = useState(false);
   useLanguage();
 
   useEffect(() => {
     const stop = onGoogleSession(setSession);
+    const stopName = onNameRequired(() => setAsking(true));
     loadGoogleSession().then(setSession, () => setSession(null));
-    return stop;
+    return () => {
+      stop();
+      stopName();
+    };
   }, []);
 
   const signIn = () => {
@@ -37,8 +47,15 @@ export default function GoogleSignInGate({ children }: { children: ReactNode }) 
   };
 
   if (session) {
+    const user: PanelUser = session.user;
+    // Nothing else runs until the team member is known (no server call would work).
+    if (isNamePending(user)) return <SharedNamePrompt />;
     return (
-      <GoogleUserContext.Provider value={{ user: session.user, signOut: () => void signOutOfGoogle() }}>{children}</GoogleUserContext.Provider>
+      <GoogleUserContext.Provider value={{ user, signOut: () => void signOutOfGoogle() }}>
+        {user.actedVia && <SharedAccountBar name={user.name || user.email} onSwitch={() => setAsking(true)} />}
+        {children}
+        {asking && <SharedNamePrompt switching onDone={() => setAsking(false)} />}
+      </GoogleUserContext.Provider>
     );
   }
 
@@ -64,6 +81,20 @@ export default function GoogleSignInGate({ children }: { children: ReactNode }) 
           </button>
         </>
       )}
+    </div>
+  );
+}
+
+/** "Hello, Dana (team account) · Not Dana? Switch person" (the shared account, after a member was picked). */
+function SharedAccountBar({ name, onSwitch }: { name: string; onSwitch: () => void }) {
+  return (
+    <div className="shared-account-bar flex flex-wrap items-center gap-x-2 px-4 py-1.5 text-xs text-zinc-400 border-b border-zinc-800">
+      <span>{tApp("sharedHello", { name })}</span>
+      <span aria-hidden="true">·</span>
+      <span>{tApp("sharedNotYou", { name })}</span>
+      <button type="button" onClick={onSwitch} className="underline font-semibold text-zinc-200 hover:text-white">
+        {tApp("sharedSwitch")}
+      </button>
     </div>
   );
 }
