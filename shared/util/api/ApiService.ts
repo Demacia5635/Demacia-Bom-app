@@ -115,6 +115,11 @@ export function updatedByHeader(): Record<string, string> {
 interface AuthHooks {
   getToken: () => string | null;
   onSignInRequired: () => void;
+  /**
+   * 401 NAME_REQUIRED: signed in with the shared team account but no person
+   * picked yet: ask for a first name (not a sign-out). The error is still thrown.
+   */
+  onNameRequired?: () => void;
 }
 let authHooks: AuthHooks | null = null;
 
@@ -213,6 +218,7 @@ export async function fetchFromApi<T>(endpoint: string, options: RequestInit = {
 
     if (!response.ok) {
       if (response.status === 401 && parsedData?.code === "SIGN_IN_REQUIRED" && authToken) authHooks?.onSignInRequired();
+      if (response.status === 401 && parsedData?.code === "NAME_REQUIRED" && authToken) authHooks?.onNameRequired?.();
       let message: string = parsedData?.message || `Failed request to ${endpoint}: ${response.statusText}`;
       // The read limit (database reads without a session) doesn't apply to signed-in
       // members: say so to a visitor. Not on other 429s (e.g. wrong admin secrets).
