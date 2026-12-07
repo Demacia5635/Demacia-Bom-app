@@ -2,6 +2,7 @@ import { errorLine } from "../util/errorToast";
 import { useEffect, useState } from "react";
 import { ApiRequestError, fetchFromApi, setAuthHooks } from "../../shared/util/api/ApiService";
 import { strings } from "./auth.strings";
+import { reopenPendingPick, startPendingPick } from "./sharedAccount";
 
 /**
  * Website sign-in with a team Google account. The Google ID token (from the
@@ -18,6 +19,8 @@ interface SessionUser {
   name: string;
   picture?: string;
   role: "member" | "admin";
+  /** "shared account": signed in with the team's shared Google account, acting as this member. */
+  actedVia?: string;
 }
 
 interface Session {
@@ -66,6 +69,10 @@ setAuthHooks({
   onSignInRequired: () => {
     if (current) setSession(null);
   },
+  // The team's shared account without a person picked: ask for one, or sign in again.
+  onNameRequired: () => {
+    if (!reopenPendingPick() && current) setSession(null);
+  },
 });
 
 /** The current session (null signed out); follows sign-in / sign-out in this tab and others. */
@@ -91,7 +98,12 @@ export function useSession(): Session | null {
 /** Signed in as the admin account (ADMIN_EMAIL on the server). */
 export const isAdmin = (s: Session | null): boolean => s?.user.role === "admin";
 
-type SignInResult = { ok: true; user: SessionUser } | { ok: false; reason: "not-allowed"; email: string } | { ok: false; reason: "error"; message: string };
+type SignInResult =
+  | { ok: true; user: SessionUser }
+  | { ok: false; reason: "not-allowed"; email: string }
+  /** The team's shared account: the name prompt is open (sharedAccount.ts). */
+  | { ok: false; reason: "name-required" }
+  | { ok: false; reason: "error"; message: string };
 
 /** Sends Google's ID token to the server; signed in when the email is on the team list. */
 export async function signInWithGoogleCredential(credential: string): Promise<SignInResult> {
@@ -100,6 +112,10 @@ export async function signInWithGoogleCredential(credential: string): Promise<Si
     setSession(reply);
     return { ok: true, user: reply.user };
   } catch (err) {
+    if (err instanceof ApiRequestError && err.code === "NAME_REQUIRED" && err.pendingPick) {
+      startPendingPick(err.pendingPick.token, err.pendingPick.expiresAt);
+      return { ok: false, reason: "name-required" };
+    }
     if (err instanceof ApiRequestError && err.statusCode === 403 && err.code === "NOT_ALLOWED") {
       const email = typeof err.fields?.email === "string" ? err.fields.email : emailFromError(err);
       return { ok: false, reason: "not-allowed", email };
@@ -124,6 +140,14 @@ export async function confirmSession(): Promise<void> {
     if (err instanceof ApiRequestError && err.statusCode === 401) setSession(null);
   }
 }
+
+/** The member's session from the shared account's name prompt (a pick or a switch). */
+export function adoptSession(next: Session): void {
+  setSession(next);
+}
+
+/** Signed in through the team's shared Google account. */
+export const isSharedAccount = (s: Session | null): boolean => !!s?.user.actedVia;
 
 export function signOut(): void {
   setSession(null);

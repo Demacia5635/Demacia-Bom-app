@@ -13,6 +13,7 @@ import { AlertTriangle } from "lucide-react";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import ErrorBanner from "../../../components/ErrorBanner";
+import TeamAccountTag from "../../../components/TeamAccountTag";
 import { adminFetch } from "../../../auth/adminUnlock";
 import { timeAgo } from "../../admin/activity/activityData";
 import { changedFields, revisionChange, severity, withinDays, type RevisionItem, type RevisionsReply } from "./revisionsData";
@@ -162,7 +163,13 @@ function RevisionRow({ item }: { item: RevisionItem }) {
         <span className="text-sm font-bold tabular-nums">{revisionChange(item)}</span>
         {movedOn && <span className={`text-xs ${theme.textMuted}`}>(now rev {item.part.revisionNow})</span>}
         <span className={`ms-auto text-xs ${theme.textMuted}`} title={new Date(item.event.at).toLocaleString("en-GB", { timeZone: "Asia/Jerusalem" })}>
-          {item.event.who ? `${item.event.who} · ` : ""}
+          {item.event.who && (
+            <>
+              {item.event.who}
+              <TeamAccountTag via={item.event.actedVia} />
+              {" · "}
+            </>
+          )}
           {timeAgo(item.event.at)}
         </span>
       </div>

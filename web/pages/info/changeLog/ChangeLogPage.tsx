@@ -7,6 +7,7 @@
  * Route /changes - in the sidebar's ADMIN section only.
  */
 import { useEffect, useMemo, useState } from "react";
+import TeamAccountTag from "../../../components/TeamAccountTag";
 import { Link } from "react-router-dom";
 import { ChevronDown, ChevronRight, Upload } from "lucide-react";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
@@ -225,7 +226,8 @@ function PublishGroup({ group, names, onOnlyRecord }: { group: Extract<AuditGrou
         {open ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />}
         <Upload className="w-4 h-4 shrink-0 text-blue-500" aria-hidden="true" />
         <span className="text-sm min-w-0">
-          <span className="font-semibold">{group.who || "Someone"}</span> published from the extension ·{" "}
+          <span className="font-semibold">{group.who || "Someone"}</span>
+          <TeamAccountTag via={group.entries.find((e) => e.actedVia)?.actedVia} /> published from the extension ·{" "}
           {group.count} change{group.count === 1 ? "" : "s"}
         </span>
         <span className={`ms-auto shrink-0 text-xs ${theme.textMuted}`} title={exact(group.to)}>
@@ -255,6 +257,7 @@ function EntryCard({ entry: e, names, onOnlyRecord, nested = false }: { entry: A
     <div className={nested ? "rounded-lg bg-zinc-500/5 p-3" : `border rounded-xl p-3 sm:p-4 ${theme.cardWithText}`}>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
         <span className="font-semibold">{e.who || "Someone"}</span>
+        <TeamAccountTag via={e.actedVia} />
         {e.via && <span className="text-[10px] rounded border px-1.5 py-0.5 border-zinc-500/40">{VIA_LABELS[e.via] ?? e.via}</span>}
         <span className={`text-xs rounded px-1.5 py-0.5 font-semibold ${tone}`}>{ACTION_LABELS[e.action] ?? e.action}</span>
         <span className={`text-xs ${theme.textMuted}`}>{(COLLECTION_LABELS[e.collection] ?? e.collection).replace(/s$/, "").toLowerCase()}</span>

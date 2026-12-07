@@ -22,6 +22,8 @@ import { strings as partsStrings } from "../../parts/searchParts/searchParts.str
 import { strings as workOrderStrings } from "../../workOrder/workOrder.strings";
 import { strings as hooksStrings } from "../../../hooks/hooks.strings";
 import { strings as utilStrings } from "../../../util/util.strings";
+import { strings as authStrings } from "../../../auth/auth.strings";
+import { pickMessage } from "../../../auth/sharedAccount";
 
 export interface ErrorSample {
   /** What it's about, for the page's headings. */
@@ -151,6 +153,15 @@ export function errorSamples(): ErrorSample[] {
     { area: "Sign-in and access", when: "Only the admin may do it", text: () => errorNote(workOrderStrings.t("couldntDelete", { name: isolate("Spares") }), api("…", 403, "ADMIN_ONLY")) },
     { area: "Sign-in and access", when: "No permission (any other refusal)", text: () => errorNote(workOrderStrings.t("couldntDelete", { name: isolate("Spares") }), api("…", 403, "FORBIDDEN")) },
     { area: "Sign-in and access", when: "Too many tries", text: () => errorNote(partsStrings.t("partNotSaved"), api("…", 429, "TOO_MANY_REQUESTS")) },
+
+    // ---- The team's shared Google account (web/auth/sharedAccount.ts; the panel says the same)
+    { area: "Team account", when: "A request before a person was picked (401 NAME_REQUIRED)", text: () => errorNote(partsStrings.t("partNotSaved"), api("…", 401, "NAME_REQUIRED")) },
+    { area: "Team account", when: "The typed name isn't on the team list", title: () => authStrings.t("sharedTitle"), text: () => pickMessage({ kind: "not-found" }) ?? "" },
+    { area: "Team account", when: "Not a name (too long, odd characters)", title: () => authStrings.t("sharedTitle"), text: () => pickMessage({ kind: "bad-name" }) ?? "" },
+    { area: "Team account", when: "Too many wrong names or switches", title: () => authStrings.t("sharedTitle"), text: () => pickMessage({ kind: "too-many" }) ?? "" },
+    { area: "Team account", when: "The server has no team account set up (503)", title: () => authStrings.t("sharedTitle"), text: () => pickMessage({ kind: "not-set-up" }) ?? "" },
+    { area: "Team account", when: "The 10 minutes to pick ran out, or the session ended", title: () => authStrings.t("sharedTitle"), text: () => pickMessage({ kind: "sign-in" }) ?? "" },
+    { area: "Team account", when: "No answer from the server", title: () => authStrings.t("sharedTitle"), text: () => pickMessage({ kind: "failed" }) ?? "" },
 
     // ---- Loading
     { area: "Loading", when: "The BOM page can't load its BOM (it was deleted)", title: () => bomStrings.t("errorLoadingBom"), text: () => describeError(api("…", 404, "NOT_FOUND")).message },

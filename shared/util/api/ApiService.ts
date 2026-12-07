@@ -22,6 +22,17 @@ interface ApiErrorDetails {
   /** Problems by field name, when the server names them. */
   fields?: Record<string, unknown>;
   about?: ErrorAbout;
+  pendingPick?: PendingPick;
+}
+
+/**
+ * POST /auth/google with the team's shared account (403 NAME_REQUIRED): the
+ * token that picks the member (10 minutes, one pick; not a session). Only
+ * read by the sign-in; never shown.
+ */
+export interface PendingPick {
+  token: string;
+  expiresAt?: string;
 }
 
 /**
@@ -55,6 +66,7 @@ export class ApiRequestError extends Error implements ApiError {
   requestId?: string;
   fields?: Record<string, unknown>;
   about?: ErrorAbout;
+  pendingPick?: PendingPick;
   constructor(message: string, statusCode?: number, details: ApiErrorDetails = {}) {
     super(message);
     this.name = "ApiRequestError";
@@ -63,13 +75,14 @@ export class ApiRequestError extends Error implements ApiError {
     this.requestId = details.requestId;
     this.fields = details.fields;
     this.about = details.about;
+    if (details.pendingPick) this.pendingPick = details.pendingPick;
   }
 }
 
 /** The error reply's code / requestId / fields, keeping only values of the right type. */
 function errorDetails(body: unknown, endpoint = ""): ApiErrorDetails {
   if (!body || typeof body !== "object" || Array.isArray(body)) return {};
-  const { code, requestId, fields, conflictsWith, usedBy, deletion, max } = body as Record<string, unknown>;
+  const { code, requestId, fields, conflictsWith, usedBy, deletion, max, pendingToken, expiresAt } = body as Record<string, unknown>;
   const text = (o: unknown, key: string): string | undefined => {
     const v = o && typeof o === "object" ? (o as Record<string, unknown>)[key] : undefined;
     return typeof v === "string" && v.trim() ? v.trim().slice(0, 200) : undefined;
@@ -87,6 +100,9 @@ function errorDetails(body: unknown, endpoint = ""): ApiErrorDetails {
     requestId: typeof requestId === "string" ? requestId : undefined,
     fields: fields && typeof fields === "object" && !Array.isArray(fields) ? (fields as Record<string, unknown>) : undefined,
     ...(known ? { about } : {}),
+    ...(code === "NAME_REQUIRED" && typeof pendingToken === "string" && pendingToken
+      ? { pendingPick: { token: pendingToken, ...(typeof expiresAt === "string" ? { expiresAt } : {}) } }
+      : {}),
   };
 }
 
