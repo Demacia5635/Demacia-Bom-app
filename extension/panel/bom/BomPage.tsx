@@ -1235,7 +1235,7 @@ export default function BomPage() {
 
         {publishError && !publishOpen && (
           <div className="mt-4 p-3 bg-red-900/50 border border-red-500 rounded-lg text-red-200 text-sm">
-            {publishError}
+            <ErrorLines text={publishError} icon />
           </div>
         )}
       </div>

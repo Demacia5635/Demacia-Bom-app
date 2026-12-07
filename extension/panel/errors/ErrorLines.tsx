@@ -3,8 +3,12 @@
  * (marked with TECH_LINE) small and muted below, for the screenshot.
  * `icon`: the warning triangle before the words, as in the red error boxes
  * (lucide's AlertTriangle, the website's too).
+ * The words go through the shared ErrorMessage (Web's): "Something went
+ * wrong…" gets the link to the issues folder when the server names one, and
+ * catalog numbers stay on one line.
  */
 import { AlertTriangle } from "lucide-react";
+import ErrorMessage from "../../../shared/components/ErrorMessage";
 import { TECH_LINE } from "./panelError";
 
 export default function ErrorLines({ text, icon = false }: { text: string; icon?: boolean }) {
@@ -20,7 +24,7 @@ export default function ErrorLines({ text, icon = false }: { text: string; icon?
         ) : (
           <span key={i} className="panel-error-words">
             {icon && i === 0 && <AlertTriangle className="panel-error-icon" aria-hidden="true" />}
-            {line}
+            <ErrorMessage text={line} />
           </span>
         )
       )}
