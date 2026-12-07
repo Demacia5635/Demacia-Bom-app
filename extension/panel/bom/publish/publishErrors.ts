@@ -10,6 +10,7 @@
  */
 import { lowerFirst } from "../../i18n/texts";
 import { ApiRequestError } from "../../../../shared/util/api/ApiService";
+import { describeError } from "../../../../shared/util/api/friendlyError";
 import { describePanelError, errorText, isOnshapeError, onshapeStatusOf } from "../../errors/panelError";
 import { tPublish as t } from "../../i18n/texts/publish";
 
@@ -27,7 +28,11 @@ interface PublishErrorExplanation {
 /** "Press Publish BOM again to retry." (in the language now). */
 const retry = () => t("retry");
 
-/** The server's refusals whose own message says what happened and that nothing was saved. */
+/**
+ * The server's refusals that say what happened and what to do: in the shared
+ * words (describeError, in the language shown, naming the other part or
+ * assembly); an older server's own message when there are none.
+ */
 const REFUSALS: [code: string, wording: RegExp][] = [
   ["ASSEMBLY_PUBLISHED_ELSEWHERE", /already published from another/i],
   ["CATALOG_NUMBER_TAKEN", /catalog number .* already used/i],
@@ -62,7 +67,10 @@ export function explainPublishError(err: unknown, action = "Publish", item?: str
 
   if (status === 409) {
     const refusal = REFUSALS.find(([c, wording]) => code === c || wording.test(message));
-    if (refusal && message) return said(message);
+    if (refusal && message) {
+      const d = describeError(err);
+      return said(d.expected && d.message ? d.message : message);
+    }
     if (!code || code === "CONFLICT") return said(t("savedSameMoment"), retry());
   }
   if (status === 404) return said(t("serverNotFound"), t("refreshBomThen"));

@@ -3,11 +3,15 @@ import { ApiRequestError } from "../../../../../shared/util/api/ApiService";
 import { setAdminName } from "../../../../../shared/util/api/friendlyError";
 import { describePublishError, explainPublishError } from "../../../../../extension/panel/bom/publish/publishErrors";
 import { TECH_LINE } from "../../../../../extension/panel/errors/panelError";
+import { setLanguage } from "../../../../../extension/panel/i18n/language";
 
 const withCode = (message: string, status: number, code: string, requestId?: string) => new ApiRequestError(message, status, { code, requestId });
 const SCREENSHOT = /^Something went wrong\. Take a screenshot of this and send it to .+\.$/;
 
-afterEach(() => setAdminName(null));
+afterEach(() => {
+  setAdminName(null);
+  setLanguage("en");
+});
 
 describe("explainPublishError: our server", () => {
   it("says the server couldn't be reached when a request got no answer", () => {
@@ -47,6 +51,18 @@ describe("explainPublishError: our server", () => {
     }
   });
 
+  it("says a refusal in the shared words, naming the other item, in the language shown", () => {
+    const about = (code: string, message: string, more: Record<string, string>) => new ApiRequestError(message, 409, { code, about: more });
+    const taken = about("CATALOG_NUMBER_TAKEN", "Catalog number 2714-1000 is already used. Nothing was saved.", { name: "Arm", catalogNumber: "2714-1000" });
+    const elsewhere = about("ASSEMBLY_PUBLISHED_ELSEWHERE", "X was already published elsewhere. Nothing was saved.", { name: "Arm" });
+    expect(explainPublishError(taken).cause).toMatch(/2714-1000.*already belongs to the part.*Arm/);
+    expect(explainPublishError(elsewhere).cause).toMatch(/Arm.*another copy.*Publish it from that copy/);
+    for (const err of [taken, elsewhere]) expect(explainPublishError(err).cause).not.toBe(err.message);
+    setLanguage("he");
+    expect(explainPublishError(taken).cause).toMatch(/[֐-׿]/);
+    expect(explainPublishError(elsewhere).cause).toMatch(/[֐-׿]/);
+  });
+
   it("names the admin the server gave", () => {
     setAdminName("Eyal");
     expect(explainPublishError(new ApiRequestError("boom", 500)).cause).toBe("Something went wrong. Take a screenshot of this and send it to Eyal.");
@@ -74,7 +90,8 @@ describe("explainPublishError: Onshape", () => {
 describe("describePublishError", () => {
   it("an expected one is its cause and next step, with no raw details", () => {
     expect(describePublishError(new ApiRequestError("no", 404))).toBe("The BOM server could not find a saved record. Press Refresh BOM, then publish again.");
-    expect(describePublishError(withCode("Taken. Nothing was saved.", 409, "CATALOG_NUMBER_TAKEN"))).toBe("Taken. Nothing was saved.");
+    // A refusal with no name: the shared words, which say what to do (not the server's own message).
+    expect(describePublishError(withCode("Taken. Nothing was saved.", 409, "CATALOG_NUMBER_TAKEN"))).toMatch(/^This catalog number is already used .*change one of them/);
   });
 
   it("an unexpected one ends with its marked technical line", () => {
