@@ -521,6 +521,23 @@ Part Studio parts the team marked as helpers in the extension (6.1.1), so its pa
 
 `documentID` and `elementID` must be Onshape IDs (24 lowercase hex characters), `partID` 1-300 characters, `suppressed` `true` or `false`, `by` text when sent; otherwise `400` with `fields`.
 
+## Mirror answers: `/api/db/mirror-answers`
+
+The team's answers to the panel's question about mirrored copies of bought parts and kits (panel 6.2): is the mirrored copy the same item as the bought original? Shared team-wide per top assembly (`documentID`, `elementID`, `config`), saved in the `mirrorAnswers` collection (one document per answer, indexed on the assembly). **Signed in**, both routes.
+
+| Route | Body | Reply |
+|---|---|---|
+| `GET /?documentID=&elementID=&config=` | | `200 { answers: [{ kind, mirrored, original, same, by, at }] }`: the assembly's answers (`at` as ISO text, `by` `""` when unknown), sorted by `kind`, `original`, `mirrored`; `[]` when none. A missing `config` counts as `""`. |
+| `POST /` | `{ documentID, elementID, config, kind, mirrored, original, same, by? }` | `200 { ok: true }`. `same: true` or `false` saves the answer for (assembly, `kind`, `mirrored`, `original`), replacing an earlier one; `same: null` removes it (also when it wasn't there). `by` is the Onshape user name (at most 100 characters kept); without it, the signed-in name. On the team's shared account `by` is the picked member's name, with `actedVia`. Counted as a write. |
+
+Checks, else `400` with `fields`:
+
+- `documentID`, `elementID`: Onshape IDs (24 lowercase hex characters).
+- `config`: `""` or `"_c"` and 8 lowercase hex characters.
+- `kind`: `"part"` or `"kit"`.
+- `mirrored`, `original`: 1-2000 characters of `A-Z a-z 0-9 _ / , : . -`. A part's key is `docId/elemId/partId[_cXXXXXXXX]`; a kit's `mirrored` is its part keys, sorted and joined by `,`.
+- `same`: `true`, `false` or `null`; `by`: text when sent.
+
 ## Lists
 
 `GET /api/db/part/all`, `/bom/all` and `/workOrder/all`:
