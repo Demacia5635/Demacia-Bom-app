@@ -40,7 +40,7 @@ export type MirrorKind = "part" | "kit";
 /** An answer as saved (Serv's mirrorAnswers). */
 export interface MirrorAnswer {
   kind: MirrorKind;
-  /** A part: its itemKeyOf. A kit: the mirrored parts' keys, sorted, joined by ",". */
+  /** A part: its itemKeyOf. A kit: kitMirroredKey. */
   mirrored: string;
   /** The bought part's or kit's itemKeyOf. */
   original: string;
@@ -76,7 +76,23 @@ export const mirrorBase = (name: unknown): string => norm(String(name ?? "").rep
  * BOM ID as the part.
  */
 export const itemKeyOf = (row: AssemblyBomRow): string =>
-  `${row.documentID}/${row.elementID}/${row.entityID}${configTag(row.configuration)}`;
+  `${keySafe(row.documentID)}/${keySafe(row.elementID)}/${keySafe(row.entityID)}${configTag(row.configuration)}`;
+
+/**
+ * The server takes keys of 1-2000 characters from [A-Za-z0-9_/,:.-]: any other
+ * character (an Onshape ID could have one) is written ":" + its code in hex,
+ * and "/", "," and ":" too, which the keys use themselves.
+ */
+const keySafe = (id: unknown): string => String(id ?? "").replace(/[^A-Za-z0-9_.-]/g, (c) => `:${c.charCodeAt(0).toString(16)}:`);
+
+/** The server's longest key. */
+export const MAX_KEY_LENGTH = 2000;
+
+/** A kit's mirrored parts as one key: their keys, sorted, joined by ","; a hash ("h:" + configTag's FNV-1a) when that's too long. */
+export function kitMirroredKey(rows: AssemblyBomRow[]): string {
+  const joined = rows.map(itemKeyOf).sort().join(",");
+  return joined.length <= MAX_KEY_LENGTH ? joined : `h:${configTag(joined).slice(2)}${joined.length.toString(16)}`;
+}
 
 const answerKey = (kind: MirrorKind, mirrored: string, original: string) => `${kind}\n${mirrored}\n${original}`;
 
@@ -134,7 +150,7 @@ export function findMirrorCandidates(rows: AssemblyBomRow[], answers: readonly M
         if (taken.length !== insides.length) break;
         // A name that is the kit's and a part's inside it: the part question (the user's rule 4).
         if (taken.length === 1 && mirrorBase(taken[0].name) === norm(kit.name)) break;
-        const mirroredKey = taken.map(itemKeyOf).sort().join(",");
+        const mirroredKey = kitMirroredKey(taken);
         const originalKey = itemKeyOf(kit);
         const same = saved.get(answerKey("kit", mirroredKey, originalKey));
         kitCandidates.push({ kind: "kit", mirrored: taken, original: kit, parentId, mirroredKey, originalKey, same });

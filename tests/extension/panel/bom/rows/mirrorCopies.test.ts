@@ -4,6 +4,8 @@ import {
   applyMirrorAnswers,
   findMirrorCandidates,
   itemKeyOf,
+  kitMirroredKey,
+  MAX_KEY_LENGTH,
   mirrorBase,
   openMirrorQuestions,
   unansweredMirrorRows,
@@ -27,6 +29,25 @@ describe("mirrorBase", () => {
     expect(mirrorBase("Hex collar Mirror")).toBe("hex collar");
     expect(mirrorBase("Mirror bracket")).toBe("mirror bracket");
     expect(mirrorBase("Hex collar")).toBe("hex collar");
+  });
+});
+
+describe("keys sent to the server", () => {
+  const ALLOWED = /^[A-Za-z0-9_/,:.-]{1,2000}$/;
+
+  it("keep to the server's characters, whatever the Onshape IDs hold", () => {
+    const key = itemKeyOf(part("x", "A", { entityID: "J+D=/ q,é", configuration: "List=B" }));
+    expect(key).toMatch(ALLOWED);
+    expect(key).not.toBe(itemKeyOf(part("y", "A", { entityID: "J+D=/ q,e", configuration: "List=B" })));
+  });
+
+  it("a big kit's key is a hash, still the same for the same parts", () => {
+    const rows = Array.from({ length: 60 }, (_, i) => part(`p${i}`, `P${i}`));
+    const key = kitMirroredKey(rows);
+    expect(key.length).toBeLessThanOrEqual(MAX_KEY_LENGTH);
+    expect(key).toMatch(ALLOWED);
+    expect(kitMirroredKey([...rows].reverse())).toBe(key);
+    expect(kitMirroredKey(rows.slice(1))).not.toBe(key);
   });
 });
 
