@@ -168,6 +168,26 @@ export const tBomUi = texts(
     sameCombineAnyway: ["Combine anyway", "איחוד בכל זאת"],
     sameCombineAll: ["Combine all {n} same-name parts", "איחוד כל ⁨{n}⁩ החלקים עם אותו שם"],
 
+    // MirrorQuestion (the user's wording, 2026-12-08). {parts}, {kit}, {mirrored}, {original}: quoted names (sameParts quoted / quotedList).
+    mirrorTitle: ["Mirrored copies of bought parts ({i} of {n})", "עותקים משוקפים של חלקים קנויים (⁨{i}⁩ מתוך ⁨{n}⁩)"],
+    mirrorKitQuestion: ["Are {parts} the same assembly as {kit}?", "האם {parts} הם אותה הרכבה כמו {kit}?"],
+    mirrorKitNote: [
+      "Yes: they count as one more {kit}, and its parts aren't listed or checked on their own. No: they stay separate parts.",
+      "כן: הם ייספרו כעוד {kit} אחת, והחלקים שלה לא יירשמו ולא ייבדקו בנפרד. לא: הם יישארו חלקים נפרדים.",
+    ],
+    mirrorPartQuestion: ["Is {mirrored} the same part as {original}?", "האם {mirrored} הוא אותו חלק כמו {original}?"],
+    mirrorPartNote: [
+      "Yes: they're listed as one part with the quantities added. No: it stays a separate part, and you won't be asked again in this assembly.",
+      "כן: הם יופיעו כחלק אחד עם הכמויות יחד. לא: הוא יישאר חלק נפרד, ולא תישאלו עליו שוב בהרכבה הזו.",
+    ],
+    mirrorYes: ["Yes", "כן"],
+    mirrorNo: ["No", "לא"],
+    mirrorLater: ["Later", "אחר כך"],
+    mirrorLaterTitle: ["Ask again the next time this BOM is opened.", "לשאול שוב בפעם הבאה שהבום ייפתח."],
+    mirrorSaved: ["Saved for everyone, in this assembly only.", "נשמר לכולם, בהרכבה הזו בלבד."],
+    mirrorPending: ["Mirrored copy: answer the question above", "עותק משוקף: ענו על השאלה למעלה"],
+    mirrorSaveFailed: ["Couldn't save the answer", "לא ניתן היה לשמור את התשובה"],
+
     // ShortcutsHelp, PublishCheckingModal
     closeEsc: ["Close (Esc)", "סגירה (Esc)"],
     checkingOnshape: ["Checking Onshape for changes", "בדיקת שינויים ב-Onshape"],

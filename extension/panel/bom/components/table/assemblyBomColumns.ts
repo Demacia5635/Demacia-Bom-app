@@ -24,7 +24,9 @@ export default function buildAssemblyBomColumns(
   defaultEngineer = "",
   showSize = false,
   /** "↺" on an edited row: puts its cells back to their saved (or loaded) values. */
-  onRevertRow?: (row: AssemblyBomRow) => void
+  onRevertRow?: (row: AssemblyBomRow) => void,
+  /** A note on the Name cell, on hover (a mirrored copy waiting for an answer). */
+  nameNote?: (row: AssemblyBomRow) => string | undefined
 ): ColumnConfig[] {
   /** Editable column: disabled for Standard Content, marked while it has an unpublished change. */
   const editable = (key: string, label: string, type: "string" | "number"): ColumnConfig => ({
@@ -39,7 +41,7 @@ export default function buildAssemblyBomColumns(
   return [
     // Narrow: it's a 32 px picture, and it's one of the two frozen columns.
     { key: "avatar", label: t("colAvatar"), type: "image", width: 56, isDisabled: isLockedRow },
-    editable("name", t("colName"), "string"),
+    { ...editable("name", t("colName"), "string"), cellTitle: nameNote },
     // Shown only on edited rows (bomPage.css hides the disabled ones).
     ...(onRevertRow
       ? [

@@ -4,10 +4,20 @@ import { setUpdatedBy, type ApiError } from "../../../shared/util/api/ApiService
 import type { BomModel } from "../../../shared/util/misc/models";
 import { useOnshapeClient, useOnshapeContext } from "../onshape/onshapeHostShim";
 import "../styles/bomPage.css";
-import { type OnshapeKey, getPublishedElsewhere, getAllRecords, getOnshapeThumbnailSrc } from "./api/bomApi";
+import { type OnshapeKey, getPublishedElsewhere, getAllRecords, getOnshapeThumbnailSrc, getMirrorAnswers, setMirrorAnswer, type MirrorAssembly } from "./api/bomApi";
 import { findSameNumberGroups } from "./rows/sameParts";
 import { combineSameNumber } from "./rows/copyRows";
 import SameNumberNotice from "./components/table/SameNumberNotice";
+import MirrorQuestion from "./components/table/MirrorQuestion";
+import {
+  applyMirrorAnswers,
+  findMirrorCandidates,
+  mirrorQuestionKey,
+  openMirrorQuestions,
+  unansweredMirrorRows,
+  type MirrorAnswer,
+  type MirrorCandidate,
+} from "./rows/mirrorCopies";
 import { usePanelThemeSetting } from "../app/theme";
 import type AssemblyBomRow from "./models/assemblyBomRow";
 import type { OnshapeBomTable } from "./load/onshapeBom";
@@ -78,6 +88,7 @@ import { buildPublishPreview, listPublishChanges, listPublishChecks, type SavedR
 import { useLanguage } from "../i18n/language";
 import { counted } from "../i18n/texts";
 import { tBom as t } from "../i18n/texts/bomPage";
+import { tBomUi } from "../i18n/texts/bomComponents";
 
 
 export default function BomPage() {
@@ -326,8 +337,39 @@ export default function BomPage() {
    */
   const madeRows = useMemo(() => withoutBoughtInsides(rows), [rows]);
   const tableRows = useMemo(() => markBoughtInsides(rows), [rows]);
+
+  /**
+   * Mirrored copies of bought parts (rows/mirrorCopies.ts): the team's answers
+   * for this top assembly (null while unknown, or when the server can't say:
+   * then nothing is asked or merged). The panel has no configuration for the
+   * top assembly, so its config tag is "".
+   */
+  const mirrorAssembly: MirrorAssembly | null = useMemo(
+    () => (rootKey ? { documentID: rootKey.documentID, elementID: rootKey.elementID, config: "" } : null),
+    [rootKey]
+  );
+  const [mirrorAnswers, setMirrorAnswers] = useState<{ key: string; answers: MirrorAnswer[] } | null>(null);
+  useEffect(() => {
+    if (!mirrorAssembly) return;
+    let cancelled = false;
+    const key = `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}`;
+    getMirrorAnswers(mirrorAssembly).then((answers) => !cancelled && setMirrorAnswers(answers ? { key, answers } : null));
+    return () => {
+      cancelled = true;
+    };
+  }, [mirrorAssembly]);
+  const answersHere =
+    mirrorAnswers && mirrorAssembly && mirrorAnswers.key === `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}` ? mirrorAnswers.answers : null;
+  const mirrorCandidates = useMemo(() => (answersHere ? findMirrorCandidates(rows, answersHere) : []), [rows, answersHere]);
+  /** Not answered yet: left out of the problem list until they are (the user's rule). */
+  const mirrorPendingRows = useMemo(() => unansweredMirrorRows(mirrorCandidates), [mirrorCandidates]);
+  const mirrorPendingIds = useMemo(() => new Set([...mirrorPendingRows].map((r) => r.id)), [mirrorPendingRows]);
+  const problemRows = useMemo(
+    () => (mirrorPendingRows.size === 0 ? madeRows : madeRows.filter((r) => !mirrorPendingRows.has(r))),
+    [madeRows, mirrorPendingRows]
+  );
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-  const workOrderProblems = useMemo(() => findWorkOrderProblems(madeRows, topAssembly, onshapeUserName), [madeRows, topAssembly, onshapeUserName, lang]);
+  const workOrderProblems = useMemo(() => findWorkOrderProblems(problemRows, topAssembly, onshapeUserName), [problemRows, topAssembly, onshapeUserName, lang]);
   const topProblem = workOrderProblems.get(TOP_ASSEMBLY_ID)?.get("catalogNumber");
   const problemCount = useMemo(
     () => Array.from(workOrderProblems.values()).reduce((n, byField) => n + byField.size, 0),
@@ -343,6 +385,72 @@ export default function BomPage() {
   const [subtreeLoads, setSubtreeLoads] = useState(0);
 
   usePartSizes({ showSize, rows, loading, publishing, saveRows, currentRows });
+
+  /**
+   * The yeses are applied to the rows themselves (like Combine), once a load
+   * is done: the table saves back the rows it shows, so a merge only on screen
+   * would end up in them anyway. After it, the mirrored rows are gone, so this
+   * runs once per load. Not an undo step.
+   */
+  useEffect(() => {
+    if (loading || publishing || subtreeLoads > 0) return;
+    if (!mirrorCandidates.some((c) => c.same === true)) return;
+    // Applying answers from the server to the rows on screen.
+    // eslint-disable-next-line react/set-state-in-effect
+    saveRows(applyMirrorAnswers(rows, mirrorCandidates, retrackRow));
+  }, [mirrorCandidates, rows, loading, publishing, subtreeLoads, saveRows]);
+
+  /** Questions put off with Later: asked again on the next load. */
+  const [mirrorLater, setMirrorLater] = useState<ReadonlySet<string>>(new Set());
+  /** Questions in this load, for "1 of 7" (grows when more rows load). */
+  const [mirrorSeen, setMirrorSeen] = useState<ReadonlySet<string>>(new Set());
+  const [mirrorSaving, setMirrorSaving] = useState(false);
+  const [mirrorSaved, setMirrorSaved] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    // A new load asks again.
+    // eslint-disable-next-line react/set-state-in-effect
+    setMirrorLater(new Set());
+    setMirrorSeen(new Set());
+    setMirrorSaved(false);
+  }, [loading]);
+  const mirrorQuestions = useMemo(
+    () => (loading ? [] : openMirrorQuestions(mirrorCandidates).filter((c) => !mirrorLater.has(mirrorQuestionKey(c)))),
+    [mirrorCandidates, mirrorLater, loading]
+  );
+  useEffect(() => {
+    if (mirrorQuestions.every((c) => mirrorSeen.has(mirrorQuestionKey(c)))) return;
+    // eslint-disable-next-line react/set-state-in-effect
+    setMirrorSeen((seen) => new Set([...seen, ...mirrorQuestions.map(mirrorQuestionKey)]));
+  }, [mirrorQuestions, mirrorSeen]);
+  const mirrorTotal = Math.max(mirrorSeen.size - mirrorLater.size, mirrorQuestions.length);
+
+  const answerMirror = useCallback(
+    (question: MirrorCandidate, same: boolean) => {
+      if (!mirrorAssembly) return;
+      const answer: MirrorAnswer = { kind: question.kind, mirrored: question.mirroredKey, original: question.originalKey, same };
+      setMirrorSaving(true);
+      setMirrorAnswer(mirrorAssembly, answer, onshapeUserName || undefined).then(
+        () => {
+          setMirrorSaving(false);
+          setMirrorSaved(true);
+          const key = `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}`;
+          const same = (a: MirrorAnswer) => a.kind === answer.kind && a.mirrored === answer.mirrored && a.original === answer.original;
+          setMirrorAnswers((prev) => ({ key, answers: [...(prev && prev.key === key ? prev.answers.filter((a) => !same(a)) : []), answer] }));
+        },
+        (err) => {
+          setMirrorSaving(false);
+          console.warn("[bom] mirror answer failed:", err);
+          showToast(errorLine(tBomUi("mirrorSaveFailed"), describePanelError(err, "Mirror answer")));
+        }
+      );
+    },
+    [mirrorAssembly, onshapeUserName]
+  );
+  const laterMirror = useCallback((question: MirrorCandidate) => {
+    setMirrorSaved(false);
+    setMirrorLater((later) => new Set([...later, mirrorQuestionKey(question)]));
+  }, []);
 
   /**
    * Table edits stay in this browser until Publish BOM: cells that differ
@@ -569,10 +677,11 @@ export default function BomPage() {
         showSize,
         // Only called on a click, not while rendering (it reads refs then).
         // eslint-disable-next-line react/refs
-        revertRow
+        revertRow,
+        (row) => (mirrorPendingIds.has(row.id) ? tBomUi("mirrorPending") : undefined)
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-    [workOrderProblems, onshapeUserName, showSize, revertRow, lang]
+    [workOrderProblems, onshapeUserName, showSize, revertRow, mirrorPendingIds, lang]
   );
   /** Items with edits (each counted once, wherever it's used). */
   const editedItemCount = useMemo(() => new Set(rows.filter((r) => r.modified?.length).map((r) => r.id)).size, [rows]);
@@ -992,6 +1101,14 @@ export default function BomPage() {
               <strong>{t("savedCopyFrom", { age: describeAge(cachedAt) })}</strong> {t("savedCopyNote")}
             </div>
           )}
+          <MirrorQuestion
+            questions={mirrorQuestions}
+            total={mirrorTotal}
+            saved={mirrorSaved}
+            busy={mirrorSaving || publishing}
+            onAnswer={answerMirror}
+            onLater={laterMirror}
+          />
           <SameNumberNotice groups={sameNumberGroups} onCombine={combineGroups} />
           <div className="bom-view-switch" role="group" aria-label={t("view")}>
             <button

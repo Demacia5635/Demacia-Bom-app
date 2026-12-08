@@ -1,0 +1,206 @@
+/**
+ * Mirrored copies of bought parts (the user's rules, 2026-12-08). A modeler
+ * sometimes mirrors a bought part, or a whole bought kit, instead of placing
+ * it again: Onshape then lists "Kraken X44-Mirrored", a made part of its own.
+ * The panel asks whether each one is the same as the bought original, and
+ * remembers the answer for the opened top assembly, team-wide (Serv's
+ * mirrorAnswers). Nothing changes in Onshape.
+ *
+ * What is asked:
+ * - A mirrored row: a part not inside a bought kit whose name, with a
+ *   trailing "Mirrored" / "Mirror" taken off (mirrorBase), is the name of a
+ *   bought item, in another row. Names compared trimmed, inner spaces
+ *   collapsed, case ignored. Nothing else is looked at (the user's rule:
+ *   no rules for how other teams model their parts).
+ * - Bought (the original only): Standard Content, a vendor part, marked
+ *   standard, or inside a bought kit. Where it comes from doesn't matter.
+ * - Kits first: the mirrored rows under one parent that are, exactly, every
+ *   inside part of a bought kit (same names, same quantities). "Are these the
+ *   same assembly as K?" Otherwise each part is asked on its own.
+ * - Parts: "Is M the same part as O?", O a bought part (never a kit). A name
+ *   that is both a kit's and a part's inside it (a Kraken kit holding the
+ *   Kraken motor) pairs with the part.
+ *
+ * The answers:
+ * - Kit, yes: the mirrored rows go, and the parent has one more of the kit
+ *   (its insides read-only, like the kit).
+ * - Part, yes: one part with the original's record, quantities added
+ *   (combineByGroup), checked and published like the original.
+ * - No: never asked again for that pair; after a kit's No its parts are asked
+ *   one by one.
+ * - Not answered yet: the mirrored rows are left out of the problem list.
+ */
+import type AssemblyBomRow from "../models/assemblyBomRow";
+import { configTag } from "../models/onshapeKeys";
+import { combineByGroup } from "./copyRows";
+import { rowsInsideBought } from "./rowRules";
+
+export type MirrorKind = "part" | "kit";
+
+/** An answer as saved (Serv's mirrorAnswers). */
+export interface MirrorAnswer {
+  kind: MirrorKind;
+  /** A part: its itemKeyOf. A kit: the mirrored parts' keys, sorted, joined by ",". */
+  mirrored: string;
+  /** The bought part's or kit's itemKeyOf. */
+  original: string;
+  same: boolean;
+  by?: string;
+  at?: string;
+}
+
+export interface MirrorCandidate {
+  kind: MirrorKind;
+  /** A part: its rows (one per use). A kit: the mirrored parts under `parentId`, one row each. */
+  mirrored: AssemblyBomRow[];
+  /** The bought part, or the bought kit. */
+  original: AssemblyBomRow;
+  /** A kit: the parent the mirrored parts are under ("" for the top). */
+  parentId: string;
+  mirroredKey: string;
+  originalKey: string;
+  /** The saved answer; undefined until answered. */
+  same?: boolean;
+}
+
+const MIRROR_SUFFIX = /[\s_\-(]*mirror(?:ed)?\)?\s*$/i;
+
+const norm = (name: unknown): string => String(name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** The name with a trailing "Mirrored" or "Mirror" taken off ("-Mirrored", "_Mirrored", " (Mirrored)"...), normalised. */
+export const mirrorBase = (name: unknown): string => norm(String(name ?? "").replace(MIRROR_SUFFIX, ""));
+
+/**
+ * An item, the same wherever it's used and whatever the workspace or version:
+ * "document/element/part" plus the configuration tag. Assemblies use their
+ * BOM ID as the part.
+ */
+export const itemKeyOf = (row: AssemblyBomRow): string =>
+  `${row.documentID}/${row.elementID}/${row.entityID}${configTag(row.configuration)}`;
+
+const answerKey = (kind: MirrorKind, mirrored: string, original: string) => `${kind}\n${mirrored}\n${original}`;
+
+/** One question (and its answer), as a string. */
+export const mirrorQuestionKey = (c: Pick<MirrorCandidate, "kind" | "mirroredKey" | "originalKey">): string => answerKey(c.kind, c.mirroredKey, c.originalKey);
+
+const isBoughtItself = (r: AssemblyBomRow) => !!r.isStandardContent || !!r.markedStandard || !!r.vendor?.trim();
+
+const quantityOf = (r: AssemblyBomRow) => Number(r.quantity) || 1;
+
+/** Each id once, in tree order (the first use). */
+const firstUses = (rows: AssemblyBomRow[]) => [...new Map(rows.map((r) => [r.id, r] as const).reverse()).values()].reverse();
+
+/**
+ * Every mirrored copy in `rows` with its original, kits first, then parts, in
+ * tree order, each with its saved answer from `answers`.
+ */
+export function findMirrorCandidates(rows: AssemblyBomRow[], answers: readonly MirrorAnswer[]): MirrorCandidate[] {
+  const saved = new Map(answers.map((a) => [answerKey(a.kind, a.mirrored, a.original), a.same]));
+  const inside = rowsInsideBought(rows);
+  const insideIds = new Set([...inside].map((r) => r.id));
+
+  const boughtParts = firstUses(rows.filter((r) => !r.isAssembly && (isBoughtItself(r) || insideIds.has(r.id))));
+  const kits = firstUses(rows.filter((r) => r.isAssembly && isBoughtItself(r)));
+  const boughtNames = new Set([...boughtParts, ...kits].map((r) => norm(r.name)).filter(Boolean));
+
+  // The original of a name: the first bought part with it (tree order).
+  const originalOf = (base: string) => boughtParts.find((o) => norm(o.name) === base);
+  // A mirrored row: a part used outside the bought kits (their insides are read-only), named after a
+  // bought item, that isn't that item's original itself.
+  const isMirrored = (r: AssemblyBomRow) =>
+    !r.isAssembly && !inside.has(r) && boughtNames.has(mirrorBase(r.name)) && originalOf(mirrorBase(r.name))?.id !== r.id;
+  const mirroredRows = rows.filter(isMirrored);
+  if (mirroredRows.length === 0) return [];
+
+  const kitCandidates: MirrorCandidate[] = [];
+  /** Mirrored rows a kit question holds (unanswered, or answered yes): not asked as parts. */
+  const heldByKit = new Set<AssemblyBomRow>();
+
+  const children = (kitId: string) => firstUses(rows.filter((r) => r.parentId === kitId));
+  const parents = [...new Set(mirroredRows.map((r) => r.parentId ?? ""))];
+  for (const parentId of parents) {
+    let pool = mirroredRows.filter((r) => (r.parentId ?? "") === parentId);
+    for (const kit of kits) {
+      const insides = children(kit.id);
+      if (insides.length === 0 || insides.some((c) => c.isAssembly)) continue;
+      // The same kit may be mirrored more than once under one parent.
+      for (;;) {
+        const taken: AssemblyBomRow[] = [];
+        for (const c of insides) {
+          const match = pool.find((m) => !taken.includes(m) && mirrorBase(m.name) === norm(c.name) && quantityOf(m) === quantityOf(c));
+          if (!match) break;
+          taken.push(match);
+        }
+        if (taken.length !== insides.length) break;
+        // A name that is the kit's and a part's inside it: the part question (the user's rule 4).
+        if (taken.length === 1 && mirrorBase(taken[0].name) === norm(kit.name)) break;
+        const mirroredKey = taken.map(itemKeyOf).sort().join(",");
+        const originalKey = itemKeyOf(kit);
+        const same = saved.get(answerKey("kit", mirroredKey, originalKey));
+        kitCandidates.push({ kind: "kit", mirrored: taken, original: kit, parentId, mirroredKey, originalKey, same });
+        if (same !== false) for (const m of taken) heldByKit.add(m);
+        pool = pool.filter((m) => !taken.includes(m));
+      }
+    }
+  }
+
+  // Parts: each mirrored item once, with all its uses (those not held by a kit question).
+  const partCandidates: MirrorCandidate[] = [];
+  const free = mirroredRows.filter((r) => !heldByKit.has(r));
+  for (const first of firstUses(free)) {
+    const original = originalOf(mirrorBase(first.name));
+    if (!original) continue;
+    const mirroredKey = itemKeyOf(first);
+    const originalKey = itemKeyOf(original);
+    const same = saved.get(answerKey("part", mirroredKey, originalKey));
+    partCandidates.push({ kind: "part", mirrored: free.filter((r) => r.id === first.id), original, parentId: first.parentId ?? "", mirroredKey, originalKey, same });
+  }
+  return [...kitCandidates, ...partCandidates];
+}
+
+/** The questions still open, in the order they're asked (kits first). */
+export const openMirrorQuestions = (candidates: MirrorCandidate[]): MirrorCandidate[] => candidates.filter((c) => c.same === undefined);
+
+/** Rows of mirrored copies not answered yet: left out of the problem list until they are. */
+export function unansweredMirrorRows(candidates: MirrorCandidate[]): Set<AssemblyBomRow> {
+  return new Set(openMirrorQuestions(candidates).flatMap((c) => c.mirrored));
+}
+
+/**
+ * `rows` with the answered yeses applied: a kit's mirrored rows replaced by
+ * one more of the kit under that parent; a part's rows combined with the
+ * original (its record, quantities added). The same array when there are none.
+ */
+export function applyMirrorAnswers(rows: AssemblyBomRow[], candidates: MirrorCandidate[], retrack: (row: AssemblyBomRow) => AssemblyBomRow): AssemblyBomRow[] {
+  const yes = candidates.filter((c) => c.same === true);
+  if (yes.length === 0) return rows;
+  let out = rows;
+
+  for (const kit of yes.filter((c) => c.kind === "kit")) {
+    const parent = kit.parentId || null;
+    const ids = new Set(kit.mirrored.map((m) => m.id));
+    const gone = new Set(out.filter((r) => (r.parentId ?? null) === parent && ids.has(r.id)));
+    const at = out.findIndex((r) => gone.has(r));
+    if (at < 0) continue;
+    const existing = out.findIndex((r) => r.id === kit.original.id && (r.parentId ?? null) === parent);
+    if (existing >= 0) {
+      out = out.map((r, i) => (i === existing ? { ...r, quantity: quantityOf(r) + 1 } : r)).filter((r) => !gone.has(r));
+    } else {
+      const added: AssemblyBomRow = { ...kit.original, parentId: parent, quantity: 1, isExpanded: false, copies: undefined };
+      out = [...out.slice(0, at), added, ...out.slice(at)].filter((r) => !gone.has(r));
+    }
+  }
+
+  const parts = yes.filter((c) => c.kind === "part");
+  if (parts.length === 0) return out;
+  const groupById = new Map<string, string>();
+  const recordByGroup = new Map<string, AssemblyBomRow>();
+  for (const c of parts) {
+    groupById.set(c.original.id, c.original.id);
+    for (const m of c.mirrored) groupById.set(m.id, c.original.id);
+    recordByGroup.set(c.original.id, c.original);
+  }
+  // Only the original's own rows and the mirrored copies; a row already combined keeps its own record.
+  const groupOf = (r: AssemblyBomRow) => (r.isAssembly ? undefined : groupById.get(r.id));
+  return combineByGroup(out, groupOf, (key, items) => recordByGroup.get(key) ?? items[0], retrack);
+}
