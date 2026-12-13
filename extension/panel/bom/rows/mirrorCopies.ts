@@ -202,6 +202,22 @@ export function findMirrorCandidates(rows: AssemblyBomRow[], answers: readonly M
 /** The questions still open, in the order they're asked (kits first). */
 export const openMirrorQuestions = (candidates: MirrorCandidate[]): MirrorCandidate[] => candidates.filter((c) => c.same === undefined);
 
+/**
+ * The open questions in the order they're shown: `focus` first (an answer
+ * just taken back with Undo), then the rest in order, those skipped last (in
+ * the order they were skipped).
+ */
+export function orderMirrorQuestions(open: MirrorCandidate[], skipped: readonly string[], focus: string | null): MirrorCandidate[] {
+  const rank = (c: MirrorCandidate) => {
+    const key = mirrorQuestionKey(c);
+    if (key === focus) return -1;
+    const at = skipped.indexOf(key);
+    return at < 0 ? 0 : 1 + at;
+  };
+  // Array sort is stable: ties keep their order.
+  return [...open].sort((a, b) => rank(a) - rank(b));
+}
+
 /** Rows of mirrored copies not answered yet: left out of the problem list until they are. */
 export function unansweredMirrorRows(candidates: MirrorCandidate[]): Set<AssemblyBomRow> {
   return new Set(openMirrorQuestions(candidates).flatMap((c) => c.mirrored));
