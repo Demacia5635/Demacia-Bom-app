@@ -11,7 +11,12 @@
  *   trailing "Mirrored" / "Mirror" taken off (mirrorBase), is the name of a
  *   bought item, in another row. Names compared trimmed, inner spaces
  *   collapsed, case ignored. Nothing else is looked at (the user's rule:
- *   no rules for how other teams model their parts).
+ *   no rules for how other teams model their parts), except:
+ * - A plain same name (no Mirrored marker) pairs only when both parts have
+ *   the same shape (their geometryHash fingerprints, read from Onshape:
+ *   mirrorShapeRows; the user's rule, 2026-12-13, after a thin rod and a
+ *   cylinder both called "Part 1" were paired). An unknown shape on either
+ *   side: no question. A sub-assembly needs the marker (it has no shape).
  * - Bought (the original only): Standard Content, a vendor part, marked
  *   standard, or inside a bought kit. Where it comes from doesn't matter.
  * - Kits first: the mirrored rows under one parent that are, exactly, every
@@ -123,7 +128,14 @@ const firstUses = (rows: AssemblyBomRow[]) => [...new Map(rows.map((r) => [r.id,
  * Every mirrored copy in `rows` with its original, kits first, then parts, in
  * tree order, each with its saved answer from `answers`.
  */
-export function findMirrorCandidates(rows: AssemblyBomRow[], answers: readonly MirrorAnswer[]): MirrorCandidate[] {
+export function findMirrorCandidates(
+  rows: AssemblyBomRow[],
+  answers: readonly MirrorAnswer[],
+  /** Shape fingerprints by row id ("" unknown), for same names without the marker (mirrorShapeRows). */
+  shapes: MirrorShapes = new Map()
+): MirrorCandidate[] {
+  // A copy and an original pair by the marker, or by the same shape (a plain same name).
+  const pairs = (m: AssemblyBomRow, o: AssemblyBomRow) => hasMirrorMarker(m.name) || sameShape(shapes, m, o);
   const saved = new Map(answers.map((a) => [answerKey(a.kind, a.mirrored, a.original), a.same]));
   const inside = rowsInsideBought(rows);
   const insideIds = new Set([...inside].map((r) => r.id));
@@ -144,7 +156,9 @@ export function findMirrorCandidates(rows: AssemblyBomRow[], answers: readonly M
 
   // Sub-assemblies named after a bought kit (another item): each asked about once, with all its uses.
   const kitOf = (base: string) => kits.find((k) => norm(k.name) === base);
-  const mirroredKits = rows.filter((r) => r.isAssembly && !inside.has(r) && kitOf(mirrorBase(r.name)) !== undefined && kitOf(mirrorBase(r.name))!.id !== r.id);
+  const mirroredKits = rows.filter(
+    (r) => r.isAssembly && !inside.has(r) && hasMirrorMarker(r.name) && kitOf(mirrorBase(r.name)) !== undefined && kitOf(mirrorBase(r.name))!.id !== r.id
+  );
   for (const first of firstUses(mirroredKits)) {
     const kit = kitOf(mirrorBase(first.name))!;
     const mirroredKey = itemKeyOf(first);
@@ -168,7 +182,7 @@ export function findMirrorCandidates(rows: AssemblyBomRow[], answers: readonly M
       for (;;) {
         const taken: AssemblyBomRow[] = [];
         for (const c of insides) {
-          const match = pool.find((m) => !taken.includes(m) && mirrorBase(m.name) === norm(c.name) && quantityOf(m) === quantityOf(c));
+          const match = pool.find((m) => !taken.includes(m) && mirrorBase(m.name) === norm(c.name) && quantityOf(m) === quantityOf(c) && pairs(m, c));
           if (!match) break;
           taken.push(match);
         }
@@ -190,13 +204,40 @@ export function findMirrorCandidates(rows: AssemblyBomRow[], answers: readonly M
   const free = mirroredRows.filter((r) => !heldByKit.has(r));
   for (const first of firstUses(free)) {
     const original = originalOf(mirrorBase(first.name));
-    if (!original) continue;
+    if (!original || !pairs(first, original)) continue;
     const mirroredKey = itemKeyOf(first);
     const originalKey = itemKeyOf(original);
     const same = saved.get(answerKey("part", mirroredKey, originalKey));
     partCandidates.push({ kind: "part", mirrored: free.filter((r) => r.id === first.id), original, parentId: first.parentId ?? "", mirroredKey, originalKey, same });
   }
   return [...kitCandidates, ...partCandidates];
+}
+
+/** Shape fingerprints by row id (geometryHash.ts); "" when it couldn't be read. */
+export type MirrorShapes = ReadonlyMap<string, string>;
+
+/** Both shapes known and the same. */
+const sameShape = (shapes: MirrorShapes, a: AssemblyBomRow, b: AssemblyBomRow): boolean => {
+  const shape = shapes.get(a.id);
+  return !!shape && shape === shapes.get(b.id);
+};
+
+/**
+ * The parts whose shapes findMirrorCandidates needs: each part named like a
+ * bought part (another row) without the Mirrored marker, outside the bought
+ * kits, and the bought parts with those names. Each once; none when there
+ * are no such names.
+ */
+export function mirrorShapeRows(rows: AssemblyBomRow[]): AssemblyBomRow[] {
+  const inside = rowsInsideBought(rows);
+  const insideIds = new Set([...inside].map((r) => r.id));
+  const bought = rows.filter((r) => !r.isAssembly && (isBoughtItself(r) || insideIds.has(r.id)));
+  const plain = rows.filter(
+    (r) => !r.isAssembly && !inside.has(r) && !hasMirrorMarker(r.name) && bought.some((o) => o.id !== r.id && norm(o.name) !== "" && norm(o.name) === norm(r.name))
+  );
+  if (plain.length === 0) return [];
+  const names = new Set(plain.map((r) => norm(r.name)));
+  return firstUses([...plain, ...bought.filter((o) => names.has(norm(o.name)))]);
 }
 
 /** The questions still open, in the order they're asked (kits first). */
