@@ -125,6 +125,15 @@ function rangeOf(a: Parsed, level: number, siblingEs: number[]): Range {
   };
 }
 
+/**
+ * The number helpers for other code (the panel's automatic numbers):
+ * parseCatalogNumber("2603-1120") gives the parts (null when not AABB-CDEF),
+ * catalogLevelOf its assembly level, catalogRangeOf the numbers an assembly
+ * at that level owns (siblingEs: the E digits of its sibling assemblies).
+ */
+export { parse as parseCatalogNumber, levelOf as catalogLevelOf, rangeOf as catalogRangeOf };
+export type { Parsed as ParsedCatalogNumber, Range as CatalogRange };
+
 /** Example number one level below `a` (for messages). */
 function exampleBelow(a: Parsed, level: number): string {
   const digits = [...a.digits];

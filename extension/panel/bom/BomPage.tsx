@@ -26,6 +26,10 @@ import {
 } from "./rows/mirrorCopies";
 import { mirrorItemName, type MirrorPlace } from "./rows/mirrorLabels";
 import { filtersHiding, matchesSearch } from "./rows/hidingFilters";
+import NumNumDialog from "./components/dialogs/NumNumDialog";
+import { withCatalogNumbers } from "./numnum/numNumPlan";
+import { tNumNum } from "../i18n/texts/numNum";
+import { useGoogleUser } from "../signIn/googleUser";
 import { usePanelThemeSetting } from "../app/theme";
 import type AssemblyBomRow from "./models/assemblyBomRow";
 import type { OnshapeBomTable } from "./load/onshapeBom";
@@ -725,6 +729,23 @@ export default function BomPage() {
    * its own "Hide standard parts" off (AssemblyTreeView focus).
    */
   const [pendingReveal, setPendingReveal] = useState<string[] | null>(null);
+
+  /**
+   * NumNum (automatic catalog numbers; numnum/): for an admin session only (a
+   * UI gate; the server can't tell its numbers from typed ones). Apply makes
+   * the numbers normal edits (Undo, Revert), saved on Publish BOM.
+   */
+  const isAdmin = useGoogleUser()?.user.role === "admin";
+  const [numNumOpen, setNumNumOpen] = useState(false);
+  const applyNumNum = useCallback(
+    (numbers: Map<string, string>) => {
+      setNumNumOpen(false);
+      if (numbers.size === 0) return;
+      handleTableEdit(withCatalogNumbers(rows, numbers));
+      showToast(numbers.size === 1 ? tNumNum("appliedOne") : tNumNum("appliedMany", { n: numbers.size }));
+    },
+    [rows, handleTableEdit]
+  );
   const showMirrorRows = useCallback(
     (shown: AssemblyBomRow[]) => {
       const ids = [...new Set(shown.map((r) => r.id))];
@@ -1428,6 +1449,8 @@ export default function BomPage() {
             onRedo={history.redo}
             editedItemCount={busy ? 0 : editedItemCount}
             onRevertAll={onRevertAll}
+            onNumNum={isAdmin ? () => setNumNumOpen(true) : undefined}
+            numNumDisabled={busy}
           />
           {selectedRows.length > 1 && (
             <SelectionEditBar
@@ -1506,6 +1529,9 @@ export default function BomPage() {
             ]}
             onCancel={cancelPublishChecks}
           />
+        )}
+        {numNumOpen && isAdmin && (
+          <NumNumDialog rows={madeRows} top={topAssembly} onApply={applyNumNum} onCancel={() => setNumNumOpen(false)} />
         )}
         {publishOpen && publishStage === "dialog" && (
           <PublishBomModal

@@ -524,6 +524,41 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
   color: var(--color-zinc-400, #a1a1aa);
 }
 
+/* NumNum (NumNumDialog): a conflict's choice, keep it or type another number (checked as it's typed). */
+.numnum-conflicts ul {
+  list-style: none;
+  padding: 0;
+}
+
+.numnum-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
+.numnum-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.numnum-typed {
+  width: 9.5em;
+  background: var(--color-zinc-950, #09090b);
+  border: 1px solid var(--color-zinc-800, #27272a);
+  border-radius: 6px;
+  padding: 3px 7px;
+  color: var(--color-zinc-200, #e4e4e7);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.numnum-typed-ok {
+  color: #4ade80;
+}
+
 /* "Publish ready parts" (PublishBomModal): what it saves and leaves. */
 .publish-ready-parts {
   border: 1px solid var(--color-zinc-700, #3f3f46);

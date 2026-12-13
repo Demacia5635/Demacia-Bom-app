@@ -14,6 +14,26 @@ import { tProblems } from "../../i18n/texts/problems";
 export const TOP_ASSEMBLY_ID = "__top__";
 
 /**
+ * The tree as the catalog-number rules see it (a part used in several places
+ * is in each); the top assembly is TOP_ASSEMBLY_ID. Bought and locked items
+ * are exempt. Also NumNum's input (numnum/numNum.ts).
+ */
+export function catalogTreeOf(rows: AssemblyBomRow[], top: { name: string; number: string }): CatalogNode {
+  const root: CatalogNode = { id: TOP_ASSEMBLY_ID, name: top.name, number: top.number, isAssembly: true, exempt: false, children: [] };
+  const nodes = new Map<AssemblyBomRow, CatalogNode>();
+  for (const r of rows) {
+    nodes.set(r, { id: r.id, name: r.name, number: String(r.catalogNumber ?? ""), isAssembly: r.isAssembly, exempt: isLockedRow(r), children: [] });
+  }
+  const assemblyNode = new Map<string, CatalogNode>();
+  for (const [r, node] of nodes) if (r.isAssembly) assemblyNode.set(r.id, node);
+  for (const [r, node] of nodes) {
+    const parent = r.parentId === null ? root : assemblyNode.get(r.parentId);
+    parent?.children.push(node);
+  }
+  return root;
+}
+
+/**
  * What would stop a work order from being created for this tree, by row ID
  * then column key - the checks CreatingWO runs on the website: catalog numbers
  * that follow the numbering rules (shared/util/parts/catalogNumbers.ts) for every made item,
@@ -48,18 +68,7 @@ export function findWorkOrderProblems(
   // A mirrored copy of a bought item, not answered yet: whether it's merged is unknown.
   for (const r of rows) if (mirrorPending.has(r.id)) add(r.id, "name", tProblems("mirrorPending"));
 
-  // The tree as the rules see it (a part used in several places is checked in each).
-  const root: CatalogNode = { id: TOP_ASSEMBLY_ID, name: top.name, number: top.number, isAssembly: true, exempt: false, children: [] };
-  const nodes = new Map<AssemblyBomRow, CatalogNode>();
-  for (const r of rows) {
-    nodes.set(r, { id: r.id, name: r.name, number: String(r.catalogNumber ?? ""), isAssembly: r.isAssembly, exempt: isLockedRow(r), children: [] });
-  }
-  const assemblyNode = new Map<string, CatalogNode>();
-  for (const [r, node] of nodes) if (r.isAssembly) assemblyNode.set(r.id, node);
-  for (const [r, node] of nodes) {
-    const parent = r.parentId === null ? root : assemblyNode.get(r.parentId);
-    parent?.children.push(node);
-  }
+  const root = catalogTreeOf(rows, top);
   // One catalog number on items with different names (or on an assembly and
   // another item): a mistake for the modeler to fix in Onshape (sameParts.ts).
   for (const group of findSameNumberGroups(rows)) {

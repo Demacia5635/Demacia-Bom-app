@@ -4,6 +4,7 @@ import { SEARCH_INPUT_ID, SHORTCUTS } from "../../hooks/shortcuts";
 import { useLanguage } from "../../../i18n/language";
 import { counted } from "../../../i18n/texts";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
+import { tNumNum } from "../../../i18n/texts/numNum";
 
 /**
  * The row of controls above the BOM table: search, the work-order problems
@@ -35,6 +36,8 @@ export default function BomToolbar({
   onRedo,
   editedItemCount,
   onRevertAll,
+  onNumNum,
+  numNumDisabled,
 }: {
   search: string;
   setSearch: (value: string) => void;
@@ -65,6 +68,10 @@ export default function BomToolbar({
   /** Items with unpublished edits (0 while busy: the button is off). */
   editedItemCount: number;
   onRevertAll: () => void;
+  /** NumNum (automatic catalog numbers): only for an admin session; undefined hides the button. */
+  onNumNum?: () => void;
+  /** Busy (loading, publishing): NumNum waits. */
+  numNumDisabled?: boolean;
 }) {
   useLanguage();
   return (
@@ -112,6 +119,11 @@ export default function BomToolbar({
       >
         {t("revertAll")}
       </button>
+      {onNumNum && (
+        <button type="button" className="bom-toolbar-btn" onClick={onNumNum} disabled={numNumDisabled} title={tNumNum("buttonTitle")}>
+          {tNumNum("button")}
+        </button>
+      )}
       {problemCount > 0 || missingNumbersOnly ? (
         // One compact control: "⚠ N" on top (shows only those parts), « | » below (go to the previous / next one).
         <div className={`bom-problems-group ${problemsOnly ? "bom-problems-btn-active" : ""}`} role="group" aria-label={t("problemsGroup")}>

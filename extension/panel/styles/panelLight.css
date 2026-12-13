@@ -81,6 +81,12 @@ body.light-theme-active .publish-check-warning { color: #b91c1c; }
 body.light-theme-active .publish-check-note { color: var(--color-zinc-600, #52525b); }
 body.light-theme-active .publish-check-missing,
 body.light-theme-active .publish-field-required { color: #b91c1c; }
+body.light-theme-active .numnum-typed {
+  background: var(--color-white, #fff);
+  border-color: var(--color-zinc-300, #d4d4d8);
+  color: var(--color-zinc-900, #18181b);
+}
+body.light-theme-active .numnum-typed-ok { color: #15803d; }
 body.light-theme-active .publish-check-link { color: #1d4ed8; }
 
 /* The "N rows selected" bar (SelectionEditBar). */
