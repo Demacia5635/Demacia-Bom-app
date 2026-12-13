@@ -23,6 +23,7 @@ import {
   type MirrorCandidate,
 } from "./rows/mirrorCopies";
 import { mirrorItemName, type MirrorPlace } from "./rows/mirrorLabels";
+import { filtersHiding, matchesSearch } from "./rows/hidingFilters";
 import { usePanelThemeSetting } from "../app/theme";
 import type AssemblyBomRow from "./models/assemblyBomRow";
 import type { OnshapeBomTable } from "./load/onshapeBom";
@@ -467,15 +468,6 @@ export default function BomPage() {
     }),
     [rowNumbers, rowsById, topAssembly]
   );
-  const showMirrorRows = useCallback(
-    (shown: AssemblyBomRow[]) => {
-      const ids = [...new Set(shown.map((r) => r.id))];
-      if (ids.length === 0) return;
-      if (treeMode) setTreeFocus((f) => ({ id: ids[0], n: (f?.n ?? 0) + 1 }));
-      else tableApiRef.current?.reveal(ids, { flash: true });
-    },
-    [treeMode]
-  );
   const mirrorShown = mirrorQuestions[0];
   const mirrorRowMark = useMemo(() => {
     if (!mirrorShown) return undefined;
@@ -630,13 +622,12 @@ export default function BomPage() {
   // Once the last one is filled in, everything shows again.
   const missingNumbersOnly = showMissingNumbers && missingCatalogNumbers > 0;
   const searchFilter = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const showProblems = problemsOnly && problemCount > 0;
-    if (!q && !showProblems && !missingNumbersOnly) return undefined;
+    if (!search.trim() && !showProblems && !missingNumbersOnly) return undefined;
     return (row: AssemblyBomRow) =>
       (!showProblems || workOrderProblems.has(row.id)) &&
       (!missingNumbersOnly || needsCatalogNumber(row)) &&
-      (!q || [row.name, row.catalogNumber, row.description].some((v) => String(v ?? "").toLowerCase().includes(q)));
+      matchesSearch(row, search);
   }, [search, problemsOnly, problemCount, workOrderProblems, missingNumbersOnly]);
   /** Publish's "Show them": closes the dialog, shows only those items and selects the first one's catalog number. */
   const showMissingCatalogNumbers = useCallback(() => {
@@ -685,6 +676,63 @@ export default function BomPage() {
   }, [hideStandardParts, hideStandardAssemblies]);
   const standardPartCount = useMemo(() => rows.filter((r) => !r.isAssembly && isHiddenByStandardToggle(r)).length, [rows]);
   const standardAssemblyCount = useMemo(() => rows.filter((r) => r.isAssembly && r.markedStandard).length, [rows]);
+
+  /**
+   * A click on a side of the mirrored-copy question: shows its rows. In the
+   * table, what hides the first one is turned off first (the user's choice,
+   * 2026-12-13): the search, "problems only" / "Show them", "Hide standard
+   * parts" / "assemblies" (for it or an assembly above it), and nothing else;
+   * the reveal waits for the table to show it (pendingReveal). The tree turns
+   * its own "Hide standard parts" off (AssemblyTreeView focus).
+   */
+  const [pendingReveal, setPendingReveal] = useState<string[] | null>(null);
+  const showMirrorRows = useCallback(
+    (shown: AssemblyBomRow[]) => {
+      const ids = [...new Set(shown.map((r) => r.id))];
+      if (ids.length === 0) return;
+      if (treeMode) {
+        setTreeFocus((f) => ({ id: ids[0], n: (f?.n ?? 0) + 1 }));
+        return;
+      }
+      const row = rowsById.get(ids[0]) ?? shown[0];
+      const above: AssemblyBomRow[] = [];
+      for (let p = row.parentId ? rowsById.get(row.parentId) : undefined; p && !above.includes(p); p = p.parentId ? rowsById.get(p.parentId) : undefined) above.push(p);
+      const hiding = filtersHiding(row, above, {
+        search,
+        problemsOnly: problemsOnly && problemCount > 0,
+        hasProblem: workOrderProblems.has(row.id),
+        missingNumbersOnly,
+        hideStandardParts,
+        hideStandardAssemblies,
+      });
+      if (hiding.has("search")) setSearch("");
+      if (hiding.has("problemsOnly")) setProblemsOnly(false);
+      if (hiding.has("missingNumbersOnly")) setMissingNumbersOnly(false);
+      if (hiding.has("hideStandardParts")) setHideStandardParts(false);
+      if (hiding.has("hideStandardAssemblies")) setHideStandardAssemblies(false);
+      setPendingReveal(ids);
+    },
+    [
+      treeMode,
+      rowsById,
+      search,
+      problemsOnly,
+      problemCount,
+      workOrderProblems,
+      missingNumbersOnly,
+      hideStandardAssemblies,
+      hideStandardParts,
+      setHideStandardAssemblies,
+      setHideStandardParts,
+    ]
+  );
+  // After the render that turned the filters off: the table has the rows, so the reveal finds them.
+  useEffect(() => {
+    if (!pendingReveal) return;
+    tableApiRef.current?.reveal(pendingReveal, { flash: true });
+    // eslint-disable-next-line react/set-state-in-effect
+    setPendingReveal(null);
+  }, [pendingReveal]);
 
   /**
    * Puts edited rows back to their saved values (or, for items not saved yet,
