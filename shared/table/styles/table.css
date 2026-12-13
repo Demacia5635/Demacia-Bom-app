@@ -14,6 +14,8 @@ body {
   --tbl-header-bg: var(--color-zinc-950);
   --tbl-header-text: var(--color-zinc-300);
   --tbl-line: var(--color-zinc-800);
+  /* The tree's guide line under an expanded assembly: stronger than the cell borders, so it's seen. */
+  --tbl-tree-guide: var(--color-zinc-500);
   --tbl-divider: color-mix(in srgb, var(--color-zinc-800) 65%, transparent);
   --tbl-text: var(--color-zinc-100);
   --tbl-muted: var(--color-zinc-400);
@@ -41,6 +43,7 @@ body.light-theme-active {
   --tbl-header-bg: var(--color-zinc-100);
   --tbl-header-text: var(--color-zinc-700);
   --tbl-line: var(--color-zinc-200);
+  --tbl-tree-guide: var(--color-zinc-400);
   --tbl-divider: color-mix(in srgb, var(--color-zinc-200) 80%, transparent);
   --tbl-text: var(--color-zinc-900);
   --tbl-muted: var(--color-zinc-500);
@@ -96,7 +99,12 @@ body.light-theme-active .table-theme-vars {
   background: var(--tbl-bg);
   color: var(--tbl-text);
   box-shadow: var(--tbl-shadow);
+  /* clip, not hidden: it still cuts to the rounded corners, but isn't a scroll
+     container, so the horizontal scrollbar (.table-hscroll, sticky bottom-0)
+     sticks to the bottom of the page or panel while the table runs past it.
+     hidden first: for a browser without clip. */
   overflow: hidden;
+  overflow: clip;
 }
 
 .table-controls {
@@ -370,7 +378,7 @@ body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color
 .expand-chevron { width: 14px; height: 14px; transition: transform 0.15s; }
 .expand-chevron.open { transform: rotate(90deg); }
 .expand-placeholder { display: inline-block; width: 22px; flex: none; }
-.tree-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--tbl-line); pointer-events: none; }
+.tree-guide { position: absolute; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--tbl-tree-guide); pointer-events: none; }
 .tree-count {
   flex: none;
   padding: 0 7px;
