@@ -99,7 +99,12 @@ body.light-theme-active .table-theme-vars {
   background: var(--tbl-bg);
   color: var(--tbl-text);
   box-shadow: var(--tbl-shadow);
+  /* clip, not hidden: it still cuts to the rounded corners, but isn't a scroll
+     container, so the horizontal scrollbar (.table-hscroll, sticky bottom-0)
+     sticks to the bottom of the page or panel while the table runs past it.
+     hidden first: for a browser without clip. */
   overflow: hidden;
+  overflow: clip;
 }
 
 .table-controls {
