@@ -11,6 +11,7 @@ import {
   mirrorQuestionKey,
   MAX_KEY_LENGTH,
   mirrorBase,
+  mirrorShapeRows,
   openMirrorQuestions,
   unansweredMirrorRows,
   type MirrorAnswer,
@@ -67,11 +68,15 @@ describe("findMirrorCandidates", () => {
     expect(found.map((c) => [c.kind, c.mirrored.map((m) => m.id), c.original.id])).toEqual([["part", ["collar-m"], "collar"]]);
   });
 
-  it("standard content and parts marked standard are bought too; any other row with the name is asked about", () => {
+  it("standard content and parts marked standard are bought too; another row with the same name and shape is asked about", () => {
     const screw = part("screw", "Socket head", { isStandardContent: true });
     const bearing = part("bearing", "Bearing", { markedStandard: true });
     const rows = [screw, bearing, part("s-m", "Socket head-Mirrored"), part("b-m", "Bearing-Mirrored"), bought("b2", "Bearing")];
-    expect(findMirrorCandidates(rows, []).map((c) => [c.mirrored[0].id, c.original.id])).toEqual([
+    const shapes = new Map([
+      ["bearing", "round"],
+      ["b2", "round"],
+    ]);
+    expect(findMirrorCandidates(rows, [], shapes).map((c) => [c.mirrored[0].id, c.original.id])).toEqual([
       ["s-m", "screw"],
       ["b-m", "bearing"],
       ["b2", "bearing"],
@@ -286,12 +291,33 @@ describe("markMirroredBought (<bought name>-Mirrored = bought, 2026-12-13)", () 
 describe("a mirrored sub-assembly of a bought kit", () => {
   it("is asked about as a kit (kits first); its insides aren't asked about once it's marked", () => {
     const rows = markMirroredBought(climbModel());
-    const found = findMirrorCandidates(rows, []);
+    const found = findMirrorCandidates(rows, [], new Map([["p1b", "rod"], ["p1", "rod"]]));
     expect(found.map((c) => [c.kind, c.mirrored.map((m) => m.id), c.original.id])).toEqual([
       ["kit", ["max-m"], "max"],
       ["part", ["collar-m"], "collar"],
       ["part", ["p1b"], "p1"],
     ]);
+  });
+
+  it("two parts both called \"Part 1\" with different or unknown shapes: no question (the user's rule, 2026-12-13)", () => {
+    const rows = markMirroredBought(climbModel());
+    const asked = (shapes?: Map<string, string>) => findMirrorCandidates(rows, [], shapes).some((c) => c.mirrored.some((m) => m.id === "p1b"));
+    expect(asked(new Map([["p1b", "cylinder"], ["p1", "thin rod"]]))).toBe(false);
+    expect(asked(new Map([["p1b", "cylinder"]]))).toBe(false);
+    expect(asked(new Map([["p1b", ""], ["p1", ""]]))).toBe(false);
+    expect(asked()).toBe(false);
+    expect(asked(new Map([["p1b", "rod"], ["p1", "rod"]]))).toBe(true);
+  });
+
+  it("a sub-assembly with a bought kit's plain name (no marker, no shape): no question", () => {
+    const rows = [kit("max", "MAXPlanetary (REV)"), testRow({ id: "max2", entityID: "max2", name: "MAXPlanetary (REV)", isAssembly: true })];
+    expect(findMirrorCandidates(rows, [], new Map([["max", "x"], ["max2", "x"]]))).toEqual([]);
+  });
+
+  it("the shapes read: only plain same names and their bought originals; marked copies need none", () => {
+    const rows = markMirroredBought(climbModel());
+    expect(mirrorShapeRows(rows).map((r) => r.id).sort()).toEqual(["p1", "p1b"]);
+    expect(mirrorShapeRows(rows.filter((r) => r.id !== "p1b"))).toEqual([]);
   });
 
   it("Yes: each use becomes one more of the kit, and its insides go", () => {

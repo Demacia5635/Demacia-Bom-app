@@ -14,6 +14,7 @@ import {
   applyMirrorAnswers,
   findMirrorCandidates,
   hasMirrorMarker,
+  mirrorShapeRows,
   mergedWithoutYes,
   mirrorQuestionKey,
   openMirrorQuestions,
@@ -21,6 +22,7 @@ import {
   unansweredMirrorRows,
   type MirrorAnswer,
   type MirrorCandidate,
+  type MirrorShapes,
 } from "./rows/mirrorCopies";
 import { mirrorItemName, type MirrorPlace } from "./rows/mirrorLabels";
 import { filtersHiding, matchesSearch } from "./rows/hidingFilters";
@@ -38,7 +40,9 @@ import { buildOnshapeElementURL, keyOf, keyString, recordIdOf } from "./models/o
 import ConfirmModal from "./components/dialogs/ConfirmModal";
 import ProgressBar from "./components/header/ProgressBar";
 import { timeLeftSuffix } from "./publish/publishTree";
-import { assemblyNameOf, loadSubtree } from "./load/treeLoader";
+import { assemblyNameOf, loadSubtree, REFRESH_CONCURRENCY } from "./load/treeLoader";
+import { documentMicroversionReader, readGeometryHash } from "./load/geometryHash";
+import { createLimiter } from "./load/requestPool";
 import BomToolbar from "./components/header/BomToolbar";
 import BomHeader from "./components/header/BomHeader";
 import { bomPageUrl, partPageUrl } from "./rows/websiteLinks";
@@ -360,7 +364,42 @@ export default function BomPage() {
   }, [mirrorAssembly]);
   const answersHere =
     mirrorAnswers && mirrorAssembly && mirrorAnswers.key === `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}` ? mirrorAnswers.answers : null;
-  const mirrorCandidates = useMemo(() => (answersHere ? findMirrorCandidates(rows, answersHere) : []), [rows, answersHere]);
+  /**
+   * Shapes of parts with a bought part's plain name (no Mirrored marker): they
+   * pair only when the shapes are the same (mirrorCopies.ts; the user's rule,
+   * 2026-12-13). Read from Onshape once per load of the tree, each part once;
+   * "" when it can't be read (no question). Until read: no question.
+   */
+  const [mirrorShapes, setMirrorShapes] = useState<{ at: number | null; shapes: MirrorShapes }>({ at: null, shapes: new Map() });
+  const shapeReadsRef = useRef<{ at: number | null; started: Set<string> }>({ at: null, started: new Set() });
+  useEffect(() => {
+    if (loading || !answersHere) return;
+    if (shapeReadsRef.current.at !== loadedAt) shapeReadsRef.current = { at: loadedAt, started: new Set() };
+    const reads = shapeReadsRef.current;
+    const toRead = mirrorShapeRows(rows).filter((r) => !reads.started.has(r.id));
+    if (toRead.length === 0) return;
+    for (const r of toRead) reads.started.add(r.id);
+    // A newer load of the tree stops the reads not started yet, and drops the rest.
+    const stale = () => shapeReadsRef.current !== reads;
+    const limit = createLimiter(REFRESH_CONCURRENCY, stale);
+    const at = documentMicroversionReader();
+    void Promise.all(
+      toRead.map((r) =>
+        limit(() => readGeometryHash(r, at)).then(
+          (hash): [string, string] => [r.id, hash],
+          (): [string, string] => [r.id, ""]
+        )
+      )
+    ).then((read) => {
+      if (stale()) return;
+      setMirrorShapes((prev) => ({ at: loadedAt, shapes: new Map([...(prev.at === loadedAt ? prev.shapes : []), ...read]) }));
+    });
+  }, [rows, loading, loadedAt, answersHere]);
+  const shapesHere = useMemo<MirrorShapes>(() => (mirrorShapes.at === loadedAt ? mirrorShapes.shapes : new Map()), [mirrorShapes, loadedAt]);
+  const mirrorCandidates = useMemo(
+    () => (answersHere ? findMirrorCandidates(rows, answersHere, shapesHere) : []),
+    [rows, answersHere, shapesHere]
+  );
   /** The answers couldn't be loaded, and the tree has mirrored copies: they weren't checked. */
   const mirrorAnswersUnknown = useMemo(
     () =>

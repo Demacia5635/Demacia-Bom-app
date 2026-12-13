@@ -99,24 +99,29 @@ describe("finding the question's rows (the user's request, 2026-12-13)", () => {
     testRow({ id: "p-bought", entityID: "p-bought", name: "Part 1", catalogNumber: "2710-3001", vendor: "REV" }),
   ];
   const all = sameNames();
+  // A plain same name pairs only with the same shape (mirrorCopies.ts).
+  const sameShape = new Map([
+    ["p-made", "shape-1"],
+    ["p-bought", "shape-1"],
+  ]);
   const placeOf = (row: AssemblyBomRow) => ({
     row: ({ "p-made": 26, "p-bought": 3 } as Record<string, number>)[row.id],
     parent: row.parentId ? String(all.find((r) => r.id === row.parentId)?.name) : "Top",
   });
 
   it("each side: its catalog number, then its name; where it is when the names are the same", () => {
-    const shown = render(findMirrorCandidates(sameNames(), []), false, undefined, { placeOf });
+    const shown = render(findMirrorCandidates(sameNames(), [], sameShape), false, undefined, { placeOf });
     expect(shown).toContain('Merge 2710-3015 (Part 1) [row 26, in "Drum"] into 2710-3001 (Part 1) [row 3, in "Top"]?');
   });
 
   it("not shown in the table (no row number): only its assembly", () => {
-    const shown = render(findMirrorCandidates(sameNames(), []), false, undefined, { placeOf: (r) => ({ ...placeOf(r), row: undefined }) });
+    const shown = render(findMirrorCandidates(sameNames(), [], sameShape), false, undefined, { placeOf: (r) => ({ ...placeOf(r), row: undefined }) });
     expect(shown).toContain('Merge 2710-3015 (Part 1) [in "Drum"] into 2710-3001 (Part 1) [in "Top"]?');
   });
 
   it("in Hebrew", () => {
     setLanguage("he");
-    const shown = render(findMirrorCandidates(sameNames(), []), false, undefined, { placeOf });
+    const shown = render(findMirrorCandidates(sameNames(), [], sameShape), false, undefined, { placeOf });
     expect(shown).toContain('לאחד את 2710-3015 (Part 1) [שורה 26, בתוך "Drum"] עם 2710-3001 (Part 1) [שורה 3, בתוך "Top"]?');
   });
 
@@ -127,7 +132,7 @@ describe("finding the question's rows (the user's request, 2026-12-13)", () => {
   });
 
   it("a click on a side shows its rows", () => {
-    const shown = render(findMirrorCandidates(sameNames(), []), false, undefined, { placeOf, onShow: () => {} });
+    const shown = render(findMirrorCandidates(sameNames(), [], sameShape), false, undefined, { placeOf, onShow: () => {} });
     expect(shown).toMatch(/<button type="button" class="mirror-item-link mirror-item-copy" title="Show it in the BOM">2710-3015 \(Part 1\) \[row 26, in "Drum"\]<\/button>/);
     expect(shown).toMatch(/<button type="button" class="mirror-item-link mirror-item-original" title="Show it in the BOM">2710-3001 \(Part 1\)/);
   });
