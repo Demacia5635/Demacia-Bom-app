@@ -9,6 +9,7 @@
  */
 import type { TreeInput, TreeInputPart } from "../../../../shared/tree/assemblyTreeLayout";
 import type AssemblyBomRow from "../models/assemblyBomRow";
+import { TOP_ASSEMBLY_ID } from "../problems/workOrderProblems";
 
 interface PanelTreeRoot {
   name: string;
@@ -20,7 +21,15 @@ interface PanelTreeRoot {
 /** Bought, not made: Standard Content, marked standard, or a vendor part (the server's rule). */
 const isPurchasedRow = (row: AssemblyBomRow) => !!row.isStandardContent || !!row.markedStandard || !!row.vendor?.trim();
 
-export function treeInputFromRows(rows: AssemblyBomRow[], root: PanelTreeRoot): TreeInput {
+/** Problems by row id, then by field (findWorkOrderProblems; the top assembly under TOP_ASSEMBLY_ID). */
+type Problems = ReadonlyMap<string, ReadonlyMap<string, string>>;
+
+export function treeInputFromRows(rows: AssemblyBomRow[], root: PanelTreeRoot, problems?: Problems): TreeInput {
+  // An item's problems in one text, as the table joins them; none: no field.
+  const problemOf = (id: string) => {
+    const text = [...(problems?.get(id)?.values() ?? [])].join(" ");
+    return text ? { problem: text } : {};
+  };
   const children = new Map<string | null, AssemblyBomRow[]>();
   for (const row of rows) {
     const parent = row.parentId ?? null;
@@ -36,6 +45,7 @@ export function treeInputFromRows(rows: AssemblyBomRow[], root: PanelTreeRoot): 
     quantity: Number(row.quantity) || 1,
     purchased: isPurchasedRow(row),
     imageSrc: row.avatar || "",
+    ...problemOf(row.id),
   });
 
   // `path`: the assemblies above (stops one that contains itself).
@@ -59,6 +69,7 @@ export function treeInputFromRows(rows: AssemblyBomRow[], root: PanelTreeRoot): 
       bought: !!row.markedStandard,
       missing: false,
       imageSrc: row.avatar || "",
+      ...problemOf(row.id),
       ...inside,
     };
   };
@@ -71,6 +82,7 @@ export function treeInputFromRows(rows: AssemblyBomRow[], root: PanelTreeRoot): 
     bought: false,
     missing: false,
     imageSrc: root.imageSrc,
+    ...problemOf(TOP_ASSEMBLY_ID),
     ...contents(null, []),
   };
 }

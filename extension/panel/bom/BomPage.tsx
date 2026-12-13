@@ -322,18 +322,6 @@ export default function BomPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
   }, [rootOnshapeBom, rootBomDB, lang]);
 
-  // Tree mode's diagram: the rows as loaded from Onshape, with edits not published yet.
-  const treeInput = useMemo(
-    () =>
-      treeMode
-        ? treeInputFromRows(rows, {
-            name: topAssembly.name,
-            catalogNumber: topAssembly.number,
-            imageSrc: rootKey ? getOnshapeThumbnailSrc(rootKey) : "",
-          })
-        : null,
-    [treeMode, rows, topAssembly, rootKey]
-  );
   /**
    * The rows checked and published: a bought sub-assembly's insides are shown
    * under it but it is one item (withoutBoughtInsides). The table shows them
@@ -393,6 +381,18 @@ export default function BomPage() {
   const problemCount = useMemo(
     () => Array.from(workOrderProblems.values()).reduce((n, byField) => n + byField.size, 0),
     [workOrderProblems]
+  );
+  // Tree mode's diagram: the rows as loaded from Onshape, with edits not published yet, and their problems.
+  const treeInput = useMemo(
+    () =>
+      treeMode
+        ? treeInputFromRows(rows, {
+            name: topAssembly.name,
+            catalogNumber: topAssembly.number,
+            imageSrc: rootKey ? getOnshapeThumbnailSrc(rootKey) : "",
+          }, workOrderProblems)
+        : null,
+    [treeMode, rows, topAssembly, rootKey, workOrderProblems]
   );
 
   /** Light / dark (theme.ts), switched by the header's theme button like the website's. */

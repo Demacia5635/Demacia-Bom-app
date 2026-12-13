@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { layoutTreeInput } from "../../../../../shared/tree/assemblyTreeLayout";
 import { treeInputFromRows } from "../../../../../extension/panel/bom/rows/panelTree";
 import { testRow } from "./testRows";
+import { TOP_ASSEMBLY_ID } from "../../../../../extension/panel/bom/problems/workOrderProblems";
 
 const root = { name: "Robot", catalogNumber: "2301-0000", imageSrc: "top.png" };
 
@@ -45,5 +46,25 @@ describe("treeInputFromRows", () => {
     expect(sUnderA.subs.find((s) => s.id === "A")).toMatchObject({ parts: [], subs: [] });
     // And it lays out.
     expect(layoutTreeInput(tree).boxes.length).toBeGreaterThan(4);
+  });
+
+  it("carries each item's problems to the diagram, joined as in the table (the user's rule, 2026-12-13)", () => {
+    const rows = [
+      testRow({ id: "A", isAssembly: true }),
+      testRow({ id: "p1", parentId: "A" }),
+      testRow({ id: "p2", parentId: "A" }),
+    ];
+    const problems = new Map([
+      ["p1", new Map([["name", "Mirrored copy: answer the question above"], ["engineer", "No engineer."]])],
+      ["A", new Map([["catalogNumber", "Bad number."]])],
+      [TOP_ASSEMBLY_ID, new Map([["catalogNumber", "Top number."]])],
+    ]);
+    const tree = treeInputFromRows(rows, root, problems);
+    expect(tree.problem).toBe("Top number.");
+    expect(tree.subs[0].problem).toBe("Bad number.");
+    expect(tree.subs[0].parts.map((p) => p.problem)).toEqual(["Mirrored copy: answer the question above No engineer.", undefined]);
+    expect("problem" in tree.subs[0].parts[1]).toBe(false);
+    // Without problems: no field at all.
+    expect("problem" in treeInputFromRows(rows, root).subs[0]).toBe(false);
   });
 });
