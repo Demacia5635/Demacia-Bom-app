@@ -403,6 +403,8 @@ body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color
   line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
+/* A row whose problem is only in hidden columns: the ⚠ beside its number. */
+.table-td.row-num .cell-warn-icon { width: 12px; height: 12px; margin-right: 2px; vertical-align: -2px; }
 .tree-badge .cell-warn-icon { width: 12px; height: 12px; margin-right: 2px; color: currentColor; }
 .tree-badge.warn { cursor: pointer; color: var(--tbl-warn-text); background: var(--tbl-warn-bg); border-color: color-mix(in srgb, var(--tbl-warn) 50%, transparent); }
 .tree-badge.warn:hover { background: color-mix(in srgb, var(--tbl-warn) 26%, transparent); }

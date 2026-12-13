@@ -46,6 +46,8 @@ export const PART_IMAGE = 28;
 export const PART_IMAGE_GAP = 6;
 /** Between the parts of a part label (number, name, quantity). */
 export const PART_TEXT_GAP = 6;
+/** A part's warning icon and the gap after it (only when it has a problem). */
+export const PART_WARN_W = 16;
 /** A leaf's parts' line, from the box's left edge. */
 const LINE_INSET = 14;
 const TICK = 12;
@@ -76,6 +78,8 @@ interface TreeBox {
   missing: boolean;
   /** "" when images are off or it has none. */
   imageSrc: string;
+  /** What's wrong with it ("" for nothing): a warning icon, the text on hover. */
+  problem: string;
 }
 
 interface TreePart {
@@ -92,6 +96,8 @@ interface TreePart {
   purchased: boolean;
   /** "" when images are off or it has none. */
   imageSrc: string;
+  /** What's wrong with it ("" for nothing): a warning icon, the text on hover. */
+  problem: string;
 }
 
 /** A straight line from (x1, y1) to (x2, y2). */
@@ -185,6 +191,8 @@ export interface TreeInputPart {
   purchased: boolean;
   /** "" for none. */
   imageSrc: string;
+  /** What's wrong with it (the panel's row problems): a warning icon, the text on hover. */
+  problem?: string;
 }
 
 /** An assembly as the diagram needs it, with everything under it. */
@@ -199,6 +207,8 @@ export interface TreeInput {
   missing: boolean;
   /** "" for none. */
   imageSrc: string;
+  /** What's wrong with it (the panel's row problems): a warning icon, the text on hover. */
+  problem?: string;
   parts: TreeInputPart[];
   subs: TreeInput[];
 }
@@ -254,14 +264,15 @@ export function layoutTreeInput(rootInput: TreeInput, options: LayoutOptions = {
     return Math.max(BOX_W, Math.ceil(2 * (BOX_PAD_X + BOX_BORDER) + imageW + Math.max(numberW, nameW) + 4)); // + rounding slack
   };
 
-  const partTextWidth = (p: { catalogNumber: string; name: string; quantity: number }) => {
+  const partTextWidth = (p: { catalogNumber: string; name: string; quantity: number; problem: string }) => {
     const pieces = [
       p.catalogNumber ? measure(p.catalogNumber, "partNumber") : 0,
       p.name ? measure(p.name, "partName") : 0,
       p.quantity > 1 ? measure(quantityText(p.quantity), "qty") : 0,
     ].filter((w) => w > 0);
     const w = Math.ceil(pieces.reduce((a, b) => a + b, 0) + PART_TEXT_GAP * (pieces.length - 1) + 6); // + rounding slack
-    return options.longNames ? w : Math.min(PART_W, w);
+    // The warning icon comes on top of the text's room (short names: the text gets cut, not the icon).
+    return (options.longNames ? w : Math.min(PART_W, w)) + (p.problem ? PART_WARN_W : 0);
   };
 
   /** Parts as labels on a line at x = lineX, rows from y = top. */
@@ -295,6 +306,7 @@ export function layoutTreeInput(rootInput: TreeInput, options: LayoutOptions = {
       bought: !root && input.bought,
       missing: input.missing,
       imageSrc,
+      problem: input.problem?.trim() ?? "",
     };
 
     const partList: TreePart[] = input.parts
@@ -312,6 +324,7 @@ export function layoutTreeInput(rootInput: TreeInput, options: LayoutOptions = {
           quantity: p.quantity,
           purchased: p.purchased,
           imageSrc: options.partImages ? p.imageSrc : "",
+          problem: p.problem?.trim() ?? "",
         };
         return { ...item, w: partTextWidth(item) };
       })

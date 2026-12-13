@@ -170,3 +170,39 @@ describe("assembly boxes fit what they hold", () => {
     expect(layoutTree(tiny, { longNames: true, measure }).boxes[0].w).toBe(BOX_W);
   });
 });
+
+describe("problems (the panel's row problems on the diagram)", () => {
+  const part = (id: string, problem?: string) => ({ id, catalogNumber: `9901-11${id}`, name: `Part ${id}`, quantity: 1, purchased: false, imageSrc: "", ...(problem !== undefined ? { problem } : {}) });
+  const input = (withProblems: boolean) => ({
+    id: "root",
+    catalogNumber: "9901-1000",
+    name: "Demo assembly",
+    quantity: 1,
+    bought: false,
+    missing: false,
+    imageSrc: "",
+    parts: [part("01", withProblems ? "No material." : undefined), part("02")],
+    subs: [{ id: "sub", catalogNumber: "9901-1100", name: "Demo sub", quantity: 1, bought: false, missing: false, imageSrc: "", ...(withProblems ? { problem: "Wrong level." } : {}), parts: [part("03")], subs: [] }],
+  });
+
+  it("without them, nothing changes: no problem anywhere", () => {
+    const layout = layoutTreeInput(input(false));
+    expect([...layout.boxes, ...layout.parts].every((x) => x.problem === "")).toBe(true);
+  });
+
+  it("a part's problem adds room for its icon; a box keeps its size (the badge sits on its corner)", () => {
+    const plain = layoutTreeInput(input(false));
+    const marked = layoutTreeInput(input(true));
+    const p = (l: TreeLayout, id: string) => l.parts.find((x) => x.partId === id)!;
+    const b = (l: TreeLayout, id: string) => l.boxes.find((x) => x.bomId === id)!;
+    expect(p(marked, "01").problem).toBe("No material.");
+    expect(p(marked, "01").w).toBe(p(plain, "01").w + 16);
+    expect(p(marked, "02")).toMatchObject({ problem: "", w: p(plain, "02").w });
+    expect(b(marked, "sub")).toMatchObject({ problem: "Wrong level.", w: b(plain, "sub").w, h: b(plain, "sub").h });
+  });
+
+  it("a blank problem is none", () => {
+    const layout = layoutTreeInput({ ...input(false), problem: "   " });
+    expect(layout.boxes[0].problem).toBe("");
+  });
+});
