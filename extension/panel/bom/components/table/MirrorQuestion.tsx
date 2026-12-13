@@ -15,8 +15,10 @@ export default function MirrorQuestion({
   total,
   saved,
   busy,
+  answerCount,
   onAnswer,
   onLater,
+  onUndo,
 }: {
   /** The open questions, in order: the first is shown. */
   questions: MirrorCandidate[];
@@ -27,13 +29,34 @@ export default function MirrorQuestion({
   busy: boolean;
   onAnswer: (question: MirrorCandidate, same: boolean) => void;
   onLater: (question: MirrorCandidate) => void;
+  /** Answers saved for this assembly: "Undo…" lists them (MirrorAnswersList). */
+  answerCount: number;
+  onUndo: () => void;
 }) {
   useLanguage();
+  const undo = (
+    <button type="button" className="mirror-question-undo" onClick={onUndo}>
+      {t("mirrorUndo")}
+    </button>
+  );
+  // Just answered: "Saved for everyone…"; otherwise how many answers there are, when there are some.
+  const savedLine =
+    saved && answerCount > 0 ? (
+      <div className="mirror-question-note">
+        {t("mirrorSaved")} {undo}
+      </div>
+    ) : answerCount > 0 ? (
+      <div className="mirror-question-note">
+        {answerCount === 1 ? t("mirrorSavedCountOne") : t("mirrorSavedCountMany", { n: answerCount })} {undo}
+      </div>
+    ) : saved ? (
+      <div className="mirror-question-note">{t("mirrorSaved")}</div>
+    ) : null;
   const q = questions[0];
   if (!q) {
-    return saved ? (
+    return savedLine ? (
       <div className="same-number-notice mb-2" role="status">
-        {t("mirrorSaved")}
+        {savedLine}
       </div>
     ) : null;
   }
@@ -45,11 +68,11 @@ export default function MirrorQuestion({
       <div>
         <strong>
           {q.kind === "kit"
-            ? t("mirrorKitQuestion", { parts: quotedList(names(q.mirrored)), kit })
+            ? t(q.mirrored[0]?.isAssembly ? "mirrorKitQuestionOne" : "mirrorKitQuestion", { parts: quotedList(names(q.mirrored)), kit })
             : t("mirrorPartQuestion", { mirrored: quoted(q.mirrored[0].name), original: quoted(q.original.name) })}
         </strong>
       </div>
-      <div className="mirror-question-note">{q.kind === "kit" ? t("mirrorKitNote", { kit }) : t("mirrorPartNote")}</div>
+      <div className="mirror-question-note">{q.kind === "kit" ? t(q.mirrored[0]?.isAssembly ? "mirrorKitNoteOne" : "mirrorKitNote", { kit }) : t("mirrorPartNote")}</div>
       <div className="mirror-question-buttons">
         <button type="button" className="bom-toolbar-btn" disabled={busy} onClick={() => onAnswer(q, true)}>
           {t("mirrorYes")}
@@ -61,7 +84,7 @@ export default function MirrorQuestion({
           {t("mirrorLater")}
         </button>
       </div>
-      {saved && <div className="mirror-question-note">{t("mirrorSaved")}</div>}
+      {savedLine}
     </div>
   );
 }

@@ -438,6 +438,25 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
   opacity: 0.85;
 }
 
+.mirror-question-undo {
+  text-decoration: underline;
+  font-weight: 600;
+}
+
+.mirror-answers ul {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.mirror-answers-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
 .mirror-question-buttons {
   display: flex;
   gap: 6px;

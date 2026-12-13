@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import MirrorQuestion from "../../../../../extension/panel/bom/components/table/MirrorQuestion";
-import { findMirrorCandidates } from "../../../../../extension/panel/bom/rows/mirrorCopies";
+import MirrorAnswersList from "../../../../../extension/panel/bom/components/table/MirrorAnswersList";
+import { findMirrorCandidates, mirrorQuestionKey, type MirrorAnswer } from "../../../../../extension/panel/bom/rows/mirrorCopies";
 import { setLanguage } from "../../../../../extension/panel/i18n/language";
 import { testRow } from "../rows/testRows";
 
@@ -18,8 +19,10 @@ const rows = () => [
   testRow({ id: "c-m", entityID: "c-m", name: "Hex collar-Mirrored" }),
 ];
 
-const render = (questions = findMirrorCandidates(rows(), []), saved = false) =>
-  renderToStaticMarkup(createElement(MirrorQuestion, { questions, total: 2, saved, busy: false, onAnswer: () => {}, onLater: () => {} }))
+const render = (questions = findMirrorCandidates(rows(), []), saved = false, answerCount = saved ? 1 : 0) =>
+  renderToStaticMarkup(
+    createElement(MirrorQuestion, { questions, total: 2, saved, busy: false, answerCount, onAnswer: () => {}, onLater: () => {}, onUndo: () => {} })
+  )
     .replace(/&quot;/g, '"')
     .replace(/[⁨⁩]/g, "");
 
@@ -41,8 +44,56 @@ describe("MirrorQuestion (above the BOM table)", () => {
     expect(shown).toMatch(/>כן<.*>לא<.*>אחר כך</);
   });
 
-  it("nothing to ask: nothing shown, or just the saved note", () => {
+  it("nothing to ask: nothing shown, or the saved note / the answers saved, with Undo…", () => {
     expect(render([])).toBe("");
-    expect(render([], true)).toContain("Saved for everyone, in this assembly only.");
+    expect(render([], true)).toMatch(/Saved for everyone, in this assembly only\. <button[^>]*>Undo…</);
+    expect(render([], false, 3)).toMatch(/3 answers saved for mirrored copies in this assembly\. <button[^>]*>Undo…</);
+    expect(render([], false, 1)).toContain("1 answer saved for mirrored copies in this assembly.");
+  });
+
+  it("a mirrored sub-assembly: one item, asked about as the same assembly", () => {
+    const kitRows = [
+      testRow({ id: "max", entityID: "max", name: "MAXPlanetary (REV)", isAssembly: true, markedStandard: true, vendor: "REV" }),
+      testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, markedStandard: true }),
+    ];
+    const shown = render(findMirrorCandidates(kitRows, []));
+    expect(shown).toContain('Is "MAXPlanetary (REV)-Mirrored" the same assembly as "MAXPlanetary (REV)"?');
+    expect(shown).toContain('Yes: it counts as one more "MAXPlanetary (REV)". No: it stays a separate bought assembly.');
+  });
+});
+
+describe("MirrorAnswersList (Undo…)", () => {
+  const answers: MirrorAnswer[] = [
+    { kind: "part", mirrored: "m", original: "o", same: true, at: "2026-12-13T19:40:00Z" },
+    { kind: "kit", mirrored: "k-m", original: "k", same: false, at: "2026-12-13T19:41:00Z" },
+    { kind: "part", mirrored: "gone", original: "o", same: false, at: "2026-12-13T19:39:00Z" },
+  ];
+  const names = new Map([
+    [mirrorQuestionKey({ kind: "part", mirroredKey: "m", originalKey: "o" }), { mirrored: ["Hex collar-Mirrored"], original: "Hex collar" }],
+    [mirrorQuestionKey({ kind: "kit", mirroredKey: "k-m", originalKey: "k" }), { mirrored: ["MAXPlanetary (REV)-Mirrored"], original: "MAXPlanetary (REV)" }],
+  ]);
+  const list = () =>
+    renderToStaticMarkup(createElement(MirrorAnswersList, { answers, names, busy: false, onTakeBack: () => {}, onClose: () => {} }))
+      .replace(/&quot;/g, '"')
+      .replace(/[⁨⁩]/g, "");
+
+  it("lists every answer, newest first, with Take back", () => {
+    const shown = list();
+    expect(shown).toContain("Answers in this assembly");
+    const kitAt = shown.indexOf('"MAXPlanetary (REV)-Mirrored" → "MAXPlanetary (REV)": Not the same assembly');
+    const partAt = shown.indexOf('"Hex collar-Mirrored" → "Hex collar": Same part');
+    const goneAt = shown.indexOf("an item no longer in this assembly: Not the same part");
+    expect(kitAt).toBeGreaterThan(-1);
+    expect(partAt).toBeGreaterThan(kitAt);
+    expect(goneAt).toBeGreaterThan(partAt);
+    expect(shown.match(/>Take back</g)).toHaveLength(3);
+  });
+
+  it("in Hebrew", () => {
+    setLanguage("he");
+    const shown = list();
+    expect(shown).toContain("התשובות בהרכבה הזו");
+    expect(shown).toContain('"Hex collar-Mirrored" ← "Hex collar": אותו חלק');
+    expect(shown).toContain(">ביטול התשובה<");
   });
 });

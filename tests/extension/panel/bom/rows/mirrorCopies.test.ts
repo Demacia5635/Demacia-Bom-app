@@ -4,7 +4,9 @@ import {
   applyMirrorAnswers,
   findMirrorCandidates,
   itemKeyOf,
+  hasMirrorMarker,
   kitMirroredKey,
+  markMirroredBought,
   MAX_KEY_LENGTH,
   mirrorBase,
   openMirrorQuestions,
@@ -237,5 +239,82 @@ describe("applyMirrorAnswers", () => {
       ["a", "kit", 1],
       ["b", "kit", 1],
     ]);
+  });
+});
+
+/** The climb model on 2026-12-13: a mirrored MAXPlanetary kit (a sub-assembly) beside the bought one. */
+const climbModel = () => [
+  kit("max", "MAXPlanetary (REV)"),
+  bought("slice", "MAXPlanetary 3:1 Slice", { parentId: "max" }),
+  bought("brake", "REV MAXPlanetary Brake", { parentId: "max" }),
+  testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, loaded: { markedStandard: "" } }),
+  part("slice-m", "MAXPlanetary 3:1 Slice-Mirrored", { parentId: "max-m" }),
+  part("brake-m", "REV MAXPlanetary Brake-Mirrored", { parentId: "max-m" }),
+  bought("collar", "Hex collar"),
+  part("collar-m", "Hex collar-Mirrored"),
+  part("p13", "Part 13"),
+  part("p13-m", "Part 13-Mirrored"),
+  part("p1", "Part 1", { markedStandard: true }),
+  part("p1b", "Part 1"),
+];
+
+describe("markMirroredBought (<bought name>-Mirrored = bought, 2026-12-13)", () => {
+  it("marks mirrored copies of bought items, parts and sub-assemblies, as an unpublished change", () => {
+    const out = markMirroredBought(climbModel());
+    const marked = out.filter((r) => r.markedStandardFromMirror).map((r) => r.id);
+    expect(marked).toEqual(["max-m", "collar-m"]);
+    const kitRow = out.find((r) => r.id === "max-m")!;
+    expect(kitRow.markedStandard).toBe(true);
+    expect(kitRow.modified).toContain("markedStandard");
+  });
+
+  it("leaves the insides of a mirrored kit as its insides, made originals, and a plain same name alone", () => {
+    const out = markMirroredBought(climbModel());
+    for (const id of ["slice-m", "brake-m", "p13-m", "p1b"]) expect(out.find((r) => r.id === id)!.markedStandard).toBeFalsy();
+  });
+
+  it("nothing to mark: the same rows", () => {
+    const rows = [bought("collar", "Hex collar"), part("plate", "Plate")];
+    expect(markMirroredBought(rows)).toBe(rows);
+    expect(hasMirrorMarker("Hex collar-Mirrored")).toBe(true);
+    expect(hasMirrorMarker("Mirrored")).toBe(false);
+  });
+});
+
+describe("a mirrored sub-assembly of a bought kit", () => {
+  it("is asked about as a kit (kits first); its insides aren't asked about once it's marked", () => {
+    const rows = markMirroredBought(climbModel());
+    const found = findMirrorCandidates(rows, []);
+    expect(found.map((c) => [c.kind, c.mirrored.map((m) => m.id), c.original.id])).toEqual([
+      ["kit", ["max-m"], "max"],
+      ["part", ["collar-m"], "collar"],
+      ["part", ["p1b"], "p1"],
+    ]);
+  });
+
+  it("Yes: each use becomes one more of the kit, and its insides go", () => {
+    const rows = [
+      testRow({ id: "arm", entityID: "arm", isAssembly: true, name: "Arm" }),
+      ...markMirroredBought(climbModel()).map((r) => (r.id === "max-m" ? { ...r, quantity: 2 } : r)),
+      testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, markedStandard: true, parentId: "arm" }),
+    ];
+    const [c] = findMirrorCandidates(rows, []);
+    expect(c.mirrored.map((m) => m.parentId)).toEqual([null, "arm"]);
+    const out = applyMirrorAnswers(rows, [{ ...c, same: true }], keep);
+    expect(out.filter((r) => r.id === "max").map((r) => [r.parentId, r.quantity])).toEqual([
+      [null, 3],
+      ["arm", 1],
+    ]);
+    expect(out.some((r) => r.id === "max-m" || r.parentId === "max-m")).toBe(false);
+    expect(out.filter((r) => r.parentId === "max").map((r) => r.id)).toEqual(["slice", "brake"]);
+  });
+
+  it("No: it stays, as its own bought kit", () => {
+    const rows = markMirroredBought(climbModel());
+    const [c] = findMirrorCandidates(rows, []);
+    const answer: MirrorAnswer = { kind: "kit", mirrored: c.mirroredKey, original: c.originalKey, same: false };
+    const again = findMirrorCandidates(rows, [answer]);
+    expect(again[0].same).toBe(false);
+    expect(applyMirrorAnswers(rows, again, keep).some((r) => r.id === "max-m")).toBe(true);
   });
 });

@@ -29,11 +29,21 @@
  * - No: never asked again for that pair; after a kit's No its parts are asked
  *   one by one.
  * - Not answered yet: the mirrored rows are left out of the problem list.
+ *
+ * Mirrored sub-assemblies and "<bought name>-Mirrored = bought" (the user's
+ * rules, 2026-12-13):
+ * - A part or sub-assembly whose name carries the Mirrored marker and whose
+ *   name without it is a bought item's is marked standard on load
+ *   (markMirroredBought): an unpublished change, which can be unticked. A
+ *   plain same name never is.
+ * - A sub-assembly so named after a bought kit is asked about as a kit: "Is it
+ *   the same assembly as K?" Yes: each use of it becomes one more K (its
+ *   insides go with it); No: it stays its own bought kit.
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { configTag } from "../models/onshapeKeys";
 import { combineByGroup } from "./copyRows";
-import { rowsInsideBought } from "./rowRules";
+import { changedFields, rowsInsideBought } from "./rowRules";
 
 export type MirrorKind = "part" | "kit";
 
@@ -66,6 +76,9 @@ export interface MirrorCandidate {
 const MIRROR_SUFFIX = /[\s_\-(]*mirror(?:ed)?\)?\s*$/i;
 
 const norm = (name: unknown): string => String(name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Whether the name ends in the Mirrored marker ("-Mirrored", " (Mirrored)", "_Mirror"...) after something else. */
+export const hasMirrorMarker = (name: unknown): boolean => MIRROR_SUFFIX.test(String(name ?? "")) && mirrorBase(name) !== "";
 
 /** The name with a trailing "Mirrored" or "Mirror" taken off ("-Mirrored", "_Mirrored", " (Mirrored)"...), normalised. */
 export const mirrorBase = (name: unknown): string => norm(String(name ?? "").replace(MIRROR_SUFFIX, ""));
@@ -126,9 +139,21 @@ export function findMirrorCandidates(rows: AssemblyBomRow[], answers: readonly M
   const isMirrored = (r: AssemblyBomRow) =>
     !r.isAssembly && !inside.has(r) && boughtNames.has(mirrorBase(r.name)) && originalOf(mirrorBase(r.name))?.id !== r.id;
   const mirroredRows = rows.filter(isMirrored);
-  if (mirroredRows.length === 0) return [];
 
   const kitCandidates: MirrorCandidate[] = [];
+
+  // Sub-assemblies named after a bought kit (another item): each asked about once, with all its uses.
+  const kitOf = (base: string) => kits.find((k) => norm(k.name) === base);
+  const mirroredKits = rows.filter((r) => r.isAssembly && !inside.has(r) && kitOf(mirrorBase(r.name)) !== undefined && kitOf(mirrorBase(r.name))!.id !== r.id);
+  for (const first of firstUses(mirroredKits)) {
+    const kit = kitOf(mirrorBase(first.name))!;
+    const mirroredKey = itemKeyOf(first);
+    const originalKey = itemKeyOf(kit);
+    const same = saved.get(answerKey("kit", mirroredKey, originalKey));
+    kitCandidates.push({ kind: "kit", mirrored: mirroredKits.filter((r) => r.id === first.id), original: kit, parentId: first.parentId ?? "", mirroredKey, originalKey, same });
+  }
+  if (mirroredRows.length === 0) return kitCandidates;
+
   /** Mirrored rows a kit question holds (unanswered, or answered yes): not asked as parts. */
   const heldByKit = new Set<AssemblyBomRow>();
 
@@ -192,7 +217,9 @@ export function applyMirrorAnswers(rows: AssemblyBomRow[], candidates: MirrorCan
   if (yes.length === 0) return rows;
   let out = rows;
 
-  for (const kit of yes.filter((c) => c.kind === "kit")) {
+  for (const kit of yes.filter((c) => c.kind === "kit" && c.mirrored[0]?.isAssembly)) out = replaceAssembly(out, kit.mirrored[0], kit.original);
+
+  for (const kit of yes.filter((c) => c.kind === "kit" && !c.mirrored[0]?.isAssembly)) {
     const parent = kit.parentId || null;
     const ids = new Set(kit.mirrored.map((m) => m.id));
     const gone = new Set(out.filter((r) => (r.parentId ?? null) === parent && ids.has(r.id)));
@@ -219,4 +246,66 @@ export function applyMirrorAnswers(rows: AssemblyBomRow[], candidates: MirrorCan
   // Only the original's own rows and the mirrored copies; a row already combined keeps its own record.
   const groupOf = (r: AssemblyBomRow) => (r.isAssembly ? undefined : groupById.get(r.id));
   return combineByGroup(out, groupOf, (key, items) => recordByGroup.get(key) ?? items[0], retrack);
+}
+
+/**
+ * Every use of the sub-assembly `gone` becomes a use of `kit` (its quantity
+ * added to a use of `kit` already under that parent), and its contents go
+ * with it (sub-assemblies inside that aren't used anywhere else too).
+ */
+function replaceAssembly(rows: AssemblyBomRow[], gone: AssemblyBomRow, kit: AssemblyBomRow): AssemblyBomRow[] {
+  let out: AssemblyBomRow[] = [];
+  for (const r of rows) {
+    if (r.id !== gone.id) {
+      out.push(r);
+      continue;
+    }
+    const parent = r.parentId ?? null;
+    const existing = out.findIndex((o) => o.id === kit.id && (o.parentId ?? null) === parent);
+    if (existing >= 0) out[existing] = { ...out[existing], quantity: quantityOf(out[existing]) + quantityOf(r) };
+    else out.push({ ...kit, parentId: parent, quantity: quantityOf(r), isExpanded: false, copies: undefined });
+  }
+  // Its contents, and the contents of sub-assemblies only used in there.
+  const removed = new Set([gone.id]);
+  for (let changed = true; changed; ) {
+    changed = false;
+    const dropped = out.filter((r) => r.parentId && removed.has(r.parentId));
+    if (dropped.length === 0) break;
+    out = out.filter((r) => !(r.parentId && removed.has(r.parentId)));
+    for (const d of dropped) {
+      if (d.isAssembly && !removed.has(d.id) && !out.some((r) => r.id === d.id)) {
+        removed.add(d.id);
+        changed = true;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * On load: parts and sub-assemblies whose name is a bought item's with the
+ * Mirrored marker are marked standard (an unpublished change, which can be
+ * unticked; `markedStandardFromMirror` says why, on hover). Sub-assemblies
+ * first, so the insides of a mirrored kit are left as its insides. The same
+ * array when there's nothing to mark.
+ */
+export function markMirroredBought(rows: AssemblyBomRow[]): AssemblyBomRow[] {
+  const mark = (list: AssemblyBomRow[], assemblies: boolean): AssemblyBomRow[] => {
+    const inside = rowsInsideBought(list);
+    const insideIds = new Set([...inside].map((r) => r.id));
+    const bought = list.filter((r) => isBoughtItself(r) || (!r.isAssembly && insideIds.has(r.id)));
+    const boughtNames = new Set(bought.map((r) => norm(r.name)).filter(Boolean));
+    const ids = new Set(
+      list
+        .filter((r) => r.isAssembly === assemblies && !isBoughtItself(r) && !inside.has(r) && hasMirrorMarker(r.name) && boughtNames.has(mirrorBase(r.name)))
+        .map((r) => r.id)
+    );
+    if (ids.size === 0) return list;
+    return list.map((r) => {
+      if (!ids.has(r.id)) return r;
+      const marked = { ...r, markedStandard: true, markedStandardFromMirror: true };
+      return { ...marked, modified: changedFields(marked, marked.baseline ?? marked.loaded) };
+    });
+  };
+  return mark(mark(rows, true), false);
 }

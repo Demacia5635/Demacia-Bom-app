@@ -27,6 +27,11 @@ export default interface AssemblyBomRow extends BomTableRow {
    */
   markedStandard?: boolean;
   /**
+   * Marked standard on load as a mirrored copy of a bought item
+   * (markMirroredBought): said on hover while the mark is still an unpublished change.
+   */
+  markedStandardFromMirror?: boolean;
+  /**
    * Display only, never saved: every use of this item is inside a bought
    * sub-assembly (markBoughtInsides), so its cells are locked and greyed.
    */
