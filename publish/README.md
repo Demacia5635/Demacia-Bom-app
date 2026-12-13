@@ -18,6 +18,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 | [6.1.8](6.1.8/v6.1.8.md) | 2026-12-07 (hosted panel) | Bought kits show their parts, configurations count, Hebrew wording |
 | [6.2.0](6.2.0/v6.2.0.md) | 2026-12-08 (hosted panel) | Team shared account, error Details, work orders from any level, crash fix |
 | [6.3.0](6.3.0/v6.3.0.md) | 2026-12-13 (hosted panel) | Mirrored copies: auto-Standard, merge questions, Undo/Skip; warning icons everywhere |
+| [6.3.1](6.3.1/v6.3.1.md) | 2026-12-13 (hosted panel) | Mirrored-copy questions show catalog numbers and rows; click to jump |
 | [6.1.7](6.1.7/v6.1.7.md) | 2026-12-06 (hosted panel) | The panel in Hebrew (ENG / עבר switch) |
 | [6.1.6](6.1.6/v6.1.6.md) | 2026-12-06 (hosted panel) | Theme picker fits a narrow panel |
 | [6.1.5](6.1.5/v6.1.5.md) | 2026-12-06 (hosted panel) | Errors in plain words ("send a screenshot to Eyal"), no blank panel on a crash |
