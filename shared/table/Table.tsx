@@ -25,7 +25,23 @@ export interface TableApi {
      * "Set 7, skipped 2 (locked)" note, one Ctrl+Z step. Returns the counts.
      */
     setColumnOnSelection: (key: string, text: string) => { set: number; locked: number; refused: number };
+    /**
+     * Opens the parents of these rows, selects the first and scrolls to it (as
+     * a problem badge does). `flash`: the rows also light up briefly (about
+     * 1.5 s; a still outline with reduced motion), e.g. to show where a row a
+     * message names is.
+     */
+    reveal: (ids: string[], opts?: { flash?: boolean }) => void;
 }
+
+/** A row's mark (rowMark): a tint by `kind` ("copy", "original") and a small `tag` before its name. */
+export interface RowMark {
+    kind: string;
+    tag: string;
+}
+
+/** How long a revealed row lights up (TableApi.reveal's flash), in ms: the CSS animation's length. */
+const FLASH_MS = 1500;
 
 /** What a cell edit writes into its row. */
 export type CellValue = string | number | boolean;
@@ -127,6 +143,17 @@ interface TableParam<T extends RowData> {
     /** Filled with the Table's API (TableApi) while it's mounted. */
     apiRef?: React.RefObject<TableApi | null>;
     /**
+     * Marks rows: the row gets `row-mark row-mark-<kind>` (a tint; "copy" and
+     * "original" have their own) and `tag` as a small pill before its name.
+     */
+    rowMark?: (row: T) => RowMark | undefined;
+    /**
+     * The row numbers people see: row id → its number (the first shown row
+     * with that id). Called when the shown rows' order changes (expanding,
+     * sorting, filtering); rows not shown aren't in it.
+     */
+    onRowNumbers?: (numbers: ReadonlyMap<string, number>) => void;
+    /**
      * Value edits (typing, paste, fill, Delete, undo / redo, a tick), one call
      * per user action, each row id + column once. Given, edits go only here
      * (the host applies them to every use of the row); left out, the Table
@@ -157,7 +184,7 @@ const ROW_NUM_WIDTH = 44;
 
 const valueOf = (row: RowData, key: string): unknown => (row as unknown as Record<string, unknown>)[key];
 
-function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, minLastColWidth = 120, defaultColWidth = 120, removeTopRow = false, initialSort, stickyHeader = false, frozenColumns = 0, rowFilter, hideRow, onSelectionChange, onCellsChange, isCellEditable, rowTone, history = true, statusBar = true, storageKey, apiRef }: TableParam<T>) {
+function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, minLastColWidth = 120, defaultColWidth = 120, removeTopRow = false, initialSort, stickyHeader = false, frozenColumns = 0, rowFilter, hideRow, onSelectionChange, onCellsChange, isCellEditable, rowTone, history = true, statusBar = true, storageKey, apiRef, rowMark, onRowNumbers }: TableParam<T>) {
     // The remembered layout, read once (table/tableLayout.ts).
     const [savedLayout] = useState(() => readTableLayout(storageKey));
     const [hiddenColumns, setHiddenColumns] = useState<ReadonlySet<string>>(() => new Set(savedLayout.hidden ?? []));
@@ -370,12 +397,6 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
         onSelectionChange,
         onNote: showNote,
     });
-    const setColumnOnSelection = grid.setColumnOnSelection;
-    useEffect(() => {
-        if (!apiRef) return;
-        apiRef.current = { setColumnOnSelection };
-        return () => { apiRef.current = null; };
-    }, [apiRef, setColumnOnSelection]);
 
     // Opening the path to rows (a problem badge, "show next"), then selecting the first.
     const pendingReveal = useRef<string[] | null>(null);
@@ -402,6 +423,38 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
         grid.selectCell({ row: r, col: c }, { scroll: true });
         wrapperRef.current?.focus({ preventScroll: true });
     }, [renderedRows, revealTick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Rows lit up for a moment (reveal with flash): off first, so the same rows light up again.
+    const [flashRows, setFlashRows] = useState<ReadonlySet<string> | null>(null);
+    const flashTimer = useRef<number | undefined>(undefined);
+    useEffect(() => () => window.clearTimeout(flashTimer.current), []);
+    const revealRows = useCallback((ids: string[], opts?: { flash?: boolean }) => {
+        reveal(ids);
+        if (!opts?.flash || ids.length === 0) return;
+        window.clearTimeout(flashTimer.current);
+        setFlashRows(null);
+        requestAnimationFrame(() => setFlashRows(new Set(ids)));
+        flashTimer.current = window.setTimeout(() => setFlashRows(null), FLASH_MS + 100);
+    }, [reveal]);
+
+    const setColumnOnSelection = grid.setColumnOnSelection;
+    useEffect(() => {
+        if (!apiRef) return;
+        apiRef.current = { setColumnOnSelection, reveal: revealRows };
+        return () => { apiRef.current = null; };
+    }, [apiRef, setColumnOnSelection, revealRows]);
+
+    // The row numbers shown (onRowNumbers), told only when they change.
+    const rowNumbersSent = useRef("");
+    useEffect(() => {
+        if (!onRowNumbers) return;
+        const numbers = new Map<string, number>();
+        renderedRows.forEach((row, i) => { if (!numbers.has(row.id)) numbers.set(row.id, i + 1); });
+        const signature = [...numbers.keys()].join("|");
+        if (signature === rowNumbersSent.current) return;
+        rowNumbersSent.current = signature;
+        onRowNumbers(numbers);
+    }, [renderedRows, onRowNumbers]);
 
     // "Show next": the problem rows in tree order, one after another.
     const nextProblem = useRef(0);
@@ -646,10 +699,12 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                     <tbody>
                         {renderedRows.map((row, rowIndex) => {
                             const isRowParent = isParent(row.id);
+                            const mark = rowMark?.(row);
+                            const markClass = mark ? ` row-mark row-mark-${mark.kind.toLowerCase().replace(/[^a-z0-9-]/g, "")}` : "";
                             // A problem only in hidden columns: its icon and tip on the row number.
                             const hiddenProblem = problemRows.get(row.id)?.hiddenText ?? "";
                             return (
-                                <tr key={rowKeys.get(row) ?? row.id} data-row-id={row.id} className={`table-tr${isRowParent ? ' row-parent' : ''}${rowTone?.(row) === 'standard' ? ' row-standard' : ''}`}>
+                                <tr key={rowKeys.get(row) ?? row.id} data-row-id={row.id} className={`table-tr${isRowParent ? ' row-parent' : ''}${rowTone?.(row) === 'standard' ? ' row-standard' : ''}${markClass}${flashRows?.has(row.id) ? ' row-flash' : ''}`}>
                                     <td
                                         className={`table-td row-num${selectedRowNums.has(rowIndex) ? ' row-num-on' : ''}`}
                                         onMouseDown={(e) => grid.onRowHeaderMouseDown(e, rowIndex)}
@@ -700,6 +755,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                                 onFinishEdit={grid.finishEditing}
                                                 onToggleBoolean={(r, c) => grid.startEditing({ row: r, col: c }, 'edit')}
                                                 onReveal={reveal}
+                                                markTag={mark && colIndex === treeColumnIndex ? mark.tag : undefined}
                                             />
                                         );
                                     })}

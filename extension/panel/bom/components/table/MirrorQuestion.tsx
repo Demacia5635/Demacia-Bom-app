@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
 import { Redo2, Undo2 } from "lucide-react";
-import { quoted, quotedList } from "../../rows/sameParts";
+import { quoted } from "../../rows/sameParts";
 import type { MirrorCandidate } from "../../rows/mirrorCopies";
+import { mirrorListText, mirrorQuestionTexts, type MirrorPlace } from "../../rows/mirrorLabels";
+import type AssemblyBomRow from "../../models/assemblyBomRow";
 import { useLanguage } from "../../../i18n/language";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
+
+/** Where the two sides go in the question's text (replaced by their clickable names). */
+const MIRRORED = "";
+const ORIGINAL = "";
 
 /**
  * Above the BOM table: one question at a time about a mirrored copy of a
@@ -13,6 +19,9 @@ import { tBomUi as t } from "../../../i18n/texts/bomComponents";
  * and ask it again; go to the next question and ask this one after the others.
  * `saved`: an answer was just saved (its note is shown, with or without a
  * next question). `answers`: the list of answers (MirrorAnswersList), at the bottom.
+ * Each side is named by its catalog number and name (rows/mirrorLabels.ts),
+ * with where it is when the names are the same or close; clicking a side
+ * shows its rows in the BOM (`onShow`; the user's request, 2026-12-13).
  */
 export default function MirrorQuestion({
   questions,
@@ -25,6 +34,8 @@ export default function MirrorQuestion({
   onUndo,
   onSkip,
   answers,
+  placeOf,
+  onShow,
 }: {
   /** The open questions, in order: the first is shown. */
   questions: MirrorCandidate[];
@@ -40,6 +51,10 @@ export default function MirrorQuestion({
   onUndo: () => void;
   onSkip: (question: MirrorCandidate) => void;
   answers?: ReactNode;
+  /** Where a row is (its row number and assembly), for same or close names. */
+  placeOf?: (row: AssemblyBomRow) => MirrorPlace;
+  /** Shows these rows in the BOM (a click on a side's name). */
+  onShow?: (rows: AssemblyBomRow[]) => void;
 }) {
   useLanguage();
   const q = questions[0];
@@ -61,16 +76,34 @@ export default function MirrorQuestion({
       </div>
     ) : null;
   }
-  const names = (rows: MirrorCandidate["mirrored"]) => [...new Set(rows.map((r) => String(r.name ?? "").trim()))];
   const kit = quoted(q.original.name);
+  const sides = mirrorQuestionTexts(q, placeOf);
+  const side = (text: string, rows: AssemblyBomRow[], role: "copy" | "original", key: number) =>
+    onShow ? (
+      <button key={key} type="button" className={`mirror-item-link mirror-item-${role}`} title={t("mirrorShowItem")} onClick={() => onShow(rows)}>
+        {text}
+      </button>
+    ) : (
+      <span key={key}>{text}</span>
+    );
+  const question =
+    q.kind === "kit"
+      ? t(q.mirrored[0]?.isAssembly ? "mirrorKitQuestionOne" : "mirrorKitQuestion", { parts: MIRRORED, kit: ORIGINAL, kitName: kit })
+      : t("mirrorPartQuestion", { mirrored: MIRRORED, original: ORIGINAL });
   return (
     <div className="same-number-notice mirror-question mb-2" role="status" data-trail="off">
       <div className="same-number-notice-title">{t("mirrorTitle", { i: total - questions.length + 1, n: total })}</div>
       <div>
         <strong>
-          {q.kind === "kit"
-            ? t(q.mirrored[0]?.isAssembly ? "mirrorKitQuestionOne" : "mirrorKitQuestion", { parts: quotedList(names(q.mirrored)), kit })
-            : t("mirrorPartQuestion", { mirrored: quoted(q.mirrored[0].name), original: quoted(q.original.name) })}
+          {question
+            .split(new RegExp(`(${MIRRORED}|${ORIGINAL})`))
+            .map((piece, i) =>
+              piece === MIRRORED
+                ? side(mirrorListText(sides.mirrored), q.mirrored, "copy", i)
+                : piece === ORIGINAL
+                  ? side(sides.original, [q.original], "original", i)
+                  : piece
+            )}
         </strong>
       </div>
       <div className="mirror-question-note">{q.kind === "kit" ? t(q.mirrored[0]?.isAssembly ? "mirrorKitNoteOne" : "mirrorKitNote", { kit }) : t("mirrorPartNote")}</div>

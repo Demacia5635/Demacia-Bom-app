@@ -168,7 +168,8 @@ export const tBomUi = texts(
     sameCombineAnyway: ["Combine anyway", "איחוד בכל זאת"],
     sameCombineAll: ["Combine all {n} same-name parts", "איחוד כל ⁨{n}⁩ החלקים עם אותו שם"],
 
-    // MirrorQuestion (the user's wording; merge offer, 2026-12-13). {parts}, {kit}, {mirrored}, {original}: quoted names (sameParts quoted / quotedList).
+    // MirrorQuestion (the user's wording; merge offer, 2026-12-13). {parts}, {kit}, {mirrored}, {original}: each item as
+    // mirrorItem (or its quoted name), clickable; {kitName}: the kit's quoted name.
     mirrorTitle: ["Mirrored copies of bought parts ({i} of {n})", "עותקים משוקפים של חלקים קנויים (⁨{i}⁩ מתוך ⁨{n}⁩)"],
     mirrorKitQuestion: ["Merge {parts} into one more {kit}?", "לאחד את {parts} לעוד {kit} אחת?"],
     mirrorKitNote: [
@@ -176,13 +177,23 @@ export const tBomUi = texts(
       "כן: הם ייספרו כעוד {kit} אחת, והחלקים שלה לא יירשמו ולא ייבדקו בנפרד. לא: הם יישארו חלקים נפרדים.",
     ],
     // A mirrored sub-assembly (one item): not in the approved list yet (sent for approval 2026-12-13).
-    mirrorKitQuestionOne: ["Merge {parts} into {kit} (one more {kit})?", "לאחד את {parts} עם {kit} (עוד {kit} אחת)?"],
+    mirrorKitQuestionOne: ["Merge {parts} into {kit} (one more {kitName})?", "לאחד את {parts} עם {kit} (עוד {kitName} אחת)?"],
     mirrorKitNoteOne: [
       "Yes: it counts as one more {kit}. No: it stays a separate bought assembly.",
       "כן: היא תיספר כעוד {kit} אחת. לא: היא תישאר הרכבה קנויה נפרדת.",
     ],
     mirrorMarkedStandard: ["Marked standard: a mirrored copy of a bought item", "סומן כסטנדרטי: עותק משוקף של פריט קנוי"],
     mirrorPartQuestion: ["Merge {mirrored} into {original}?", "לאחד את {mirrored} עם {original}?"],
+    // An item in the question and the answers list: its catalog number, then its name (the user's format, 2026-12-13);
+    // without a number, its quoted name. Same or close names add where each one is: mirrorPlace.
+    mirrorItem: ["{number} ({name})", "{number} ({name})"],
+    mirrorPlace: ["[{place}]", "[{place}]"],
+    mirrorPlaceRow: ["row {n}", "שורה ⁨{n}⁩"],
+    mirrorPlaceIn: ["in {parent}", "בתוך {parent}"],
+    mirrorShowItem: ["Show it in the BOM", "הצגה בבום"],
+    // The rows of the question shown, tagged in the table.
+    mirrorTagCopy: ["copy", "עותק"],
+    mirrorTagOriginal: ["original", "מקור"],
     mirrorPartNote: [
       "Yes: one row, with the quantities added. No: it stays a separate part, and you won't be asked again in this assembly.",
       "כן: שורה אחת, עם הכמויות יחד. לא: הוא יישאר חלק נפרד, ולא תישאלו עליו שוב בהרכבה הזו.",

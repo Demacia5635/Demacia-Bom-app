@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import Table from "../../../shared/table/Table";
+import Table, { type TableApi } from "../../../shared/table/Table";
 import { setUpdatedBy, type ApiError } from "../../../shared/util/api/ApiService";
 import type { BomModel } from "../../../shared/util/misc/models";
 import { useOnshapeClient, useOnshapeContext } from "../onshape/onshapeHostShim";
@@ -22,6 +22,8 @@ import {
   type MirrorAnswer,
   type MirrorCandidate,
 } from "./rows/mirrorCopies";
+import { mirrorItemName, type MirrorPlace } from "./rows/mirrorLabels";
+import { filtersHiding, matchesSearch } from "./rows/hidingFilters";
 import { usePanelThemeSetting } from "../app/theme";
 import type AssemblyBomRow from "./models/assemblyBomRow";
 import type { OnshapeBomTable } from "./load/onshapeBom";
@@ -448,6 +450,37 @@ export default function BomPage() {
           ),
     [mirrorCandidates, mirrorLater, mirrorSkipped, mirrorFocus, loading]
   );
+
+  /**
+   * Finding the question's rows (the user's request, 2026-12-13): each side
+   * names where it is (the row number shown in the table, its assembly), a
+   * click on a side shows its rows in the table or the tree, and the shown
+   * question's rows are tagged "copy" / "original" in the table.
+   */
+  const tableApiRef = useRef<TableApi | null>(null);
+  const [rowNumbers, setRowNumbers] = useState<ReadonlyMap<string, number>>(new Map());
+  const [treeFocus, setTreeFocus] = useState<{ id: string; n: number } | undefined>(undefined);
+  const rowsById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const mirrorPlaceOf = useCallback(
+    (row: AssemblyBomRow): MirrorPlace => ({
+      row: rowNumbers.get(row.id),
+      parent: String((row.parentId ? rowsById.get(row.parentId)?.name : undefined) ?? topAssembly.name ?? "").trim(),
+    }),
+    [rowNumbers, rowsById, topAssembly]
+  );
+  const mirrorShown = mirrorQuestions[0];
+  const mirrorRowMark = useMemo(() => {
+    if (!mirrorShown) return undefined;
+    const copies = new Set(mirrorShown.mirrored.map((r) => r.id));
+    const original = mirrorShown.original.id;
+    return (row: AssemblyBomRow) =>
+      copies.has(row.id)
+        ? { kind: "copy", tag: tBomUi("mirrorTagCopy") }
+        : row.id === original
+          ? { kind: "original", tag: tBomUi("mirrorTagOriginal") }
+          : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the tags are in the picked language
+  }, [mirrorShown, lang]);
   const skipMirror = useCallback((question: MirrorCandidate) => {
     const key = mirrorQuestionKey(question);
     setMirrorSaved(false);
@@ -496,7 +529,7 @@ export default function BomPage() {
     setMirrorNames((prev) => {
       const next = new Map(prev);
       for (const c of fresh) {
-        next.set(mirrorQuestionKey(c), { mirrored: [...new Set(c.mirrored.map((r) => String(r.name ?? "").trim()))], original: String(c.original.name ?? "").trim() });
+        next.set(mirrorQuestionKey(c), { mirrored: c.mirrored.map(mirrorItemName), original: mirrorItemName(c.original) });
       }
       return next;
     });
@@ -589,13 +622,12 @@ export default function BomPage() {
   // Once the last one is filled in, everything shows again.
   const missingNumbersOnly = showMissingNumbers && missingCatalogNumbers > 0;
   const searchFilter = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const showProblems = problemsOnly && problemCount > 0;
-    if (!q && !showProblems && !missingNumbersOnly) return undefined;
+    if (!search.trim() && !showProblems && !missingNumbersOnly) return undefined;
     return (row: AssemblyBomRow) =>
       (!showProblems || workOrderProblems.has(row.id)) &&
       (!missingNumbersOnly || needsCatalogNumber(row)) &&
-      (!q || [row.name, row.catalogNumber, row.description].some((v) => String(v ?? "").toLowerCase().includes(q)));
+      matchesSearch(row, search);
   }, [search, problemsOnly, problemCount, workOrderProblems, missingNumbersOnly]);
   /** Publish's "Show them": closes the dialog, shows only those items and selects the first one's catalog number. */
   const showMissingCatalogNumbers = useCallback(() => {
@@ -644,6 +676,63 @@ export default function BomPage() {
   }, [hideStandardParts, hideStandardAssemblies]);
   const standardPartCount = useMemo(() => rows.filter((r) => !r.isAssembly && isHiddenByStandardToggle(r)).length, [rows]);
   const standardAssemblyCount = useMemo(() => rows.filter((r) => r.isAssembly && r.markedStandard).length, [rows]);
+
+  /**
+   * A click on a side of the mirrored-copy question: shows its rows. In the
+   * table, what hides the first one is turned off first (the user's choice,
+   * 2026-12-13): the search, "problems only" / "Show them", "Hide standard
+   * parts" / "assemblies" (for it or an assembly above it), and nothing else;
+   * the reveal waits for the table to show it (pendingReveal). The tree turns
+   * its own "Hide standard parts" off (AssemblyTreeView focus).
+   */
+  const [pendingReveal, setPendingReveal] = useState<string[] | null>(null);
+  const showMirrorRows = useCallback(
+    (shown: AssemblyBomRow[]) => {
+      const ids = [...new Set(shown.map((r) => r.id))];
+      if (ids.length === 0) return;
+      if (treeMode) {
+        setTreeFocus((f) => ({ id: ids[0], n: (f?.n ?? 0) + 1 }));
+        return;
+      }
+      const row = rowsById.get(ids[0]) ?? shown[0];
+      const above: AssemblyBomRow[] = [];
+      for (let p = row.parentId ? rowsById.get(row.parentId) : undefined; p && !above.includes(p); p = p.parentId ? rowsById.get(p.parentId) : undefined) above.push(p);
+      const hiding = filtersHiding(row, above, {
+        search,
+        problemsOnly: problemsOnly && problemCount > 0,
+        hasProblem: workOrderProblems.has(row.id),
+        missingNumbersOnly,
+        hideStandardParts,
+        hideStandardAssemblies,
+      });
+      if (hiding.has("search")) setSearch("");
+      if (hiding.has("problemsOnly")) setProblemsOnly(false);
+      if (hiding.has("missingNumbersOnly")) setMissingNumbersOnly(false);
+      if (hiding.has("hideStandardParts")) setHideStandardParts(false);
+      if (hiding.has("hideStandardAssemblies")) setHideStandardAssemblies(false);
+      setPendingReveal(ids);
+    },
+    [
+      treeMode,
+      rowsById,
+      search,
+      problemsOnly,
+      problemCount,
+      workOrderProblems,
+      missingNumbersOnly,
+      hideStandardAssemblies,
+      hideStandardParts,
+      setHideStandardAssemblies,
+      setHideStandardParts,
+    ]
+  );
+  // After the render that turned the filters off: the table has the rows, so the reveal finds them.
+  useEffect(() => {
+    if (!pendingReveal) return;
+    tableApiRef.current?.reveal(pendingReveal, { flash: true });
+    // eslint-disable-next-line react/set-state-in-effect
+    setPendingReveal(null);
+  }, [pendingReveal]);
 
   /**
    * Puts edited rows back to their saved values (or, for items not saved yet,
@@ -1230,6 +1319,8 @@ export default function BomPage() {
             onLater={laterMirror}
             onUndo={undoLastMirror}
             onSkip={skipMirror}
+            placeOf={mirrorPlaceOf}
+            onShow={showMirrorRows}
             answers={
               answersHere && answersHere.length > 0 ? (
                 <MirrorAnswersList answers={answersHere} names={mirrorNames} busy={mirrorTakingBack || publishing || loading} onTakeBack={takeBackMirror} />
@@ -1261,6 +1352,7 @@ export default function BomPage() {
               <AssemblyTreeView
                 input={treeInput}
                 viewportClassName="in-panel"
+                focus={treeFocus}
               />
             ) : (
               <p className="p-4 text-center text-xs text-zinc-400">{t("nothingLoaded")}</p>
@@ -1324,6 +1416,10 @@ export default function BomPage() {
             history={false}
             // Bought items (Standard Content, vendor parts, items marked standard, a bought sub-assembly's insides) get a tinted row.
             rowTone={(row) => (isStandardRow(row as AssemblyBomRow) || (row as AssemblyBomRow).insideBought ? "standard" : undefined)}
+            // The shown mirrored-copy question's rows, tagged; the row numbers, for its text; showing its rows.
+            rowMark={mirrorRowMark ? (row) => mirrorRowMark(row as AssemblyBomRow) : undefined}
+            onRowNumbers={setRowNumbers}
+            apiRef={tableApiRef}
           />
           </div>
           {rowMenu && (

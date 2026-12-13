@@ -166,6 +166,56 @@ body.light-theme-active { --tbl-standard: rgba(13, 148, 136, 0.08); }
 /* :where() keeps it weaker (in specificity too) than hover, selection, edited and problem. */
 :where(.table-tr.row-standard) > .table-td { background-color: var(--tbl-standard); }
 :where(.table-tr.row-standard) > .table-td.cell-frozen { background-image: linear-gradient(var(--tbl-standard), var(--tbl-standard)); }
+/* Marked rows (Table's rowMark), e.g. a mirrored copy and its original: a tint per kind,
+   stronger than standard rows (after them, same weight) and weaker than selection, edited,
+   problem and hover. Sky for "copy", violet for "original" (amber is taken by edited cells).
+   A bar on the row number and a pill before the name (.row-mark-tag) say which is which. */
+body {
+  --tbl-mark-copy: rgba(56, 189, 248, 0.15);
+  --tbl-mark-copy-ink: #7dd3fc;
+  --tbl-mark-original: rgba(167, 139, 250, 0.17);
+  --tbl-mark-original-ink: #c4b5fd;
+  --tbl-mark: rgba(161, 161, 170, 0.15);
+  --tbl-mark-ink: var(--color-zinc-300);
+}
+body.light-theme-active {
+  --tbl-mark-copy: rgba(14, 165, 233, 0.12);
+  --tbl-mark-copy-ink: #0369a1;
+  --tbl-mark-original: rgba(139, 92, 246, 0.12);
+  --tbl-mark-original-ink: #6d28d9;
+  --tbl-mark: rgba(113, 113, 122, 0.12);
+  --tbl-mark-ink: var(--color-zinc-700);
+}
+.table-tr.row-mark { --row-mark: var(--tbl-mark); --row-mark-ink: var(--tbl-mark-ink); }
+.table-tr.row-mark-copy { --row-mark: var(--tbl-mark-copy); --row-mark-ink: var(--tbl-mark-copy-ink); }
+.table-tr.row-mark-original { --row-mark: var(--tbl-mark-original); --row-mark-ink: var(--tbl-mark-original-ink); }
+:where(.table-tr.row-mark) > .table-td { background-color: var(--row-mark); }
+:where(.table-tr.row-mark) > .table-td.cell-frozen { background-image: linear-gradient(var(--row-mark), var(--row-mark)); }
+.table-tr.row-mark > .table-td.row-num { box-shadow: inset 3px 0 0 var(--row-mark-ink), inset -1px 0 0 var(--tbl-line); }
+.row-mark-tag {
+  flex: none;
+  margin-right: 6px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--row-mark-ink) 55%, transparent);
+  border-radius: 999px;
+  background: var(--row-mark);
+  color: var(--row-mark-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+
+/* A row shown on purpose (TableApi.reveal with flash): lights up, then fades (~1.5 s, FLASH_MS). */
+@keyframes tbl-row-flash {
+  0%, 25% { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--tbl-accent) 32%, transparent); }
+  100% { box-shadow: inset 0 0 0 999px transparent; }
+}
+.table-tr.row-flash > .table-td:not(.row-num) { animation: tbl-row-flash 1.5s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .table-tr.row-flash > .table-td:not(.row-num) { animation: none; box-shadow: inset 0 2px 0 var(--tbl-accent), inset 0 -2px 0 var(--tbl-accent); }
+}
 .table-tr:hover > .table-td { background-color: var(--tbl-hover); }
 .table-tr.row-parent .cell-text { font-weight: 600; }
 .table-tr:last-child > .table-td { border-bottom-color: transparent; }

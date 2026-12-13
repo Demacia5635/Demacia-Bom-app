@@ -223,3 +223,15 @@ body.light-theme-active .tree-btn {
 }
 .assembly-tree-warn .cell-warn-icon { width: 13px; height: 13px; margin: 0; color: var(--tbl-warn, #ef4444); }
 .assembly-tree-box.has-problem { border-color: color-mix(in srgb, var(--tbl-warn, #ef4444) 70%, transparent); }
+
+/* A part or box shown on purpose (the focus prop): lights up, then fades (~1.5 s, FLASH_MS). */
+@keyframes assembly-tree-flash {
+  0%, 25% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tbl-accent, #3b82f6) 70%, transparent); background-color: color-mix(in srgb, var(--tbl-accent, #3b82f6) 22%, transparent); }
+  100% { box-shadow: 0 0 0 3px transparent; }
+}
+.assembly-tree-box.is-flash,
+.assembly-tree-part.is-flash { animation: assembly-tree-flash 1.5s ease-out; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .assembly-tree-box.is-flash,
+  .assembly-tree-part.is-flash { animation: none; box-shadow: 0 0 0 2px var(--tbl-accent, #3b82f6); }
+}
