@@ -124,6 +124,9 @@ export default function buildAssemblyBomColumns(
       type: "boolean",
       isDisabled: (row: AssemblyBomRow) => row.vendor !== "" || !!row.isStandardContent || !!row.insideBought,
       isModified: (row: AssemblyBomRow) => !!row.modified?.includes("markedStandard"),
+      // Ticked on load as a mirrored copy of a bought item (mirrorCopies.ts): said on hover until published or unticked.
+      cellTitle: (row: AssemblyBomRow) =>
+        row.markedStandardFromMirror && row.markedStandard && row.modified?.includes("markedStandard") ? t("mirrorMarkedStandard") : undefined,
     },
   ];
 }

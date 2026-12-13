@@ -44,3 +44,25 @@ describe("one catalog number on different items: the user's wording (2026-12-08)
     expect(text()?.replace(/[⁨⁩]/g, "")).toMatch(/^המק״ט 2710-4201 משמש גם את החלק "Bracket" ואת ההרכבה "Arm"\. /);
   });
 });
+
+describe("an unanswered mirrored copy is a problem (the user's decision, 2026-12-13)", () => {
+  afterEach(() => setLanguage("en"));
+  const check = () =>
+    findWorkOrderProblems([made("m", "2710-4201", { name: "Hex collar-Mirrored" }), made("ok", "2710-4202")], { name: "Top", number: "2710-4200" }, "", undefined, new Set(["m"]));
+
+  it("flags the copy's name until it is answered, and nothing else", () => {
+    const problems = check();
+    expect(problems.get("m")?.get("name")).toBe("Mirrored copy: answer the question above");
+    expect(problems.get("ok")).toBeUndefined();
+    expect(problems.get(TOP_ASSEMBLY_ID)).toBeUndefined();
+  });
+
+  it("in Hebrew", () => {
+    setLanguage("he");
+    expect(check().get("m")?.get("name")).toBe("עותק משוקף: ענו על השאלה למעלה");
+  });
+
+  it("an answered copy (not pending) is no problem", () => {
+    expect(findWorkOrderProblems([made("m", "2710-4201")], { name: "Top", number: "2710-4200" }, "").get("m")).toBeUndefined();
+  });
+});

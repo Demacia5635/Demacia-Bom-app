@@ -9,6 +9,7 @@ import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import type { OnshapeBomTable } from "../load/onshapeBom";
 import * as onshapeDirect from "../../onshape/onshapeDirect";
 import type { ResolveItem, ResolveReply } from "../load/partResolver";
+import type { MirrorAnswer } from "../rows/mirrorCopies";
 
 /**
  * Headers for the requests that don't go through fetchFromApi (Drive upload /
@@ -183,6 +184,41 @@ export async function getSuppressedParts(documentID: string, elementID: string):
 /** Suppresses (or unsuppresses) one part of a Part Studio, for everyone. */
 export async function setPartSuppressed(documentID: string, elementID: string, partID: string, suppressed: boolean, by?: string): Promise<void> {
   await requestJson("POST", "/db/suppressed", { documentID, elementID, partID, suppressed, ...(by ? { by } : {}) });
+}
+
+/** The opened top assembly the mirrored-copy answers belong to (`config`: its configTag, "" for none). */
+export interface MirrorAssembly {
+  documentID: string;
+  elementID: string;
+  config: string;
+}
+
+/**
+ * The answers about mirrored copies of bought parts (rows/mirrorCopies.ts) in
+ * this top assembly, shared with the whole team. null when the server can't
+ * say (no route yet, unreachable): the panel then asks nothing.
+ */
+export async function getMirrorAnswers(assembly: MirrorAssembly): Promise<MirrorAnswer[] | null> {
+  try {
+    const q = new URLSearchParams({ documentID: assembly.documentID, elementID: assembly.elementID, config: assembly.config });
+    const reply = await requestJson<{ answers?: unknown }>("GET", `/db/mirror-answers?${q}`);
+    const list: unknown[] = Array.isArray(reply?.answers) ? reply.answers : [];
+    return list.filter((a): a is MirrorAnswer => {
+      const x = a as Partial<MirrorAnswer> | null;
+      return !!x && (x.kind === "part" || x.kind === "kit") && typeof x.mirrored === "string" && typeof x.original === "string" && typeof x.same === "boolean";
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Saves one answer for everyone (`same` null removes it). */
+export async function setMirrorAnswer(
+  assembly: MirrorAssembly,
+  answer: Pick<MirrorAnswer, "kind" | "mirrored" | "original"> & { same: boolean | null },
+  by?: string
+): Promise<void> {
+  await requestJson("POST", "/db/mirror-answers", { ...assembly, ...answer, ...(by ? { by } : {}) });
 }
 
 /* ---------------------------------------------------------------------- */

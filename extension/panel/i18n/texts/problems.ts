@@ -20,6 +20,7 @@ export const tProblems = texts(
       'press "Combine anyway" above the table if they are the same part',
       'לחצו על "איחוד בכל זאת" מעל הטבלה אם זה אותו חלק',
     ],
+    mirrorPending: ["Mirrored copy: answer the question above", "עותק משוקף: ענו על השאלה למעלה"],
     needMaterial: ["Add a material: a work order needs one for every part we make.", "הוסיפו חומר: הוראת עבודה צריכה חומר לכל חלק שאנחנו מייצרים."],
     needEngineer: ["Add an engineer: a work order needs one for every part we make.", "הוסיפו מהנדס: הוראת עבודה צריכה מהנדס לכל חלק שאנחנו מייצרים."],
     needEngineerOrDefault: [

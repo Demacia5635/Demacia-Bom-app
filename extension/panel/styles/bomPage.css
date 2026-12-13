@@ -432,6 +432,36 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
   color: #fca5a5;
 }
 
+/* MirrorQuestion: one question at a time, in the same box. */
+.mirror-question-note {
+  margin-top: 4px;
+  opacity: 0.85;
+}
+
+.mirror-answers ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mirror-answers-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.mirror-question-saved {
+  align-items: center;
+}
+
+.mirror-question-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
 /* ---- Publish dialog: catalog-number checks ------------------------------ */
 
 .publish-checks {

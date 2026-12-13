@@ -27,7 +27,9 @@ export function findWorkOrderProblems(
   /** Used by Publish BOM for a made part not in the database yet without an engineer ("" if none). */
   defaultEngineer: string,
   /** What else to do about one number on different parts (the BOM table offers "Combine anyway"). */
-  sameNumberHint = tProblems("sameNumberHint")
+  sameNumberHint = tProblems("sameNumberHint"),
+  /** Mirrored copies not answered yet (rows/mirrorCopies.ts): a problem on the name until they are. */
+  mirrorPending: ReadonlySet<string> = new Set()
 ): Map<string, Map<string, string>> {
   const problems = new Map<string, Map<string, string>>();
   const add = (id: string, key: string, text: string) => {
@@ -42,6 +44,9 @@ export function findWorkOrderProblems(
       add(r.id, "name", tProblems("lookupProblem", { problem: r.lookupProblem }));
     }
   }
+
+  // A mirrored copy of a bought item, not answered yet: whether it's merged is unknown.
+  for (const r of rows) if (mirrorPending.has(r.id)) add(r.id, "name", tProblems("mirrorPending"));
 
   // The tree as the rules see it (a part used in several places is checked in each).
   const root: CatalogNode = { id: TOP_ASSEMBLY_ID, name: top.name, number: top.number, isAssembly: true, exempt: false, children: [] };

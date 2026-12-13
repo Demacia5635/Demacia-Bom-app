@@ -168,6 +168,47 @@ export const tBomUi = texts(
     sameCombineAnyway: ["Combine anyway", "איחוד בכל זאת"],
     sameCombineAll: ["Combine all {n} same-name parts", "איחוד כל ⁨{n}⁩ החלקים עם אותו שם"],
 
+    // MirrorQuestion (the user's wording; merge offer, 2026-12-13). {parts}, {kit}, {mirrored}, {original}: quoted names (sameParts quoted / quotedList).
+    mirrorTitle: ["Mirrored copies of bought parts ({i} of {n})", "עותקים משוקפים של חלקים קנויים (⁨{i}⁩ מתוך ⁨{n}⁩)"],
+    mirrorKitQuestion: ["Merge {parts} into one more {kit}?", "לאחד את {parts} לעוד {kit} אחת?"],
+    mirrorKitNote: [
+      "Yes: they count as one more {kit}, and its parts aren't listed or checked on their own. No: they stay separate parts.",
+      "כן: הם ייספרו כעוד {kit} אחת, והחלקים שלה לא יירשמו ולא ייבדקו בנפרד. לא: הם יישארו חלקים נפרדים.",
+    ],
+    // A mirrored sub-assembly (one item): not in the approved list yet (sent for approval 2026-12-13).
+    mirrorKitQuestionOne: ["Merge {parts} into {kit} (one more {kit})?", "לאחד את {parts} עם {kit} (עוד {kit} אחת)?"],
+    mirrorKitNoteOne: [
+      "Yes: it counts as one more {kit}. No: it stays a separate bought assembly.",
+      "כן: היא תיספר כעוד {kit} אחת. לא: היא תישאר הרכבה קנויה נפרדת.",
+    ],
+    mirrorMarkedStandard: ["Marked standard: a mirrored copy of a bought item", "סומן כסטנדרטי: עותק משוקף של פריט קנוי"],
+    mirrorPartQuestion: ["Merge {mirrored} into {original}?", "לאחד את {mirrored} עם {original}?"],
+    mirrorPartNote: [
+      "Yes: one row, with the quantities added. No: it stays a separate part, and you won't be asked again in this assembly.",
+      "כן: שורה אחת, עם הכמויות יחד. לא: הוא יישאר חלק נפרד, ולא תישאלו עליו שוב בהרכבה הזו.",
+    ],
+    mirrorYes: ["Merge", "איחוד"],
+    mirrorNo: ["Keep separate", "להשאיר נפרד"],
+    mirrorLater: ["Later", "אחר כך"],
+    mirrorLaterTitle: ["Ask again the next time this BOM is opened.", "לשאול שוב בפעם הבאה שהבום ייפתח."],
+    mirrorSaved: ["Saved for everyone, in this assembly only.", "נשמר לכולם, בהרכבה הזו בלבד."],
+    mirrorSaveFailed: ["Couldn't save the answer", "לא ניתן היה לשמור את התשובה"],
+    // MirrorAnswersList: every answer in this assembly, each can be taken back (the user's wording, 2026-12-13).
+    // Undo / Skip in the card (shaped like the table's Undo / Redo; the user's wording, 2026-12-13).
+    mirrorUndoLast: ["Undo: take back the last answer and ask it again", "ביטול: ביטול התשובה האחרונה, והשאלה תישאל שוב"],
+    mirrorSkip: ["Skip: go to the next question (this one is asked again after the others)", "דילוג: מעבר לשאלה הבאה (השאלה הזו תישאל שוב אחרי האחרות)"],
+    mirrorSavedCountOne: ["1 answer saved for mirrored copies in this assembly.", "תשובה אחת על עותקים משוקפים נשמרה בהרכבה הזו."],
+    mirrorSavedCountMany: ["{n} answers saved for mirrored copies in this assembly.", "⁨{n}⁩ תשובות על עותקים משוקפים נשמרו בהרכבה הזו."],
+    mirrorAnswersTitle: ["Answers in this assembly", "התשובות בהרכבה הזו"],
+    mirrorAnswerLine: ["{mirrored} → {original}: {answer}", "{mirrored} ← {original}: {answer}"],
+    mirrorMerged: ["Merged", "מוזג"],
+    mirrorKeptSeparate: ["Kept separate", "נשאר נפרד"],
+    mirrorTakeBack: ["Take back", "ביטול התשובה"],
+    mirrorTakeBackTitle: ["The question will be asked again.", "השאלה תישאל שוב."],
+    mirrorTakenBack: ["Answer taken back: the question will be asked again.", "התשובה בוטלה: השאלה תישאל שוב."],
+    mirrorItemGone: ["an item no longer in this assembly", "פריט שכבר לא בהרכבה הזו"],
+    mirrorTakeBackFailed: ["Couldn't take back the answer", "לא ניתן היה לבטל את התשובה"],
+
     // ShortcutsHelp, PublishCheckingModal
     closeEsc: ["Close (Esc)", "סגירה (Esc)"],
     checkingOnshape: ["Checking Onshape for changes", "בדיקת שינויים ב-Onshape"],

@@ -45,31 +45,47 @@ export function pickRecordRow(members: AssemblyBomRow[]): AssemblyBomRow {
  * Assemblies are never combined.
  */
 export function combineSameNumber(rows: AssemblyBomRow[], keys: ReadonlySet<string>, retrack: Retrack): AssemblyBomRow[] {
-  const isTarget = (r: AssemblyBomRow) => !r.isAssembly && isGrouped(r) && keys.has(catalogKey(r));
+  const groupOf = (r: AssemblyBomRow) => (!r.isAssembly && isGrouped(r) && keys.has(catalogKey(r)) ? catalogKey(r) : undefined);
+  return combineByGroup(rows, groupOf, (_key, items) => pickRecordRow(items), retrack);
+}
 
-  // Every item of each catalog number, over the whole tree.
+/**
+ * `rows` with the parts that `groupOf` puts in one group combined into one
+ * part: one row per parent, with the record `pickRecord` chooses from all the
+ * group's items (tree order). Rows outside every group are kept as they are.
+ * The machinery behind combineSameNumber and the mirrored copies (mirrorCopies.ts).
+ */
+export function combineByGroup(
+  rows: AssemblyBomRow[],
+  groupOf: (row: AssemblyBomRow) => string | undefined,
+  pickRecord: (key: string, items: AssemblyBomRow[]) => AssemblyBomRow,
+  retrack: Retrack
+): AssemblyBomRow[] {
+  // Every item of each group, over the whole tree.
   const itemsByKey = new Map<string, Map<string, AssemblyBomRow>>();
   for (const row of rows) {
-    if (!isTarget(row)) continue;
-    const items = itemsByKey.get(catalogKey(row)) ?? new Map<string, AssemblyBomRow>();
+    const key = groupOf(row);
+    if (key === undefined) continue;
+    const items = itemsByKey.get(key) ?? new Map<string, AssemblyBomRow>();
     for (const m of membersOf(row)) if (!items.has(m.id)) items.set(m.id, m);
-    itemsByKey.set(catalogKey(row), items);
+    itemsByKey.set(key, items);
   }
-  const recordByKey = new Map([...itemsByKey].map(([key, items]) => [key, pickRecordRow([...items.values()])]));
+  const recordByKey = new Map([...itemsByKey].map(([key, items]) => [key, pickRecord(key, [...items.values()])]));
 
   const out: AssemblyBomRow[] = [];
   const done = new Set<string>();
   for (const row of rows) {
-    if (!isTarget(row)) {
+    const key = groupOf(row);
+    if (key === undefined) {
       out.push(row);
       continue;
     }
-    const key = catalogKey(row);
-    const slot = `${row.parentId ?? ""}\n${key}`;
+    const slot = `${row.parentId ?? ""}
+${key}`;
     if (done.has(slot)) continue; // folded into the first row of this part under this parent
     done.add(slot);
 
-    const here = rows.filter((s) => s.parentId === row.parentId && isTarget(s) && catalogKey(s) === key);
+    const here = rows.filter((s) => s.parentId === row.parentId && groupOf(s) === key);
     const members = [...new Map(here.flatMap(membersOf).map((m) => [m.id, m])).values()];
     const record = recordByKey.get(key)!;
     const edits: Record<string, unknown> = {};
