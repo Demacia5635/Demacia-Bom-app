@@ -15,6 +15,7 @@ import {
   findMirrorCandidates,
   mirrorQuestionKey,
   openMirrorQuestions,
+  orderMirrorQuestions,
   unansweredMirrorRows,
   type MirrorAnswer,
   type MirrorCandidate,
@@ -413,12 +414,29 @@ export default function BomPage() {
     // eslint-disable-next-line react/set-state-in-effect
     setMirrorLater(new Set());
     setMirrorSeen(new Set());
+    setMirrorSkipped([]);
     setMirrorSaved(false);
   }, [loading]);
+  /** Skip: questions moved behind the others (this load). Undo: the question taken back, shown first. */
+  const [mirrorSkipped, setMirrorSkipped] = useState<readonly string[]>([]);
+  const [mirrorFocus, setMirrorFocus] = useState<string | null>(null);
   const mirrorQuestions = useMemo(
-    () => (loading ? [] : openMirrorQuestions(mirrorCandidates).filter((c) => !mirrorLater.has(mirrorQuestionKey(c)))),
-    [mirrorCandidates, mirrorLater, loading]
+    () =>
+      loading
+        ? []
+        : orderMirrorQuestions(
+            openMirrorQuestions(mirrorCandidates).filter((c) => !mirrorLater.has(mirrorQuestionKey(c))),
+            mirrorSkipped,
+            mirrorFocus
+          ),
+    [mirrorCandidates, mirrorLater, mirrorSkipped, mirrorFocus, loading]
   );
+  const skipMirror = useCallback((question: MirrorCandidate) => {
+    const key = mirrorQuestionKey(question);
+    setMirrorSaved(false);
+    setMirrorFocus((focus) => (focus === key ? null : focus));
+    setMirrorSkipped((skipped) => [...skipped.filter((k) => k !== key), key]);
+  }, []);
   useEffect(() => {
     if (mirrorQuestions.every((c) => mirrorSeen.has(mirrorQuestionKey(c)))) return;
     // eslint-disable-next-line react/set-state-in-effect
@@ -466,8 +484,6 @@ export default function BomPage() {
       return next;
     });
   }, [mirrorCandidates, mirrorNames]);
-  /** "Undo…": the list of answers in this assembly (MirrorAnswersList). */
-  const [mirrorListOpen, setMirrorListOpen] = useState(false);
 
   const laterMirror = useCallback((question: MirrorCandidate) => {
     setMirrorSaved(false);
@@ -923,6 +939,16 @@ export default function BomPage() {
     },
     [mirrorAssembly, onshapeUserName, refreshKeepingEdits]
   );
+  /** The card's Undo: the newest answer is taken back, and its question is shown first again. */
+  const lastMirrorAnswer = useMemo(
+    () => (answersHere && answersHere.length > 0 ? [...answersHere].sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")))[0] : null),
+    [answersHere]
+  );
+  const undoLastMirror = useCallback(() => {
+    if (!lastMirrorAnswer) return;
+    setMirrorFocus(mirrorQuestionKey({ kind: lastMirrorAnswer.kind, mirroredKey: lastMirrorAnswer.mirrored, originalKey: lastMirrorAnswer.original }));
+    takeBackMirror(lastMirrorAnswer);
+  }, [lastMirrorAnswer, takeBackMirror]);
 
   const refreshDiscardingEdits = useCallback(async () => {
     const before = currentTreeRef.current.rows;
@@ -1158,21 +1184,18 @@ export default function BomPage() {
             questions={mirrorQuestions}
             total={mirrorTotal}
             saved={mirrorSaved}
-            busy={mirrorSaving || publishing}
-            answerCount={answersHere?.length ?? 0}
+            busy={mirrorSaving || mirrorTakingBack || publishing}
+            canUndo={lastMirrorAnswer !== null}
             onAnswer={answerMirror}
             onLater={laterMirror}
-            onUndo={() => setMirrorListOpen(true)}
+            onUndo={undoLastMirror}
+            onSkip={skipMirror}
+            answers={
+              answersHere && answersHere.length > 0 ? (
+                <MirrorAnswersList answers={answersHere} names={mirrorNames} busy={mirrorTakingBack || publishing || loading} onTakeBack={takeBackMirror} />
+              ) : undefined
+            }
           />
-          {mirrorListOpen && answersHere && answersHere.length > 0 && (
-            <MirrorAnswersList
-              answers={answersHere}
-              names={mirrorNames}
-              busy={mirrorTakingBack || publishing || loading}
-              onTakeBack={takeBackMirror}
-              onClose={() => setMirrorListOpen(false)}
-            />
-          )}
           <SameNumberNotice groups={sameNumberGroups} onCombine={combineGroups} />
           <div className="bom-view-switch" role="group" aria-label={t("view")}>
             <button

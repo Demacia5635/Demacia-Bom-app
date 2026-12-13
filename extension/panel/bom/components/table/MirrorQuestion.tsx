@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { Redo2, Undo2 } from "lucide-react";
 import { quoted, quotedList } from "../../rows/sameParts";
 import type { MirrorCandidate } from "../../rows/mirrorCopies";
 import { useLanguage } from "../../../i18n/language";
@@ -7,18 +9,22 @@ import { tBomUi as t } from "../../../i18n/texts/bomComponents";
  * Above the BOM table: one question at a time about a mirrored copy of a
  * bought part or kit (rows/mirrorCopies.ts), kits first. Yes / No are saved
  * for everyone in this top assembly; Later closes it until the next load.
+ * Undo / Skip (shaped like the table's Undo / Redo): take back the last answer
+ * and ask it again; go to the next question and ask this one after the others.
  * `saved`: an answer was just saved (its note is shown, with or without a
- * next question).
+ * next question). `answers`: the list of answers (MirrorAnswersList), at the bottom.
  */
 export default function MirrorQuestion({
   questions,
   total,
   saved,
   busy,
-  answerCount,
+  canUndo,
   onAnswer,
   onLater,
   onUndo,
+  onSkip,
+  answers,
 }: {
   /** The open questions, in order: the first is shown. */
   questions: MirrorCandidate[];
@@ -27,36 +33,31 @@ export default function MirrorQuestion({
   saved: boolean;
   /** An answer is being saved: the buttons wait. */
   busy: boolean;
+  /** There's an answer to take back. */
+  canUndo: boolean;
   onAnswer: (question: MirrorCandidate, same: boolean) => void;
   onLater: (question: MirrorCandidate) => void;
-  /** Answers saved for this assembly: "Undo…" lists them (MirrorAnswersList). */
-  answerCount: number;
   onUndo: () => void;
+  onSkip: (question: MirrorCandidate) => void;
+  answers?: ReactNode;
 }) {
   useLanguage();
+  const q = questions[0];
   const undo = (
-    <button type="button" className="mirror-question-undo" onClick={onUndo}>
-      {t("mirrorUndo")}
+    <button type="button" className="bom-toolbar-btn" onClick={onUndo} disabled={busy || !canUndo} title={t("mirrorUndoLast")} aria-label={t("mirrorUndoLast")}>
+      <Undo2 size={14} aria-hidden="true" />
     </button>
   );
-  // Just answered: "Saved for everyone…"; otherwise how many answers there are, when there are some.
-  const savedLine =
-    saved && answerCount > 0 ? (
-      <div className="mirror-question-note">
-        {t("mirrorSaved")} {undo}
-      </div>
-    ) : answerCount > 0 ? (
-      <div className="mirror-question-note">
-        {answerCount === 1 ? t("mirrorSavedCountOne") : t("mirrorSavedCountMany", { n: answerCount })} {undo}
-      </div>
-    ) : saved ? (
-      <div className="mirror-question-note">{t("mirrorSaved")}</div>
-    ) : null;
-  const q = questions[0];
   if (!q) {
-    return savedLine ? (
-      <div className="same-number-notice mb-2" role="status">
-        {savedLine}
+    return saved || answers ? (
+      <div className="same-number-notice mirror-question mb-2" role="status" data-trail="off">
+        {saved && (
+          <div className="mirror-question-buttons mirror-question-saved">
+            {undo}
+            <span>{t("mirrorSaved")}</span>
+          </div>
+        )}
+        {answers}
       </div>
     ) : null;
   }
@@ -74,6 +75,17 @@ export default function MirrorQuestion({
       </div>
       <div className="mirror-question-note">{q.kind === "kit" ? t(q.mirrored[0]?.isAssembly ? "mirrorKitNoteOne" : "mirrorKitNote", { kit }) : t("mirrorPartNote")}</div>
       <div className="mirror-question-buttons">
+        {undo}
+        <button
+          type="button"
+          className="bom-toolbar-btn"
+          onClick={() => onSkip(q)}
+          disabled={busy || questions.length < 2}
+          title={t("mirrorSkip")}
+          aria-label={t("mirrorSkip")}
+        >
+          <Redo2 size={14} aria-hidden="true" />
+        </button>
         <button type="button" className="bom-toolbar-btn" disabled={busy} onClick={() => onAnswer(q, true)}>
           {t("mirrorYes")}
         </button>
@@ -84,7 +96,8 @@ export default function MirrorQuestion({
           {t("mirrorLater")}
         </button>
       </div>
-      {savedLine}
+      {saved && <div className="mirror-question-note">{t("mirrorSaved")}</div>}
+      {answers}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import MirrorQuestion from "../../../../../extension/panel/bom/components/table/MirrorQuestion";
 import MirrorAnswersList from "../../../../../extension/panel/bom/components/table/MirrorAnswersList";
-import { findMirrorCandidates, mirrorQuestionKey, type MirrorAnswer } from "../../../../../extension/panel/bom/rows/mirrorCopies";
+import { findMirrorCandidates, mirrorQuestionKey, orderMirrorQuestions, type MirrorAnswer } from "../../../../../extension/panel/bom/rows/mirrorCopies";
 import { setLanguage } from "../../../../../extension/panel/i18n/language";
 import { testRow } from "../rows/testRows";
 
@@ -19,9 +19,20 @@ const rows = () => [
   testRow({ id: "c-m", entityID: "c-m", name: "Hex collar-Mirrored" }),
 ];
 
-const render = (questions = findMirrorCandidates(rows(), []), saved = false, answerCount = saved ? 1 : 0) =>
+const render = (questions = findMirrorCandidates(rows(), []), saved = false, answers?: ReturnType<typeof createElement>) =>
   renderToStaticMarkup(
-    createElement(MirrorQuestion, { questions, total: 2, saved, busy: false, answerCount, onAnswer: () => {}, onLater: () => {}, onUndo: () => {} })
+    createElement(MirrorQuestion, {
+      questions,
+      total: 2,
+      saved,
+      busy: false,
+      canUndo: saved,
+      onAnswer: () => {},
+      onLater: () => {},
+      onUndo: () => {},
+      onSkip: () => {},
+      answers,
+    })
   )
     .replace(/&quot;/g, '"')
     .replace(/[⁨⁩]/g, "");
@@ -33,6 +44,12 @@ describe("MirrorQuestion (above the BOM table)", () => {
     expect(shown).toContain('Are "Input Slice-Mirrored" and "Output Slice-Mirrored" the same assembly as "Gearbox"?');
     expect(shown).toContain('Yes: they count as one more "Gearbox"');
     expect(shown).toMatch(/>Yes<.*>No<.*>Later</);
+    // Undo and Skip first, shaped like the table's Undo / Redo (icons, with their tooltips).
+    // No answer to take back yet: Undo is off.
+    expect(shown).toMatch(/<button[^>]*disabled=""[^>]*title="Undo: take back the last answer and ask it again"/);
+    expect(shown).toMatch(/title="Skip: go to the next question \(this one is asked again after the others\)"/);
+    expect(shown.indexOf("lucide-undo2")).toBeLessThan(shown.indexOf("lucide-redo2"));
+    expect(shown.indexOf("lucide-redo2")).toBeLessThan(shown.indexOf(">Yes<"));
   });
 
   it("then the part, in Hebrew, with the saved note", () => {
@@ -44,11 +61,12 @@ describe("MirrorQuestion (above the BOM table)", () => {
     expect(shown).toMatch(/>כן<.*>לא<.*>אחר כך</);
   });
 
-  it("nothing to ask: nothing shown, or the saved note / the answers saved, with Undo…", () => {
+  it("nothing to ask: nothing shown, or the saved note with Undo, and the list of answers", () => {
     expect(render([])).toBe("");
-    expect(render([], true)).toMatch(/Saved for everyone, in this assembly only\. <button[^>]*>Undo…</);
-    expect(render([], false, 3)).toMatch(/3 answers saved for mirrored copies in this assembly\. <button[^>]*>Undo…</);
-    expect(render([], false, 1)).toContain("1 answer saved for mirrored copies in this assembly.");
+    const saved = render([], true);
+    expect(saved).toContain("Saved for everyone, in this assembly only.");
+    expect(saved).toContain("lucide-undo2");
+    expect(render([], false, createElement("div", null, "the list"))).toContain("the list");
   });
 
   it("a mirrored sub-assembly: one item, asked about as the same assembly", () => {
@@ -62,7 +80,7 @@ describe("MirrorQuestion (above the BOM table)", () => {
   });
 });
 
-describe("MirrorAnswersList (Undo…)", () => {
+describe("MirrorAnswersList (opens like the Publish dialog's changes)", () => {
   const answers: MirrorAnswer[] = [
     { kind: "part", mirrored: "m", original: "o", same: true, at: "2026-12-13T19:40:00Z" },
     { kind: "kit", mirrored: "k-m", original: "k", same: false, at: "2026-12-13T19:41:00Z" },
@@ -73,13 +91,15 @@ describe("MirrorAnswersList (Undo…)", () => {
     [mirrorQuestionKey({ kind: "kit", mirroredKey: "k-m", originalKey: "k" }), { mirrored: ["MAXPlanetary (REV)-Mirrored"], original: "MAXPlanetary (REV)" }],
   ]);
   const list = () =>
-    renderToStaticMarkup(createElement(MirrorAnswersList, { answers, names, busy: false, onTakeBack: () => {}, onClose: () => {} }))
+    renderToStaticMarkup(createElement(MirrorAnswersList, { answers, names, busy: false, onTakeBack: () => {} }))
       .replace(/&quot;/g, '"')
       .replace(/[⁨⁩]/g, "");
 
   it("lists every answer, newest first, with Take back", () => {
     const shown = list();
-    expect(shown).toContain("Answers in this assembly");
+    expect(shown).toMatch(/<details class="publish-progress publish-changes[^"]*" aria-label="Answers in this assembly"/);
+    expect(shown).toContain("<summary");
+    expect(shown).toContain("3 answers saved for mirrored copies in this assembly.");
     const kitAt = shown.indexOf('"MAXPlanetary (REV)-Mirrored" → "MAXPlanetary (REV)": Not the same assembly');
     const partAt = shown.indexOf('"Hex collar-Mirrored" → "Hex collar": Same part');
     const goneAt = shown.indexOf("an item no longer in this assembly: Not the same part");
@@ -93,7 +113,18 @@ describe("MirrorAnswersList (Undo…)", () => {
     setLanguage("he");
     const shown = list();
     expect(shown).toContain("התשובות בהרכבה הזו");
+    expect(shown).toContain("3 תשובות על עותקים משוקפים נשמרו בהרכבה הזו.");
     expect(shown).toContain('"Hex collar-Mirrored" ← "Hex collar": אותו חלק');
     expect(shown).toContain(">ביטול התשובה<");
+  });
+});
+
+describe("orderMirrorQuestions (Skip / Undo)", () => {
+  it("a skipped question goes behind the others; an undone one comes first", () => {
+    const open = findMirrorCandidates(rows(), []);
+    const [kit, part] = open.map(mirrorQuestionKey);
+    expect(orderMirrorQuestions(open, [kit], null).map(mirrorQuestionKey)).toEqual([part, kit]);
+    expect(orderMirrorQuestions(open, [], part).map(mirrorQuestionKey)).toEqual([part, kit]);
+    expect(orderMirrorQuestions(open, [part], part).map(mirrorQuestionKey)).toEqual([part, kit]);
   });
 });

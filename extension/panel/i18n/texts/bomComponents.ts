@@ -195,7 +195,9 @@ export const tBomUi = texts(
     mirrorPending: ["Mirrored copy: answer the question above", "עותק משוקף: ענו על השאלה למעלה"],
     mirrorSaveFailed: ["Couldn't save the answer", "לא ניתן היה לשמור את התשובה"],
     // MirrorAnswersList: every answer in this assembly, each can be taken back (the user's wording, 2026-12-13).
-    mirrorUndo: ["Undo…", "ביטול…"],
+    // Undo / Skip in the card (shaped like the table's Undo / Redo): sent for approval 2026-12-13.
+    mirrorUndoLast: ["Undo: take back the last answer and ask it again", "ביטול: ביטול התשובה האחרונה ושאילתה שוב"],
+    mirrorSkip: ["Skip: go to the next question (this one is asked again after the others)", "דילוג: מעבר לשאלה הבאה (השאלה הזו תישאל שוב אחרי האחרות)"],
     mirrorSavedCountOne: ["1 answer saved for mirrored copies in this assembly.", "תשובה אחת על עותקים משוקפים נשמרה בהרכבה הזו."],
     mirrorSavedCountMany: ["{n} answers saved for mirrored copies in this assembly.", "⁨{n}⁩ תשובות על עותקים משוקפים נשמרו בהרכבה הזו."],
     mirrorAnswersTitle: ["Answers in this assembly", "התשובות בהרכבה הזו"],
