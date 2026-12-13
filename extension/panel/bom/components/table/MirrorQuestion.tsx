@@ -15,8 +15,10 @@ export default function MirrorQuestion({
   total,
   saved,
   busy,
+  answerCount,
   onAnswer,
   onLater,
+  onUndo,
 }: {
   /** The open questions, in order: the first is shown. */
   questions: MirrorCandidate[];
@@ -27,13 +29,34 @@ export default function MirrorQuestion({
   busy: boolean;
   onAnswer: (question: MirrorCandidate, same: boolean) => void;
   onLater: (question: MirrorCandidate) => void;
+  /** Answers saved for this assembly: "Undo…" lists them (MirrorAnswersList). */
+  answerCount: number;
+  onUndo: () => void;
 }) {
   useLanguage();
+  const undo = (
+    <button type="button" className="mirror-question-undo" onClick={onUndo}>
+      {t("mirrorUndo")}
+    </button>
+  );
+  // Just answered: "Saved for everyone…"; otherwise how many answers there are, when there are some.
+  const savedLine =
+    saved && answerCount > 0 ? (
+      <div className="mirror-question-note">
+        {t("mirrorSaved")} {undo}
+      </div>
+    ) : answerCount > 0 ? (
+      <div className="mirror-question-note">
+        {answerCount === 1 ? t("mirrorSavedCountOne") : t("mirrorSavedCountMany", { n: answerCount })} {undo}
+      </div>
+    ) : saved ? (
+      <div className="mirror-question-note">{t("mirrorSaved")}</div>
+    ) : null;
   const q = questions[0];
   if (!q) {
-    return saved ? (
+    return savedLine ? (
       <div className="same-number-notice mb-2" role="status">
-        {t("mirrorSaved")}
+        {savedLine}
       </div>
     ) : null;
   }
@@ -61,7 +84,7 @@ export default function MirrorQuestion({
           {t("mirrorLater")}
         </button>
       </div>
-      {saved && <div className="mirror-question-note">{t("mirrorSaved")}</div>}
+      {savedLine}
     </div>
   );
 }

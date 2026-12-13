@@ -9,6 +9,7 @@ import { findSameNumberGroups } from "./rows/sameParts";
 import { combineSameNumber } from "./rows/copyRows";
 import SameNumberNotice from "./components/table/SameNumberNotice";
 import MirrorQuestion from "./components/table/MirrorQuestion";
+import MirrorAnswersList, { type MirrorAnswerNames } from "./components/table/MirrorAnswersList";
 import {
   applyMirrorAnswers,
   findMirrorCandidates,
@@ -428,7 +429,7 @@ export default function BomPage() {
   const answerMirror = useCallback(
     (question: MirrorCandidate, same: boolean) => {
       if (!mirrorAssembly) return;
-      const answer: MirrorAnswer = { kind: question.kind, mirrored: question.mirroredKey, original: question.originalKey, same };
+      const answer: MirrorAnswer = { kind: question.kind, mirrored: question.mirroredKey, original: question.originalKey, same, at: new Date().toISOString() };
       setMirrorSaving(true);
       setMirrorAnswer(mirrorAssembly, answer, onshapeUserName || undefined).then(
         () => {
@@ -447,6 +448,27 @@ export default function BomPage() {
     },
     [mirrorAssembly, onshapeUserName]
   );
+  /**
+   * The names each question was asked with, as seen in this assembly's tree
+   * (kept after a Yes merges the copy away), for "Undo…".
+   */
+  const [mirrorNames, setMirrorNames] = useState<ReadonlyMap<string, MirrorAnswerNames>>(new Map());
+  useEffect(() => {
+    const fresh = mirrorCandidates.filter((c) => !mirrorNames.has(mirrorQuestionKey(c)));
+    if (fresh.length === 0) return;
+    // Names as they were asked, before an answer merges the rows.
+    // eslint-disable-next-line react/set-state-in-effect
+    setMirrorNames((prev) => {
+      const next = new Map(prev);
+      for (const c of fresh) {
+        next.set(mirrorQuestionKey(c), { mirrored: [...new Set(c.mirrored.map((r) => String(r.name ?? "").trim()))], original: String(c.original.name ?? "").trim() });
+      }
+      return next;
+    });
+  }, [mirrorCandidates, mirrorNames]);
+  /** "Undo…": the list of answers in this assembly (MirrorAnswersList). */
+  const [mirrorListOpen, setMirrorListOpen] = useState(false);
+
   const laterMirror = useCallback((question: MirrorCandidate) => {
     setMirrorSaved(false);
     setMirrorLater((later) => new Set([...later, mirrorQuestionKey(question)]));
@@ -871,6 +893,37 @@ export default function BomPage() {
     else if (merged.kept > 0 && !options.forPublish) showToast(merged.kept === 1 ? t("refreshedKeptOne") : t("refreshedKeptMany", { n: merged.kept }));
     return { ok: true, conflicts: conflicts.length > 0 };
   }, [loadTree, saveRows]);
+
+  /**
+   * "Take back" in the list of answers: the answer is removed for everyone
+   * (same null) and the question is asked again. A Yes had merged the copy
+   * away, so the BOM is read again from Onshape (edits kept, as Refresh).
+   */
+  const [mirrorTakingBack, setMirrorTakingBack] = useState(false);
+  const takeBackMirror = useCallback(
+    (answer: MirrorAnswer) => {
+      if (!mirrorAssembly) return;
+      setMirrorTakingBack(true);
+      setMirrorAnswer(mirrorAssembly, { kind: answer.kind, mirrored: answer.mirrored, original: answer.original, same: null }, onshapeUserName || undefined).then(
+        () => {
+          setMirrorTakingBack(false);
+          setMirrorSaved(false);
+          const key = `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}`;
+          const other = (a: MirrorAnswer) => !(a.kind === answer.kind && a.mirrored === answer.mirrored && a.original === answer.original);
+          setMirrorAnswers((prev) => ({ key, answers: prev && prev.key === key ? prev.answers.filter(other) : [] }));
+          showToast(tBomUi("mirrorTakenBack"));
+          if (answer.same) void refreshKeepingEdits();
+        },
+        (err) => {
+          setMirrorTakingBack(false);
+          console.warn("[bom] mirror take-back failed:", err);
+          showToast(errorLine(tBomUi("mirrorTakeBackFailed"), describePanelError(err, "Mirror answer take-back")));
+        }
+      );
+    },
+    [mirrorAssembly, onshapeUserName, refreshKeepingEdits]
+  );
+
   const refreshDiscardingEdits = useCallback(async () => {
     const before = currentTreeRef.current.rows;
     const loaded = await loadTree();
@@ -1106,9 +1159,20 @@ export default function BomPage() {
             total={mirrorTotal}
             saved={mirrorSaved}
             busy={mirrorSaving || publishing}
+            answerCount={answersHere?.length ?? 0}
             onAnswer={answerMirror}
             onLater={laterMirror}
+            onUndo={() => setMirrorListOpen(true)}
           />
+          {mirrorListOpen && answersHere && answersHere.length > 0 && (
+            <MirrorAnswersList
+              answers={answersHere}
+              names={mirrorNames}
+              busy={mirrorTakingBack || publishing || loading}
+              onTakeBack={takeBackMirror}
+              onClose={() => setMirrorListOpen(false)}
+            />
+          )}
           <SameNumberNotice groups={sameNumberGroups} onCombine={combineGroups} />
           <div className="bom-view-switch" role="group" aria-label={t("view")}>
             <button

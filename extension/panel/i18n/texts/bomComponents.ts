@@ -194,6 +194,21 @@ export const tBomUi = texts(
     mirrorSaved: ["Saved for everyone, in this assembly only.", "נשמר לכולם, בהרכבה הזו בלבד."],
     mirrorPending: ["Mirrored copy: answer the question above", "עותק משוקף: ענו על השאלה למעלה"],
     mirrorSaveFailed: ["Couldn't save the answer", "לא ניתן היה לשמור את התשובה"],
+    // MirrorAnswersList: every answer in this assembly, each can be taken back (the user's wording, 2026-12-13).
+    mirrorUndo: ["Undo…", "ביטול…"],
+    mirrorSavedCountOne: ["1 answer saved for mirrored copies in this assembly.", "תשובה אחת על עותקים משוקפים נשמרה בהרכבה הזו."],
+    mirrorSavedCountMany: ["{n} answers saved for mirrored copies in this assembly.", "⁨{n}⁩ תשובות על עותקים משוקפים נשמרו בהרכבה הזו."],
+    mirrorAnswersTitle: ["Answers in this assembly", "התשובות בהרכבה הזו"],
+    mirrorAnswerLine: ["{mirrored} → {original}: {answer}", "{mirrored} ← {original}: {answer}"],
+    mirrorSamePart: ["Same part", "אותו חלק"],
+    mirrorNotSamePart: ["Not the same part", "לא אותו חלק"],
+    mirrorSameAssembly: ["Same assembly", "אותה הרכבה"],
+    mirrorNotSameAssembly: ["Not the same assembly", "לא אותה הרכבה"],
+    mirrorTakeBack: ["Take back", "ביטול התשובה"],
+    mirrorTakeBackTitle: ["The question will be asked again.", "השאלה תישאל שוב."],
+    mirrorTakenBack: ["Answer taken back: the question will be asked again.", "התשובה בוטלה: השאלה תישאל שוב."],
+    mirrorItemGone: ["an item no longer in this assembly", "פריט שכבר לא בהרכבה הזו"],
+    mirrorTakeBackFailed: ["Couldn't take back the answer", "לא ניתן היה לבטל את התשובה"],
 
     // ShortcutsHelp, PublishCheckingModal
     closeEsc: ["Close (Esc)", "סגירה (Esc)"],
