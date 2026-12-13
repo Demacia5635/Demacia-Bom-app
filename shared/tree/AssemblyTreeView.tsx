@@ -28,6 +28,7 @@ import {
   type TextKind,
   type TreeInput,
 } from "./assemblyTreeLayout";
+import { WarnIcon } from "../table/WarnIcon";
 import "./assemblyTree.css";
 
 const PAD = 24;
@@ -231,14 +232,20 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
             {layout.boxes.map((b) => {
               const href = b.missing ? null : boxHref?.(b.bomId) ?? null;
               const props = {
-                className: `assembly-tree-box${b.root ? " is-root" : ""}${b.bought ? " is-bought" : ""}${b.missing ? " is-missing" : ""}${href ? "" : " is-static"}`,
+                className: `assembly-tree-box${b.problem ? " has-problem" : ""}${b.root ? " is-root" : ""}${b.bought ? " is-bought" : ""}${b.missing ? " is-missing" : ""}${href ? "" : " is-static"}`,
                 style: { left: b.x + PAD, top: b.y + PAD, width: b.w, height: b.h, padding: `${BOX_PAD_Y}px ${BOX_PAD_X}px`, gap: BOX_IMAGE_GAP },
-                title: [b.catalogNumber, b.name, b.bought ? t("boughtWhole") : "", b.missing ? t("notInDatabase") : href ? boxLinkHint ?? "" : ""]
+                // The problem first, then what it is.
+                title: [b.problem ? `⚠ ${b.problem}` : "", b.catalogNumber, b.name, b.bought ? t("boughtWhole") : "", b.missing ? t("notInDatabase") : href ? boxLinkHint ?? "" : ""]
                   .filter(Boolean)
                   .join("\n"),
               };
               const content = (
                 <>
+                  {b.problem && (
+                    <span className="assembly-tree-warn">
+                      <WarnIcon />
+                    </span>
+                  )}
                   <span className="assembly-tree-box-text">
                     <span className="assembly-tree-number">
                       {b.catalogNumber || b.name || t("noCatalog")}
@@ -270,9 +277,10 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
                 key={p.key}
                 className={`assembly-tree-part${p.purchased ? " is-purchased" : ""}`}
                 style={{ left: p.x + PAD, top: p.y + PAD, height: p.h }}
-                title={[p.catalogNumber, p.name, quantityText(p.quantity)].filter(Boolean).join("  ")}
+                title={[p.problem ? `⚠ ${p.problem}\n` : "", [p.catalogNumber, p.name, quantityText(p.quantity)].filter(Boolean).join("  ")].join("")}
               >
                 <span className="assembly-tree-part-text" style={{ width: p.w }}>
+                  {p.problem && <WarnIcon />}
                   {p.catalogNumber && <span className="assembly-tree-number">{p.catalogNumber}</span>}
                   {p.name && <span className="assembly-tree-name">{p.name}</span>}
                   {p.quantity > 1 && <span className="assembly-tree-qty">{quantityText(p.quantity)}</span>}

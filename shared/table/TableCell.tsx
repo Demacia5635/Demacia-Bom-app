@@ -6,6 +6,7 @@ import type { EditingCell, EditMove } from "./grid/useGrid";
 import { TREE_INDENT } from "./tableLayout";
 import type { RenderRow } from "./visibleRows";
 import { strings } from "./table.strings";
+import { WarnIcon } from "./WarnIcon";
 
 /** What a collapsed assembly hides: problem parts and unsaved edits anywhere under it. */
 export interface HiddenBelow {
@@ -49,14 +50,6 @@ interface TableCellProps<T extends RowData> {
     onToggleBoolean: (rowIndex: number, colIndex: number) => void;
     onReveal: (rowIds: string[]) => void;
 }
-
-/** The ⚠ of a problem (a problem cell, the tree badge, a row number whose problem column is hidden). */
-export const WarnIcon = () => (
-    <svg className="cell-warn-icon" viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M8 1.5 15 14H1L8 1.5Z" fill="currentColor" />
-        <path d="M8 6v3.5M8 11.6v.4" stroke="var(--tbl-warn-ink, #fff)" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-);
 
 const Chevron = ({ open }: { open: boolean }) => (
     <svg className={`expand-chevron${open ? " open" : ""}`} viewBox="0 0 16 16" aria-hidden="true">
