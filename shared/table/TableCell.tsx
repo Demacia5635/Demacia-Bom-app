@@ -49,6 +49,8 @@ interface TableCellProps<T extends RowData> {
     onFinishEdit: (commit: boolean, move?: EditMove) => void;
     onToggleBoolean: (rowIndex: number, colIndex: number) => void;
     onReveal: (rowIds: string[]) => void;
+    /** The row's mark (Table's rowMark), as a small pill before the text: only in the name column. */
+    markTag?: string;
 }
 
 const Chevron = ({ open }: { open: boolean }) => (
@@ -70,7 +72,7 @@ export default function TableCell<T extends RowData>({
     row, col, rowIndex, colIndex, span, isRowParent, childCount, treeColumn, filtering, className, style,
     active, selected, fillPreview, fillHandle, editing, locked, hidden,
     onToggleExpand, onShowProblem, onHideProblem, onMouseDown, onMouseEnter, onDoubleClick, onFillHandleMouseDown,
-    onEditorText, onFinishEdit, onToggleBoolean, onReveal,
+    onEditorText, onFinishEdit, onToggleBoolean, onReveal, markTag,
 }: TableCellProps<T>) {
     const value = (row as unknown as Record<string, unknown>)[col.key];
     const cellProblem = col.problem?.(row);
@@ -200,6 +202,7 @@ export default function TableCell<T extends RowData>({
                     </button>
                 )}
                 {treeColumn && !isRowParent && <span className="expand-placeholder" />}
+                {markTag && <span className="row-mark-tag">{markTag}</span>}
                 {content}
                 {treeColumn && isRowParent && !editing && <span className="tree-count" title={t("itemsUnder", { n: childCount })}>{childCount}</span>}
                 {treeColumn && hidden && hidden.problems.length > 0 && !editing && (

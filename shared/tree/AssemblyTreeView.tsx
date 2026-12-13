@@ -91,9 +91,19 @@ interface AssemblyTreeViewProps {
   boxLinkHint?: string;
   /** Extra classes for the scrolling area (e.g. its height in the panel). */
   viewportClassName?: string;
+  /**
+   * Shows one part or box (the ids of TreeInput / TreeInputPart): each time
+   * `n` changes it's scrolled to the middle and lights up briefly. The first
+   * drawn one when it appears more than once; nothing when it isn't drawn
+   * (e.g. a standard part while they're hidden).
+   */
+  focus?: { id: string; n: number };
 }
 
-export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewportClassName = "" }: AssemblyTreeViewProps) {
+/** How long a focused part or box lights up, in ms (the CSS animation's length). */
+const FLASH_MS = 1500;
+
+export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewportClassName = "", focus }: AssemblyTreeViewProps) {
   const t = strings.useT();
   const [settings, setSettings] = useState<TreeSettings>(readSettings);
   const [zoom, setZoom] = useState<number | null>(null); // null: fit the width on load
@@ -143,6 +153,28 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout]);
   const scale = zoom ?? 1;
+
+  // focus: the part or box to the middle of the view, lit up for a moment.
+  const [flashId, setFlashId] = useState<string | null>(null);
+  useEffect(() => {
+    const el = viewport.current;
+    if (!focus || !el) return;
+    const target = Array.from(el.querySelectorAll<HTMLElement>("[data-tree-id]")).find((x) => x.dataset.treeId === focus.id);
+    if (!target) return;
+    const v = el.getBoundingClientRect();
+    const r = target.getBoundingClientRect();
+    el.scrollBy({ left: r.left + r.width / 2 - (v.left + v.width / 2), top: r.top + r.height / 2 - (v.top + v.height / 2) });
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    setFlashId(null);
+    const frame = requestAnimationFrame(() => setFlashId(focus.id));
+    const timer = window.setTimeout(() => setFlashId(null), FLASH_MS + 100);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+    // Only when asked again (n), not on every redraw.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.n, focus?.id]);
 
   // Ctrl + wheel zooms (the page scrolls otherwise).
   useEffect(() => {
@@ -232,7 +264,8 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
             {layout.boxes.map((b) => {
               const href = b.missing ? null : boxHref?.(b.bomId) ?? null;
               const props = {
-                className: `assembly-tree-box${b.problem ? " has-problem" : ""}${b.root ? " is-root" : ""}${b.bought ? " is-bought" : ""}${b.missing ? " is-missing" : ""}${href ? "" : " is-static"}`,
+                "data-tree-id": b.bomId,
+                className: `assembly-tree-box${flashId === b.bomId ? " is-flash" : ""}${b.problem ? " has-problem" : ""}${b.root ? " is-root" : ""}${b.bought ? " is-bought" : ""}${b.missing ? " is-missing" : ""}${href ? "" : " is-static"}`,
                 style: { left: b.x + PAD, top: b.y + PAD, width: b.w, height: b.h, padding: `${BOX_PAD_Y}px ${BOX_PAD_X}px`, gap: BOX_IMAGE_GAP },
                 // The problem first, then what it is.
                 title: [b.problem ? `⚠ ${b.problem}` : "", b.catalogNumber, b.name, b.bought ? t("boughtWhole") : "", b.missing ? t("notInDatabase") : href ? boxLinkHint ?? "" : ""]
@@ -275,7 +308,8 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
             {layout.parts.map((p) => (
               <div
                 key={p.key}
-                className={`assembly-tree-part${p.purchased ? " is-purchased" : ""}`}
+                data-tree-id={p.partId}
+                className={`assembly-tree-part${flashId === p.partId ? " is-flash" : ""}${p.purchased ? " is-purchased" : ""}`}
                 style={{ left: p.x + PAD, top: p.y + PAD, height: p.h }}
                 title={[p.problem ? `⚠ ${p.problem}\n` : "", [p.catalogNumber, p.name, quantityText(p.quantity)].filter(Boolean).join("  ")].join("")}
               >
