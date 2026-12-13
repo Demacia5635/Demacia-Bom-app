@@ -89,6 +89,7 @@ beforeAll(async () => {
     ((await import("../../../../server/models/AuditEntry")).default as any).create = async (e: Rec) => { audits.push(e); return e; };
     ((await import("../../../../server/models/TelemetryEvent")).default as any).insertMany = async (rows: Rec[]) => { telemetry.push(...rows); return rows; };
     ((await import("../../../../server/models/SuppressedPart")).default as any).updateOne = async (_q: Rec, update: Rec) => { suppressed.push(update); return {}; };
+    ((await import("../../../../server/models/MirrorAnswer")).default as any).updateOne = async (_q: Rec, update: Rec) => { suppressed.push(update); return {}; };
     const SharedPick = (await import("../../../../server/models/SharedPick")).default as any;
     SharedPick.updateOne = async (q: Rec, update: Rec) => {
         if (picksDown) throw new Error("database down");
@@ -490,6 +491,12 @@ describe("it counts as the member, marked actedVia", () => {
         await call("/db/suppressed", { token: await ownSession("dana@example.com"), body });
         expect(suppressed[1].$set.by).toBe("Team Onshape");
         expect(suppressed[1].$unset).toEqual({ actedVia: "" });
+    });
+    it("mirror answers: by is the picked name", async () => {
+        const { token } = await pickedAs("Dana");
+        const body = { documentID: "a".repeat(24), elementID: "b".repeat(24), config: "", kind: "part", mirrored: "a/b/JHD", original: "a/b/JFC", same: true, by: "Team Onshape" };
+        expect((await call("/db/mirror-answers", { token, body })).status).toBe(200);
+        expect(suppressed[0].$set).toMatchObject({ by: "Dana Bar", actedVia: "shared account" });
     });
 });
 

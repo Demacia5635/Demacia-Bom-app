@@ -5,6 +5,7 @@ import bomRoutes from './bomRoutes';
 import workOrderRoutes from './workOrderRoutes';
 import { getDataHealth } from '../controllers/admin/dataHealth';
 import { getSuppressedParts, setSuppressedPart } from '../controllers/parts/suppressedParts';
+import { getMirrorAnswers, setMirrorAnswer } from '../controllers/parts/mirrorAnswers';
 
 const router = express.Router();
 
@@ -18,5 +19,7 @@ router.use('/workOrder', workOrderRoutes);
 // Suppressed Part Studio parts (extension 6.1.1), shared team-wide. Members only.
 router.get('/suppressed', getSuppressedParts);
 router.post('/suppressed', setSuppressedPart);
+router.get('/mirror-answers', getMirrorAnswers);
+router.post('/mirror-answers', setMirrorAnswer);
 
 export default router;
