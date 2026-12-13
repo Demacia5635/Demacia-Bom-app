@@ -387,7 +387,7 @@ body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color
   text-decoration: underline dashed var(--tbl-warn);
   text-underline-offset: 3px;
 }
-.cell-warn-icon { width: 14px; height: 14px; flex: none; margin-right: 4px; vertical-align: -2px; color: var(--tbl-warn); }
+.cell-warn-icon { display: inline-block; width: 14px; height: 14px; flex: none; margin-right: 4px; vertical-align: -2px; color: var(--tbl-warn); }
 .cell-missing { display: inline-flex; align-items: center; color: var(--tbl-warn-text); font-style: italic; }
 
 /* Why a cell is a problem, or a short note (a refused value), on hover. */
