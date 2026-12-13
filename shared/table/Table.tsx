@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useColumnResize } from "./hooks/useColumnResize";
 import { clearTableLayout, narrowFrozenWidths, readTableLayout, TREE_INDENT, treeColumnIndexOf, treeColumnMinWidth, writeTableLayout } from "./tableLayout";
 import ProblemTip from "./ProblemTip";
-import TableCell, { type HiddenBelow } from "./TableCell";
+import TableCell, { WarnIcon, type HiddenBelow } from "./TableCell";
 import { useProblemTip } from "./hooks/useProblemTip";
 import { useColumnReorder } from "./hooks/useColumnReorder";
 import { useStickyFit } from "./hooks/useStickyFit";
@@ -314,7 +314,11 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
     }, [parentsOf]);
 
     const { problemRows, editedCells, hiddenBelow } = useMemo(() => {
-        const problemRows = new Map<string, { name: string; text: string; key: string }>();
+        // Every column's problems, hidden ones too. `key`: the first SHOWN problem
+        // column ("" when all are hidden); `hiddenText`: then the problems, for the
+        // row-number cell's warning icon (no shown cell has one).
+        const problemRows = new Map<string, { name: string; text: string; key: string; hiddenText: string }>();
+        const shown = new Set(columns.map((c) => c.key));
         const editsByRow = new Map<string, number>();
         let editedCells = 0;
         const seen = new Set<string>();
@@ -324,12 +328,15 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
             const texts: string[] = [];
             let firstKey = "";
             let edits = 0;
-            for (const col of columns) {
+            for (const col of allColumns) {
                 const p = col.problem?.(row);
-                if (p) { texts.push(p); firstKey ||= col.key; }
-                if (col.isModified?.(row)) edits++;
+                if (p) { texts.push(p); if (shown.has(col.key)) firstKey ||= col.key; }
+                if (shown.has(col.key) && col.isModified?.(row)) edits++;
             }
-            if (texts.length) problemRows.set(row.id, { name: String(valueOf(row, "name") ?? row.id), text: texts.join(" "), key: firstKey });
+            if (texts.length) {
+                const text = texts.join(" ");
+                problemRows.set(row.id, { name: String(valueOf(row, "name") ?? row.id), text, key: firstKey, hiddenText: firstKey ? "" : text });
+            }
             if (edits) { editsByRow.set(row.id, edits); editedCells += edits; }
         }
         const hiddenBelow = new Map<string, HiddenBelow>();
@@ -337,7 +344,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
         for (const [id, p] of problemRows) for (const a of ancestorsOf(id)) get(a).problems.push({ id, name: p.name, text: p.text });
         for (const [id, n] of editsByRow) for (const a of ancestorsOf(id)) get(a).edits += n;
         return { problemRows, editedCells, hiddenBelow };
-    }, [data, columns, ancestorsOf]);
+    }, [data, columns, allColumns, ancestorsOf]);
 
     // ---- the grid (selection, keys, editing, clipboard, fill, undo) ------------
 
@@ -638,14 +645,21 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                     <tbody>
                         {renderedRows.map((row, rowIndex) => {
                             const isRowParent = isParent(row.id);
+                            // A problem only in hidden columns: its icon and tip on the row number.
+                            const hiddenProblem = problemRows.get(row.id)?.hiddenText ?? "";
                             return (
                                 <tr key={rowKeys.get(row) ?? row.id} data-row-id={row.id} className={`table-tr${isRowParent ? ' row-parent' : ''}${rowTone?.(row) === 'standard' ? ' row-standard' : ''}`}>
                                     <td
                                         className={`table-td row-num${selectedRowNums.has(rowIndex) ? ' row-num-on' : ''}`}
                                         onMouseDown={(e) => grid.onRowHeaderMouseDown(e, rowIndex)}
-                                        onMouseEnter={() => grid.onCellMouseEnter(rowIndex, 0)}
-                                        title={t("selectRow")}
+                                        onMouseEnter={(e) => {
+                                            grid.onCellMouseEnter(rowIndex, 0);
+                                            if (hiddenProblem) showProblemTip(e.currentTarget, hiddenProblem);
+                                        }}
+                                        onMouseLeave={hiddenProblem ? hideProblemTip : undefined}
+                                        title={hiddenProblem ? undefined : t("selectRow")}
                                     >
+                                        {hiddenProblem && <WarnIcon />}
                                         {rowIndex + 1}
                                     </td>
                                     {columns.map((col, colIndex) => {
