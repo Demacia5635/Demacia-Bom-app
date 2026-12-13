@@ -31,8 +31,7 @@ export default function MirrorAnswersList({
   useLanguage();
   if (answers.length === 0) return null;
   const newestFirst = [...answers].sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")));
-  const answerText = (a: MirrorAnswer) =>
-    a.kind === "kit" ? t(a.same ? "mirrorSameAssembly" : "mirrorNotSameAssembly") : t(a.same ? "mirrorSamePart" : "mirrorNotSamePart");
+  const answerText = (a: MirrorAnswer) => t(a.same ? "mirrorMerged" : "mirrorKeptSeparate");
   return (
     <details className="publish-progress publish-changes mirror-answers mt-2" aria-label={t("mirrorAnswersTitle")} data-trail="off">
       <summary className="cursor-pointer">

@@ -41,24 +41,25 @@ describe("MirrorQuestion (above the BOM table)", () => {
   it("asks about the kit first, in English", () => {
     const shown = render();
     expect(shown).toContain("Mirrored copies of bought parts (1 of 2)");
-    expect(shown).toContain('Are "Input Slice-Mirrored" and "Output Slice-Mirrored" the same assembly as "Gearbox"?');
+    expect(shown).toContain('Merge "Input Slice-Mirrored" and "Output Slice-Mirrored" into one more "Gearbox"?');
     expect(shown).toContain('Yes: they count as one more "Gearbox"');
-    expect(shown).toMatch(/>Yes<.*>No<.*>Later</);
+    expect(shown).toMatch(/>Merge<.*>Keep separate<.*>Later</);
     // Undo and Skip first, shaped like the table's Undo / Redo (icons, with their tooltips).
     // No answer to take back yet: Undo is off.
     expect(shown).toMatch(/<button[^>]*disabled=""[^>]*title="Undo: take back the last answer and ask it again"/);
     expect(shown).toMatch(/title="Skip: go to the next question \(this one is asked again after the others\)"/);
     expect(shown.indexOf("lucide-undo2")).toBeLessThan(shown.indexOf("lucide-redo2"));
-    expect(shown.indexOf("lucide-redo2")).toBeLessThan(shown.indexOf(">Yes<"));
+    expect(shown.indexOf("lucide-redo2")).toBeLessThan(shown.indexOf(">Merge<"));
   });
 
   it("then the part, in Hebrew, with the saved note", () => {
     setLanguage("he");
     const shown = render(findMirrorCandidates(rows(), []).slice(1), true);
     expect(shown).toContain("(2 מתוך 2)");
-    expect(shown).toContain('האם "Hex collar-Mirrored" הוא אותו חלק כמו "Hex collar"?');
+    expect(shown).toContain('לאחד את "Hex collar-Mirrored" עם "Hex collar"?');
+    expect(shown).toContain("כן: שורה אחת, עם הכמויות יחד.");
     expect(shown).toContain("נשמר לכולם, בהרכבה הזו בלבד.");
-    expect(shown).toMatch(/>כן<.*>לא<.*>אחר כך</);
+    expect(shown).toMatch(/>איחוד<.*>להשאיר נפרד<.*>אחר כך</);
   });
 
   it("nothing to ask: nothing shown, or the saved note with Undo, and the list of answers", () => {
@@ -69,13 +70,13 @@ describe("MirrorQuestion (above the BOM table)", () => {
     expect(render([], false, createElement("div", null, "the list"))).toContain("the list");
   });
 
-  it("a mirrored sub-assembly: one item, asked about as the same assembly", () => {
+  it("a mirrored sub-assembly: one item, offered as one more of the kit", () => {
     const kitRows = [
       testRow({ id: "max", entityID: "max", name: "MAXPlanetary (REV)", isAssembly: true, markedStandard: true, vendor: "REV" }),
       testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, markedStandard: true }),
     ];
     const shown = render(findMirrorCandidates(kitRows, []));
-    expect(shown).toContain('Is "MAXPlanetary (REV)-Mirrored" the same assembly as "MAXPlanetary (REV)"?');
+    expect(shown).toContain('Merge "MAXPlanetary (REV)-Mirrored" into "MAXPlanetary (REV)" (one more "MAXPlanetary (REV)")?');
     expect(shown).toContain('Yes: it counts as one more "MAXPlanetary (REV)". No: it stays a separate bought assembly.');
   });
 });
@@ -100,9 +101,9 @@ describe("MirrorAnswersList (opens like the Publish dialog's changes)", () => {
     expect(shown).toMatch(/<details class="publish-progress publish-changes[^"]*" aria-label="Answers in this assembly"/);
     expect(shown).toContain("<summary");
     expect(shown).toContain("3 answers saved for mirrored copies in this assembly.");
-    const kitAt = shown.indexOf('"MAXPlanetary (REV)-Mirrored" → "MAXPlanetary (REV)": Not the same assembly');
-    const partAt = shown.indexOf('"Hex collar-Mirrored" → "Hex collar": Same part');
-    const goneAt = shown.indexOf("an item no longer in this assembly: Not the same part");
+    const kitAt = shown.indexOf('"MAXPlanetary (REV)-Mirrored" → "MAXPlanetary (REV)": Kept separate');
+    const partAt = shown.indexOf('"Hex collar-Mirrored" → "Hex collar": Merged');
+    const goneAt = shown.indexOf("an item no longer in this assembly: Kept separate");
     expect(kitAt).toBeGreaterThan(-1);
     expect(partAt).toBeGreaterThan(kitAt);
     expect(goneAt).toBeGreaterThan(partAt);
@@ -114,7 +115,7 @@ describe("MirrorAnswersList (opens like the Publish dialog's changes)", () => {
     const shown = list();
     expect(shown).toContain("התשובות בהרכבה הזו");
     expect(shown).toContain("3 תשובות על עותקים משוקפים נשמרו בהרכבה הזו.");
-    expect(shown).toContain('"Hex collar-Mirrored" ← "Hex collar": אותו חלק');
+    expect(shown).toContain('"Hex collar-Mirrored" ← "Hex collar": מוזג');
     expect(shown).toContain(">ביטול התשובה<");
   });
 });

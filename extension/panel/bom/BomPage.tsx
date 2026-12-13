@@ -364,15 +364,16 @@ export default function BomPage() {
   const answersHere =
     mirrorAnswers && mirrorAssembly && mirrorAnswers.key === `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}` ? mirrorAnswers.answers : null;
   const mirrorCandidates = useMemo(() => (answersHere ? findMirrorCandidates(rows, answersHere) : []), [rows, answersHere]);
-  /** Not answered yet: left out of the problem list until they are (the user's rule). */
-  const mirrorPendingRows = useMemo(() => unansweredMirrorRows(mirrorCandidates), [mirrorCandidates]);
-  const mirrorPendingIds = useMemo(() => new Set([...mirrorPendingRows].map((r) => r.id)), [mirrorPendingRows]);
-  const problemRows = useMemo(
-    () => (mirrorPendingRows.size === 0 ? madeRows : madeRows.filter((r) => !mirrorPendingRows.has(r))),
-    [madeRows, mirrorPendingRows]
+  /**
+   * Not answered yet (Later and Skip included): a problem until Merge or Keep
+   * separate is answered (the user's rule, 2026-12-13: what isn't clear is a problem).
+   */
+  const mirrorPendingIds = useMemo(() => new Set([...unansweredMirrorRows(mirrorCandidates)].map((r) => r.id)), [mirrorCandidates]);
+  const workOrderProblems = useMemo(
+    () => findWorkOrderProblems(madeRows, topAssembly, onshapeUserName, undefined, mirrorPendingIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
+    [madeRows, topAssembly, onshapeUserName, mirrorPendingIds, lang]
   );
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-  const workOrderProblems = useMemo(() => findWorkOrderProblems(problemRows, topAssembly, onshapeUserName), [problemRows, topAssembly, onshapeUserName, lang]);
   const topProblem = workOrderProblems.get(TOP_ASSEMBLY_ID)?.get("catalogNumber");
   const problemCount = useMemo(
     () => Array.from(workOrderProblems.values()).reduce((n, byField) => n + byField.size, 0),
@@ -716,11 +717,10 @@ export default function BomPage() {
         showSize,
         // Only called on a click, not while rendering (it reads refs then).
         // eslint-disable-next-line react/refs
-        revertRow,
-        (row) => (mirrorPendingIds.has(row.id) ? tBomUi("mirrorPending") : undefined)
+        revertRow
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-    [workOrderProblems, onshapeUserName, showSize, revertRow, mirrorPendingIds, lang]
+    [workOrderProblems, onshapeUserName, showSize, revertRow, lang]
   );
   /** Items with edits (each counted once, wherever it's used). */
   const editedItemCount = useMemo(() => new Set(rows.filter((r) => r.modified?.length).map((r) => r.id)).size, [rows]);
