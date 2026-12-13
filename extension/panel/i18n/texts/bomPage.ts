@@ -47,6 +47,10 @@ export const tBom = texts(
       "Onshape may have changed since. Publish BOM reloads it first, keeping your edits (or press Refresh BOM).",
       "ייתכן ש-Onshape השתנה מאז. פרסום בום טוען אותו מחדש קודם ושומר על השינויים שלכם (או לחצו על רענון בום).",
     ],
+    mirrorAnswersUnknown: [
+      "Couldn't load the mirrored-copy answers: mirrored copies may be unchecked",
+      "לא ניתן לטעון את התשובות לעותקים משוקפים: ייתכן שלא נבדקו",
+    ],
 
     // Table / Tree
     view: ["View", "תצוגה"],

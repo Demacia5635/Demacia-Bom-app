@@ -13,6 +13,7 @@ import MirrorAnswersList, { type MirrorAnswerNames } from "./components/table/Mi
 import {
   applyMirrorAnswers,
   findMirrorCandidates,
+  hasMirrorMarker,
   mergedWithoutYes,
   mirrorQuestionKey,
   openMirrorQuestions,
@@ -352,11 +353,17 @@ export default function BomPage() {
     [rootKey]
   );
   const [mirrorAnswers, setMirrorAnswers] = useState<{ key: string; answers: MirrorAnswer[] } | null>(null);
+  /** The assembly whose answers couldn't be loaded (a banner, the user's rule, 2026-12-13: unknown is shown). */
+  const [mirrorAnswersFailed, setMirrorAnswersFailed] = useState<string | null>(null);
   useEffect(() => {
     if (!mirrorAssembly) return;
     let cancelled = false;
     const key = `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}`;
-    getMirrorAnswers(mirrorAssembly).then((answers) => !cancelled && setMirrorAnswers(answers ? { key, answers } : null));
+    getMirrorAnswers(mirrorAssembly).then((answers) => {
+      if (cancelled) return;
+      setMirrorAnswers(answers ? { key, answers } : null);
+      setMirrorAnswersFailed(answers ? null : key);
+    });
     return () => {
       cancelled = true;
     };
@@ -364,6 +371,14 @@ export default function BomPage() {
   const answersHere =
     mirrorAnswers && mirrorAssembly && mirrorAnswers.key === `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}` ? mirrorAnswers.answers : null;
   const mirrorCandidates = useMemo(() => (answersHere ? findMirrorCandidates(rows, answersHere) : []), [rows, answersHere]);
+  /** The answers couldn't be loaded, and the tree has mirrored copies: they weren't checked. */
+  const mirrorAnswersUnknown = useMemo(
+    () =>
+      !!mirrorAssembly &&
+      mirrorAnswersFailed === `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}` &&
+      rows.some((r) => hasMirrorMarker(r.name)),
+    [mirrorAssembly, mirrorAnswersFailed, rows]
+  );
   /**
    * Not answered yet (Later and Skip included): a problem until Merge or Keep
    * separate is answered (the user's rule, 2026-12-13: what isn't clear is a problem).
@@ -1195,6 +1210,14 @@ export default function BomPage() {
               role="status"
             >
               <strong>{t("savedCopyFrom", { age: describeAge(cachedAt) })}</strong> {t("savedCopyNote")}
+            </div>
+          )}
+          {!loading && mirrorAnswersUnknown && (
+            <div
+              className="assembly-bom-mirror-unknown mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-400"
+              role="status"
+            >
+              ⚠ {t("mirrorAnswersUnknown")}
             </div>
           )}
           <MirrorQuestion
