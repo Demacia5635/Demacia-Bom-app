@@ -45,4 +45,14 @@ describe("MirrorQuestion (above the BOM table)", () => {
     expect(render([])).toBe("");
     expect(render([], true)).toContain("Saved for everyone, in this assembly only.");
   });
+
+  it("a mirrored sub-assembly: one item, asked about as the same assembly", () => {
+    const kitRows = [
+      testRow({ id: "max", entityID: "max", name: "MAXPlanetary (REV)", isAssembly: true, markedStandard: true, vendor: "REV" }),
+      testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, markedStandard: true }),
+    ];
+    const shown = render(findMirrorCandidates(kitRows, []));
+    expect(shown).toContain('Is "MAXPlanetary (REV)-Mirrored" the same assembly as "MAXPlanetary (REV)"?');
+    expect(shown).toContain('Yes: it counts as one more "MAXPlanetary (REV)". No: it stays a separate bought assembly.');
+  });
 });

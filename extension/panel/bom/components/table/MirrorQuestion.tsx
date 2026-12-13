@@ -45,11 +45,11 @@ export default function MirrorQuestion({
       <div>
         <strong>
           {q.kind === "kit"
-            ? t("mirrorKitQuestion", { parts: quotedList(names(q.mirrored)), kit })
+            ? t(q.mirrored[0]?.isAssembly ? "mirrorKitQuestionOne" : "mirrorKitQuestion", { parts: quotedList(names(q.mirrored)), kit })
             : t("mirrorPartQuestion", { mirrored: quoted(q.mirrored[0].name), original: quoted(q.original.name) })}
         </strong>
       </div>
-      <div className="mirror-question-note">{q.kind === "kit" ? t("mirrorKitNote", { kit }) : t("mirrorPartNote")}</div>
+      <div className="mirror-question-note">{q.kind === "kit" ? t(q.mirrored[0]?.isAssembly ? "mirrorKitNoteOne" : "mirrorKitNote", { kit }) : t("mirrorPartNote")}</div>
       <div className="mirror-question-buttons">
         <button type="button" className="bom-toolbar-btn" disabled={busy} onClick={() => onAnswer(q, true)}>
           {t("mirrorYes")}

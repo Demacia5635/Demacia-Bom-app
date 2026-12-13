@@ -175,6 +175,13 @@ export const tBomUi = texts(
       "Yes: they count as one more {kit}, and its parts aren't listed or checked on their own. No: they stay separate parts.",
       "כן: הם ייספרו כעוד {kit} אחת, והחלקים שלה לא יירשמו ולא ייבדקו בנפרד. לא: הם יישארו חלקים נפרדים.",
     ],
+    // A mirrored sub-assembly (one item): not in the approved list yet (sent for approval 2026-12-13).
+    mirrorKitQuestionOne: ["Is {parts} the same assembly as {kit}?", "האם {parts} היא אותה הרכבה כמו {kit}?"],
+    mirrorKitNoteOne: [
+      "Yes: it counts as one more {kit}. No: it stays a separate bought assembly.",
+      "כן: היא תיספר כעוד {kit} אחת. לא: היא תישאר הרכבה קנויה נפרדת.",
+    ],
+    mirrorMarkedStandard: ["Marked standard: a mirrored copy of a bought item", "סומן כסטנדרטי: עותק משוקף של פריט קנוי"],
     mirrorPartQuestion: ["Is {mirrored} the same part as {original}?", "האם {mirrored} הוא אותו חלק כמו {original}?"],
     mirrorPartNote: [
       "Yes: they're listed as one part with the quantities added. No: it stays a separate part, and you won't be asked again in this assembly.",
