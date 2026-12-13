@@ -94,8 +94,9 @@ interface AssemblyTreeViewProps {
   /**
    * Shows one part or box (the ids of TreeInput / TreeInputPart): each time
    * `n` changes it's scrolled to the middle and lights up briefly. The first
-   * drawn one when it appears more than once; nothing when it isn't drawn
-   * (e.g. a standard part while they're hidden).
+   * drawn one when it appears more than once. A standard part hidden by
+   * "Hide standard parts" turns that setting off first; nothing when it isn't
+   * drawn for any other reason.
    */
   focus?: { id: string; n: number };
 }
@@ -156,25 +157,54 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
 
   // focus: the part or box to the middle of the view, lit up for a moment.
   const [flashId, setFlashId] = useState<string | null>(null);
-  useEffect(() => {
+  /** A focus that waits for the redraw after "Hide standard parts" was turned off. */
+  const pendingFocus = useRef<string | null>(null);
+  const flashFrame = useRef(0);
+  const flashTimer = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(flashFrame.current);
+      window.clearTimeout(flashTimer.current);
+    },
+    [],
+  );
+  /** Scrolls the drawn item to the middle and lights it up; false when it isn't drawn. */
+  const showItem = (id: string): boolean => {
     const el = viewport.current;
-    if (!focus || !el) return;
-    const target = Array.from(el.querySelectorAll<HTMLElement>("[data-tree-id]")).find((x) => x.dataset.treeId === focus.id);
-    if (!target) return;
+    if (!el) return false;
+    const target = Array.from(el.querySelectorAll<HTMLElement>("[data-tree-id]")).find((x) => x.dataset.treeId === id);
+    if (!target) return false;
     const v = el.getBoundingClientRect();
     const r = target.getBoundingClientRect();
     el.scrollBy({ left: r.left + r.width / 2 - (v.left + v.width / 2), top: r.top + r.height / 2 - (v.top + v.height / 2) });
     el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    cancelAnimationFrame(flashFrame.current);
+    window.clearTimeout(flashTimer.current);
     setFlashId(null);
-    const frame = requestAnimationFrame(() => setFlashId(focus.id));
-    const timer = window.setTimeout(() => setFlashId(null), FLASH_MS + 100);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
+    flashFrame.current = requestAnimationFrame(() => setFlashId(id));
+    flashTimer.current = window.setTimeout(() => setFlashId(null), FLASH_MS + 100);
+    return true;
+  };
+  useEffect(() => {
+    pendingFocus.current = null;
+    if (!focus || showItem(focus.id)) return;
+    // Not drawn only because standard parts are hidden: show them (as unticking
+    // the box does), then focus after the redraw. Any other reason: nothing.
+    if (!settings.hidePurchased) return;
+    const shown = layoutTreeInput(input, { ...settings, hidePurchased: false, measure: measureText });
+    if (!shown.parts.some((p) => p.partId === focus.id)) return;
+    pendingFocus.current = focus.id;
+    setSetting("hidePurchased", false);
     // Only when asked again (n), not on every redraw.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.n, focus?.id]);
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (id === null || settings.hidePurchased) return;
+    pendingFocus.current = null;
+    showItem(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout]);
 
   // Ctrl + wheel zooms (the page scrolls otherwise).
   useEffect(() => {
