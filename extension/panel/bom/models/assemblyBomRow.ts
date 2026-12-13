@@ -32,6 +32,11 @@ export default interface AssemblyBomRow extends BomTableRow {
    */
   markedStandardFromMirror?: boolean;
   /**
+   * The mirrored-copy questions (mirrorQuestionKey) whose Yes merged a copy
+   * into this row (applyMirrorAnswers): checked against the saved answers.
+   */
+  mirrorMerged?: string[];
+  /**
    * Display only, never saved: every use of this item is inside a bought
    * sub-assembly (markBoughtInsides), so its cells are locked and greyed.
    */

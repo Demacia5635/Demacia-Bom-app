@@ -7,6 +7,8 @@ import {
   hasMirrorMarker,
   kitMirroredKey,
   markMirroredBought,
+  mergedWithoutYes,
+  mirrorQuestionKey,
   MAX_KEY_LENGTH,
   mirrorBase,
   openMirrorQuestions,
@@ -316,5 +318,38 @@ describe("a mirrored sub-assembly of a bought kit", () => {
     const again = findMirrorCandidates(rows, [answer]);
     expect(again[0].same).toBe(false);
     expect(applyMirrorAnswers(rows, again, keep).some((r) => r.id === "max-m")).toBe(true);
+  });
+});
+
+describe("separate until a Yes (the user's rule, 2026-12-13)", () => {
+  const answerOf = (c: { kind: "part" | "kit"; mirroredKey: string; originalKey: string }, same: boolean): MirrorAnswer => ({
+    kind: c.kind,
+    mirrored: c.mirroredKey,
+    original: c.originalKey,
+    same,
+  });
+
+  it("unanswered, No, skipped or put off: nothing is merged, hidden or folded", () => {
+    const rows = markMirroredBought(climbModel());
+    const open = findMirrorCandidates(rows, []);
+    expect(applyMirrorAnswers(rows, open, keep)).toBe(rows);
+    const no = findMirrorCandidates(rows, open.map((c) => answerOf(c, false)));
+    expect(applyMirrorAnswers(rows, no, keep)).toBe(rows);
+  });
+
+  it("a merge is marked with its question, and noticed once its Yes is gone", () => {
+    const rows = markMirroredBought(climbModel());
+    const open = findMirrorCandidates(rows, []);
+    const yes = open.map((c) => answerOf(c, true));
+    const merged = applyMirrorAnswers(rows, findMirrorCandidates(rows, yes), keep);
+    const kitKey = mirrorQuestionKey(open[0]);
+    const collarKey = mirrorQuestionKey(open[1]);
+    expect(merged.find((r) => r.id === "max" && r.parentId === null)?.mirrorMerged).toEqual([kitKey]);
+    expect(merged.find((r) => r.id === "collar")?.mirrorMerged).toEqual([collarKey]);
+    expect(mergedWithoutYes(merged, yes)).toBe(false);
+    // The collar's Yes taken back (here, or by a teammate): read again.
+    expect(mergedWithoutYes(merged, yes.filter((a) => a.mirrored !== open[1].mirroredKey))).toBe(true);
+    expect(mergedWithoutYes(merged, [])).toBe(true);
+    expect(mergedWithoutYes(rows, [])).toBe(false);
   });
 });

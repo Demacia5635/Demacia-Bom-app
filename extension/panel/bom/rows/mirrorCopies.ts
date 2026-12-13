@@ -232,8 +232,13 @@ export function applyMirrorAnswers(rows: AssemblyBomRow[], candidates: MirrorCan
   const yes = candidates.filter((c) => c.same === true);
   if (yes.length === 0) return rows;
   let out = rows;
+  // Rows a Yes changed carry its question (mirrorMerged), so a Yes taken back can be noticed (mergedWithoutYes).
+  const tag = (r: AssemblyBomRow, c: MirrorCandidate): AssemblyBomRow => ({ ...r, mirrorMerged: [...new Set([...(r.mirrorMerged ?? []), mirrorQuestionKey(c)])] });
 
-  for (const kit of yes.filter((c) => c.kind === "kit" && c.mirrored[0]?.isAssembly)) out = replaceAssembly(out, kit.mirrored[0], kit.original);
+  for (const kit of yes.filter((c) => c.kind === "kit" && c.mirrored[0]?.isAssembly)) {
+    const before = new Set(out);
+    out = replaceAssembly(out, kit.mirrored[0], kit.original).map((r) => (before.has(r) ? r : tag(r, kit)));
+  }
 
   for (const kit of yes.filter((c) => c.kind === "kit" && !c.mirrored[0]?.isAssembly)) {
     const parent = kit.parentId || null;
@@ -243,9 +248,9 @@ export function applyMirrorAnswers(rows: AssemblyBomRow[], candidates: MirrorCan
     if (at < 0) continue;
     const existing = out.findIndex((r) => r.id === kit.original.id && (r.parentId ?? null) === parent);
     if (existing >= 0) {
-      out = out.map((r, i) => (i === existing ? { ...r, quantity: quantityOf(r) + 1 } : r)).filter((r) => !gone.has(r));
+      out = out.map((r, i) => (i === existing ? tag({ ...r, quantity: quantityOf(r) + 1 }, kit) : r)).filter((r) => !gone.has(r));
     } else {
-      const added: AssemblyBomRow = { ...kit.original, parentId: parent, quantity: 1, isExpanded: false, copies: undefined };
+      const added: AssemblyBomRow = tag({ ...kit.original, parentId: parent, quantity: 1, isExpanded: false, copies: undefined }, kit);
       out = [...out.slice(0, at), added, ...out.slice(at)].filter((r) => !gone.has(r));
     }
   }
@@ -261,7 +266,23 @@ export function applyMirrorAnswers(rows: AssemblyBomRow[], candidates: MirrorCan
   }
   // Only the original's own rows and the mirrored copies; a row already combined keeps its own record.
   const groupOf = (r: AssemblyBomRow) => (r.isAssembly ? undefined : groupById.get(r.id));
-  return combineByGroup(out, groupOf, (key, items) => recordByGroup.get(key) ?? items[0], retrack);
+  const combined = combineByGroup(out, groupOf, (key, items) => recordByGroup.get(key) ?? items[0], retrack);
+  // The rows holding a copy now (the original's, with the copy among its copies).
+  return combined.map((r) => {
+    const merged = parts.filter((c) => c.original.id === r.id && r.copies?.some((m) => c.mirrored.some((x) => x.id === m.id)));
+    return merged.reduce(tag, r);
+  });
+}
+
+/**
+ * Whether `rows` (e.g. the saved copy of the tree) hold a merge whose Yes isn't
+ * among `answers` any more (taken back here or by a teammate): then the BOM is
+ * read again, so the copy shows on its own row (the user's rule: separate
+ * until a Yes).
+ */
+export function mergedWithoutYes(rows: AssemblyBomRow[], answers: readonly MirrorAnswer[]): boolean {
+  const yes = new Set(answers.filter((a) => a.same).map((a) => answerKey(a.kind, a.mirrored, a.original)));
+  return rows.some((r) => r.mirrorMerged?.some((k) => !yes.has(k)));
 }
 
 /**

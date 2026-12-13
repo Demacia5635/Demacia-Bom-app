@@ -13,6 +13,7 @@ import MirrorAnswersList, { type MirrorAnswerNames } from "./components/table/Mi
 import {
   applyMirrorAnswers,
   findMirrorCandidates,
+  mergedWithoutYes,
   mirrorQuestionKey,
   openMirrorQuestions,
   orderMirrorQuestions,
@@ -944,6 +945,22 @@ export default function BomPage() {
     () => (answersHere && answersHere.length > 0 ? [...answersHere].sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")))[0] : null),
     [answersHere]
   );
+  /**
+   * Separate until a Yes (the user's rule, 2026-12-13): rows that still hold a
+   * merge whose Yes is gone (the saved copy, after a take-back here or by a
+   * teammate, or a reload that failed) are read again from Onshape, keeping
+   * unpublished edits. Once per assembly opened, so a failing reload doesn't loop.
+   */
+  const remergeCheckedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!answersHere || !mirrorAssembly || loading || publishing || subtreeLoads > 0) return;
+    const key = `${mirrorAssembly.documentID}/${mirrorAssembly.elementID}`;
+    if (!mergedWithoutYes(rows, answersHere)) return;
+    if (remergeCheckedRef.current === key) return;
+    remergeCheckedRef.current = key;
+    void refreshKeepingEdits();
+  }, [answersHere, mirrorAssembly, rows, loading, publishing, subtreeLoads, refreshKeepingEdits]);
+
   const undoLastMirror = useCallback(() => {
     if (!lastMirrorAnswer) return;
     setMirrorFocus(mirrorQuestionKey({ kind: lastMirrorAnswer.kind, mirroredKey: lastMirrorAnswer.mirrored, originalKey: lastMirrorAnswer.original }));
