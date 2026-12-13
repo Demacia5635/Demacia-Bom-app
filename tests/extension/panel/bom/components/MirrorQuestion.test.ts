@@ -5,6 +5,8 @@ import MirrorQuestion from "../../../../../extension/panel/bom/components/table/
 import MirrorAnswersList from "../../../../../extension/panel/bom/components/table/MirrorAnswersList";
 import { findMirrorCandidates, mirrorQuestionKey, orderMirrorQuestions, type MirrorAnswer } from "../../../../../extension/panel/bom/rows/mirrorCopies";
 import { setLanguage } from "../../../../../extension/panel/i18n/language";
+import { namesClash } from "../../../../../extension/panel/bom/rows/mirrorLabels";
+import type AssemblyBomRow from "../../../../../extension/panel/bom/models/assemblyBomRow";
 import { testRow } from "../rows/testRows";
 
 afterEach(() => setLanguage("en"));
@@ -19,7 +21,12 @@ const rows = () => [
   testRow({ id: "c-m", entityID: "c-m", name: "Hex collar-Mirrored" }),
 ];
 
-const render = (questions = findMirrorCandidates(rows(), []), saved = false, answers?: ReturnType<typeof createElement>) =>
+const render = (
+  questions = findMirrorCandidates(rows(), []),
+  saved = false,
+  answers?: ReturnType<typeof createElement>,
+  more: Partial<Parameters<typeof MirrorQuestion>[0]> = {}
+) =>
   renderToStaticMarkup(
     createElement(MirrorQuestion, {
       questions,
@@ -32,10 +39,13 @@ const render = (questions = findMirrorCandidates(rows(), []), saved = false, ans
       onUndo: () => {},
       onSkip: () => {},
       answers,
+      ...more,
     })
   )
     .replace(/&quot;/g, '"')
-    .replace(/[⁨⁩]/g, "");
+    .replace(/[⁨⁩]/g, "")
+    // A side's name without onShow: plain text in a span.
+    .replace(/<\/?span>/g, "");
 
 describe("MirrorQuestion (above the BOM table)", () => {
   it("asks about the kit first, in English", () => {
@@ -81,6 +91,55 @@ describe("MirrorQuestion (above the BOM table)", () => {
   });
 });
 
+describe("finding the question's rows (the user's request, 2026-12-13)", () => {
+  // A made "Part 1" in the drum, named like a bought "Part 1" in the top assembly.
+  const sameNames = () => [
+    testRow({ id: "drum", entityID: "drum", name: "Drum", isAssembly: true }),
+    testRow({ id: "p-made", entityID: "p-made", name: "Part 1", catalogNumber: "2710-3015", parentId: "drum" }),
+    testRow({ id: "p-bought", entityID: "p-bought", name: "Part 1", catalogNumber: "2710-3001", vendor: "REV" }),
+  ];
+  const all = sameNames();
+  const placeOf = (row: AssemblyBomRow) => ({
+    row: ({ "p-made": 26, "p-bought": 3 } as Record<string, number>)[row.id],
+    parent: row.parentId ? String(all.find((r) => r.id === row.parentId)?.name) : "Top",
+  });
+
+  it("each side: its catalog number, then its name; where it is when the names are the same", () => {
+    const shown = render(findMirrorCandidates(sameNames(), []), false, undefined, { placeOf });
+    expect(shown).toContain('Merge 2710-3015 (Part 1) [row 26, in "Drum"] into 2710-3001 (Part 1) [row 3, in "Top"]?');
+  });
+
+  it("not shown in the table (no row number): only its assembly", () => {
+    const shown = render(findMirrorCandidates(sameNames(), []), false, undefined, { placeOf: (r) => ({ ...placeOf(r), row: undefined }) });
+    expect(shown).toContain('Merge 2710-3015 (Part 1) [in "Drum"] into 2710-3001 (Part 1) [in "Top"]?');
+  });
+
+  it("in Hebrew", () => {
+    setLanguage("he");
+    const shown = render(findMirrorCandidates(sameNames(), []), false, undefined, { placeOf });
+    expect(shown).toContain('לאחד את 2710-3015 (Part 1) [שורה 26, בתוך "Drum"] עם 2710-3001 (Part 1) [שורה 3, בתוך "Top"]?');
+  });
+
+  it("different names: the catalog numbers, without where", () => {
+    const numbered = rows().map((r) => (r.id === "c" ? { ...r, catalogNumber: "WCP-0123" } : r));
+    const shown = render(findMirrorCandidates(numbered, []).slice(1), false, undefined, { placeOf });
+    expect(shown).toContain('Merge "Hex collar-Mirrored" into WCP-0123 (Hex collar)?');
+  });
+
+  it("a click on a side shows its rows", () => {
+    const shown = render(findMirrorCandidates(sameNames(), []), false, undefined, { placeOf, onShow: () => {} });
+    expect(shown).toMatch(/<button type="button" class="mirror-item-link mirror-item-copy" title="Show it in the BOM">2710-3015 \(Part 1\) \[row 26, in "Drum"\]<\/button>/);
+    expect(shown).toMatch(/<button type="button" class="mirror-item-link mirror-item-original" title="Show it in the BOM">2710-3001 \(Part 1\)/);
+  });
+
+  it("same or close names: letters and digits, case ignored", () => {
+    expect(namesClash("Part 1", "part-1")).toBe(true);
+    expect(namesClash("Part 1", "Part 1")).toBe(true);
+    expect(namesClash("Hex collar-Mirrored", "Hex collar")).toBe(false);
+    expect(namesClash("", "")).toBe(false);
+  });
+});
+
 describe("MirrorAnswersList (opens like the Publish dialog's changes)", () => {
   const answers: MirrorAnswer[] = [
     { kind: "part", mirrored: "m", original: "o", same: true, at: "2026-12-13T19:40:00Z" },
@@ -88,8 +147,14 @@ describe("MirrorAnswersList (opens like the Publish dialog's changes)", () => {
     { kind: "part", mirrored: "gone", original: "o", same: false, at: "2026-12-13T19:39:00Z" },
   ];
   const names = new Map([
-    [mirrorQuestionKey({ kind: "part", mirroredKey: "m", originalKey: "o" }), { mirrored: ["Hex collar-Mirrored"], original: "Hex collar" }],
-    [mirrorQuestionKey({ kind: "kit", mirroredKey: "k-m", originalKey: "k" }), { mirrored: ["MAXPlanetary (REV)-Mirrored"], original: "MAXPlanetary (REV)" }],
+    [
+      mirrorQuestionKey({ kind: "part", mirroredKey: "m", originalKey: "o" }),
+      { mirrored: [{ name: "Hex collar-Mirrored", number: "2710-3015" }], original: { name: "Hex collar", number: "" } },
+    ],
+    [
+      mirrorQuestionKey({ kind: "kit", mirroredKey: "k-m", originalKey: "k" }),
+      { mirrored: [{ name: "MAXPlanetary (REV)-Mirrored", number: "" }], original: { name: "MAXPlanetary (REV)", number: "" } },
+    ],
   ]);
   const list = () =>
     renderToStaticMarkup(createElement(MirrorAnswersList, { answers, names, busy: false, onTakeBack: () => {} }))
@@ -102,7 +167,7 @@ describe("MirrorAnswersList (opens like the Publish dialog's changes)", () => {
     expect(shown).toContain("<summary");
     expect(shown).toContain("3 answers saved for mirrored copies in this assembly.");
     const kitAt = shown.indexOf('"MAXPlanetary (REV)-Mirrored" → "MAXPlanetary (REV)": Kept separate');
-    const partAt = shown.indexOf('"Hex collar-Mirrored" → "Hex collar": Merged');
+    const partAt = shown.indexOf('2710-3015 (Hex collar-Mirrored) → "Hex collar": Merged');
     const goneAt = shown.indexOf("an item no longer in this assembly: Kept separate");
     expect(kitAt).toBeGreaterThan(-1);
     expect(partAt).toBeGreaterThan(kitAt);
@@ -115,7 +180,7 @@ describe("MirrorAnswersList (opens like the Publish dialog's changes)", () => {
     const shown = list();
     expect(shown).toContain("התשובות בהרכבה הזו");
     expect(shown).toContain("3 תשובות על עותקים משוקפים נשמרו בהרכבה הזו.");
-    expect(shown).toContain('"Hex collar-Mirrored" ← "Hex collar": מוזג');
+    expect(shown).toContain('2710-3015 (Hex collar-Mirrored) ← "Hex collar": מוזג');
     expect(shown).toContain(">ביטול התשובה<");
   });
 });

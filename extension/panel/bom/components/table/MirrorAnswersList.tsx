@@ -1,13 +1,14 @@
-import { quoted, quotedList } from "../../rows/sameParts";
 import { mirrorQuestionKey, type MirrorAnswer } from "../../rows/mirrorCopies";
+import { mirrorItemText, mirrorListText, type MirrorItemName } from "../../rows/mirrorLabels";
 import { useLanguage } from "../../../i18n/language";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
-/** The names an answer was asked with (as last seen in this assembly's tree). */
+/** The items an answer was asked about (as last seen in this assembly's tree): names and catalog numbers. */
 export interface MirrorAnswerNames {
-  mirrored: string[];
-  original: string;
+  mirrored: MirrorItemName[];
+  original: MirrorItemName;
 }
+
 
 /**
  * In the mirrored-copies card: every answer about mirrored copies in this top
@@ -45,7 +46,7 @@ export default function MirrorAnswersList({
             <li key={key} className="mirror-answers-row break-words">
               <span>
                 {n
-                  ? t("mirrorAnswerLine", { mirrored: quotedList(n.mirrored), original: quoted(n.original), answer: answerText(a) })
+                  ? t("mirrorAnswerLine", { mirrored: mirrorListText(n.mirrored.map(mirrorItemText)), original: mirrorItemText(n.original), answer: answerText(a) })
                   : `${t("mirrorItemGone")}: ${answerText(a)}`}
               </span>
               <button type="button" className="bom-toolbar-btn" title={t("mirrorTakeBackTitle")} disabled={busy} onClick={() => onTakeBack(a)}>

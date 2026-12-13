@@ -456,6 +456,37 @@ body.light-theme-active .bom-view-switch .bom-view-switch-active {
   align-items: center;
 }
 
+/* A side of the question (catalog number and name): a click shows its rows. Underlined in its row tint (copy sky, original violet). */
+.mirror-item-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: inherit;
+  text-decoration: underline dotted 2px;
+  text-underline-offset: 3px;
+}
+
+.mirror-item-link:hover {
+  text-decoration-style: solid;
+}
+
+.mirror-item-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.mirror-item-copy {
+  text-decoration-color: #38bdf8;
+}
+
+.mirror-item-original {
+  text-decoration-color: #a78bfa;
+}
+
 .mirror-question-buttons {
   display: flex;
   gap: 6px;
