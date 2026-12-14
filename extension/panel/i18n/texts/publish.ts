@@ -79,7 +79,7 @@ export const tPublish = texts(
     ],
     endedStopped: ['Publish BOM of "{name}" stopped', `פרסום הבום של "${v("name")}" נעצר`],
     endedFailed: ['Publish BOM of "{name}" failed', `פרסום הבום של "${v("name")}" נכשל`],
-    endedPublished: ['"{name}" was published', `"${v("name")}" פורסמה`],
+    endedPublished: ['"{name}" was published', `"${v("name")}" פורסם`],
     itemFailed: ['"{name}" failed while {step}: {error}', `"${v("name")}" נכשל בזמן {step}: {error}`],
     filesDeletedOne: ["{n} uploaded file was deleted", `${v("n")} קובץ שהועלה נמחק`],
     filesDeletedMany: ["{n} uploaded files were deleted", `${v("n")} קבצים שהועלו נמחקו`],
@@ -97,7 +97,7 @@ export const tPublish = texts(
     otherProblemOne: [" {n} other problem (see the console).", ` עוד ${v("n")} בעיה (נמצאת בקונסול).`],
     otherProblemsMany: [" {n} other problems (see the console).", ` עוד ${v("n")} בעיות (נמצאות בקונסול).`],
     savedItemsKept: [" The items that were saved are kept.", " המרכיבים שנשמרו נשארים שמורים."],
-    publishedToDb: ['"{name}" was published.', `"${v("name")}" פורסמה.`],
+    publishedToDb: ['"{name}" was published.', `"${v("name")}" פורסם.`],
     notFullySavedOne: [
       "{n} item could not be fully saved (first: {first}). Publish BOM again to retry.",
       `${v("n")} מרכיב לא נשמר במלואו (הראשון: {first}). פרסמו את הבום שוב כדי לנסות שוב.`,
