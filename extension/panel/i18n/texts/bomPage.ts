@@ -9,7 +9,7 @@ export const tBom = texts(
     subtreeFailed: ['Couldn\'t load the parts of "{name}": {error}. Press Refresh BOM.', "לא הצלחנו לטעון את החלקים של \"⁨{name}⁩\": ⁨{error}⁩. לחצו על רענון בום."],
     linkCopied: ["Onshape link copied.", "הקישור ל-Onshape הועתק."],
     linkCopyFailed: ["Couldn't copy the onshape link.", "לא הצלחנו להעתיק את הקישור ל-Onshape."],
-    assembly: ["Assembly", "הרכבה"],
+    assembly: ["Assembly", "מכלול"],
 
     // Publish ready parts
     publishFailed: ["Publish failed", "הפרסום נכשל"],
@@ -18,8 +18,8 @@ export const tBom = texts(
     readyNotSaved: ['"{name}": not everything was saved ({problem}).', "\"⁨{name}⁩\": לא הכול נשמר (⁨{problem}⁩)."],
     readyFailed: ["Published {ok} of {total} ready parts; {failed} failed. First: {first}", "פורסמו ⁨{ok}⁩ מתוך ⁨{total}⁩ החלקים המוכנים; ⁨{failed}⁩ נכשלו. הראשון: {first}"],
     othersInConsole: [" (the others are in the console)", " (השאר נמצאים בקונסול)"],
-    readyDoneOne: ["Published 1 part. The BOM itself wasn't saved: Publish BOM saves its lines and quantities.", "פורסם חלק אחד. הבום עצמו לא נשמר: פרסום בום שומר את השורות והכמויות שלו."],
-    readyDoneMany: ["Published {n} parts. The BOM itself wasn't saved: Publish BOM saves its lines and quantities.", "פורסמו ⁨{n}⁩ חלקים. הבום עצמו לא נשמר: פרסום בום שומר את השורות והכמויות שלו."],
+    readyDoneOne: ["Published 1 part. The assembly itself wasn't saved: Publish BOM saves its lines and quantities.", "פורסם חלק אחד. המכלול עצמו לא נשמר: פרסום בום שומר את השורות והכמויות שלו."],
+    readyDoneMany: ["Published {n} parts. The assembly itself wasn't saved: Publish BOM saves its lines and quantities.", "פורסמו ⁨{n}⁩ חלקים. המכלול עצמו לא נשמר: פרסום בום שומר את השורות והכמויות שלו."],
     readyNotes: ["Not everything was saved: {note} Publish it again to retry.", "לא הכול נשמר: {note} כדי לנסות שוב, פרסמו אותו שוב."],
     serverDownPublish: ["The server is being updated or waking up. Publish when it's back (the banner at the top goes away).", "השרת מתעדכן או מתעורר. פרסמו כשהוא יחזור (כשהבאנר למעלה ייעלם)."],
 
@@ -32,13 +32,13 @@ export const tBom = texts(
     // Loading and progress
     waitingContext: ["Waiting for Onshape to provide document context...", "ממתינים לפרטי המסמך מ-Onshape..."],
     loadFailed: ["Couldn't load the BOM", "לא הצלחנו לטעון את הבום"],
-    resolvingTree: ["Resolving assembly tree...", "בונים את עץ ההרכבה..."],
+    resolvingTree: ["Resolving product tree...", "בונים את עץ המוצר..."],
     readingBom: ["Reading the BOM from Onshape...", "קוראים את הבום מ-Onshape..."],
-    itemsProgress: ["{done} of {total} items", "⁨{done}⁩ מתוך ⁨{total}⁩ פריטים"],
+    itemsProgress: ["{done} of {total} items", "⁨{done}⁩ מתוך ⁨{total}⁩ מרכיבים"],
     refreshingFromOnshape: ["Refreshing from Onshape...", "מרעננים מ-Onshape..."],
     savingToDatabase: ["Saving", "שומרים"],
     uploadingFiles: ["Uploading the files (nothing saved yet)", "מעלים את הקבצים (עדיין לא נשמר כלום)"],
-    itemsAtOnce: [" - {n} items at once", " - ⁨{n}⁩ פריטים במקביל"],
+    itemsAtOnce: [" - {n} items at once", " - ⁨{n}⁩ מרכיבים במקביל"],
     problemsCount: ["{n} problems", "⁨{n}⁩ בעיות"],
     stopPublishingButton: ["■ Stop publishing", "■ עצירת הפרסום"],
     savingCantStop: ["Saving… can't stop now", "שומרים… אי אפשר לעצור עכשיו"],
@@ -57,15 +57,15 @@ export const tBom = texts(
     table: ["Table", "טבלה"],
     tree: ["Tree", "עץ"],
     treeTitle: [
-      "The assembly tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images)",
-      "עץ ההרכבה כתרשים: הרכבות כתיבות, והחלקים תלויים מתחתן (זום, תמונות)",
+      "The product tree as a diagram: assemblies as boxes, parts hanging under them (zoom, images)",
+      "עץ המוצר כתרשים: מכלולים כתיבות, והחלקים תלויים מתחתם (זום, תמונות)",
     ],
     nothingLoaded: ["Nothing loaded yet: press Refresh BOM.", "עדיין לא נטען כלום: לחצו על רענון בום."],
 
     // Publish checks
     checkingOnshape: ["Checking Onshape for changes… Your unpublished edits are kept.", "בודקים שינויים ב-Onshape… השינויים שלכם שלא פורסמו נשמרים."],
     checkingNumbers: ["Checking which catalog numbers are already taken...", "בודקים אילו מק״טים כבר תפוסים..."],
-    checkingShapes: ["Checking parts' shapes for revision changes…", "בודקים אם צורות החלקים השתנו (לקביעת גרסת החלק)…"],
+    checkingShapes: ["Checking parts' shapes for revision changes…", "בודקים אם צורות החלקים השתנו (לקביעת מהדורת החלק)…"],
     publishBlocked: [
       "Couldn't check Onshape for changes, so this can't be published yet. Close this dialog and try Publish BOM again.",
       "לא הצלחנו לבדוק שינויים ב-Onshape, ולכן אי אפשר לפרסם עדיין. סגרו את החלון ונסו שוב פרסום בום.",
@@ -75,12 +75,12 @@ export const tBom = texts(
     revertTitle: ["Revert all edits?", "לבטל את כל השינויים?"],
     revertMessage: [
       "Every edited cell of {n} items goes back to its saved value (or, for items not saved yet, to what was loaded). You can undo this with {key}.",
-      "כל תא שנערך ב-⁨{n}⁩ פריטים יחזור לערך השמור שלו (או, בפריטים שעוד לא נשמרו, למה שנטען). אפשר לבטל זאת עם ⁨{key}⁩.",
+      "כל תא שנערך ב-⁨{n}⁩ מרכיבים יחזור לערך השמור שלו (או, במרכיבים שעוד לא נשמרו, למה שנטען). אפשר לבטל זאת עם ⁨{key}⁩.",
     ],
     revertAll: ["Revert all", "חזור בכל השינויים"],
     keepTitle: ["Keep your unpublished edits?", "לשמור על השינויים שלא פורסמו?"],
-    keepLeadOne: ["You have unpublished edits to 1 item:", "יש לכם שינויים שלא פורסמו בפריט אחד:"],
-    keepLeadMany: ["You have unpublished edits to {n} items:", "יש לכם שינויים שלא פורסמו ב-⁨{n}⁩ פריטים:"],
+    keepLeadOne: ["You have unpublished edits to 1 item:", "יש לכם שינויים שלא פורסמו במרכיב אחד:"],
+    keepLeadMany: ["You have unpublished edits to {n} items:", "יש לכם שינויים שלא פורסמו ב-⁨{n}⁩ מרכיבים:"],
     andMore: ["…and {n} more", "…ועוד ⁨{n}⁩"],
     keepBody: [
       "Refresh BOM reloads everything from Onshape and puts your edits back. If Onshape changed the same cell, you choose which to keep. Discarding them can be undone with Ctrl+Z.",

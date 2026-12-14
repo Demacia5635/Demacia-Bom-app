@@ -707,7 +707,7 @@ export default function BomPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
   const publishChanges = useMemo(() => (publishOpen ? listPublishChanges(madeRows, publishShapes) : []), [publishOpen, madeRows, publishShapes, lang]);
 
-  /** "Hide standard parts" / "Hide standard assemblies" (remembered in this browser). */
+  /** "Hide standard items" / "Hide standard assemblies" (remembered in this browser). */
   const [hideStandardParts, setHideStandardParts] = usePersistentToggle("hideStandardParts");
   const [hideStandardAssemblies, setHideStandardAssemblies] = usePersistentToggle("hideStandardAssemblies");
   const hideRow = useMemo(() => {
@@ -726,7 +726,7 @@ export default function BomPage() {
    * 2026-12-13): the search, "problems only" / "Show them", "Hide standard
    * parts" / "assemblies" (for it or an assembly above it), and nothing else;
    * the reveal waits for the table to show it (pendingReveal). The tree turns
-   * its own "Hide standard parts" off (AssemblyTreeView focus).
+   * its own "Hide standard items" off (AssemblyTreeView focus).
    */
   const [pendingReveal, setPendingReveal] = useState<string[] | null>(null);
 

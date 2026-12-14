@@ -2,7 +2,7 @@
  * What hides a row in the panel's table, so a click that should show it (a
  * side of the mirrored-copy question) turns exactly that off (the user's
  * choice, 2026-12-13): the search, "problems only", Publish's "Show them"
- * (items without a catalog number), and "Hide standard parts" /
+ * (items without a catalog number), and "Hide standard items" /
  * "assemblies", for the row or an assembly above it. Nothing else.
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";

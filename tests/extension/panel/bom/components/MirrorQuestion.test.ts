@@ -68,7 +68,7 @@ describe("MirrorQuestion (above the BOM table)", () => {
     expect(shown).toContain("(2 מתוך 2)");
     expect(shown).toContain('לאחד את "Hex collar-Mirrored" עם "Hex collar"?');
     expect(shown).toContain("כן: שורה אחת, עם הכמויות יחד.");
-    expect(shown).toContain("נשמר לכולם, בהרכבה הזו בלבד.");
+    expect(shown).toContain("נשמר לכולם, במכלול הזה בלבד.");
     expect(shown).toMatch(/>איחוד<.*>להשאיר נפרד<.*>אחר כך</);
   });
 
@@ -183,8 +183,8 @@ describe("MirrorAnswersList (opens like the Publish dialog's changes)", () => {
   it("in Hebrew", () => {
     setLanguage("he");
     const shown = list();
-    expect(shown).toContain("התשובות בהרכבה הזו");
-    expect(shown).toContain("3 תשובות על עותקים משוקפים נשמרו בהרכבה הזו.");
+    expect(shown).toContain("התשובות במכלול הזה");
+    expect(shown).toContain("3 תשובות על עותקים משוקפים נשמרו במכלול הזה.");
     expect(shown).toContain('2710-3015 (Hex collar-Mirrored) ← "Hex collar": מוזג');
     expect(shown).toContain(">ביטול התשובה<");
   });

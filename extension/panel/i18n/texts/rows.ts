@@ -13,7 +13,7 @@ export const tRows = texts(
     labelMaterial: ["Material", "חומר"],
     labelPrice: ["Price", "מחיר"],
     labelComments: ["Comments", "הערות"],
-    labelMarkedStandard: ["Standard part", "חלק סטנדרטי"],
+    labelMarkedStandard: ["Standard item", "פריט סטנדרטי"],
     materialInOnshape: [
       "Also change the material in Onshape's Part Studio. The BOM doesn't change the model.",
       "שנו את החומר גם ב-Part Studio של Onshape. הבום לא משנה את המודל.",

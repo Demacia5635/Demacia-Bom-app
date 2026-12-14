@@ -9,12 +9,12 @@ export const tApp = texts(
   {
     // PanelApp / tabType
     readingTab: ["Reading this tab...", "קוראים את הלשונית..."],
-    openAssembly: ["Open an Onshape assembly in this tab to see its bill of materials.", "פתחו הרכבה של Onshape בלשונית הזו כדי לראות את רשימת החלקים שלה."],
+    openAssembly: ["Open an Onshape assembly in this tab to see its bill of materials.", "פתחו מכלול של Onshape בלשונית הזו כדי לראות את רשימת החלקים שלו."],
     tabPartStudio: [
       "This is a Part Studio. Demacia BOM works with assemblies: open an assembly tab to see its bill of materials.",
-      "זהו Part Studio. ‏Demacia BOM עובד עם הרכבות: פתחו לשונית של הרכבה כדי לראות את רשימת החלקים שלה.",
+      "זהו Part Studio. ‏Demacia BOM עובד עם מכלולים: פתחו לשונית של מכלול כדי לראות את רשימת החלקים שלו.",
     ],
-    tabOther: ["This tab isn't an assembly. Open an assembly tab to see its bill of materials.", "הלשונית הזו אינה הרכבה. פתחו לשונית של הרכבה כדי לראות את רשימת החלקים שלה."],
+    tabOther: ["This tab isn't an assembly. Open an assembly tab to see its bill of materials.", "הלשונית הזו אינה מכלול. פתחו לשונית של מכלול כדי לראות את רשימת החלקים שלו."],
     // HostedPanel
     starting: ["Starting…", "מתחילים…"],
     openFromExtension: ["Open this from the Demacia BOM extension.", "פתחו את זה מהתוסף Demacia BOM."],
@@ -111,7 +111,7 @@ export const tApp = texts(
     ],
     onshapeNotFound: [
       "Onshape could not find an item: it may have been deleted, moved or changed since it was loaded. Refresh, then try again.",
-      "‏Onshape לא מצא פריט: ייתכן שהוא נמחק, הועבר או השתנה מאז שנטען. רעננו ונסו שוב.",
+      "‏Onshape לא מצא מרכיב: ייתכן שהוא נמחק, הועבר או השתנה מאז שנטען. רעננו ונסו שוב.",
     ],
     reloadPanel: ["Reload the panel", "טעינת הפאנל מחדש"],
   },

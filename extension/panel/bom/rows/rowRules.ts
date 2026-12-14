@@ -181,7 +181,7 @@ export function isStandardRow(row: AssemblyBomRow): boolean {
 }
 
 /**
- * What "Hide standard parts" hides (and counts): every bought part the table
+ * What "Hide standard items" hides (and counts): every bought part the table
  * greys out - Standard Content, vendor parts (e.g. screws or bearings from a
  * vendor library, which aren't Onshape Standard Content) and parts marked
  * standard. Same rule as the greyed-out cells in AssemblyBomColumns.
