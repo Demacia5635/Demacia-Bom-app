@@ -68,7 +68,7 @@ describe("the same catalog number on several items (the user's wording)", () => 
     expect(otherItemsText([A, C], "en")).toBe('the part "A" and the assembly "C"');
     expect(otherItemsText([A, B, C], "en")).toBe('the part "A", the part "B" and the assembly "C"');
     expect(bare(otherItemsText([A], "he"))).toBe('את החלק "A"');
-    expect(bare(otherItemsText([A, B, C], "he"))).toBe('את החלק "A", את החלק "B" ואת ההרכבה "C"');
+    expect(bare(otherItemsText([A, B, C], "he"))).toBe('את החלק "A", את החלק "B" ואת המכלול "C"');
   });
 
   it("says it in both languages", () => {
@@ -76,6 +76,6 @@ describe("the same catalog number on several items (the user's wording)", () => 
     const p = checkCatalogTree(root).find((x) => x.code === "duplicate" && x.id === "Spacer A")!;
     expect(catalogProblemText(p)).toBe('The catalog number 2603-1001 is also used by the part "Spacer B". Each part and assembly needs its own number.');
     setLanguage("he");
-    expect(bare(catalogProblemText(p))).toBe('המק״ט 2603-1001 משמש גם את החלק "Spacer B". לכל חלק והרכבה צריך מק״ט משלו.');
+    expect(bare(catalogProblemText(p))).toBe('המק״ט 2603-1001 משמש גם את החלק "Spacer B". לכל חלק ומכלול צריך מק״ט משלו.');
   });
 });

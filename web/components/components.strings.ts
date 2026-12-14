@@ -51,7 +51,7 @@ export const strings = defineStrings(
     parts: "חלקים",
     noImage: "אין תמונה",
     noName: "(ללא שם)",
-    rev: "גרסה {revision}",
+    rev: "מהדורה {revision}",
     qty: "כמות",
     cardView: "תצוגת כרטיסים",
     tableView: "תצוגת טבלה",

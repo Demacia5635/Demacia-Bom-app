@@ -137,7 +137,7 @@ export default function FilesPage() {
             <section className={`${card} space-y-2`}>
               <h2 className={head}>Missing files ({data.missing.length})</h2>
               {data.missing.length === 0 ? (
-                <p className={`text-sm ${theme.textMuted}`}>Every part and BOM has the files it should.</p>
+                <p className={`text-sm ${theme.textMuted}`}>Every part and assembly has the files it should.</p>
               ) : (
                 <ul className="max-h-80 overflow-y-auto divide-y divide-zinc-500/20 text-sm">
                   {data.missing.map((m, i) => (
@@ -174,7 +174,7 @@ export default function FilesPage() {
                 />
               )}
               {shownUnused.length === 0 ? (
-                <p className={`text-sm ${theme.textMuted}`}>{unused.length === 0 ? "Every file is used by a part or BOM." : "Nothing matches the filter."}</p>
+                <p className={`text-sm ${theme.textMuted}`}>{unused.length === 0 ? "Every file is used by a part or assembly." : "Nothing matches the filter."}</p>
               ) : (
                 <ul className="divide-y divide-zinc-500/20 text-sm">
                   {shownUnused.map((f) => (

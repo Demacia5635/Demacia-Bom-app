@@ -41,7 +41,7 @@ describe("one catalog number on different items: the user's wording (2026-12-08)
 
   it("in Hebrew", () => {
     setLanguage("he");
-    expect(text()?.replace(/[⁨⁩]/g, "")).toMatch(/^המק״ט 2710-4201 משמש גם את החלק "Bracket" ואת ההרכבה "Arm"\. /);
+    expect(text()?.replace(/[⁨⁩]/g, "")).toMatch(/^המק״ט 2710-4201 משמש גם את החלק "Bracket" ואת המכלול "Arm"\. /);
   });
 });
 

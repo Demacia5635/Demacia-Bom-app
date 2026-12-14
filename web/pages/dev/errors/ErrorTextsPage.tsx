@@ -65,7 +65,7 @@ export default function ErrorTextsPage() {
         <section className="space-y-3">
           <h2 className={`text-lg font-semibold border-b pb-1 ${theme.textHeading}`}>Details of an unexpected error</h2>
           <p className={`text-sm ${theme.textMuted}`}>
-            Every "Something went wrong" message ends with "Details". Here it is open, with a made-up trail: opening a BOM, editing a part, then a save the server failed.
+            Every "Something went wrong" message ends with "Details". Here it is open, with a made-up trail: opening an assembly, editing a part, then a save the server failed.
           </p>
           <div className={`grid gap-x-4 gap-y-3 ${langs.length === 2 ? "md:grid-cols-[14rem_1fr_1fr]" : "md:grid-cols-[14rem_1fr]"}`}>
             <p className={`text-xs ${theme.textMuted} md:pt-3`}>Saving a part failed on the server (500)</p>

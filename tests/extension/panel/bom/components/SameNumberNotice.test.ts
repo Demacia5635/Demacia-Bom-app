@@ -30,6 +30,6 @@ describe("SameNumberNotice (above the BOM table) renders every kind of group", (
     setLanguage("he");
     const shown = html().replace(/&quot;/g, '"').replace(/[⁨⁩]/g, "");
     expect(shown).toContain('משמש את החלק "Plate" ואת החלק "Bracket", עם שמות שונים');
-    expect(shown).toContain('משמש את החלק "Spacer" ואת ההרכבה "Arm".');
+    expect(shown).toContain('משמש את החלק "Spacer" ואת המכלול "Arm".');
   });
 });

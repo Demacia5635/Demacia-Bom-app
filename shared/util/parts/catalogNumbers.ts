@@ -145,7 +145,7 @@ function exampleBelow(a: Parsed, level: number): string {
  * The other items with the same catalog number, for "The catalog number X is
  * also used by …" / "המק״ט X משמש גם …" (website, panel and server alike):
  * - en: `the part "A"`, `the part "A" and the assembly "B"`, `the part "A", the part "B" and the assembly "C"`;
- * - he: `את החלק "A"`, `את החלק "A" ואת ההרכבה "B"`, `את החלק "A", את החלק "B" ואת ההרכבה "C"`
+ * - he: `את החלק "A"`, `את החלק "A" ואת המכלול "B"`, `את החלק "A", את החלק "B" ואת המכלול "C"`
  *   (names kept whole, U+2068 … U+2069).
  * Both languages here, not in a strings file: this file imports no language
  * files (the server uses it).
@@ -153,7 +153,7 @@ function exampleBelow(a: Parsed, level: number): string {
 export function otherItemsText(items: { name: string; isAssembly: boolean }[], lang: "en" | "he"): string {
   const words =
     lang === "he"
-      ? items.map((n) => `את ${n.isAssembly ? "ההרכבה" : "החלק"} "⁨${n.name}⁩"`)
+      ? items.map((n) => `את ${n.isAssembly ? "המכלול" : "החלק"} "⁨${n.name}⁩"`)
       : items.map((n) => `the ${n.isAssembly ? "assembly" : "part"} "${n.name}"`);
   if (words.length < 2) return words.join("");
   const and = lang === "he" ? " ו" : " and ";

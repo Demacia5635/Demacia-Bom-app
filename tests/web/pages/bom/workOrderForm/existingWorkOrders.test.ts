@@ -20,8 +20,8 @@ describe("liveOrdersOf", () => {
 
 describe("existingOrderQuestion", () => {
   it("names the newest, and how many more", () => {
-    expect(existingOrderQuestion([wo("Robot build")])).toBe("This BOM already has a work order, “Robot build”.");
-    expect(existingOrderQuestion([wo("Robot build"), wo("a"), wo("b")])).toBe("This BOM already has a work order, “Robot build” (+2 more).");
-    expect(existingOrderQuestion([wo("x", { name: "  " })])).toBe("This BOM already has a work order, “Unnamed work order”.");
+    expect(existingOrderQuestion([wo("Robot build")])).toBe("This assembly already has a work order, “Robot build”.");
+    expect(existingOrderQuestion([wo("Robot build"), wo("a"), wo("b")])).toBe("This assembly already has a work order, “Robot build” (+2 more).");
+    expect(existingOrderQuestion([wo("x", { name: "  " })])).toBe("This assembly already has a work order, “Unnamed work order”.");
   });
 });

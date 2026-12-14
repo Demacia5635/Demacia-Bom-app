@@ -182,7 +182,7 @@ export default function BomDetailsPage() {
   const [saveErrors, setSaveErrors] = useState<Record<string, string>>({});
   const [mainBomData, setMainBomData] = useState<BomModel | null>(null);
   // Browser tab: "<assembly name> - BOM" (else its catalog number).
-  useDocumentTitle(mainBomData ? recordTitle("BOM", mainBomData.name, mainBomData.catalogNumber) : null);
+  useDocumentTitle(mainBomData ? recordTitle("Assembly", mainBomData.name, mainBomData.catalogNumber) : null);
 
   const [selectedPart, setSelectedPart] = useState<PartModel | null>(null);
   // ?part=<id> opens that part's Part Portal, and the address follows it (shareable link).
@@ -414,7 +414,7 @@ export default function BomDetailsPage() {
       )}
       {error && (
         <ErrorBanner title={t("errorLoadingBom")} className="mb-6 p-4 rounded-lg">
-          <ErrorText error={error} action="Error Loading BOM Data" />
+          <ErrorText error={error} action="Error Loading Assembly Data" />
         </ErrorBanner>
       )}
 
