@@ -119,7 +119,7 @@ export function errorSamples(): ErrorSample[] {
     { area: "Creating a work order", when: "A line of the BOM has no saved part", text: () => notCreated(new CheckFailed(bomStrings.t("partNotPublished"))) },
     { area: "Creating a work order", when: "An assembly is inside itself", text: () => notCreated(thrown(() => workOrderLines(tree({ top: { name: "Drive module", subAssemblies: [{ bomID: "g", quantity: 1 }] }, g: { name: "Gearbox", subAssemblies: [{ bomID: "top", quantity: 1 }] } })))) },
     { area: "Creating a work order", when: "A sub-assembly was never published", text: () => notCreated(thrown(() => workOrderLines(tree({ top: { name: "Drive module", subAssemblies: [{ bomID: "gone", quantity: 1 }] } })))) },
-    { area: "Creating a work order", when: "The page lost the BOM's id", text: () => notCreated(new CheckFailed(bomStrings.t("assemblyIdMissing"))) },
+    { area: "Creating a work order", when: "The page lost the assembly's id", text: () => notCreated(new CheckFailed(bomStrings.t("assemblyIdMissing"))) },
 
     ...catalogSamples(),
 
@@ -164,8 +164,8 @@ export function errorSamples(): ErrorSample[] {
     { area: "Team account", when: "No answer from the server", title: () => authStrings.t("sharedTitle"), text: () => pickMessage({ kind: "failed" }) ?? "" },
 
     // ---- Loading
-    { area: "Loading", when: "The BOM page can't load its BOM (it was deleted)", title: () => bomStrings.t("errorLoadingBom"), text: () => describeError(api("…", 404, "NOT_FOUND")).message },
-    { area: "Loading", when: "The BOM list can't load", title: () => bomsStrings.t("loadError"), text: () => apiStrings.t("noAnswer") },
+    { area: "Loading", when: "The assembly page can't load its assembly (it was deleted)", title: () => bomStrings.t("errorLoadingBom"), text: () => describeError(api("…", 404, "NOT_FOUND")).message },
+    { area: "Loading", when: "The assembly list can't load", title: () => bomsStrings.t("loadError"), text: () => apiStrings.t("noAnswer") },
     { area: "Loading", when: "The parts list can't load", title: () => partsStrings.t("errorLoading"), text: () => apiStrings.t("serverBusy") },
     { area: "Loading", when: "A work order can't load", title: () => workOrderStrings.t("errorLoading"), text: () => apiStrings.t("dbUnavailable") },
     { area: "Loading", when: "A work order without an assembly", text: () => workOrderStrings.t("noAssembly") },

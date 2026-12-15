@@ -7,9 +7,9 @@ import { defineStrings } from "../../../../shared/i18n/language";
 export const strings = defineStrings(
   {
     title: "Data health",
-    intro: "Problems in the saved parts and BOMs. Errors are data the app should never have saved; warnings are data the team should fix.",
+    intro: "Problems in the saved parts and assemblies. Errors are data the app should never have saved; warnings are data the team should fix.",
     lastChecked: " Last checked {time}.",
-    filter: "Filter by name, catalog #, BOM…",
+    filter: "Filter by name, catalog No., assembly…",
     checking: "Checking...",
     refresh: "Refresh",
     loadError: "Couldn't check the data",
@@ -29,9 +29,9 @@ export const strings = defineStrings(
   },
   {
     title: "תקינות הנתונים",
-    intro: "בעיות בחלקים ובבומים השמורים. שגיאות הן נתונים שהאפליקציה לא הייתה אמורה לשמור בכלל; אזהרות הן נתונים שהצוות צריך לתקן.",
+    intro: "בעיות בחלקים ובמכלולים השמורים. שגיאות הן נתונים שהאפליקציה לא הייתה אמורה לשמור בכלל; אזהרות הן נתונים שהצוות צריך לתקן.",
     lastChecked: " נבדק לאחרונה ב־{time}.",
-    filter: "סינון לפי שם, מק״ט, בום…",
+    filter: "סינון לפי שם, מק״ט, מכלול…",
     checking: "בודק...",
     refresh: "רענון",
     loadError: "לא הצלחנו לבדוק את הנתונים",
@@ -43,9 +43,9 @@ export const strings = defineStrings(
     errorTag: "שגיאה",
     warningTag: "אזהרה",
     nothingMatches: "אין תוצאות שמתאימות לסינון.",
-    notInAnyAssembly: "החלקים האלה לא נמצאים באף הרכבה. לשאלות נוספות דברו עם אייל.",
+    notInAnyAssembly: "החלקים האלה לא נמצאים באף מכלול. לשאלות נוספות דברו עם אייל.",
     usedIn: "בשימוש ב:",
-    subAssembly: "תת־הרכבה",
+    subAssembly: "תת-מכלול",
     part: "חלק",
     notSaved: "(לא שמור)",
   }

@@ -32,7 +32,7 @@ export interface AuditReply {
 
 export const COLLECTION_LABELS: Record<string, string> = {
   part: "Parts",
-  bom: "BOMs",
+  bom: "Assemblies",
   workOrder: "Work orders",
   driveFile: "Drive files",
   system: "System",
@@ -61,7 +61,7 @@ const FIELD_LABELS: Record<string, string> = {
   manufacturingMethod: "method",
   productionMakingOwner: "owner",
   approxArrivalDate: "arrival date",
-  catalogNumber: "catalog #",
+  catalogNumber: "catalog No.",
   wantStl: "keeps STL",
   wantParasolid: "keeps Parasolid",
   markedStandard: "marked standard",

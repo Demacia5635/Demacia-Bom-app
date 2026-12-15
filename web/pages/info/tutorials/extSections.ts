@@ -15,7 +15,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
     title: { en: "Extension: opening it, signing in, the header", he: "התוסף: פתיחה, התחברות והכותרת" },
     purpose: {
       en: "The Chrome extension adds the Demacia BOM panel next to Onshape. It reads the assembly or Part Studio you have open and publishes it to the website.",
-      he: "התוסף לכרום מוסיף את החלונית [[Demacia BOM]] ליד [[Onshape]]. הוא קורא את ההרכבה או ה-[[Part Studio]] הפתוחים ומפרסם אותם לאתר.",
+      he: "התוסף לכרום מוסיף את החלונית [[Demacia BOM]] ליד [[Onshape]]. הוא קורא את המכלול או ה-[[Part Studio]] הפתוחים ומפרסם אותם לאתר.",
     },
     topics: [
       {
@@ -29,7 +29,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
             "\"Can't reach the Demacia BOM website\" means no internet: Retry. \"Please update the extension\" links to the team's Drive folder.",
           ],
           he: [
-            "פותחים הרכבה או [[Part Studio]] ב-[[Onshape]], ולוחצים על הלוגו של [[Demacia]] בתחתית הסרגל הימני של [[Onshape]], או על הסמל של התוסף בסרגל הכלים של Chrome. לחיצה נוספת סוגרת. החלונית שייכת ללשונית הזאת.",
+            "פותחים מכלול או [[Part Studio]] ב-[[Onshape]], ולוחצים על הלוגו של [[Demacia]] בתחתית הסרגל הימני של [[Onshape]], או על הסמל של התוסף בסרגל הכלים של Chrome. לחיצה נוספת סוגרת. החלונית שייכת ללשונית הזאת.",
             "בפעם הראשונה: [[התחברות עם Google]] עם חשבון הקבוצה. רק חברי הצוות יכולים להשתמש בו; אחרת כתוב שהחשבון לא ברשימה ([[חשבון אחר]]).",
             "הוא גם בודק שאתם מחוברים ל-[[Onshape]] ונמצאים בצוות ה-[[Onshape]] של הקבוצה; עושים מה שכתוב, ואז [[ניסיון נוסף]] / [[בדיקה חוזרת]].",
             "הודעה (באנגלית) שאין גישה לאתר של Demacia BOM אומרת שאין אינטרנט: בודקים את החיבור ולוחצים על הכפתור לניסיון חוזר. [[יש לעדכן את התוסף]] מקשר לתיקיית ה-[[Drive]] של הקבוצה.",
@@ -44,14 +44,14 @@ export const EXT_SECTIONS: TutorialSection[] = [
           en: [
             "The assembly's name and description, and a server badge: Online, Waking up, Offline or Checking… (click it to check again).",
             "\"Panel 6.x · extension 6.0.0\" and when it was loaded from Onshape. Update available: a newer extension is in the team's Drive folder (click to open it).",
-            "Open on the website ↗ opens this BOM on the website (once it's published).",
+            "Open on the website ↗ opens this assembly on the website (once it's published).",
             "? Keys lists the keyboard shortcuts (or press ?). Sign out signs this extension out of Google. The palette button picks a theme (Light or a dark one); until you pick, it follows the browser.",
             "A new panel version reloads by itself, or asks (Reload) if you're in the middle of something. If the server is being updated, a banner says so and Publish is off until it's back.",
           ],
           he: [
-            "שם ההרכבה והתיאור שלה, ותג שרת: [[מחובר]], [[מתעורר]], [[לא מחובר]] או [[בבדיקה…]] (לחיצה בודקת שוב).",
+            "שם המכלול והתיאור שלו, ותג שרת: [[מחובר]], [[מתעורר]], [[לא מחובר]] או [[בבדיקה…]] (לחיצה בודקת שוב).",
             "[[פאנל 6.1.7 · תוסף 6.0.0]] ומתי נטען מ-[[Onshape]]. [[יש עדכון]]: יש תוסף חדש יותר בתיקיית ה-[[Drive]] של הקבוצה (לחיצה פותחת אותה).",
-            "[[פתיחה באתר ↗]] פותח את הבום באתר (אחרי שפורסם).",
+            "[[פתיחה באתר ↗]] פותח את המכלול באתר (אחרי שפורסם).",
             "[[? מקשים]] מציג את קיצורי המקלדת (או לוחצים [[?]]). [[התנתקות]] מנתק את התוסף מ-[[Google]]. כפתור הפלטה בוחר ערכת נושא ([[בהיר]] או כהה); עד שבוחרים, הוא הולך לפי הדפדפן.",
             "גרסה חדשה של החלונית נטענת לבד, או שואלת ([[טעינה מחדש]]) אם אתם באמצע משהו. אם השרת מתעדכן, פס אומר זאת ו[[פרסום בום]] כבוי עד שהוא חוזר.",
           ],
@@ -67,10 +67,10 @@ export const EXT_SECTIONS: TutorialSection[] = [
   // ---------------------------------------------------------------- 12
   {
     id: "ext-bom",
-    title: { en: "Extension: an assembly's BOM", he: "התוסף: הבום של הרכבה" },
+    title: { en: "Extension: an assembly's BOM", he: "התוסף: הבום של מכלול" },
     purpose: {
       en: "With an assembly open, the panel shows its BOM as a table: every part and sub-assembly, what you changed, and what has to be fixed before a work order.",
-      he: "כשהרכבה פתוחה, החלונית מציגה את הבום שלה כטבלה: כל חלק ותת־הרכבה, מה שיניתם, ומה צריך לתקן לפני הוראת עבודה.",
+      he: "כשמכלול פתוח, החלונית מציגה את הבום שלו כטבלה: כל חלק ותת-מכלול, מה שיניתם, ומה צריך לתקן לפני פקודת עבודה.",
     },
     topics: [
       {
@@ -83,13 +83,13 @@ export const EXT_SECTIONS: TutorialSection[] = [
             "With unpublished edits it asks first: Refresh, keep my edits (puts them back), Discard and refresh (Ctrl+Z brings them back) or Cancel. If Onshape changed the same cell, you pick Keep mine or Take Onshape's for each one.",
           ],
           he: [
-            "פתיחת הרכבה מציגה מיד את העותק השמור ([[עותק שמור (…)]]); [[פרסום בום]] קורא שוב מ-[[Onshape]] קודם, ושומר את העריכות שלכם. בפעם הראשונה העץ נקרא מ-[[Onshape]] עם פס התקדמות.",
+            "פתיחת מכלול מציגה מיד את העותק השמור ([[עותק שמור (…)]]); [[פרסום בום]] קורא שוב מ-[[Onshape]] קודם, ושומר את העריכות שלכם. בפעם הראשונה העץ נקרא מ-[[Onshape]] עם פס התקדמות.",
             "[[⟳ היו שינויים ב-Onshape מאז הטעינה]] מופיע כשהמודל משתנה: [[רענון בום]] (או [[Alt+R]]) טוען הכול מחדש. הוא לא שומר כלום.",
             "כשיש עריכות שלא פורסמו הוא שואל קודם: [[רענון ושמירת השינויים]] (מחזיר אותן), [[מחיקת השינויים ורענון]] (‏[[Ctrl+Z]] מחזיר אותן) או [[ביטול]]. אם [[Onshape]] שינה את אותו תא, בוחרים לכל אחד [[להשאיר את שלי]] או [[לקחת את של Onshape]].",
           ],
         },
         media: [
-          m("ext-bom.webp", "An assembly's BOM in the side panel", "הבום של הרכבה בחלונית הצד", true),
+          m("ext-bom.webp", "An assembly's BOM in the side panel", "הבום של מכלול בחלונית הצד", true),
           m("ext-refresh.webp", "Refresh BOM with an unpublished edit: keep it, discard it, or cancel", "[[רענון בום]] עם עריכה שלא פורסמה: לשמור, לבטל או לחזור", true),
         ],
       },
@@ -98,37 +98,37 @@ export const EXT_SECTIONS: TutorialSection[] = [
         title: { en: "Table, Tree and the toolbar", he: "[[טבלה]], [[עץ]] וסרגל הכלים" },
         points: {
           en: [
-            "Table or Tree (remembered). Tree is the diagram from the website's Assembly tree: boxes, zoom, Fit, images, Hide standard parts, Long names.",
+            "Table or Tree (remembered). Tree is the diagram from the website's Product tree: boxes, zoom, Fit, images, Hide standard items, Long names.",
             "Search (Ctrl+F) filters by name, catalog number or description and keeps the parents of matches; \"N matches\". Esc clears it.",
             "↶ ↷ undo and redo table edits (Ctrl+Z / Ctrl+Y) until the next load or publish. ↺ Revert all puts every edited cell back (greyed out when nothing is edited; it asks when more than 5 items are edited, and can be undone).",
-            "Expand all / Collapse all; Hide standard parts (N) and Hide standard assemblies (N) (remembered); Show size adds the read-only Size column (bounding box, longest side first).",
+            "Expand all / Collapse all; Hide standard items (N) and Hide standard assemblies (N) (remembered); Show size adds the read-only Size column (bounding box, longest side first).",
           ],
           he: [
-            "[[טבלה]] או [[עץ]] (נשמר). [[עץ]] הוא התרשים מעץ ההרכבה באתר: קופסאות, הגדלה, [[התאמה]], תמונות, [[הסתרת חלקים סטנדרטיים]], [[שמות מלאים]].",
+            "[[טבלה]] או [[עץ]] (נשמר). [[עץ]] הוא התרשים מעץ המוצר באתר: קופסאות, הגדלה, [[התאמה]], תמונות, [[הסתרת פריטים סטנדרטיים]], [[שמות מלאים]].",
             "החיפוש ([[Ctrl+F]]) מסנן לפי שם, מק״ט או תיאור ומשאיר את ההורים של ההתאמות; [[4 תוצאות]]. ‏[[Esc]] מנקה.",
-            "[[↶ ↷]] מבטלים ומחזירים עריכות בטבלה ([[Ctrl+Z]] / [[Ctrl+Y]]) עד הטעינה או הפרסום הבאים. [[↺ חזור בכל השינויים]] מחזיר כל תא ששונה (אפור כשאין שינויים; שואל כשיותר מ-5 פריטים שונו, ואפשר לבטל).",
-            "[[הרחבת הכול]] / [[כיווץ הכול]]; [[הסתרת חלקים סטנדרטיים (8)]] ו[[הסתרת הרכבות סטנדרטיות (2)]] (נשמרים); [[הצגת מידות]] מוסיף את העמודה [[מידות]] לקריאה בלבד (תיבת גבולות, הצלע הארוכה קודם).",
+            "[[↶ ↷]] מבטלים ומחזירים עריכות בטבלה ([[Ctrl+Z]] / [[Ctrl+Y]]) עד הטעינה או הפרסום הבאים. [[↺ חזור בכל השינויים]] מחזיר כל תא ששונה (אפור כשאין שינויים; שואל כשיותר מ-5 מרכיבים שונו, ואפשר לבטל).",
+            "[[הרחבת הכול]] / [[כיווץ הכול]]; [[הסתרת פריטים סטנדרטיים (8)]] ו[[הסתרת מכלולים סטנדרטיים (2)]] (נשמרים); [[הצגת מידות]] מוסיף את העמודה [[מידות]] לקריאה בלבד (תיבת גבולות, הצלע הארוכה קודם).",
           ],
         },
-        media: [m("ext-toolbar.webp", "The toolbar: search, undo / redo, Revert all, the ⚠ problems box, Expand / Collapse all, Hide standard…, Show size", "סרגל הכלים: חיפוש, ביטול / החזרה, [[↺ חזור בכל השינויים]], תיבת הבעיות ⚠, [[הרחבת הכול]] / [[כיווץ הכול]], [[הסתרת חלקים סטנדרטיים]], [[הצגת מידות]]")],
+        media: [m("ext-toolbar.webp", "The toolbar: search, undo / redo, Revert all, the ⚠ problems box, Expand / Collapse all, Hide standard…, Show size", "סרגל הכלים: חיפוש, ביטול / החזרה, [[↺ חזור בכל השינויים]], תיבת הבעיות ⚠, [[הרחבת הכול]] / [[כיווץ הכול]], [[הסתרת פריטים סטנדרטיים]], [[הצגת מידות]]")],
       },
       {
         id: "columns",
         title: { en: "The columns", he: "העמודות" },
         points: {
           en: [
-            "Can be changed: Name, Description, Catalog No., Engineer, Material, Price and Comments; ticks for STL, Parasolid (the files to keep on Publish; unticking deletes the saved file) and Standard part (a bought item: locked, no files; a sub-assembly marked standard becomes one item).",
+            "Can be changed: Name, Description, Catalog No., Engineer, Material, Price and Comments; ticks for STL, Parasolid (the files to keep on Publish; unticking deletes the saved file) and Standard item (a bought item: locked, no files; a sub-assembly marked standard becomes one item).",
             "Read-only: Avatar, Size, Revision (set by the server when a publish changes the part; \"new\" before the first publish, — for bought parts), Quantity (per parent) and Mass (from Onshape).",
             "A name that starts with a catalog number (AAAA-BBBB) fills an empty Catalog No. by itself. An empty Engineer on a new item shows the default engineer (you) in grey; Publish writes it.",
             "Changing Material reminds you to change it in Onshape's Part Studio too (the BOM doesn't change the model), and re-ticks the files: printing plastics get STL; aluminum and polycarbonate get Parasolid.",
-            "Onshape standard content and vendor parts are locked; parts marked standard are locked except the Standard part tick. Bought rows have a faint tint. Links → Open Onshape opens the item.",
+            "Onshape standard content and vendor parts are locked; parts marked standard are locked except the Standard item tick. Bought rows have a faint tint. Links → Open Onshape opens the item.",
           ],
           he: [
-            "אפשר לשנות: [[שם]], [[תיאור]], [[מק״ט]], [[מהנדס]], [[חומר]], [[מחיר]] ו[[הערות]]; וסימונים ל-[[STL]], ‏[[Parasolid]] (הקבצים שיישמרו ב[[פרסום]]; ביטול הסימון מוחק את הקובץ השמור) ו[[חלק סטנדרטי]] (פריט קנוי: נעול, בלי קבצים; תת־הרכבה שמסומנת כך הופכת לפריט אחד).",
-            "לקריאה בלבד: [[תמונה]], [[מידות]], [[גרסה]] (השרת קובע אותה כשפרסום משנה את החלק; [[חדשה]] לפני הפרסום הראשון, — לחלקים קנויים), [[כמות]] (לכל הורה) ו[[מסה]] (מ-[[Onshape]]).",
-            "שם שמתחיל במק״ט ([[AAAA-BBBB]]) ממלא לבד [[מק״ט]] ריק. [[מהנדס]] ריק בפריט חדש מציג באפור את מהנדס ברירת המחדל (אתם); [[פרסום]] כותב אותו.",
+            "אפשר לשנות: [[שם]], [[תיאור]], [[מק״ט]], [[מהנדס]], [[חומר]], [[מחיר]] ו[[הערות]]; וסימונים ל-[[STL]], ‏[[Parasolid]] (הקבצים שיישמרו ב[[פרסום]]; ביטול הסימון מוחק את הקובץ השמור) ו[[פריט סטנדרטי]] (פריט קנוי: נעול, בלי קבצים; תת-מכלול שמסומן כך הופך לפריט אחד).",
+            "לקריאה בלבד: [[תמונה]], [[מידות]], [[מהדורה]] (השרת קובע אותה כשפרסום משנה את החלק; [[חדשה]] לפני הפרסום הראשון, — לחלקים קנויים), [[כמות]] (לכל הורה) ו[[מסה]] (מ-[[Onshape]]).",
+            "שם שמתחיל במק״ט ([[AAAA-BBBB]]) ממלא לבד [[מק״ט]] ריק. [[מהנדס]] ריק במרכיב חדש מציג באפור את מהנדס ברירת המחדל (אתם); [[פרסום]] כותב אותו.",
             "שינוי [[חומר]] מזכיר לשנות אותו גם ב-[[Part Studio]] של [[Onshape]] (הבום לא משנה את המודל), ומסמן מחדש את הקבצים: פלסטיקים להדפסה מקבלים [[STL]]; אלומיניום ופוליקרבונט מקבלים [[Parasolid]].",
-            "חלקים סטנדרטיים מהספרייה של [[Onshape]] וחלקי ספק נעולים; חלקים שסומנו כסטנדרטיים נעולים חוץ מהסימון [[חלק סטנדרטי]]. לשורות קנויות יש גוון עדין. [[קישורים]] ← [[פתיחה ב-Onshape]] פותח את הפריט.",
+            "פריטים סטנדרטיים מהספרייה של [[Onshape]] וחלקי ספק נעולים; חלקים שסומנו כסטנדרטיים נעולים חוץ מהסימון [[פריט סטנדרטי]]. לשורות קנויות יש גוון עדין. [[קישורים]] ← [[פתיחה ב-Onshape]] פותח את המרכיב.",
           ],
         },
         media: [m("ext-bom-wide.webp", "The table in a wide panel", "הטבלה בחלונית רחבה")],
@@ -162,11 +162,11 @@ export const EXT_SECTIONS: TutorialSection[] = [
             "When the same catalog number is used by more than one item, a notice above the table offers Combine (same name: one row with the total quantity) or Combine anyway.",
           ],
           he: [
-            "תאים אדומים עם ⚠ הם בעיות שיעצרו הוראת עבודה: מק״ט שלא בצורה [[2603-1101]] ([[AABB-CDEF]]), או שבמקום לא נכון בעץ או בשימוש פעמיים, או חלק מיוצר בלי חומר או מהנדס. הצבעה על תא מסבירה למה.",
-            "הכפתור האדום (למשל [[⚠ 3]]) מציג רק את החלקים עם בעיות; לחיצה נוספת מציגה הכול. [[«]] ו-[[»]] ([[הבעיה הקודמת]] / [[הבעיה הבאה]]) קופצים בין התאים עם הבעיות. [[⚠ 3 לתיקון · לבעיה הבאה ↓]] בשורת המצב שמתחת לטבלה פותח את הדרך לבעיה הבאה. כשאין בעיות הכפתור הופך ל[[✓ מוכן להוראת עבודה]].",
-            "תת־הרכבה סגורה מציגה [[⚠ 2]] (בעיות בפנים; לחיצה פותחת את הדרך אליהן) ו-[[✎ 1]] (עריכות שלא נשמרו בפנים).",
+            "תאים אדומים עם ⚠ הם בעיות שיעצרו פקודת עבודה: מק״ט שלא בצורה [[2603-1101]] ([[AABB-CDEF]]), או שבמקום לא נכון בעץ או בשימוש פעמיים, או חלק מיוצר בלי חומר או מהנדס. הצבעה על תא מסבירה למה.",
+            "הכפתור האדום (למשל [[⚠ 3]]) מציג רק את החלקים עם בעיות; לחיצה נוספת מציגה הכול. [[«]] ו-[[»]] ([[הבעיה הקודמת]] / [[הבעיה הבאה]]) קופצים בין התאים עם הבעיות. [[⚠ 3 לתיקון · לבעיה הבאה ↓]] בשורת המצב שמתחת לטבלה פותח את הדרך לבעיה הבאה. כשאין בעיות הכפתור הופך ל[[✓ מוכן לפקודת עבודה]].",
+            "תת-מכלול סגור מציג [[⚠ 2]] (בעיות בפנים; לחיצה פותחת את הדרך אליהן) ו-[[✎ 1]] (עריכות שלא נשמרו בפנים).",
             "קליק ימני על שורה: [[💡 תיקון מוצע]] (למשל [[שימוש ב-2603-1101 (מהשם)]] או חומר שחלקים אחרים משתמשים בו), [[פתיחה באתר ↗]], [[העתקת הקישור ל-Onshape]]. ‏[[Shift]]+קליק ימני נותן את התפריט של הדפדפן.",
-            "כשאותו מק״ט משמש יותר מפריט אחד, הודעה מעל הטבלה מציעה [[איחוד]] (אותו שם: שורה אחת עם הכמות הכוללת) או [[איחוד בכל זאת]].",
+            "כשאותו מק״ט משמש יותר ממרכיב אחד, הודעה מעל הטבלה מציעה [[איחוד]] (אותו שם: שורה אחת עם הכמות הכוללת) או [[איחוד בכל זאת]].",
           ],
         },
         media: [m("ext-problem-menu.webp", "A catalog number problem: the reason, and the row menu", "בעיה במק״ט: ההסבר, ותפריט השורה")],
@@ -190,8 +190,8 @@ export const EXT_SECTIONS: TutorialSection[] = [
         id: "tree",
         title: { en: "Tree view", he: "תצוגת [[עץ]]" },
         points: {
-          en: ["The same diagram as on the website (zoom, Fit, images, Hide standard parts, Long names). The table and toolbar are hidden while it's on."],
-          he: ["אותו תרשים כמו באתר (הגדלה, [[התאמה]], תמונות, [[הסתרת חלקים סטנדרטיים]], [[שמות מלאים]]). הטבלה וסרגל הכלים מוסתרים בזמן שהוא מוצג."],
+          en: ["The same diagram as on the website (zoom, Fit, images, Hide standard items, Long names). The table and toolbar are hidden while it's on."],
+          he: ["אותו תרשים כמו באתר (הגדלה, [[התאמה]], תמונות, [[הסתרת פריטים סטנדרטיים]], [[שמות מלאים]]). הטבלה וסרגל הכלים מוסתרים בזמן שהוא מוצג."],
         },
         media: [m("ext-tree.webp", "Tree view in the panel", "תצוגת [[עץ]] בחלונית", true)],
       },
@@ -203,7 +203,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
     title: { en: "Extension: Publish BOM", he: "התוסף: [[פרסום בום]]" },
     purpose: {
       en: "Publish BOM saves the assembly and everything in it to the database, with pictures, STL and Parasolid files, and writes your edited cells to Onshape too.",
-      he: "[[פרסום בום]] שומר את ההרכבה וכל מה שבתוכה במסד הנתונים, עם תמונות וקבצי [[STL]] ו-[[Parasolid]], וכותב גם ל-[[Onshape]] את התאים ששיניתם.",
+      he: "[[פרסום בום]] שומר את המכלול וכל מה שבתוכו במסד הנתונים, עם תמונות וקבצי [[STL]] ו-[[Parasolid]], וכותב גם ל-[[Onshape]] את התאים ששיניתם.",
     },
     topics: [
       {
@@ -215,7 +215,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
             "If names or materials you edited differ from Onshape's, you choose which to publish for each one (Keep mine / Take Onshape's), then Continue to Publish.",
           ],
           he: [
-            "[[פרסום בום (5 שינויים)]], או [[Ctrl+Shift+Enter]], בודק קודם שינויים ב-[[Onshape]] (העריכות שלכם נשמרות), אילו מק״טים כבר בשימוש, ואת צורות החלקים, כדי לדעת אם גרסת החלק עולה. [[ביטול]] עוצר.",
+            "[[פרסום בום (5 שינויים)]], או [[Ctrl+Shift+Enter]], בודק קודם שינויים ב-[[Onshape]] (העריכות שלכם נשמרות), אילו מק״טים כבר בשימוש, ואת צורות החלקים, כדי לדעת אם מהדורת החלק עולה. [[ביטול]] עוצר.",
             "אם שמות או חומרים ששיניתם שונים מאלה שב-[[Onshape]], בוחרים לכל אחד מה לפרסם ([[להשאיר את שלי]] / [[לקחת את של Onshape]]), ואז [[המשך לפרסום]].",
           ],
         },
@@ -236,10 +236,10 @@ export const EXT_SECTIONS: TutorialSection[] = [
             "Publish (Ctrl+Enter). Publish ready parts (N) appears when some parts are ready and others still have problems: it saves only those parts' records, not the BOM's lines and quantities, which the next full Publish BOM saves.",
           ],
           he: [
-            "[[שם]] ו[[מק״ט]] חובה; [[תיאור]], [[הערות]] ו[[מהנדס ברירת מחדל]] (לפריטים חדשים שאין להם) רשות.",
-            "[[שינויים (5)]] פותח את רשימת מה ש[[פרסום]] יכתוב, ערך ישן ← ערך חדש; שורת גרסה אומרת למה (למשל [[1 ← 2 (הצורה השתנתה)]]).",
-            "סיכום: פריטים (חדשים), תאים ששונו, הקבצים שייוצאו, וקבצים שיימחקו מ-[[Drive]]. קבצים של מודלים שלא השתנו נשמרים.",
-            "בדיקות מק״ט: פריטים בלי מק״ט עוצרים את הפרסום ([[הצגתם]] בוחר את הראשון); איחוד של מק״ט כפול ומק״טים שכבר בשימוש במקום אחר צריכים סימון ([[לאחד אותם ולפרסם]] / [[הבנתי, לפרסם בכל זאת]]).",
+            "[[שם]] ו[[מק״ט]] חובה; [[תיאור]], [[הערות]] ו[[מהנדס ברירת מחדל]] (למרכיבים חדשים שאין להם) רשות.",
+            "[[שינויים (5)]] פותח את רשימת מה ש[[פרסום]] יכתוב, ערך ישן ← ערך חדש; שורת מהדורה אומרת למה (למשל [[1 ← 2 (הצורה השתנתה)]]).",
+            "סיכום: מרכיבים (חדשים), תאים ששונו, הקבצים שייוצאו, וקבצים שיימחקו מ-[[Drive]]. קבצים של מודלים שלא השתנו נשמרים.",
+            "בדיקות מק״ט: מרכיבים בלי מק״ט עוצרים את הפרסום ([[הצגתם]] בוחר את הראשון); איחוד של מק״ט כפול ומק״טים שכבר בשימוש במקום אחר צריכים סימון ([[לאחד אותם ולפרסם]] / [[הבנתי, לפרסם בכל זאת]]).",
             "[[פרסום]] ‏([[Ctrl+Enter]]). [[פרסום חלקים מוכנים (3)]] מופיע כשחלק מהחלקים מוכנים ולאחרים עדיין יש בעיות: הוא שומר רק את הרשומות של החלקים האלה, לא את השורות והכמויות של הבום, שיישמרו ב[[פרסום בום]] המלא הבא.",
           ],
         },
@@ -258,8 +258,8 @@ export const EXT_SECTIONS: TutorialSection[] = [
             "A long publish (over 30 s) with the panel out of view sends a desktop notification.",
           ],
           he: [
-            "קודם הוא מעלה את הקבצים (עוד לא נשמר כלום: [[■ עצירת הפרסום]] מוחק את מה שהועלה), ואז שומר במסד הנתונים. מוצג כמה פריטים הושלמו מתוך כמה וכמה זמן נשאר בערך, עם השלב של כל פריט.",
-            "בסוף: [[\"<שם>\" פורסמה למסד הנתונים.]] אם פריטים נכשלו, מפרסמים שוב כדי לנסות שוב. אם מישהו אחר פרסם בינתיים, לוחצים [[רענון בום]] ומפרסמים שוב.",
+            "קודם הוא מעלה את הקבצים (עוד לא נשמר כלום: [[■ עצירת הפרסום]] מוחק את מה שהועלה), ואז שומר במסד הנתונים. מוצג כמה מרכיבים הושלמו מתוך כמה וכמה זמן נשאר בערך, עם השלב של כל מרכיב.",
+            "בסוף: [[\"<שם>\" פורסם.]] אם מרכיבים נכשלו, מפרסמים שוב כדי לנסות שוב. אם מישהו אחר פרסם בינתיים, לוחצים [[רענון בום]] ומפרסמים שוב.",
             "פרסום ארוך (יותר מ-30 שניות) כשהחלונית לא מוצגת שולח התראה בשולחן העבודה.",
           ],
         },
@@ -272,7 +272,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
     title: { en: "Extension: Part Studio cards", he: "התוסף: כרטיסי [[Part Studio]]" },
     purpose: {
       en: "With a Part Studio open, each part gets a card: its catalog number, material, mass, size and files, and whether it's New, Changed or Up to date. Publish a part's data without publishing a whole assembly.",
-      he: "כש-[[Part Studio]] פתוח, לכל חלק יש כרטיס: מק״ט, חומר, מסה, גודל וקבצים, והאם הוא [[חדש]], [[השתנה]] או [[מעודכן]]. מפרסמים את נתוני החלק בלי לפרסם הרכבה שלמה.",
+      he: "כש-[[Part Studio]] פתוח, לכל חלק יש כרטיס: מק״ט, חומר, מסה, גודל וקבצים, והאם הוא [[חדש]], [[השתנה]] או [[מעודכן]]. מפרסמים את נתוני החלק בלי לפרסם מכלול שלם.",
     },
     topics: [
       {
@@ -284,14 +284,14 @@ export const EXT_SECTIONS: TutorialSection[] = [
             "Each card: picture, Name, Catalog number, a New / Changed / Up to date pill (and Standard for bought parts), Material and Engineer (with suggestions), Revision (what Publish will make it), Mass, Size, Description, and the STL / Parasolid / Standard ticks.",
             "Click a value to edit it; Enter or clicking away keeps it, Esc cancels. ✎ marks a field that differs from the saved part.",
             "A Changed card has \"Since it was published: N changes\" (old → new, including mass, size and \"Shape: changed in Onshape\"). Problems are listed in red.",
-            "The footer: \"In <BOMs>\" (or In no BOM yet), Publish to BOM, and ⋯.",
+            "The footer: \"In <assemblies>\" (or In no assembly yet), Publish to BOM, and ⋯.",
           ],
           he: [
             "מסננים עם ספירה: [[הכול]], [[חדשים]], [[השתנו]], [[מעודכנים]], [[בעיות]]; ו[[חיפוש חלקים…]]. [[רענון]] קורא שוב מ-[[Onshape]], ושומר את העריכות.",
-            "בכל כרטיס: תמונה, [[שם]], [[מק״ט]], תווית [[חדש]] / [[השתנה]] / [[מעודכן]] (ו[[סטנדרטי]] לחלקים קנויים), [[חומר]] ו[[מהנדס]] (עם הצעות), [[גרסה]] (מה ש[[פרסום]] יקבע), [[מסה]], [[מידות]], [[תיאור]], והסימונים [[STL]] / [[Parasolid]] / [[סטנדרטי]].",
+            "בכל כרטיס: תמונה, [[שם]], [[מק״ט]], תווית [[חדש]] / [[השתנה]] / [[מעודכן]] (ו[[סטנדרטי]] לחלקים קנויים), [[חומר]] ו[[מהנדס]] (עם הצעות), [[מהדורה]] (מה ש[[פרסום]] יקבע), [[מסה]], [[מידות]], [[תיאור]], והסימונים [[STL]] / [[Parasolid]] / [[סטנדרטי]].",
             "לוחצים על ערך כדי לערוך; [[Enter]] או לחיצה בחוץ שומרים, ‏[[Esc]] מבטל. [[✎]] מסמן שדה ששונה מהחלק השמור.",
             "בכרטיס [[השתנה]] יש [[מאז הפרסום: 2 שינויים]] (ישן ← חדש, כולל מסה, גודל ו[[צורה: השתנתה ב-Onshape]]). בעיות מופיעות באדום.",
-            "בתחתית: [[בשימוש ב: <בומים>]] (או [[עדיין לא באף בום]]), [[פרסום לבום]] ו-[[⋯]].",
+            "בתחתית: [[בשימוש ב: <מכלולים>]] (או [[עדיין לא באף מכלול]]), [[פרסום לבום]] ו-[[⋯]].",
           ],
         },
         media: [m("ext-ps.webp", "Part Studio cards with their filters", "כרטיסי Part Studio עם המסננים", true)],
@@ -301,12 +301,12 @@ export const EXT_SECTIONS: TutorialSection[] = [
         title: { en: "Publish to BOM and Publish all", he: "[[פרסום לבום]] ו[[פרסום הכול]]" },
         points: {
           en: [
-            "Publish to BOM shows what will happen: a new part (revision 1) or an update (revision 1 → 2 if its shape changed), the changes, mass and size, files, what's written to Onshape, and which BOMs will show it. Publish (Ctrl+Enter).",
+            "Publish to BOM shows what will happen: a new part (revision 1) or an update (revision 1 → 2 if its shape changed), the changes, mass and size, files, what's written to Onshape, and which assemblies will show it. Publish (Ctrl+Enter).",
             "Publish all (N) publishes every New or Changed part that isn't blocked, one after another, and lists the skipped ones with the reason. Publish ready (N), in the same window, leaves out parts with a warning. Stop finishes the current part and stops.",
             "A part can't be published while it's suppressed, has no catalog number (or not one like 2603-1101), or shares its number with another part here.",
           ],
           he: [
-            "[[פרסום לבום]] מראה מה יקרה: חלק חדש (גרסה 1) או עדכון (גרסה [[1 ← 2]] אם הצורה השתנתה), השינויים, מסה וגודל, קבצים, מה נכתב ל-[[Onshape]], ואילו בומים יציגו אותו. [[פרסום]] ‏([[Ctrl+Enter]]).",
+            "[[פרסום לבום]] מראה מה יקרה: חלק חדש (מהדורה 1) או עדכון (מהדורה [[1 ← 2]] אם הצורה השתנתה), השינויים, מסה וגודל, קבצים, מה נכתב ל-[[Onshape]], ואילו מכלולים יציגו אותו. [[פרסום]] ‏([[Ctrl+Enter]]).",
             "[[פרסום הכול (3)]] מפרסם כל חלק [[חדש]] או [[השתנה]] שלא חסום, אחד אחרי השני, ומפרט את אלה שדולגו ולמה. [[פרסום המוכנים (2)]], באותו חלון, משאיר בחוץ חלקים עם אזהרה. [[עצירה]] מסיים את החלק הנוכחי ועוצר.",
             "אי אפשר לפרסם חלק כשהוא מושתק ([[מושבת]]), כשאין לו מק״ט (או שהוא לא בצורה [[2603-1101]]), או כשהמק״ט שלו משותף לחלק אחר כאן.",
           ],
@@ -326,7 +326,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
           ],
           he: [
             "[[⋯]] (או קליק ימני על הכרטיס): [[פרסום לבום…]], [[השבתה]] / [[ביטול השבתה]], [[ביטול השינויים שלי]], [[העתקת המק״ט]], [[פתיחה באתר ↗]], [[העתקת הקישור ל-Onshape]].",
-            "[[השבתה]] מיועד לחלקי עזר שלא נכנסים להרכבה: החלק והבעיות שלו מוסתרים, לכל הצוות. [[הסתרת המושבתים]] (מסומן כברירת מחדל) מסתיר אותם; מבטלים את הסימון כדי לראות אותם, מסומנים ב-X.",
+            "[[השבתה]] מיועד לחלקי עזר שלא נכנסים למכלול: החלק והבעיות שלו מוסתרים, לכל הצוות. [[הסתרת המושבתים]] (מסומן כברירת מחדל) מסתיר אותם; מבטלים את הסימון כדי לראות אותם, מסומנים ב-X.",
           ],
         },
         media: [

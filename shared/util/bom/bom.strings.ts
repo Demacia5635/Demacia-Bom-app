@@ -8,8 +8,8 @@ export const strings = defineStrings(
     notSaved: "This assembly hasn't been published yet. Open it in the extension and publish it, then try again.",
   },
   {
-    containsItself: "\"{name}\" נמצאת בתוך עצמה ({path}). תקנו את ההרכבה ב־Onshape ופרסמו אותה שוב.",
-    subNotSaved: "תת־הרכבה של \"{parent}\" עדיין לא פורסמה. פתחו את \"{parent}\" בתוסף ופרסמו אותה, ואז נסו שוב.",
-    notSaved: "ההרכבה הזו עדיין לא פורסמה. פתחו אותה בתוסף ופרסמו אותה, ואז נסו שוב.",
+    containsItself: "\"{name}\" נמצא בתוך עצמו ({path}). תקנו את המכלול ב־Onshape ופרסמו אותו שוב.",
+    subNotSaved: "תת-מכלול של \"{parent}\" עדיין לא פורסם. פתחו את \"{parent}\" בתוסף ופרסמו אותו, ואז נסו שוב.",
+    notSaved: "המכלול הזה עדיין לא פורסם. פתחו אותו בתוסף ופרסמו אותו, ואז נסו שוב.",
   }
 );

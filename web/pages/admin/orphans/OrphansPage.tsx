@@ -105,7 +105,7 @@ export default function OrphansPage() {
               type="search"
               value={search}
               onChange={(e) => changeSearch(e.target.value)}
-              placeholder="Filter by name, catalog #, material…"
+              placeholder="Filter by name, catalog No., material…"
               className={`border rounded-lg px-3 py-2 text-sm w-full sm:w-64 ${theme.input}`}
             />
             <button

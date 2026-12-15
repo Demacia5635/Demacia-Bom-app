@@ -101,7 +101,7 @@ export default function BomsPage() {
 
       {error && (
         <ErrorBanner title={t("loadError")} className="mb-6 p-4 rounded-lg">
-          <ErrorText error={error} action="Error Loading BOMs" />
+          <ErrorText error={error} action="Error Loading Assemblies" />
         </ErrorBanner>
       )}
 

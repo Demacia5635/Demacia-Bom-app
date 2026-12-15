@@ -35,7 +35,7 @@ export const strings = defineStrings(
     membersOnly: "לחברי הצוות בלבד",
     signInToSee: "התחברו עם חשבון ה־Google של הצוות כדי לראות את {what}.",
     whatThisPage: "הדף הזה",
-    whatWorkOrders: "הוראות העבודה",
+    whatWorkOrders: "פקודות העבודה",
     whatHealth: "דף תקינות הנתונים",
     whatTutorials: "המדריכים",
     notSetUp: "ההתחברות לא מוגדרת בגרסה הזו.",

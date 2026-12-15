@@ -30,20 +30,20 @@ export const strings = defineStrings(
   },
   {
     topNotNumber: `"${I}{number}${O}" הוא לא מק״ט. מק״טים נראים כמו ${I}2603-1000${O}: שנו אותו ב־Onshape.`,
-    topMissing: `להרכבה הזו אין מק״ט. תנו לה מק״ט ב־Onshape, כמו ${I}2603-1000${O} להרכבה ראשית או ${I}2603-0000${O} לכל הפרויקט.`,
-    topWrongLevel: `"${I}{number}${O}" הוא מק״ט של תת־הרכבה, אבל זו ההרכבה העליונה. תנו לה מק״ט של הרכבה ראשית, כמו ${I}{example}${O}.`,
+    topMissing: `למכלול הזה אין מק״ט. תנו לו מק״ט ב־Onshape, כמו ${I}2603-1000${O} למכלול או ${I}2603-0000${O} למערכת.`,
+    topWrongLevel: `"${I}{number}${O}" הוא מק״ט של תת-מכלול, אבל זה המכלול העליון. תנו לו מק״ט של מכלול, כמו ${I}{example}${O}.`,
     notNumber: `"${I}{number}${O}" הוא לא מק״ט. מק״טים נראים כמו ${I}2603-1101${O}: שנו אותו ב־Onshape.`,
     missing: `אין מק״ט. תנו לו מק״ט ב־Onshape, כמו ${I}2603-1101${O}.`,
     wrongProject: `זה יוצר לפרויקט הזה, אז המק״ט צריך להתחיל ב־${I}{project}-${O} (לא ${I}{actual}-${O}). רק מה שממוחזר משנה קודמת שומר על המק״ט הישן.`,
-    partEndsInZero: `${I}{number}${O} נגמר ב־0, אבל מק״טים שנגמרים ב־0 שמורים להרכבות. תנו לחלק הזה מק״ט שנגמר ב־1 עד 9.`,
-    partOutsideRange: `${I}{number}${O} לא מתאים ל־${I}{label}${O}: החלקים שבה ממוספרים {range}. שנו את המק״ט, או העבירו את החלק.`,
-    partInSubRange: `${I}{number}${O} ממוספר כחלק של תת־ההרכבה ${I}{sub}${O} ({subRange}), אבל הוא נמצא ישירות ב־${I}{label}${O}. העבירו אותו ל־${I}{sub}${O}, או שנו את המק״ט.`,
-    assemblyNotEndInZero: `${I}{number}${O} הוא הרכבה, אז המק״ט שלו צריך להיגמר ב־0, כמו ${I}{example}${O}.`,
-    tooDeep: `${I}{label}${O} כבר ברמה העמוקה ביותר, אז אי אפשר לשים בה עוד תת־הרכבה (${I}{number}${O}). העבירו את ${I}{number}${O} רמה אחת למעלה ב־Onshape.`,
-    wrongLevel: `${I}{number}${O} ממוספר ברמה הלא נכונה: תת־הרכבה שנמצאת ישירות בתוך ${I}{label}${O} צריכה מק״ט כמו ${I}{example}${O}.`,
-    subOutsideRange: `${I}{number}${O} לא מתאים ל־${I}{label}${O}: תתי־ההרכבות שבה ממוספרות {range}. שנו את המק״ט, או העבירו את תת־ההרכבה.`,
-    // {others} in Hebrew: the problem's othersHe (otherItemsText, catalogNumbers.ts), e.g. את החלק "A" ואת ההרכבה "B".
-    duplicate: `המק״ט ${I}{number}${O} משמש גם {others}. לכל חלק והרכבה צריך מק״ט משלו.`,
+    partEndsInZero: `${I}{number}${O} נגמר ב־0, אבל מק״טים שנגמרים ב־0 שמורים למכלולים. תנו לחלק הזה מק״ט שנגמר ב־1 עד 9.`,
+    partOutsideRange: `${I}{number}${O} לא מתאים ל־${I}{label}${O}: החלקים שבו ממוספרים {range}. שנו את המק״ט, או העבירו את החלק.`,
+    partInSubRange: `${I}{number}${O} ממוספר כחלק של תת-המכלול ${I}{sub}${O} ({subRange}), אבל הוא נמצא ישירות ב־${I}{label}${O}. העבירו אותו ל־${I}{sub}${O}, או שנו את המק״ט.`,
+    assemblyNotEndInZero: `${I}{number}${O} הוא מכלול, אז המק״ט שלו צריך להיגמר ב־0, כמו ${I}{example}${O}.`,
+    tooDeep: `${I}{label}${O} כבר ברמה העמוקה ביותר, אז אי אפשר לשים בו עוד תת-מכלול (${I}{number}${O}). העבירו את ${I}{number}${O} רמה אחת למעלה ב־Onshape.`,
+    wrongLevel: `${I}{number}${O} ממוספר ברמה הלא נכונה: תת-מכלול שנמצא ישירות בתוך ${I}{label}${O} צריך מק״ט כמו ${I}{example}${O}.`,
+    subOutsideRange: `${I}{number}${O} לא מתאים ל־${I}{label}${O}: תתי-המכלולים שבו ממוספרים {range}. שנו את המק״ט, או העבירו את תת-המכלול.`,
+    // {others} in Hebrew: the problem's othersHe (otherItemsText, catalogNumbers.ts), e.g. את החלק "A" ואת המכלול "B".
+    duplicate: `המק״ט ${I}{number}${O} משמש גם {others}. לכל חלק ומכלול צריך מק״ט משלו.`,
     rangeSpan: `${I}{from}${O} עד ${I}{to}${O}`,
   }
 );

@@ -30,7 +30,7 @@ export function quotedList(names: string[]): string {
 
 /**
  * `the part "A", the part "B" and the assembly "C"` (Hebrew: `את החלק "A", …
- * ואת ההרכבה "C"`), in the language shown: the user's wording for one catalog
+ * ואת המכלול "C"` once Web's wording changes), in the language shown: the user's wording for one catalog
  * number on several items (Web's otherItemsText). Each item once (by name and kind).
  */
 export function itemsText(items: { name?: unknown; isAssembly?: boolean }[]): string {
