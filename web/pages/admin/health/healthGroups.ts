@@ -19,7 +19,12 @@ export interface HealthRecord extends HealthRecordRef {
 export interface HealthProblem {
   code: string;
   severity: "error" | "warning" | string;
+  /** In English (shown when the website has no text for textKey). */
   message: string;
+  /** The line's text: a code, or "catalog.<CatalogProblemCode>" (older servers: none). */
+  textKey?: string;
+  /** The values in the line. */
+  vars?: Record<string, string>;
   records: HealthRecord[];
 }
 
@@ -45,8 +50,14 @@ export function titleFromCode(code: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function matches(problem: HealthProblem, query: string): boolean {
-  const texts = [problem.message];
+/** How the page shows problems and titles (default: the server's English). */
+export interface HealthTexts {
+  text?: (problem: HealthProblem) => string;
+  title?: (code: string) => string | undefined;
+}
+
+function matches(problem: HealthProblem, query: string, text: (p: HealthProblem) => string): boolean {
+  const texts = [text(problem), problem.message];
   for (const r of problem.records ?? []) {
     texts.push(r.id, r.name ?? "", r.catalogNumber ?? "");
     for (const p of r.parents ?? []) texts.push(p.name ?? "", p.catalogNumber ?? "");
@@ -56,16 +67,18 @@ function matches(problem: HealthProblem, query: string): boolean {
 
 /**
  * Sections by code (in the server's order), errors before warnings; only
- * problems matching `filter` (message, record or parent name / catalog #).
+ * problems matching `filter` (the line shown or the server's, record or parent
+ * name / catalog No.).
  */
-export function healthSections(reply: HealthReply, filter = ""): HealthSection[] {
+export function healthSections(reply: HealthReply, filter = "", texts: HealthTexts = {}): HealthSection[] {
+  const textOf = texts.text ?? ((p: HealthProblem) => p.message);
   const query = filter.trim().toLowerCase();
   const byCode = new Map<string, HealthProblem[]>();
   const allMessages = new Map<string, Set<string>>();
   for (const problem of reply.problems ?? []) {
     if (!allMessages.has(problem.code)) allMessages.set(problem.code, new Set());
-    allMessages.get(problem.code)!.add(problem.message);
-    if (query && !matches(problem, query)) continue;
+    allMessages.get(problem.code)!.add(textOf(problem));
+    if (query && !matches(problem, query, textOf)) continue;
     if (!byCode.has(problem.code)) byCode.set(problem.code, []);
     byCode.get(problem.code)!.push(problem);
   }
@@ -73,7 +86,7 @@ export function healthSections(reply: HealthReply, filter = ""): HealthSection[]
     const messages = allMessages.get(code)!;
     return {
       code,
-      title: reply.codeTitles?.[code] || titleFromCode(code),
+      title: texts.title?.(code) || reply.codeTitles?.[code] || titleFromCode(code),
       severity: problems.some((p) => p.severity === "error") ? "error" : problems[0].severity,
       problems,
       sharedMessage: messages.size === 1 && problems.length > 1 ? [...messages][0] : null,

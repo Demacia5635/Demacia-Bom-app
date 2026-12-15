@@ -14,7 +14,8 @@ import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import { openOnshape, safeOnshapeUrl } from "../../../../shared/util/misc/openExternal";
 import { healthSections, type HealthProblem, type HealthRecord, type HealthRecordRef, type HealthReply, type HealthSection } from "./healthGroups";
 import { AlertTriangle, XCircle } from "lucide-react";
-import { localeOf } from "../../../../shared/i18n/language";
+import { localeOf, useLanguage } from "../../../../shared/i18n/language";
+import { healthProblemText, healthTitle } from "./healthText";
 import { strings } from "./health.strings";
 
 /** Extra text under a section's title, by code. */
@@ -58,8 +59,11 @@ export default function HealthPage() {
     };
   }, [reloads]);
 
-  const allSections = useMemo(() => (reply ? healthSections(reply) : []), [reply]);
-  const sections = useMemo(() => (reply ? healthSections(reply, filter) : []), [reply, filter]);
+  // Titles and lines in the language shown (built again when it changes).
+  const language = useLanguage();
+  const texts = useMemo(() => ({ text: healthProblemText, title: healthTitle, language }), [language]);
+  const allSections = useMemo(() => (reply ? healthSections(reply, "", texts) : []), [reply, texts]);
+  const sections = useMemo(() => (reply ? healthSections(reply, filter, texts) : []), [reply, filter, texts]);
   const filtering = filter.trim() !== "";
   // Errors start open; while filtering, every section with matches is open.
   const isOpen = (s: HealthSection) => openState[s.code] ?? (filtering || s.severity === "error");
@@ -180,7 +184,7 @@ function ProblemRow({ problem, showMessage }: { problem: HealthProblem; showMess
   const parents = [...new Map((problem.records ?? []).flatMap((r) => r.parents ?? []).map((p) => [p.id, p])).values()];
   return (
     <li className="py-2.5 text-sm space-y-1">
-      {showMessage && <div className={theme.textValue}>{problem.message}</div>}
+      {showMessage && <div className={theme.textValue}>{healthProblemText(problem)}</div>}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {(problem.records ?? []).map((r) => (
           <RecordLink key={`${r.kind}-${r.id}`} record={r} />
