@@ -48,12 +48,12 @@ export const SITE_SECTIONS: TutorialSection[] = [
         title: { en: "The sidebar", he: "תפריט הצד" },
         points: {
           en: [
-            "Home, Search Parts, Standard Items, and when signed in Work Orders and Data Health. The page you're on is highlighted.",
+            "Home, Item Master, Standard Items, and when signed in Work Orders and Data Health. The page you're on is highlighted.",
             "Close it with ✕ or a click outside it.",
             "If edits are still saving, a sidebar link asks before leaving the page; closing or reloading the tab asks too.",
           ],
           he: [
-            "[[דף הבית]], [[חיפוש חלקים]], [[פריטים סטנדרטיים]], ואחרי התחברות גם [[פקודות עבודה]] ו[[תקינות הנתונים]]. העמוד הנוכחי מודגש.",
+            "[[דף הבית]], [[קטלוג כללי]], [[פריטים סטנדרטיים]], ואחרי התחברות גם [[פקודות עבודה]] ו[[תקינות הנתונים]]. העמוד הנוכחי מודגש.",
             "סוגרים עם [[✕]] או בלחיצה מחוץ לתפריט.",
             "אם עריכות עדיין נשמרות, קישור בתפריט שואל לפני שעוזבים את העמוד; גם סגירה או רענון של הלשונית שואלים.",
           ],
@@ -614,7 +614,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
   {
     id: "parts",
     route: "/partSearch",
-    title: { en: "Part search and Part Portal", he: "חיפוש חלקים וכרטיס החלק" },
+    title: { en: "Item Master and Part Portal", he: "קטלוג כללי וכרטיס החלק" },
     purpose: {
       en: "Find any part or sub-assembly the team makes, see its details, and fix them.",
       he: "מוצאים כל חלק או תת-מכלול שהצוות מייצר, רואים את הפרטים ומתקנים אותם.",
@@ -645,14 +645,14 @@ export const SITE_SECTIONS: TutorialSection[] = [
         title: { en: "The Part Portal card", he: "כרטיס החלק" },
         points: {
           en: [
-            "It opens from Part search, Standard items, an assembly and a work order, and its address can be shared (Copy link). Close it with ✕ Close, Esc or a click outside.",
+            "It opens from the Item Master, Standard items, an assembly and a work order, and its address can be shared (Copy link). Close it with ✕ Close, Esc or a click outside.",
             "Signed in, on a part the team makes, you can change Part Name, Catalog Number, Engineer, Material, Price ($), Description and Comments & Notes, then Save part (or Enter). It shows Saving…, then Saved ✓ and the new revision.",
             "Revision (raised by the server on each change) and Mass (g) (from Onshape, saved by Publish BOM) are read-only. Signed out, or for a bought part, everything is read-only and a note says why.",
             "Open Onshape, Download STL and Download Parasolid work without signing in (right-click the downloads or the picture for Google Drive).",
             "View Linked Assembly goes to the assembly that uses this part; with several, it lists them to pick from.",
           ],
           he: [
-            "הוא נפתח מחיפוש חלקים, מפריטים סטנדרטיים, ממכלול ומפקודת עבודה, ואפשר לשלוח את הכתובת שלו ([[העתקת קישור]]). סוגרים עם [[✕ סגירה]], ‏[[Esc]] או לחיצה בחוץ.",
+            "הוא נפתח מהקטלוג הכללי, מפריטים סטנדרטיים, ממכלול ומפקודת עבודה, ואפשר לשלוח את הכתובת שלו ([[העתקת קישור]]). סוגרים עם [[✕ סגירה]], ‏[[Esc]] או לחיצה בחוץ.",
             "אחרי התחברות, בחלק שהצוות מייצר, אפשר לשנות [[שם החלק]], [[מק״ט]], [[מהנדס]], [[חומר]], [[מחיר ($)]], [[תיאור]] ו[[הערות]], ואז [[שמירת החלק]] (או [[Enter]]). מוצג [[שומר…]], ואז [[נשמר ✓]] והמהדורה החדשה.",
             "[[מהדורה]] (השרת מעלה אותה בכל שינוי) ו[[מסה (גרם)]] (מ-[[Onshape]], נשמר ב[[פרסום בום]]) לקריאה בלבד. בלי התחברות, או בחלק קנוי, הכול לקריאה בלבד והודעה מסבירה למה.",
             "[[פתיחה ב־Onshape]], [[הורדת STL]] ו[[הורדת Parasolid]] עובדים גם בלי התחברות (קליק ימני על ההורדות או על התמונה ל-[[Google Drive]]).",
@@ -678,11 +678,11 @@ export const SITE_SECTIONS: TutorialSection[] = [
         title: { en: "Searching and opening", he: "חיפוש ופתיחה" },
         points: {
           en: [
-            "Search the same way as Part search (the two boxes keep their own text).",
+            "Search the same way as in the Item Master (the two boxes keep their own text).",
             "A part opens its Part Portal, always read-only here (\"Standard item: edit it in Onshape\"); downloads, Copy link and View Linked Assembly still work. A bought sub-assembly opens its assembly page.",
           ],
           he: [
-            "מחפשים בדיוק כמו בחיפוש חלקים (לכל תיבה הטקסט שלה).",
+            "מחפשים בדיוק כמו בקטלוג הכללי (לכל תיבה הטקסט שלה).",
             "חלק פותח את כרטיס החלק, תמיד לקריאה בלבד כאן ([[פריט סטנדרטי: ערכו אותו ב־Onshape]]); ההורדות, [[העתקת קישור]] ו[[הצגת המכלול המקושר]] עדיין עובדים. תת-מכלול קנוי פותח את עמוד המכלול שלו.",
           ],
         },
