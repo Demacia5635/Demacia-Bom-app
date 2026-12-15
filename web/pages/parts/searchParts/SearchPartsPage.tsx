@@ -19,6 +19,7 @@ import CopyButton from "../../../components/CopyButton";
 import { SkeletonCards } from "../../../components/Skeleton";
 import { strings } from "./searchParts.strings";
 import { isolate } from "../../../../shared/i18n/language";
+import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 
 /** A search result: a part, or a sub-assembly (an assembly some other assembly uses). */
 type SearchItem =
@@ -48,6 +49,7 @@ function subAssembliesOf(boms: BomModel[], parts: PartModel[]): BomModel[] {
  */
 function PartsSearchPage({ standard = false }: { standard?: boolean }) {
     const t = strings.useT();
+    useDocumentTitle(standard ? t("standardParts") : t("partsCatalog"));
     const { isLight } = useThemeSync();
     const theme = useThemeClasses();
     const navigate = useNavigate();
