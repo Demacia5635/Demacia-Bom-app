@@ -73,13 +73,13 @@ export const SITE_SECTIONS: TutorialSection[] = [
           he: [
             "לוחצים על כפתור ההתחברות של Google (״כניסה באמצעות Google״) בסרגל העליון ובוחרים את חשבון הקבוצה.",
             "התמונה שלכם ו[[שלום, <שם>]] מופיעים. לחיצה עליהם מציגה שם, אימייל ו[[התנתקות]].",
-            "בפקודות העבודה וב[[תקינות הנתונים]] מופיע כרטיס [[לחברי הצוות בלבד]] עד שמתחברים; העמוד נפתח מיד אחרי ההתחברות.",
+            "בפקודות העבודה וב[[תקינות הנתונים]] מופיע כרטיס [[לחברי הקבוצה בלבד]] עד שמתחברים; העמוד נפתח מיד אחרי ההתחברות.",
             "אם כתוב שהחשבון לא ברשימת הקבוצה, בוחרים [[חשבון אחר]] או מבקשים מהמנהל להוסיף אתכם.",
             "ההתחברות נשמרת 30 יום בדפדפן הזה, וחלה על כל הלשוניות שלו.",
           ],
         },
         media: [
-          m("sign-in-gate.webp", "A page for team members only, with the Sign in with Google button", "עמוד לחברי צוות בלבד, עם כפתור ההתחברות של Google"),
+          m("sign-in-gate.webp", "A page for team members only, with the Sign in with Google button", "עמוד לחברי הקבוצה בלבד, עם כפתור ההתחברות של Google"),
           m("sign-in-menu.webp", "Signed in: the account menu with Sign out (a demo account)", "אחרי התחברות: תפריט החשבון עם [[התנתקות]] (חשבון לדוגמה)", true),
         ],
       },
@@ -151,7 +151,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
     title: { en: "An assembly", he: "עמוד מכלול" },
     purpose: {
       en: "All the parts of one assembly in a table that works like Excel. Anyone can look; signed in, you can fix the parts the team makes, and create a work order.",
-      he: "כל החלקים של מכלול אחד בטבלה שעובדת כמו אקסל. כל אחד יכול לצפות; אחרי התחברות אפשר לתקן את החלקים שהצוות מייצר וליצור פקודת עבודה.",
+      he: "כל החלקים של מכלול אחד בטבלה שעובדת כמו אקסל. כל אחד יכול לצפות; אחרי התחברות אפשר לתקן את החלקים שהקבוצה מייצרת וליצור פקודת עבודה.",
     },
     topics: [
       {
@@ -207,15 +207,15 @@ export const SITE_SECTIONS: TutorialSection[] = [
           en: [
             "Avatar: the picture; click to enlarge, ← → goes through the rows' pictures.",
             "Name, Description, Catalog No., Engineer, Material, Price ($) and Comments can be changed, signed in, on parts the team makes. Price takes numbers only.",
-            "Read-only, from Onshape or the server: Size (only with Show size on; the bounding box, longest side first, saved by Publish BOM in the extension), Revision (raised by the server each time the part's data changes; — for bought parts and sub-assemblies), Quantity (per parent assembly, from the BOM) and Mass (g) (from Onshape when the BOM is published).",
+            "Read-only, from Onshape or the server: Size (only with Show size on; the bounding box, longest side first, saved by Publish BOM in the extension), Revision (raised by the server each time the part's data changes; — for bought items and sub-assemblies), Quantity (per parent assembly, from the BOM) and Mass (g) (from Onshape when the BOM is published).",
             "Links → Open Onshape opens the part in Onshape; Export STL / Export Parasolid → Download saves the file from Google Drive. They work signed out, and are greyed out when there's no link or file.",
-            "Sub-assembly rows (edit them in the extension) and bought parts (Onshape standard content, vendor parts, parts marked standard; they have a faint tint) are locked. Typing in a locked cell says \"This cell can't be changed.\"",
+            "Sub-assembly rows (edit them in the extension) and bought items (Onshape standard content, vendor items, items marked standard; they have a faint tint) are locked. Typing in a locked cell says \"This cell can't be changed.\"",
             "Pointing at a cut-off cell shows all its text; an empty cell shows —. The header row and the first two columns stay in place while you scroll.",
           ],
           he: [
             "[[תמונה]]: התמונה; לחיצה מגדילה, ו-[[← →]] עוברים בין התמונות של השורות.",
-            "[[שם]], [[תיאור]], [[מק״ט]], [[מהנדס]], [[חומר]], [[מחיר ($)]] ו[[הערות]] אפשר לשנות, אחרי התחברות, בחלקים שהצוות מייצר. [[מחיר]] מקבל רק מספרים.",
-            "לקריאה בלבד, מ-[[Onshape]] או מהשרת: [[מידות]] (רק עם [[הצגת מידות]]; תיבת הגבולות, הצלע הארוכה קודם, נשמרת ב[[פרסום בום]] בתוסף), [[מהדורה]] (השרת מעלה אותה בכל פעם שנתוני החלק משתנים; — לחלקים קנויים ולתתי-מכלולים), [[כמות]] (לכל מכלול־אם, מהבום) ו[[מסה (גרם)]] (מ-[[Onshape]] כשמפרסמים את הבום).",
+            "[[שם]], [[תיאור]], [[מק״ט]], [[מהנדס]], [[חומר]], [[מחיר ($)]] ו[[הערות]] אפשר לשנות, אחרי התחברות, בחלקים שהקבוצה מייצרת. [[מחיר]] מקבל רק מספרים.",
+            "לקריאה בלבד, מ-[[Onshape]] או מהשרת: [[מידות]] (רק עם [[הצגת מידות]]; תיבת הגבולות, הצלע הארוכה קודם, נשמרת ב[[פרסום בום]] בתוסף), [[מהדורה]] (השרת מעלה אותה בכל פעם שנתוני החלק משתנים; — לפריטים קנויים ולתתי-מכלולים), [[כמות]] (לכל מכלול־אם, מהבום) ו[[מסה (גרם)]] (מ-[[Onshape]] כשמפרסמים את הבום).",
             "[[קישורים]] ← [[פתיחה ב־Onshape]] פותח את החלק ב-[[Onshape]]; [[ייצוא STL]] / [[ייצוא Parasolid]] ← [[הורדה]] מוריד את הקובץ מ-[[Google Drive]]. הם עובדים גם בלי התחברות, ואפורים כשאין קישור או קובץ.",
             "שורות של תתי-מכלולים (עורכים אותם בתוסף) ופריטים קנויים (פריטים סטנדרטיים מהספרייה של [[Onshape]], חלקי ספק, פריטים שסומנו כסטנדרטיים בתוסף; יש להם גוון עדין) נעולות. הקלדה בתא נעול מציגה [[אי אפשר לשנות את התא הזה.]]",
             "הצבעה על תא שנחתך מציגה את כל הטקסט; תא ריק מציג —. שורת הכותרות ושתי העמודות הראשונות נשארות במקום בזמן גלילה.",
@@ -283,7 +283,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
           ],
           he: [
             "[[מעבר לתת-המכלול]] (בשורות של תתי-מכלולים): פותח אותו, ושביל הניווט מתארך.",
-            "[[הצגת נתוני החלק]]: פותח את כרטיס החלק (פרק 7) ומכניס אותו לכתובת, כך שאפשר לשלוח קישור. תת-מכלול שהצוות מייצר פותח במקום זה כרטיס סיכום לקריאה בלבד (עורכים תתי-מכלולים בתוסף).",
+            "[[הצגת נתוני החלק]]: פותח את כרטיס החלק (פרק 7) ומכניס אותו לכתובת, כך שאפשר לשלוח קישור. תת-מכלול שהקבוצה מייצרת פותח במקום זה כרטיס סיכום לקריאה בלבד (עורכים תתי-מכלולים בתוסף).",
             "[[פתיחת תמונה / STL / Parasolid ב־Google Drive]]: כשלוחצים קליק ימני על תא [[תמונה]], [[ייצוא STL]] או [[ייצוא Parasolid]].",
             "קליק ימני בתוך בחירה שומר עליה. לחיצה בחוץ, [[Esc]] או גלילה סוגרים את התפריט. שום דבר כאן לא דורש התחברות.",
           ],
@@ -356,13 +356,13 @@ export const SITE_SECTIONS: TutorialSection[] = [
             "Signed in, Create Work Order first checks whether this assembly already has a work order. If it does: Open work order, Create another anyway, or Cancel. (A work order follows its BOM: publishing the BOM again updates it.)",
             "The form: Name and Work Order Owner (both required), Description and Comments; then Submit Work Order.",
             "Before creating it checks every catalog number in the tree and that every made part has a material and an engineer, and lists what to fix (fix it in the extension and publish again).",
-            "It makes one line per different part. Bought parts start as Purchased; a made part gets Printed if only STL is ticked, CNC if only Parasolid, otherwise Manual. Then the new work order opens.",
+            "It makes one line per different part. Bought items start as Purchased; a made part gets Printed if only STL is ticked, CNC if only Parasolid, otherwise Manual. Then the new work order opens.",
           ],
           he: [
             "אחרי התחברות, [[יצירת פקודת עבודה]] בודק קודם אם כבר יש למכלול פקודת עבודה. אם יש: [[פתיחת פקודת העבודה]], [[ליצור עוד אחת בכל זאת]] או [[ביטול]]. (פקודת עבודה עוקבת אחרי הבום שלה: פרסום מחדש מעדכן אותה.)",
             "הטופס: [[שם]] ו[[אחראי פקודת העבודה]] (שניהם חובה), [[תיאור]] ו[[הערות]]; ואז [[יצירת פקודת העבודה]].",
             "לפני היצירה נבדקים כל המק״טים בעץ, ושלכל חלק מיוצר יש חומר ומהנדס, ומוצגת רשימה של מה לתקן (מתקנים בתוסף ומפרסמים שוב).",
-            "נוצרת שורה לכל חלק שונה. חלקים קנויים מתחילים כ[[נקנה]]; חלק מיוצר מקבל [[הדפסה]] אם סומן רק [[STL]], ‏[[CNC]] אם רק [[Parasolid]], ואחרת [[ידני]]. אחר כך נפתחת פקודת העבודה החדשה.",
+            "נוצרת שורה לכל חלק שונה. פריטים קנויים מתחילים כ[[נקנה]]; חלק מיוצר מקבל [[הדפסה]] אם סומן רק [[STL]], ‏[[CNC]] אם רק [[Parasolid]], ואחרת [[ידני]]. אחר כך נפתחת פקודת העבודה החדשה.",
           ],
         },
         media: [
@@ -410,7 +410,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
           he: [
             "בקופסאות מופיעים מק״ט, שם וכמות (למשל [[×2]]). לחיצה על קופסה פותחת את אותו מכלול; הצבעה עליה מציגה עוד (למשל [[נקנה בשלמותו]]).",
             "גוררים את הרקע כדי לזוז. [[− / + / התאמה / 100%]] או [[Ctrl]] + גלגלת מגדילים (10%–200%); התרשים נפתח מותאם לרוחב.",
-            "[[הסתרת פריטים סטנדרטיים]] (מסומן בהתחלה) משאיר רק את מה שהצוות מייצר; [[שמות מלאים]] מציג שמות מלאים; [[תמונות מכלולים]] ו[[תמונות חלקים]] מציגים תמונות (לחיצה מגדילה, [[← →]] לאחרות). הבחירות נשמרות.",
+            "[[הסתרת פריטים סטנדרטיים]] (מסומן בהתחלה) משאיר רק את מה שהקבוצה מייצרת; [[שמות מלאים]] מציג שמות מלאים; [[תמונות מכלולים]] ו[[תמונות חלקים]] מציגים תמונות (לחיצה מגדילה, [[← →]] לאחרות). הבחירות נשמרות.",
             "השורה למעלה סופרת מכלולים וחלקים. [[<שם> · טבלת בום]] מחזיר לטבלה.",
           ],
         },
@@ -428,7 +428,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
     title: { en: "Work orders", he: "פקודות עבודה" },
     purpose: {
       en: "Every work order, with how far along it is. Signed-in team members only.",
-      he: "כל פקודות העבודה, ועד כמה כל אחת התקדמה. רק לחברי צוות מחוברים.",
+      he: "כל פקודות העבודה, ועד כמה כל אחת התקדמה. רק לחברי הקבוצה שמחוברים.",
     },
     topics: [
       {
@@ -467,12 +467,12 @@ export const SITE_SECTIONS: TutorialSection[] = [
         title: { en: "Header and filters", he: "כותרת ומסננים" },
         points: {
           en: [
-            "The header: catalog number, owner, N parts, N pieces and \"x/y (z%) finished\" (made and bought parts; untracked ones left out). Open assembly goes to its assembly; pointing at the buttons shows the comments.",
+            "The header: catalog number, owner, N parts, N pieces and \"x/y (z%) finished\" (made parts and bought items; untracked ones left out). Open assembly goes to its assembly; pointing at the buttons shows the comments.",
             "Manufacturing method and Priority chips (with counts) filter the table; pick several. Hide purchased & standard items and Hide finished parts hide those. \"Showing X of Y parts\"; Clear filters undoes them. Filters are remembered for all work orders.",
             "Show size adds the Size column (shared with the assembly page). The save status shows Saving… / Saved ✓ / Not saved.",
           ],
           he: [
-            "בכותרת: מק״ט, אחראי, [[12 חלקים]], [[40 יחידות]] ו[[14/30 הסתיימו (47%)]] (חלקים מיוצרים וקנויים; כאלה שלא עוקבים אחריהם לא נספרים). [[פתיחת המכלול]] פותח את המכלול; הצבעה על הכפתורים מציגה את ההערות.",
+            "בכותרת: מק״ט, אחראי, [[12 חלקים]], [[40 יחידות]] ו[[14/30 הסתיימו (47%)]] (חלקים מיוצרים ופריטים קנויים; כאלה שלא עוקבים אחריהם לא נספרים). [[פתיחת המכלול]] פותח את המכלול; הצבעה על הכפתורים מציגה את ההערות.",
             "התוויות [[שיטת ייצור]] ו[[עדיפות]] (עם ספירה) מסננות את הטבלה; אפשר לבחור כמה. [[הסתרת חלקים נקנים ופריטים סטנדרטיים]] ו[[הסתרת חלקים שהסתיימו]] מסתירים אותם. [[מוצגים X מתוך Y חלקים]]; [[ניקוי המסננים]] מבטל. המסננים נשמרים לכל פקודות העבודה.",
             "[[הצגת מידות]] מוסיף את העמודה [[מידות]] (משותף לעמוד המכלול). מצב השמירה מציג [[שומר…]] / [[נשמר ✓]] / [[לא נשמר]].",
           ],
@@ -486,7 +486,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
           en: [
             "One line per different part, quantities added up over the whole assembly (Qty Per Assembly). Standard items have a faint tint.",
             "Editable: Production Making Owner (who makes it), Status, Approx. Arrival Date, Manufacturing Method, Priority and Links. They save by themselves.",
-            "Status for made parts: CATNUM Written, In Planning, Manufacturing approved, In manufacturing, Finished Manufacturing, Untracked. Bought parts have Untracked, To buy, Finished. Method: Manual, Milled, Lathed, CNC, Printed, Externally produced, Purchased (locked to Purchased for standard items). Priority: High, Medium, Low, Untracked, Finished. Double-click (or Alt+↓) opens the list; typing a value that isn't in it is refused.",
+            "Status for made parts: CATNUM Written, In Planning, Manufacturing approved, In manufacturing, Finished Manufacturing, Untracked. Bought items have Untracked, To buy, Finished. Method: Manual, Milled, Lathed, CNC, Printed, Externally produced, Purchased (locked to Purchased for standard items). Priority: High, Medium, Low, Untracked, Finished. Double-click (or Alt+↓) opens the list; typing a value that isn't in it is refused.",
             "Read-only: Name, Size, Last Updated (when this line last changed), Catalog No., Revision, Qty Per Assembly, Material and Comments.",
             "Open CAD opens Onshape; Export STL / Export Parasolid download the files.",
             "Everything from the BOM table works here too: selecting, copy and paste, fill, undo, ▾ sort and filter, moving and hiding columns.",
@@ -494,7 +494,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
           he: [
             "שורה לכל חלק שונה, והכמויות מסוכמות על כל המכלול ([[כמות למכלול]]). לפריטים סטנדרטיים יש גוון עדין.",
             "אפשר לשנות: [[אחראי ייצור]] (מי מייצר), [[סטטוס]], [[תאריך הגעה משוער]], [[שיטת ייצור]], [[עדיפות]] ו[[קישורים]]. הם נשמרים לבד.",
-            "[[סטטוס]] לחלקים מיוצרים: [[נרשם מק״ט]], [[בתכנון]], [[מאושר לייצור]], [[בייצור]], [[סיום ייצור]], [[לא למעקב]]. לחלקים קנויים: [[לא למעקב]], [[לקנות]], [[הסתיים]]. [[שיטת ייצור]]: [[ידני]], [[כרסום]], [[חריטה]], ‏[[CNC]], [[הדפסה]], [[ייצור חיצוני]], [[נקנה]] (נעול על [[נקנה]] בפריטים סטנדרטיים). [[עדיפות]]: [[גבוהה]], [[בינונית]], [[נמוכה]], [[לא למעקב]], [[הסתיים]]. לחיצה כפולה (או [[Alt+↓]]) פותחת את הרשימה; ערך שלא ברשימה נדחה.",
+            "[[סטטוס]] לחלקים מיוצרים: [[נרשם מק״ט]], [[בתכנון]], [[מאושר לייצור]], [[בייצור]], [[סיום ייצור]], [[לא למעקב]]. לפריטים קנויים: [[לא למעקב]], [[לקנות]], [[הסתיים]]. [[שיטת ייצור]]: [[ידני]], [[כרסום]], [[חריטה]], ‏[[CNC]], [[הדפסה]], [[ייצור חיצוני]], [[נקנה]] (נעול על [[נקנה]] בפריטים סטנדרטיים). [[עדיפות]]: [[גבוהה]], [[בינונית]], [[נמוכה]], [[לא למעקב]], [[הסתיים]]. לחיצה כפולה (או [[Alt+↓]]) פותחת את הרשימה; ערך שלא ברשימה נדחה.",
             "לקריאה בלבד: [[שם]], [[מידות]], [[עודכן לאחרונה]] (מתי השורה שונתה לאחרונה), [[מק״ט]], [[מהדורה]], [[כמות למכלול]], [[חומר]] ו[[הערות]].",
             "[[פתיחת CAD]] פותח את [[Onshape]]; [[ייצוא STL]] / [[ייצוא Parasolid]] מורידים את הקבצים.",
             "כל מה שעובד בטבלת הבום עובד גם כאן: בחירה, העתקה והדבקה, מילוי, ביטול, מיון וסינון ב-[[▾]], הזזה והסתרה של עמודות.",
@@ -617,7 +617,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
     title: { en: "Item Master and Part Portal", he: "קטלוג כללי וכרטיס החלק" },
     purpose: {
       en: "Find any part or sub-assembly the team makes, see its details, and fix them.",
-      he: "מוצאים כל חלק או תת-מכלול שהצוות מייצר, רואים את הפרטים ומתקנים אותם.",
+      he: "מוצאים כל חלק או תת-מכלול שהקבוצה מייצרת, רואים את הפרטים ומתקנים אותם.",
     },
     topics: [
       {
@@ -647,14 +647,14 @@ export const SITE_SECTIONS: TutorialSection[] = [
           en: [
             "It opens from the Item Master, Standard items, an assembly and a work order, and its address can be shared (Copy link). Close it with ✕ Close, Esc or a click outside.",
             "Signed in, on a part the team makes, you can change Part Name, Catalog Number, Engineer, Material, Price ($), Description and Comments & Notes, then Save part (or Enter). It shows Saving…, then Saved ✓ and the new revision.",
-            "Revision (raised by the server on each change) and Mass (g) (from Onshape, saved by Publish BOM) are read-only. Signed out, or for a bought part, everything is read-only and a note says why.",
+            "Revision (raised by the server on each change) and Mass (g) (from Onshape, saved by Publish BOM) are read-only. Signed out, or for a bought item, everything is read-only and a note says why.",
             "Open Onshape, Download STL and Download Parasolid work without signing in (right-click the downloads or the picture for Google Drive).",
             "View Linked Assembly goes to the assembly that uses this part; with several, it lists them to pick from.",
           ],
           he: [
             "הוא נפתח מהקטלוג הכללי, מפריטים סטנדרטיים, ממכלול ומפקודת עבודה, ואפשר לשלוח את הכתובת שלו ([[העתקת קישור]]). סוגרים עם [[✕ סגירה]], ‏[[Esc]] או לחיצה בחוץ.",
-            "אחרי התחברות, בחלק שהצוות מייצר, אפשר לשנות [[שם החלק]], [[מק״ט]], [[מהנדס]], [[חומר]], [[מחיר ($)]], [[תיאור]] ו[[הערות]], ואז [[שמירת החלק]] (או [[Enter]]). מוצג [[שומר…]], ואז [[נשמר ✓]] והמהדורה החדשה.",
-            "[[מהדורה]] (השרת מעלה אותה בכל שינוי) ו[[מסה (גרם)]] (מ-[[Onshape]], נשמר ב[[פרסום בום]]) לקריאה בלבד. בלי התחברות, או בחלק קנוי, הכול לקריאה בלבד והודעה מסבירה למה.",
+            "אחרי התחברות, בחלק שהקבוצה מייצרת, אפשר לשנות [[שם החלק]], [[מק״ט]], [[מהנדס]], [[חומר]], [[מחיר ($)]], [[תיאור]] ו[[הערות]], ואז [[שמירת החלק]] (או [[Enter]]). מוצג [[שומר…]], ואז [[נשמר ✓]] והמהדורה החדשה.",
+            "[[מהדורה]] (השרת מעלה אותה בכל שינוי) ו[[מסה (גרם)]] (מ-[[Onshape]], נשמר ב[[פרסום בום]]) לקריאה בלבד. בלי התחברות, או בפריט קנוי, הכול לקריאה בלבד והודעה מסבירה למה.",
             "[[פתיחה ב־Onshape]], [[הורדת STL]] ו[[הורדת Parasolid]] עובדים גם בלי התחברות (קליק ימני על ההורדות או על התמונה ל-[[Google Drive]]).",
             "[[הצגת המכלול המקושר]] עובר למכלול שבו החלק מופיע; כשיש כמה, מוצגת רשימה לבחירה.",
           ],
@@ -669,7 +669,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
     route: "/standardParts",
     title: { en: "Standard items", he: "פריטים סטנדרטיים" },
     purpose: {
-      en: "Bought items saved by Publish BOM: Onshape standard content, vendor parts and items marked standard, plus bought sub-assemblies.",
+      en: "Bought items saved by Publish BOM: Onshape standard content, vendor items and items marked standard, plus bought sub-assemblies.",
       he: "פריטים קנויים שנשמרו ב[[פרסום בום]]: פריטים סטנדרטיים מהספרייה של [[Onshape]], חלקי ספק ופריטים שסומנו כסטנדרטיים בתוסף, וגם תתי-מכלולים קנויים.",
     },
     topics: [
@@ -732,7 +732,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
     title: { en: "Data health", he: "בריאות הנתונים" },
     purpose: {
       en: "Problems in the saved parts and assemblies. Errors are data the app should never have saved; warnings are data the team should fix. Signed-in members only (Data Health in the sidebar).",
-      he: "בעיות בחלקים ובמכלולים השמורים. שגיאות הן נתונים שהאפליקציה לא הייתה אמורה לשמור; אזהרות הן נתונים שהצוות צריך לתקן. רק לחברי צוות מחוברים ([[תקינות הנתונים]] בתפריט הצד).",
+      he: "בעיות בחלקים ובמכלולים השמורים. שגיאות הן נתונים שהאפליקציה לא הייתה אמורה לשמור; אזהרות הן נתונים שהקבוצה צריכה לתקן. רק לחברי הקבוצה שמחוברים ([[תקינות הנתונים]] בתפריט הצד).",
     },
     topics: [
       {

@@ -5,6 +5,7 @@ import { isReadOnlyBomRow } from "../../../shared/util/misc/bomTableRow";
 import { onshapeLinkFor } from "../../util/onshapeLink";
 import { fillIn } from "../../../shared/i18n/language";
 import { strings } from "./bom.strings";
+import { STANDARD_PART_ENGINEER } from "../../util/standardItems";
 
 type Translate = typeof strings.t;
 
@@ -22,7 +23,8 @@ export function buildBomColumns(t: Translate = strings.t): ColumnConfig<BomTable
     { key: "catalogNumber", label: t("colCatalog"), type: "string", isDisabled: isReadOnlyBomRow },
     // Kept by the server (raised on each change); "—" for standard parts.
     { key: "revision", label: t("colRevision"), type: "string", isDisabled: () => true },
-    { key: "engineer", label: t("colEngineer"), type: "string", isDisabled: isReadOnlyBomRow },
+    // Bought items store the engineer "Standard Part": shown as "Standard Item" / "פריט סטנדרטי".
+    { key: "engineer", label: t("colEngineer"), type: "string", isDisabled: isReadOnlyBomRow, display: (v) => (v === STANDARD_PART_ENGINEER ? t("standardItemEngineer") : v) },
     { key: "quantity", label: t("colQuantity"), type: "number", isDisabled: () => true },
     { key: "material", label: t("colMaterial"), type: "string", isDisabled: isReadOnlyBomRow },
     // From Onshape only (saved by Publish BOM), like size: never edited here. 0 means not set: shown as "—".

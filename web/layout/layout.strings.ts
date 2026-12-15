@@ -52,7 +52,7 @@ export const strings = defineStrings(
     navWorkOrders: "פקודות עבודה",
     navDataHealth: "תקינות הנתונים",
     loading: "טוען...",
-    notOnTeamList: "{email} לא ברשימת הצוות. בקשו מאייל להוסיף אותו.",
+    notOnTeamList: "{email} לא ברשימת הקבוצה. בקשו מאייל להוסיף אותו.",
     useAnotherAccount: "חשבון אחר",
     couldNotSignIn: "ההתחברות נכשלה: {message}",
     close: "סגירה",

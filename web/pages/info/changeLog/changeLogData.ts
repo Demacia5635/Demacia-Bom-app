@@ -61,7 +61,7 @@ const FIELD_LABELS: Record<string, string> = {
   manufacturingMethod: "method",
   productionMakingOwner: "owner",
   approxArrivalDate: "arrival date",
-  catalogNumber: "catalog No.",
+  catalogNumber: "Catalog No.",
   wantStl: "keeps STL",
   wantParasolid: "keeps Parasolid",
   markedStandard: "marked standard",

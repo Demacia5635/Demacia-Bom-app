@@ -249,7 +249,11 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
     setEnlarged(src);
   };
 
-  const counts = t(settings.hidePurchased ? "countsHidden" : "counts", { assemblies: layout.boxes.length, parts: layout.parts.length });
+  const countOf = (n: number, one: "assemblyCountOne" | "partCountOne", many: "assemblyCount" | "partCount") => (n === 1 ? t(one) : t(many, { n }));
+  const counts = t(settings.hidePurchased ? "countsHidden" : "counts", {
+    assemblies: countOf(layout.boxes.length, "assemblyCountOne", "assemblyCount"),
+    parts: countOf(layout.parts.length, "partCountOne", "partCount"),
+  });
 
   return (
     <div className="assembly-tree-view space-y-2">

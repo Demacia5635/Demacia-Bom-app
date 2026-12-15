@@ -9,7 +9,7 @@ export const strings = defineStrings(
     title: "Data health",
     intro: "Problems in the saved parts and assemblies. Errors are data the app should never have saved; warnings are data the team should fix.",
     lastChecked: " Last checked {time}.",
-    filter: "Filter by name, catalog No., assembly…",
+    filter: "Filter by name, Catalog No., assembly…",
     checking: "Checking...",
     refresh: "Refresh",
     loadError: "Couldn't check the data",
@@ -29,7 +29,7 @@ export const strings = defineStrings(
   },
   {
     title: "תקינות הנתונים",
-    intro: "בעיות בחלקים ובמכלולים השמורים. שגיאות הן נתונים שהאפליקציה לא הייתה אמורה לשמור בכלל; אזהרות הן נתונים שהצוות צריך לתקן.",
+    intro: "בעיות בחלקים ובמכלולים השמורים. שגיאות הן נתונים שהאפליקציה לא הייתה אמורה לשמור בכלל; אזהרות הן נתונים שהקבוצה צריכה לתקן.",
     lastChecked: " נבדק לאחרונה ב־{time}.",
     filter: "סינון לפי שם, מק״ט, מכלול…",
     checking: "בודק...",

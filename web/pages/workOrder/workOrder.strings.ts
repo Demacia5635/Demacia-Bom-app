@@ -58,7 +58,7 @@ export const strings = defineStrings(
     bomNote: "Parts and quantities follow the assembly's current BOM: publishing it again updates this work order.",
     showSize: "Show size",
     showSizeTitle:
-      "Each made part's size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought parts and parts published before sizes were saved.",
+      "Each made part's size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought items and parts published before sizes were saved.",
     errorLoading: "Couldn't load this work order",
     loadingParts: "Loading the work order's parts…",
     noAssembly: "This work order isn't linked to an assembly, so it has no parts to show.",
@@ -72,7 +72,7 @@ export const strings = defineStrings(
 
     // Copy list / export
     copyList: "Copy list",
-    copyListTitle: "Copy the parts shown below (catalog number, name, quantity) as plain text, for a message to a supplier or WhatsApp",
+    copyListTitle: "Copy the parts shown below (Catalog No., name, quantity) as plain text, for a message to a supplier or WhatsApp",
     nothingToCopy: "No parts are shown, so there's nothing to copy.",
     copiedOne: "Copied 1 part",
     copiedMany: "Copied {n} parts",
@@ -170,7 +170,7 @@ export const strings = defineStrings(
     bomNote: "החלקים והכמויות לפי הבום הנוכחי של המכלול: פרסום מחדש שלו מעדכן את פקודת העבודה.",
     showSize: "הצגת מידות",
     showSizeTitle:
-      "המידות של כל חלק מיוצר ב־Onshape (התיבה החוסמת, הצלע הארוכה קודם), נשמרות בפרסום הבום. ריק לחלקים נקנים ולחלקים שפורסמו לפני שהתחלנו לשמור מידות.",
+      "המידות של כל חלק מיוצר ב־Onshape (התיבה החוסמת, הצלע הארוכה קודם), נשמרות בפרסום הבום. ריק לפריטים קנויים ולחלקים שפורסמו לפני שהתחלנו לשמור מידות.",
     errorLoading: "לא הצלחנו לטעון את פקודת העבודה הזו",
     loadingParts: "טוענים את החלקים של פקודת העבודה…",
     noAssembly: "פקודת העבודה הזו לא מקושרת למכלול, אז אין בה חלקים להצגה.",
