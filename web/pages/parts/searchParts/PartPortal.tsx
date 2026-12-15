@@ -165,7 +165,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         {avatarUrl ? (
                             <AuthenticatedImage
                                 src={avatarUrl}
-                                alt={formData.name || t("partAvatar")}
+                                alt={formData.name || t(bought ? "itemAvatar" : "partAvatar")}
                                 className="w-full h-full object-cover"
                             />
                         ) : (
@@ -229,7 +229,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         </label>
                         {/* Kept by the server: raised each time the part's data changes. */}
                         <div
-                            title={t("revisionTitle")}
+                            title={t(bought ? "itemRevisionTitle" : "revisionTitle")}
                             className={`px-3 py-1.5 text-xs font-semibold tabular-nums ${theme.textValue}`}
                         >
                             {revisionLabel(formData) || "—"}
