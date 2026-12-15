@@ -157,7 +157,7 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         onKeyDown={onSearchKeyDown}
-                        aria-label={t("searchParts")}
+                        aria-label={t(standard ? "searchItems" : "searchParts")}
                         aria-keyshortcuts="/"
                         placeholder={t("searchPlaceholder")}
                         className={`w-full border rounded-xl ps-10 pe-10 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-md ${theme.input}`}
@@ -178,7 +178,7 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                 {loading ? (
                     <SkeletonCards label={standard ? t("loadingStandard") : t("loadingParts")} />
                 ) : error ? (
-                    <ErrorBanner title={t("errorLoading")} className="p-4 rounded-xl">
+                    <ErrorBanner title={t(standard ? "errorLoadingItems" : "errorLoading")} className="p-4 rounded-xl">
                         <ErrorText error={error} action="Error loading parts" />
                     </ErrorBanner>
                 ) : items.length === 0 ? (
@@ -205,7 +205,7 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                                         {imageSrc ? (
                                             <AuthenticatedImage
                                                 src={imageSrc}
-                                                alt={part.name || t("partThumbnail")}
+                                                alt={part.name || t(standard ? "itemThumbnail" : "partThumbnail")}
                                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                             />
                                         ) : (
