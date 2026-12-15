@@ -22,6 +22,7 @@ One file per version: `v<version>.md`, listing what changed in the server (`serv
 | [6.9.0](v6.9.0.md) | 2026-12-07 | Admin merge-config-twins cleanup (panel 6.1.8 configuration IDs) |
 | [6.10.0](v6.10.0.md) | 2026-12-08 | Team shared account, ISSUES_FOLDER_URL, clearer error codes |
 | [6.11.0](v6.11.0.md) | 2026-12-13 | Saves the panel's mirrored-copy answers |
+| [6.12.0](v6.12.0.md) | 2026-12-15 | Data Health problems carry their kind and values; bought kits not checked as tops |
 | [6.5.5](v6.5.5.md) | 2026-12-06 | A new work order's lines keep only the editable fields (Sec N4) |
 | [6.5.4](v6.5.4.md) | 2026-12-05 | A new work order's lines checked, its text capped (Sec L15) |
 | [6.5.3](v6.5.3.md) | 2026-12-05 | Work-order line edits and CNC merges checked on the server (Sec L14) |

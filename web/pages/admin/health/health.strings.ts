@@ -1,8 +1,9 @@
 import { defineStrings } from "../../../../shared/i18n/language";
 
 /**
- * The Data health page (for every signed-in member, so translated). The
- * problems' titles and messages come from the server and stay English.
+ * The Data health page (for every signed-in member, so translated), with the
+ * problems' titles and lines (healthText.ts); a code the website doesn't know
+ * shows the server's English.
  */
 export const strings = defineStrings(
   {
@@ -26,6 +27,37 @@ export const strings = defineStrings(
     subAssembly: "Sub-assembly",
     part: "Part",
     notSaved: "(not saved)",
+
+    // Section titles, by problem code (the server's title for a code not here).
+    title_CATALOG_NUMBER_INVALID: "Catalog No. breaks the numbering rules",
+    title_CATALOG_NUMBER_DUPLICATE: "Catalog No. used by several assemblies",
+    title_ASSEMBLY_NAME_DUPLICATE: "Same-name assemblies without a Catalog No.",
+    title_ASSEMBLY_IN_TWO_WORKSPACES: "Assembly saved from several workspaces",
+    title_PART_MISSING: "Part missing from the database",
+    title_SUB_ASSEMBLY_MISSING: "Sub-assembly missing from the database",
+    title_MISSING_MATERIAL: "Missing material",
+    title_MISSING_ENGINEER: "Missing engineer",
+    title_MISSING_IMAGE: "Missing image",
+    title_MISSING_STL: "Missing STL file",
+    title_MISSING_PARASOLID: "Missing Parasolid file",
+    title_NOT_IN_ANY_ASSEMBLY: "Part not in any assembly",
+
+    // Problem lines, by textKey (catalog.* use the shared catalog texts).
+    text_CATALOG_NUMBER_DUPLICATE: "Catalog No. {catalogNumber} is used by {count} assemblies.",
+    text_ASSEMBLY_NAME_DUPLICATE: "{count} assemblies in {parent} have no Catalog No. and the same name \"{name}\".",
+    text_ASSEMBLY_IN_TWO_WORKSPACES: "Saved from {count} sources: {sources}.",
+    text_PART_MISSING: "An assembly lists this part, but it isn't saved. Publish the BOM again.",
+    text_SUB_ASSEMBLY_MISSING: "An assembly lists this sub-assembly, but it isn't saved. Publish the BOM again.",
+    text_NOT_IN_ANY_ASSEMBLY: "Not in any assembly: should be deleted.",
+    text_MISSING_MATERIAL: "Work orders need a material for made parts.",
+    text_MISSING_ENGINEER: "Work orders need an engineer for made parts.",
+    text_MISSING_IMAGE: "No image. Publish the BOM again to export it.",
+    text_MISSING_STL: "Set to export an STL file, but it has none. Publish the BOM again.",
+    text_MISSING_PARASOLID: "Set to export a Parasolid file, but it has none. Publish the BOM again.",
+    // Where an assembly was saved from (Onshape).
+    source_workspace: "workspace",
+    source_version: "version",
+    source_microversion: "microversion",
   },
   {
     title: "תקינות הנתונים",
@@ -48,5 +80,33 @@ export const strings = defineStrings(
     subAssembly: "תת-מכלול",
     part: "חלק",
     notSaved: "(לא שמור)",
+
+    title_CATALOG_NUMBER_INVALID: "מק״ט שלא עומד בכללי המספור",
+    title_CATALOG_NUMBER_DUPLICATE: "מק״ט שמשמש כמה מכלולים",
+    title_ASSEMBLY_NAME_DUPLICATE: "מכלולים באותו שם בלי מק״ט",
+    title_ASSEMBLY_IN_TWO_WORKSPACES: "מכלול שנשמר מכמה סביבות עבודה",
+    title_PART_MISSING: "חלק שחסר במסד הנתונים",
+    title_SUB_ASSEMBLY_MISSING: "תת-מכלול שחסר במסד הנתונים",
+    title_MISSING_MATERIAL: "חסר חומר",
+    title_MISSING_ENGINEER: "חסר מהנדס",
+    title_MISSING_IMAGE: "חסרה תמונה",
+    title_MISSING_STL: "חסר קובץ STL",
+    title_MISSING_PARASOLID: "חסר קובץ Parasolid",
+    title_NOT_IN_ANY_ASSEMBLY: "חלק שלא נמצא באף מכלול",
+
+    text_CATALOG_NUMBER_DUPLICATE: "המק״ט {catalogNumber} משמש {count} מכלולים.",
+    text_ASSEMBLY_NAME_DUPLICATE: "במכלול {parent} יש {count} מכלולים בלי מק״ט ועם אותו שם, \"{name}\".",
+    text_ASSEMBLY_IN_TWO_WORKSPACES: "נשמר מ־{count} מקורות: {sources}.",
+    text_PART_MISSING: "מכלול מפרט את החלק הזה, אבל הוא לא שמור. פרסמו את הבום שוב.",
+    text_SUB_ASSEMBLY_MISSING: "מכלול מפרט את תת-המכלול הזה, אבל הוא לא שמור. פרסמו את הבום שוב.",
+    text_NOT_IN_ANY_ASSEMBLY: "לא נמצא באף מכלול: צריך למחוק אותו.",
+    text_MISSING_MATERIAL: "פקודות עבודה צריכות חומר לחלקים מיוצרים.",
+    text_MISSING_ENGINEER: "פקודות עבודה צריכות מהנדס לחלקים מיוצרים.",
+    text_MISSING_IMAGE: "אין תמונה. פרסמו את הבום שוב כדי לייצא אותה.",
+    text_MISSING_STL: "מסומן לייצוא קובץ STL, אבל אין לו קובץ. פרסמו את הבום שוב.",
+    text_MISSING_PARASOLID: "מסומן לייצוא קובץ Parasolid, אבל אין לו קובץ. פרסמו את הבום שוב.",
+    source_workspace: "סביבת עבודה",
+    source_version: "גרסה",
+    source_microversion: "מיקרו-גרסה",
   }
 );
