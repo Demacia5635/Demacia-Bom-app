@@ -30,7 +30,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
           ],
           he: [
             "פותחים מכלול או [[Part Studio]] ב-[[Onshape]], ולוחצים על הלוגו של [[Demacia]] בתחתית הסרגל הימני של [[Onshape]], או על הסמל של התוסף בסרגל הכלים של Chrome. לחיצה נוספת סוגרת. החלונית שייכת ללשונית הזאת.",
-            "בפעם הראשונה: [[התחברות עם Google]] עם חשבון הקבוצה. רק חברי הצוות יכולים להשתמש בו; אחרת כתוב שהחשבון לא ברשימה ([[חשבון אחר]]).",
+            "בפעם הראשונה: [[התחברות עם Google]] עם חשבון הקבוצה. רק חברי הקבוצה יכולים להשתמש בו; אחרת כתוב שהחשבון לא ברשימה ([[חשבון אחר]]).",
             "הוא גם בודק שאתם מחוברים ל-[[Onshape]] ונמצאים בצוות ה-[[Onshape]] של הקבוצה; עושים מה שכתוב, ואז [[ניסיון נוסף]] / [[בדיקה חוזרת]].",
             "הודעה (באנגלית) שאין גישה לאתר של Demacia BOM אומרת שאין אינטרנט: בודקים את החיבור ולוחצים על הכפתור לניסיון חוזר. [[יש לעדכן את התוסף]] מקשר לתיקיית ה-[[Drive]] של הקבוצה.",
           ],
@@ -118,17 +118,17 @@ export const EXT_SECTIONS: TutorialSection[] = [
         points: {
           en: [
             "Can be changed: Name, Description, Catalog No., Engineer, Material, Price and Comments; ticks for STL, Parasolid (the files to keep on Publish; unticking deletes the saved file) and Standard item (a bought item: locked, no files; a sub-assembly marked standard becomes one item).",
-            "Read-only: Avatar, Size, Revision (set by the server when a publish changes the part; \"new\" before the first publish, — for bought parts), Quantity (per parent) and Mass (from Onshape).",
+            "Read-only: Avatar, Size, Revision (set by the server when a publish changes the part; \"new\" before the first publish, — for bought items), Quantity (per parent) and Mass (from Onshape).",
             "A name that starts with a catalog number (AAAA-BBBB) fills an empty Catalog No. by itself. An empty Engineer on a new item shows the default engineer (you) in grey; Publish writes it.",
             "Changing Material reminds you to change it in Onshape's Part Studio too (the BOM doesn't change the model), and re-ticks the files: printing plastics get STL; aluminum and polycarbonate get Parasolid.",
-            "Onshape standard content and vendor parts are locked; parts marked standard are locked except the Standard item tick. Bought rows have a faint tint. Links → Open Onshape opens the item.",
+            "Onshape standard content and vendor items are locked; items marked standard are locked except the Standard item tick. Bought rows have a faint tint. Links → Open Onshape opens the item.",
           ],
           he: [
             "אפשר לשנות: [[שם]], [[תיאור]], [[מק״ט]], [[מהנדס]], [[חומר]], [[מחיר]] ו[[הערות]]; וסימונים ל-[[STL]], ‏[[Parasolid]] (הקבצים שיישמרו ב[[פרסום]]; ביטול הסימון מוחק את הקובץ השמור) ו[[פריט סטנדרטי]] (פריט קנוי: נעול, בלי קבצים; תת-מכלול שמסומן כך הופך לפריט אחד).",
-            "לקריאה בלבד: [[תמונה]], [[מידות]], [[מהדורה]] (השרת קובע אותה כשפרסום משנה את החלק; [[חדשה]] לפני הפרסום הראשון, — לחלקים קנויים), [[כמות]] (לכל הורה) ו[[מסה]] (מ-[[Onshape]]).",
+            "לקריאה בלבד: [[תמונה]], [[מידות]], [[מהדורה]] (השרת קובע אותה כשפרסום משנה את החלק; [[חדשה]] לפני הפרסום הראשון, — לפריטים קנויים), [[כמות]] (לכל הורה) ו[[מסה]] (מ-[[Onshape]]).",
             "שם שמתחיל במק״ט ([[AAAA-BBBB]]) ממלא לבד [[מק״ט]] ריק. [[מהנדס]] ריק במרכיב חדש מציג באפור את מהנדס ברירת המחדל (אתם); [[פרסום]] כותב אותו.",
             "שינוי [[חומר]] מזכיר לשנות אותו גם ב-[[Part Studio]] של [[Onshape]] (הבום לא משנה את המודל), ומסמן מחדש את הקבצים: פלסטיקים להדפסה מקבלים [[STL]]; אלומיניום ופוליקרבונט מקבלים [[Parasolid]].",
-            "פריטים סטנדרטיים מהספרייה של [[Onshape]] וחלקי ספק נעולים; חלקים שסומנו כסטנדרטיים נעולים חוץ מהסימון [[פריט סטנדרטי]]. לשורות קנויות יש גוון עדין. [[קישורים]] ← [[פתיחה ב-Onshape]] פותח את המרכיב.",
+            "פריטים סטנדרטיים מהספרייה של [[Onshape]] ופריטי ספק נעולים; פריטים שסומנו כסטנדרטיים נעולים חוץ מהסימון [[פריט סטנדרטי]]. לשורות קנויות יש גוון עדין. [[קישורים]] ← [[פתיחה ב-Onshape]] פותח את המרכיב.",
           ],
         },
         media: [m("ext-bom-wide.webp", "The table in a wide panel", "הטבלה בחלונית רחבה")],
@@ -281,14 +281,14 @@ export const EXT_SECTIONS: TutorialSection[] = [
         points: {
           en: [
             "Filters with counts: All, New, Changed, Up to date, Problems; and Search parts…. Refresh reads Onshape again, keeping your edits.",
-            "Each card: picture, Name, Catalog number, a New / Changed / Up to date pill (and Standard for bought parts), Material and Engineer (with suggestions), Revision (what Publish will make it), Mass, Size, Description, and the STL / Parasolid / Standard ticks.",
+            "Each card: picture, Name, Catalog number, a New / Changed / Up to date pill (and Standard for bought items), Material and Engineer (with suggestions), Revision (what Publish will make it), Mass, Size, Description, and the STL / Parasolid / Standard ticks.",
             "Click a value to edit it; Enter or clicking away keeps it, Esc cancels. ✎ marks a field that differs from the saved part.",
             "A Changed card has \"Since it was published: N changes\" (old → new, including mass, size and \"Shape: changed in Onshape\"). Problems are listed in red.",
             "The footer: \"In <assemblies>\" (or In no assembly yet), Publish to BOM, and ⋯.",
           ],
           he: [
             "מסננים עם ספירה: [[הכול]], [[חדשים]], [[השתנו]], [[מעודכנים]], [[בעיות]]; ו[[חיפוש חלקים…]]. [[רענון]] קורא שוב מ-[[Onshape]], ושומר את העריכות.",
-            "בכל כרטיס: תמונה, [[שם]], [[מק״ט]], תווית [[חדש]] / [[השתנה]] / [[מעודכן]] (ו[[סטנדרטי]] לחלקים קנויים), [[חומר]] ו[[מהנדס]] (עם הצעות), [[מהדורה]] (מה ש[[פרסום]] יקבע), [[מסה]], [[מידות]], [[תיאור]], והסימונים [[STL]] / [[Parasolid]] / [[סטנדרטי]].",
+            "בכל כרטיס: תמונה, [[שם]], [[מק״ט]], תווית [[חדש]] / [[השתנה]] / [[מעודכן]] (ו[[סטנדרטי]] לפריטים קנויים), [[חומר]] ו[[מהנדס]] (עם הצעות), [[מהדורה]] (מה ש[[פרסום]] יקבע), [[מסה]], [[מידות]], [[תיאור]], והסימונים [[STL]] / [[Parasolid]] / [[סטנדרטי]].",
             "לוחצים על ערך כדי לערוך; [[Enter]] או לחיצה בחוץ שומרים, ‏[[Esc]] מבטל. [[✎]] מסמן שדה ששונה מהחלק השמור.",
             "בכרטיס [[השתנה]] יש [[מאז הפרסום: 2 שינויים]] (ישן ← חדש, כולל מסה, גודל ו[[צורה: השתנתה ב-Onshape]]). בעיות מופיעות באדום.",
             "בתחתית: [[בשימוש ב: <מכלולים>]] (או [[עדיין לא באף מכלול]]), [[פרסום לבום]] ו-[[⋯]].",
@@ -326,7 +326,7 @@ export const EXT_SECTIONS: TutorialSection[] = [
           ],
           he: [
             "[[⋯]] (או קליק ימני על הכרטיס): [[פרסום לבום…]], [[השבתה]] / [[ביטול השבתה]], [[ביטול השינויים שלי]], [[העתקת המק״ט]], [[פתיחה באתר ↗]], [[העתקת הקישור ל-Onshape]].",
-            "[[השבתה]] מיועד לחלקי עזר שלא נכנסים למכלול: החלק והבעיות שלו מוסתרים, לכל הצוות. [[הסתרת המושבתים]] (מסומן כברירת מחדל) מסתיר אותם; מבטלים את הסימון כדי לראות אותם, מסומנים ב-X.",
+            "[[השבתה]] מיועד לחלקי עזר שלא נכנסים למכלול: החלק והבעיות שלו מוסתרים, לכל הקבוצה. [[הסתרת המושבתים]] (מסומן כברירת מחדל) מסתיר אותם; מבטלים את הסימון כדי לראות אותם, מסומנים ב-X.",
           ],
         },
         media: [

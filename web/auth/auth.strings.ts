@@ -32,8 +32,8 @@ export const strings = defineStrings(
     sharedBadge: "Signed in with the team account",
   },
   {
-    membersOnly: "לחברי הצוות בלבד",
-    signInToSee: "התחברו עם חשבון ה־Google של הצוות כדי לראות את {what}.",
+    membersOnly: "לחברי הקבוצה בלבד",
+    signInToSee: "התחברו עם חשבון ה־Google של הקבוצה כדי לראות את {what}.",
     whatThisPage: "הדף הזה",
     whatWorkOrders: "פקודות העבודה",
     whatHealth: "דף תקינות הנתונים",

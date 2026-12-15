@@ -6,7 +6,7 @@ const names = new Map([["p1", "Bracket"], ["p2", "Spacer"], ["b9", "Wheel pod"]]
 describe("describeChange", () => {
   it("shows a plain field as before → after", () => {
     expect(describeChange({ field: "material", before: "Aluminum", after: "Steel" })).toEqual({ label: "material", before: "Aluminum", after: "Steel" });
-    expect(describeChange({ field: "catalogNumber", before: null, after: "5635-25-100" })).toEqual({ label: "catalog No.", before: "—", after: "5635-25-100" });
+    expect(describeChange({ field: "catalogNumber", before: null, after: "5635-25-100" })).toEqual({ label: "Catalog No.", before: "—", after: "5635-25-100" });
   });
 
   it("names the part of a work-order line", () => {

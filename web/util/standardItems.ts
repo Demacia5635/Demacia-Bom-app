@@ -13,8 +13,8 @@
  */
 import { isPurchasedPart, type BomModel, type PartModel } from "../../shared/util/misc/models";
 
-/** Engineer the extension writes for standard items. */
-const STANDARD_PART_ENGINEER = "Standard Part";
+/** Engineer the extension writes for standard items (a stored value: show it with standardItemEngineer). */
+export const STANDARD_PART_ENGINEER = "Standard Part";
 
 
 function isStandardPart(part: PartModel): boolean {

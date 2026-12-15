@@ -13,7 +13,7 @@ export const strings = defineStrings(
     pageFailed: "This page couldn't be shown.",
     copy: "Copy {what}",
     notAvailable: "N/A",
-    catalogNumberWhat: "catalog number",
+    catalogNumberWhat: "Catalog No.",
     driveFile: "file",
     driveNone: "No {label} saved for this part",
     driveOpen: "Open {label} in Google Drive",

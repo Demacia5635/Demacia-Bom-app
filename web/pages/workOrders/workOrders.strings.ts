@@ -4,10 +4,10 @@ import { defineStrings } from "../../../shared/i18n/language";
 export const strings = defineStrings(
   {
     title: "Work Orders",
-    intro: "Manage and search work orders by name, catalog No., assembly, or owner.",
+    intro: "Manage and search work orders by name, Catalog No., assembly, or owner.",
     results: "Results:",
     searchAria: "Search work orders",
-    searchPlaceholder: "Search by work order name, catalog No., assembly name, or owner…   ( / )",
+    searchPlaceholder: "Search by work order name, Catalog No., assembly name, or owner…   ( / )",
     clear: "Clear",
     owner: "Owner",
     allOwners: "All owners",

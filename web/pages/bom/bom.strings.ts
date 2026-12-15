@@ -24,7 +24,7 @@ export const strings = defineStrings(
     treeDiagram: "Tree diagram",
     exportCsvTitle: "Save the rows and columns shown below as a CSV file (opens in Excel)",
     exportCsv: "Export CSV",
-    showSizeTitle: "Each made part's size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought parts and parts published before sizes were saved.",
+    showSizeTitle: "Each made part's size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought items and parts published before sizes were saved.",
     showSize: "Show size",
     loadingBom: "Loading the assembly…",
     subAssembly: "Sub-assembly",
@@ -52,6 +52,8 @@ export const strings = defineStrings(
 
     // Tree diagram page
     treeDocTitle: "Tree: {name}",
+    docTitleKind: "Assembly",
+    standardItemEngineer: "Standard Item",
     assemblyTree: "Product tree",
     bomTable: "BOM table",
     treeLoadFailed: "Couldn't load the product tree",
@@ -75,7 +77,7 @@ export const strings = defineStrings(
     engineer: "Engineer",
     comments: "Comments",
     noImage: "NO IMAGE",
-    catalogNumberWhat: "catalog number",
+    catalogNumberWhat: "Catalog No.",
     subAssemblyReadOnly: "Read-only here. Edit sub-assemblies in the BOM extension.",
 
     // Header
@@ -139,7 +141,7 @@ export const strings = defineStrings(
     treeDiagram: "תרשים עץ",
     exportCsvTitle: "שמירת השורות והעמודות שמוצגות למטה כקובץ CSV (נפתח ב־Excel)",
     exportCsv: "ייצוא CSV",
-    showSizeTitle: "המידות של כל חלק מיוצר ב־Onshape (תיבה חוסמת, הצלע הארוכה קודם), נשמרות בפרסום הבום. ריק בחלקים קנויים ובחלקים שפורסמו לפני ששמרנו מידות.",
+    showSizeTitle: "המידות של כל חלק מיוצר ב־Onshape (תיבה חוסמת, הצלע הארוכה קודם), נשמרות בפרסום הבום. ריק בפריטים קנויים ובחלקים שפורסמו לפני ששמרנו מידות.",
     showSize: "הצגת מידות",
     loadingBom: "טוען את המכלול…",
     subAssembly: "תת-מכלול",
@@ -165,6 +167,8 @@ export const strings = defineStrings(
     openOnshape: "פתיחה ב־Onshape",
 
     treeDocTitle: "עץ: {name}",
+    docTitleKind: "מכלול",
+    standardItemEngineer: "פריט סטנדרטי",
     assemblyTree: "עץ מוצר",
     bomTable: "טבלת בום",
     treeLoadFailed: "לא הצלחנו לטעון את עץ המוצר",
@@ -199,7 +203,7 @@ export const strings = defineStrings(
     openOnshapeCad: "פתיחת ה־CAD ב־Onshape",
     partOne: "חלק",
     partMany: "חלקים",
-    partsTitle: "חלקים שונים בכל המכלול (תת-מכלול שנקנה נספר כחלק אחד)",
+    partsTitle: "חלקים שונים בכל המכלול (תת-מכלול שנקנה נספר כפריט אחד)",
     totalQuantity: "כמות כוללת",
     totalQuantityTitle: "מספר היחידות מכל החלקים למכלול אחד",
     openWorkOrder: "פתיחת פקודת העבודה",

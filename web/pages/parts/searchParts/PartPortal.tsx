@@ -22,6 +22,7 @@ import { kgToGrams } from "../../../util/mass";
 import { PART_PORTAL_FIELDS } from "../../../util/partEditFields";
 import { localeOf } from "../../../../shared/i18n/language";
 import { strings } from "./searchParts.strings";
+import { STANDARD_PART_ENGINEER } from "../../../util/standardItems";
 
 /**
  * The fields this form edits. Everything else (files, Onshape IDs, …) belongs to
@@ -41,11 +42,12 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
     // A part with no vendor field at all isn't one.
     // Signed out, nothing can be changed (only looked at).
     const session = useSession();
-    const locked = isPurchasedPart(part) || !session;
+    const bought = isPurchasedPart(part);
+    const locked = bought || !session;
     /** Why the card can't be edited (shown at the top), or null. */
     const lockNote = !session
-        ? t("signInToEdit")
-        : isPurchasedPart(part)
+        ? t(bought ? "signInToEditItem" : "signInToEdit")
+        : bought
             ? t("standardLocked")
             : null;
     const [formData, setFormData] = useState<PartModel>({ ...part });
@@ -126,7 +128,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                 setLinkedBoms(matchingBoms);
                 setIsBomModalOpen(true);
             } else {
-                showToast(strings.t("notLinked"), "info");
+                showToast(strings.t(bought ? "itemNotLinked" : "notLinked"), "info");
             }
         } catch (err) {
             console.error("Failed to fetch BOM list for linked assembly lookup:", err);
@@ -174,7 +176,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                     <div className="flex-1 space-y-2">
                         <div className="space-y-1">
                             <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                                {t("partName")}
+                                {t(bought ? "itemName" : "partName")}
                             </label>
                             <input
                                 type="text"
@@ -182,7 +184,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                                 value={formData.name || ""}
                                 onChange={handleChange}
                                 disabled={locked}
-                                placeholder={t("partNamePlaceholder")}
+                                placeholder={t(bought ? "itemNamePlaceholder" : "partNamePlaceholder")}
                                 className={`w-full border rounded-lg px-3.5 py-2 text-lg font-bold focus:outline-none focus:ring-2 ${nameBg}`}
                             />
                         </div>
@@ -241,7 +243,8 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         <input
                             type="text"
                             name="engineer"
-                            value={formData.engineer || ""}
+                            // A locked card only shows it: the stored "Standard Part" reads as the item term.
+                            value={locked && formData.engineer === STANDARD_PART_ENGINEER ? t("standardItemEngineer") : formData.engineer || ""}
                             disabled={locked}
                             onChange={handleChange}
                             placeholder={t("engineerPlaceholder")}
@@ -369,7 +372,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         value={formData.description || ""}
                         onChange={handleChange}
                         disabled={locked}
-                        placeholder={t("descriptionPlaceholder")}
+                        placeholder={t(bought ? "itemDescriptionPlaceholder" : "descriptionPlaceholder")}
                         className={`w-full border rounded-lg p-3 text-xs ${isLight ? "placeholder-zinc-500" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-y ${fieldBg} ${theme.textValue}`}
                     />
                 </div>
@@ -410,7 +413,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             disabled={isSaving || locked}
                             className="flex-1 sm:flex-none px-5 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold tracking-wide transition-all shadow-md"
                         >
-                            {isSaving ? t("saving") : saved ? t("saved") : t("savePart")}
+                            {isSaving ? t("saving") : saved ? t("saved") : t(bought ? "saveItem" : "savePart")}
                         </button>
                     </div>
                     )}
@@ -433,7 +436,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between border-b pb-3 border-zinc-800">
-                            <h3 className="text-lg font-bold">{t("linkedBoms")}</h3>
+                            <h3 className="text-lg font-bold">{t(bought ? "linkedBomsItem" : "linkedBoms")}</h3>
                             <button
                                 type="button"
                                 onClick={() => setIsBomModalOpen(false)}
@@ -443,7 +446,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             </button>
                         </div>
                         <p className={`text-xs ${isLight ? "text-zinc-600" : "text-zinc-400"}`}>
-                            {t("usedInMany")}
+                            {t(bought ? "usedInManyItem" : "usedInMany")}
                         </p>
                         <div className="space-y-2 max-h-64 overflow-y-auto">
                             {linkedBoms.map((bom) => (
