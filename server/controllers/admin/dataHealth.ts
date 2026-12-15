@@ -55,7 +55,15 @@ interface HealthRecord {
 interface HealthProblem {
     code: HealthCode;
     severity: "error" | "warning";
+    /** In English: the fallback for websites that don't translate. */
     message: string;
+    /**
+     * What the problem is, for a translated text: "catalog.<CatalogProblemCode>"
+     * for CATALOG_NUMBER_INVALID, the code itself otherwise.
+     */
+    textKey: string;
+    /** The values in the message ({} when there are none). */
+    vars: Record<string, string>;
     records: HealthRecord[];
 }
 
@@ -70,8 +78,8 @@ const isBoughtAssembly = (bom: Rec) => !!bom.markedStandard || text(bom.vendor) 
 const hasImage = (record: Rec) => !!(text(record.avatarID) || text(record.driveFileId) || text(record.imageUrl) || text(record.thumbnailURL));
 const shortID = (id: string) => id.slice(0, 6);
 
-/** Every problem, from all the BOMs and parts. */
-function findProblems(boms: Rec[], parts: Rec[]): HealthProblem[] {
+/** Every problem, from all the BOMs and parts. Exported for tests. */
+export function findProblems(boms: Rec[], parts: Rec[]): HealthProblem[] {
     const bomsByID = new Map(boms.map((bom) => [bom.id, bom]));
     const partsByID = new Map(parts.map((part) => [part.id, part]));
 
@@ -102,12 +110,18 @@ function findProblems(boms: Rec[], parts: Rec[]): HealthProblem[] {
         };
     };
     const problems: HealthProblem[] = [];
-    const add = (code: HealthCode, message: string, records: HealthRecord[]) =>
-        problems.push({ code, severity: HEALTH_CODES[code].severity, message, records });
+    const add = (code: HealthCode, message: string, records: HealthRecord[], vars: Record<string, string> = {}, textKey: string = code) =>
+        problems.push({ code, severity: HEALTH_CODES[code].severity, message, textKey, vars, records });
 
     // 1. Catalog numbers, by the shared rules, on each top-level assembly's tree.
+    // A sub-assembly marked standard is linked in its parents' parts, not their
+    // subAssemblies (the extension's publishPlan, isLinkedAsPart): its BOM
+    // record is in no subAssemblies list but is a bought item, not a top.
+    const linkedAsPart = new Set<string>();
+    for (const bom of boms) for (const ref of bom.parts ?? []) if (ref?.partID && bomsByID.has(ref.partID)) linkedAsPart.add(ref.partID);
     const seenProblems = new Set<string>();
     for (const top of topLevelBoms(boms)) {
+        if (linkedAsPart.has(top.id)) continue;
         const seen = new Set<string>([top.id]);
         const node = (bom: Rec, isRoot: boolean): CatalogNode => {
             const children: CatalogNode[] = [];
@@ -128,7 +142,8 @@ function findProblems(boms: Rec[], parts: Rec[]): HealthProblem[] {
             const key = `${problem.id}\n${problem.message}`;
             if (seenProblems.has(key)) continue;
             seenProblems.add(key);
-            add("CATALOG_NUMBER_INVALID", problem.message, [recordOf(bomsByID.has(problem.id) ? "bom" : "part", problem.id)]);
+            add("CATALOG_NUMBER_INVALID", problem.message, [recordOf(bomsByID.has(problem.id) ? "bom" : "part", problem.id)],
+                problem.vars, `catalog.${problem.code}`);
         }
     }
 
@@ -136,17 +151,27 @@ function findProblems(boms: Rec[], parts: Rec[]): HealthProblem[] {
     const clashes = bomClashes(boms);
     for (const group of clashes.catalogNumbers) {
         add("CATALOG_NUMBER_DUPLICATE", `Catalog number ${group.catalogNumber} is used by ${group.boms.length} assemblies.`,
-            group.boms.map((bom) => recordOf("bom", bom.id)));
+            group.boms.map((bom) => recordOf("bom", bom.id)),
+            { catalogNumber: group.catalogNumber, count: String(group.boms.length) });
     }
     for (const group of clashes.names) {
         add("ASSEMBLY_NAME_DUPLICATE",
             `${group.boms.length} assemblies in ${group.parent.name || group.parent.id} have no catalog number and the same name "${group.name}".`,
-            group.boms.map((bom) => recordOf("bom", bom.id)));
+            group.boms.map((bom) => recordOf("bom", bom.id)),
+            { count: String(group.boms.length), parent: group.parent.name || group.parent.id, name: group.name });
     }
     for (const group of clashes.workspaces) {
-        const sources = group.boms.map((bom) => `${bom.wvmType === "v" ? "version" : bom.wvmType === "m" ? "microversion" : "workspace"} ${shortID(bom.wvmID)}`);
-        add("ASSEMBLY_IN_TWO_WORKSPACES", `Saved from ${new Set(sources).size} sources: ${[...new Set(sources)].join(", ")}.`,
-            group.boms.map((bom) => recordOf("bom", bom.id)));
+        // Each source once, in order: "<kind> <short ID>".
+        const sources = new Map<string, { kind: string; id: string }>();
+        for (const bom of group.boms) {
+            const kind = bom.wvmType === "v" ? "version" : bom.wvmType === "m" ? "microversion" : "workspace";
+            const id = shortID(bom.wvmID);
+            sources.set(`${kind} ${id}`, { kind, id });
+        }
+        const list = [...sources.values()];
+        add("ASSEMBLY_IN_TWO_WORKSPACES", `Saved from ${sources.size} sources: ${[...sources.keys()].join(", ")}.`,
+            group.boms.map((bom) => recordOf("bom", bom.id)),
+            { count: String(sources.size), sourceKinds: list.map((s) => s.kind).join("|"), sourceIDs: list.map((s) => s.id).join("|") });
     }
 
     // 3. IDs a BOM lists that aren't saved.
