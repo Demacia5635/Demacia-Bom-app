@@ -46,6 +46,8 @@ let shared: typeof import("../../../../server/services/auth/sharedAccount");
 let emailsFile = "";
 let events: Rec[] = [];
 let audits: Rec[] = [];
+/** The stored part the part-save stubs read and write. */
+let part: Rec | null = null;
 let telemetry: Rec[] = [];
 let suppressed: Rec[] = [];
 /** The SharedPick collection: sid -> record. */
@@ -98,7 +100,6 @@ beforeAll(async () => {
     };
     SharedPick.findOne = (q: Rec) => ({ lean: async () => structuredClone(sharedPicks.get(q._id) ?? null) });
     const none = (): any => ({ lean: async () => [], sort: () => none(), limit: () => none() });
-    let part: Rec | null = null;
     const Part = (await import("../../../../server/models/Part")).default as any;
     Part.findOne = () => ({ lean: async () => (part ? structuredClone(part) : null) });
     Part.find = none;
@@ -463,12 +464,14 @@ describe("it counts as the member, marked actedVia", () => {
     it("the audit log: who is the member, actedVia set", async () => {
         const { token } = await pickedAs("Dana");
         const id = `${"a".repeat(24)}_w_${"b".repeat(24)}_${"c".repeat(24)}_JHD`;
-        const r = await call(`/db/part/id/${id}`, { token, body: { name: "Plate" } });
-        expect(r.status).toBe(201);
+        // The website edits saved parts' comments and price only (websitePartFields.ts).
+        part = { id, name: "Plate" };
+        const r = await call(`/db/part/id/${id}`, { token, body: { comments: "Plate" } });
+        expect(r.status).toBe(200);
         await vi.waitFor(() => expect(audits.length).toBeGreaterThan(0));
         expect(audits[0]).toMatchObject({ who: "Dana Bar", actedVia: "shared account", collection: "part" });
         audits = [];
-        const own = await call(`/db/part/id/${id}`, { token: await ownSession("dana@example.com"), body: { name: "Plate 2" } });
+        const own = await call(`/db/part/id/${id}`, { token: await ownSession("dana@example.com"), body: { comments: "Plate 2" } });
         expect(own.status).toBe(200);
         await vi.waitFor(() => expect(audits.length).toBeGreaterThan(0));
         expect(audits[0].who).toBe("Dana Bar");
