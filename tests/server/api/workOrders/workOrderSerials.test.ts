@@ -28,6 +28,8 @@ let orders: Rec[] = [];
 let counter: Map<string, Rec>;
 /** Throw a serial clash on the next insert(s), as a counter behind the stored numbers would. */
 let clashes = 0;
+const events: Rec[] = [];
+const audits: Rec[] = [];
 
 const clone = <T>(v: T): T => structuredClone(v);
 const matches = (doc: Rec, filter: Rec) => Object.entries(filter).every(([k, v]) =>
@@ -103,7 +105,8 @@ beforeAll(async () => {
         return { value: clone(doc), lastErrorObject: { updatedExisting: !created } };
     });
     counter = fakeCounter((await import("../../../../server/models/Counter")).default);
-    for (const path of ["../../../../server/models/AuditEntry", "../../../../server/models/Event"]) ((await import(path)).default as any).create = async () => ({});
+    ((await import("../../../../server/models/AuditEntry")).default as any).create = async (a: Record<string, any>) => { audits.push(a); return a; };
+    ((await import("../../../../server/models/Event")).default as any).create = async (e: Record<string, any>) => { events.push(e); return e; };
     ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
     const Bom = (await import("../../../../server/models/Bom")).default as any;
     Bom.find = () => query(() => []);
@@ -193,6 +196,14 @@ describe("new work orders", () => {
         expect(r.status).toBe(201);
         expect((await r.json()).serialNumber).toBe(1000);
         expect((await (await create("wo-2")).json()).serialNumber).toBe(1001);
+    });
+    it("events and the audit log name it by its serial number", async () => {
+        orders = [];
+        events.length = 0;
+        audits.length = 0;
+        await create("wo-1", { name: "" });
+        await vi.waitFor(() => expect(events.find((e) => e.kind === "workOrder.create")).toMatchObject({ record: { id: "wo-1", name: "1000" }, message: expect.stringMatching(/created work order 1000$/) }));
+        await vi.waitFor(() => expect(audits.find((a) => a.collection === "workOrder")).toMatchObject({ recordName: "1000" }));
     });
     it("ignore a client's serialNumber, and a save never changes the number", async () => {
         orders = [];

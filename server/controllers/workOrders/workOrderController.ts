@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { workOrderLabel } from "../../lib/workOrderLabel";
 import { NextFunction, Request, Response } from "express";
 import WorkOrder, { LIVE_ORDERS } from "../../models/WorkOrder";
 import Part from "../../models/Part";
@@ -229,11 +230,11 @@ export async function upsertWorkOrderByID(
     const { doc: workOrder, created } = saved;
     recordAudit(req, res, {
       action: created ? "create" : "update", collection: "workOrder", recordId: id,
-      recordName: (workOrder as Record<string, any> | null)?.name, before, after: plainRecord(workOrder),
+      recordName: workOrderLabel(workOrder as Record<string, any> | null, id), before, after: plainRecord(workOrder),
     });
 
     const who = updatedByOf(req).updatedBy;
-    const name = (workOrder as Record<string, any> | null)?.name || id;
+    const name = workOrderLabel(workOrder as Record<string, any> | null, id);
     recordEvent({
       kind: created ? "workOrder.create" : "workOrder.save", who, record: { kind: "workOrder", id, name },
       message: `${whoOf(who)} ${created ? "created" : "saved"} work order ${name}`,
@@ -354,7 +355,7 @@ export async function updateWorkOrderPart(
     }
 
     const part = (result.parts as unknown as { partID: string }[]).find((p) => p.partID === partID);
-    const woName = (result as Record<string, any>).name || id;
+    const woName = workOrderLabel(result as Record<string, any>, id);
     recordAudit(req, res, {
       action: "update", collection: "workOrder", recordId: id, recordName: woName,
       changes: diffRecords(beforeOrder?.parts?.[0] ?? null, plainRecord(part))
@@ -520,7 +521,7 @@ export async function updateCncGroup(
     // A links-only change for a group someone removed meanwhile wasn't saved: say so.
     if (keepParts && !cncGroups.some((g) => g.id === groupID))
       return res.status(409).json({ message: "This CNC group was changed or removed by someone else; reload the page" });
-    const woName = (result as Record<string, any>).name || id;
+    const woName = workOrderLabel(result as Record<string, any>, id);
     recordAudit(req, res, {
       action: "update", collection: "workOrder", recordId: id, recordName: woName,
       before: { cncGroups: beforeGroups?.cncGroups ?? [] }, after: { cncGroups: (result as Record<string, any>).cncGroups ?? [] },

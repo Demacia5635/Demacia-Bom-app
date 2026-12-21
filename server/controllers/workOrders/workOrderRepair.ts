@@ -31,7 +31,7 @@ const isStuck = (line: Rec) => line?.Priority === "Finished" && !FINISHED_STATUS
 export async function repairFinished(req: Request, res: Response, next: NextFunction) {
     try {
         const dryRun = req.body?.dryRun === true;
-        const orders = await WorkOrder.find({ "parts.Priority": "Finished" }, { id: 1, name: 1, parts: 1 }).lean<Rec[]>();
+        const orders = await WorkOrder.find({ "parts.Priority": "Finished" }, { id: 1, serialNumber: 1, name: 1, parts: 1 }).lean<Rec[]>();
         const stuck = orders.flatMap((wo) => (wo.parts ?? []).filter(isStuck).map((line: Rec) => ({ wo, line })));
         const names = new Map((await Part.find({ id: { $in: [...new Set(stuck.map((s) => s.line.partID))] } }, { id: 1, name: 1 }).lean<Rec[]>())
             .map((p) => [p.id, p.name]));
@@ -39,7 +39,7 @@ export async function repairFinished(req: Request, res: Response, next: NextFunc
             dryRun,
             count: stuck.length,
             lines: stuck.slice(0, MAX_LISTED).map(({ wo, line }) => ({
-                workOrder: { id: wo.id, name: wo.name },
+                workOrder: { id: wo.id, ...(Number.isInteger(wo.serialNumber) ? { serialNumber: wo.serialNumber } : {}), name: wo.name },
                 partID: line.partID,
                 partName: names.get(line.partID),
                 status: line.statusCode ?? "In Planning",
