@@ -13,6 +13,8 @@ import type { BomModel } from "../../../../shared/util/misc/models";
 import type { OnshapeKey } from "../api/bomApi";
 import { keyString } from "../models/onshapeKeys";
 import { changedFields, type FieldValues } from "../rows/rowRules";
+import { markMirroredBought } from "../rows/mirrorCopies";
+import type { PartType } from "../rows/partType";
 import { counted } from "../../i18n/texts";
 import { tLoad } from "../../i18n/texts/load";
 
@@ -80,7 +82,8 @@ export function readTreeCache(key: string): CachedTree | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedTree;
     if (!Array.isArray(parsed?.rows)) return null;
-    if (parsed.v === 12) return { ...parsed, v: VERSION, rows: parsed.rows.map(migrateFrom12) };
+    // Then mirrored copies whose old tick was saved: Standard, as a fresh load makes them.
+    if (parsed.v === 12) return { ...parsed, v: VERSION, rows: markMirroredBought(parsed.rows.map(migrateFrom12)) };
     return parsed.v === VERSION ? parsed : null;
   } catch {
     return null;
@@ -90,26 +93,36 @@ export function readTreeCache(key: string): CachedTree | null {
 /**
  * A row saved by the panel before Part type (#44, cache version 12), as this
  * version would have it, keeping the user's unpublished edits:
- * - the Standard tick becomes a Part type only where the user changed it
- *   (ticked: Purchased, the hand-picked kind; unticked: Regular). Otherwise
- *   its type is what a fresh load gives a record with no type saved:
- *   Standard for Onshape Standard Content, else Regular (a mark set on load,
- *   by a vendor or a mirrored copy, is worked out again);
+ * - the Standard tick becomes a Part type: where the user changed it,
+ *   ticked is Purchased (the hand-picked kind) and unticked Regular.
+ *   Otherwise it's what a fresh load gives a record with no type saved
+ *   (partTypeOf, the user's rule of 2026-12-21): Standard for Onshape
+ *   Standard Content, Purchased for a saved tick, else Regular; and a
+ *   mirrored copy's mark on load is Standard again (partTypeFromMirror). A
+ *   vendor alone makes nothing bought;
  * - the description is no longer edited: its edit is dropped.
  */
 export function migrateFrom12(old: AssemblyBomRow): AssemblyBomRow {
   type Old = AssemblyBomRow & { markedStandard?: unknown; markedStandardFromMirror?: unknown };
   const { markedStandard, markedStandardFromMirror, ...rest } = old as Old;
-  const derived = old.isStandardContent ? "standard" : "regular";
+  /** A saved state's type: as partTypeOf reads a record with no type, Standard Content always Standard. */
+  const savedType = (tick: unknown): PartType => (old.isStandardContent ? "standard" : tick ? "purchased" : "regular");
   const values = (v: FieldValues | undefined) => {
     if (!v) return v;
-    const { markedStandard: _tick, description: _description, ...kept } = v as FieldValues & { markedStandard?: unknown; description?: unknown };
-    return { ...kept, partType: derived } as FieldValues;
+    const { markedStandard: tick, description: _description, ...kept } = v as FieldValues & { markedStandard?: unknown; description?: unknown };
+    return { ...kept, partType: savedType(tick) } as FieldValues;
   };
   const loadedTick = !!(old.loaded as Record<string, unknown> | undefined)?.markedStandard;
+  const fromMirror = !old.isStandardContent && !!markedStandardFromMirror && !!markedStandard;
   const userChanged = !old.isStandardContent && !markedStandardFromMirror && !!markedStandard !== loadedTick;
-  const partType = userChanged ? (markedStandard ? "purchased" : "regular") : derived;
-  const row = { ...rest, partType, loaded: values(old.loaded), baseline: values(old.baseline) } as AssemblyBomRow;
+  const partType: PartType = userChanged ? (markedStandard ? "purchased" : "regular") : fromMirror ? "standard" : savedType(loadedTick);
+  const row = {
+    ...rest,
+    partType,
+    ...(fromMirror ? { partTypeFromMirror: true } : {}),
+    loaded: values(old.loaded),
+    baseline: values(old.baseline),
+  } as AssemblyBomRow;
   return { ...row, modified: changedFields(row, row.baseline ?? row.loaded) };
 }
 

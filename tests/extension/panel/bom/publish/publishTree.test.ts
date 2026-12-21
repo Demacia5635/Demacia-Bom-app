@@ -153,6 +153,11 @@ describe("publish in two phases", () => {
     await (await prepareRow(screw, progress, context([screw]))).commit(progress);
     expect(api.upsertPartById).toHaveBeenLastCalledWith("s", expect.objectContaining({ partType: "standard", markedStandard: false }));
 
+    // A "-Mirrored" copy marked on load is saved as Standard (the server read its old tick as Purchased).
+    const mirrored = retrackRow({ ...part(), name: "Bearing-Mirrored", partType: "standard", partTypeFromMirror: true });
+    await (await prepareRow(mirrored, progress, context([mirrored]))).commit(progress);
+    expect(api.upsertPartById).toHaveBeenLastCalledWith("p", expect.objectContaining({ partType: "standard" }));
+
     api.upsertBomById.mockResolvedValue({ updatedAt: "2026-11-30T10:00:00Z" });
     const kit = withChangeTracking(testRow({ id: "k", isAssembly: true, source: "db", partType: "purchased", saved: { avatarID: "img", filesModelVersion: "t2" } }), null);
     await (await prepareRow(kit, progress, context([kit]))).commit(progress);

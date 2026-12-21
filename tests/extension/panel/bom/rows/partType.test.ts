@@ -97,11 +97,11 @@ describe("loading the Part type", () => {
     },
   });
 
-  it("the saved type; the old hand tick and a vendor are Regular; Standard Content is Standard", async () => {
+  it("the saved type; the old tick is Purchased; a vendor alone is Regular; Standard Content is Standard", async () => {
     const purchased = await resolvePartRow(null, line(), null, src({ partType: "purchased", engineer: "Standard Part" }) as never);
     expect([purchased.partType, purchased.partTypeSaved, purchased.modified]).toEqual(["purchased", "purchased", []]);
     const ticked = await resolvePartRow(null, line(), null, src({ isStandardContent: true, markedStandard: true }) as never);
-    expect([ticked.partType, ticked.partTypeSaved]).toEqual(["regular", undefined]);
+    expect([ticked.partType, ticked.partTypeSaved]).toEqual(["purchased", undefined]);
     const vendor = await resolvePartRow(null, line(), null, src({ vendor: "McMaster" }) as never);
     expect(vendor.partType).toBe("regular");
     const screw = await resolvePartRow(null, line({ isStandardContent: true }), null, src(null) as never);
@@ -119,6 +119,18 @@ describe("mirrored copies of bought items", () => {
     const out = markMirroredBought(rows);
     expect(out.find((r) => r.id === "m")).toMatchObject({ partType: "standard", partTypeFromMirror: true, modified: ["partType"] });
     expect(out.find((r) => r.id === "k")!.partType ?? "regular").toBe("regular");
+  });
+
+  it("an old saved tick on a mirrored copy (read as Purchased, no type saved) becomes Standard; a saved Purchased stays", () => {
+    const rows = [
+      testRow({ id: "b", entityID: "b", name: "Bearing", partType: "purchased" }),
+      loaded({ id: "m", entityID: "m", name: "Bearing-Mirrored", partType: "purchased" }),
+      loaded({ id: "k", entityID: "k", name: "Bearing-Mirrored", partType: "purchased", partTypeSaved: "purchased" }),
+    ];
+    const out = markMirroredBought(rows);
+    expect(out.find((r) => r.id === "m")).toMatchObject({ partType: "standard", partTypeFromMirror: true });
+    expect(out.find((r) => r.id === "k")).toMatchObject({ partType: "purchased" });
+    expect(out.find((r) => r.id === "k")).not.toHaveProperty("partTypeFromMirror");
   });
 });
 

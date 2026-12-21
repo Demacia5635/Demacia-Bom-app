@@ -20,17 +20,20 @@ describe("a tree saved before Part type (#44, version 12) keeps its unpublished 
     expect(ticked).not.toHaveProperty("markedStandard");
 
     const unticked = migrateFrom12(old({ markedStandard: false, modified: ["markedStandard"] }, { markedStandard: true }));
-    expect([unticked.partType, unticked.modified]).toEqual(["regular", []]);
+    // Saved ticked (read as Purchased now), unticked by the user: a real change.
+    expect([unticked.partType, unticked.modified]).toEqual(["regular", ["partType"]]);
 
     const described = migrateFrom12(old({ description: "new words", modified: ["description"] }, {}));
     expect(described.modified).toEqual([]);
   });
 
-  it("a mark set on load (a vendor, a mirrored copy) isn't the user's: worked out again; Standard Content stays Standard", () => {
-    const vendor = migrateFrom12(old({ markedStandard: true, vendor: "McMaster" }, { markedStandard: true }));
+  it("an untouched saved tick reads as Purchased (the server's rule); a mirrored copy's mark is Standard, never Purchased", () => {
+    const saved = migrateFrom12(old({ markedStandard: true, vendor: "McMaster" }, { markedStandard: true }));
+    expect([saved.partType, saved.modified]).toEqual(["purchased", []]);
+    const vendor = migrateFrom12(old({ vendor: "McMaster" }, {}));
     expect([vendor.partType, vendor.modified]).toEqual(["regular", []]);
     const mirror = migrateFrom12(old({ markedStandard: true, markedStandardFromMirror: true, modified: ["markedStandard"] }, {}));
-    expect([mirror.partType, mirror.modified]).toEqual(["regular", []]);
+    expect(mirror).toMatchObject({ partType: "standard", partTypeFromMirror: true, modified: ["partType"] });
     expect(mirror).not.toHaveProperty("markedStandardFromMirror");
     const screw = migrateFrom12(old({ isStandardContent: true }, {}));
     expect(screw.partType).toBe("standard");
@@ -46,6 +49,13 @@ describe("a tree saved before Part type (#44, version 12) keeps its unpublished 
     };
     store.set(key, JSON.stringify({ v: 12, savedAt: 1, rows: [old({ markedStandard: true, modified: ["markedStandard"] }, {})], rootBomDB: null, rootBom: null }));
     expect(readTreeCache(key)?.rows[0]).toMatchObject({ partType: "purchased", modified: ["partType"] });
+    // A mirrored copy whose old tick was saved (no mirror flag in the cache): Standard, as a fresh load makes it.
+    const bearing = old({ id: "b", entityID: "b", name: "Bearing", markedStandard: true }, { name: "Bearing", markedStandard: true });
+    const copy = old({ id: "m", entityID: "m", name: "Bearing-Mirrored", markedStandard: true }, { name: "Bearing-Mirrored", markedStandard: true });
+    store.set(key, JSON.stringify({ v: 12, savedAt: 1, rows: [bearing, copy], rootBomDB: null, rootBom: null }));
+    const rows = readTreeCache(key)!.rows;
+    expect(rows.find((r) => r.id === "b")).toMatchObject({ partType: "purchased" });
+    expect(rows.find((r) => r.id === "m")).toMatchObject({ partType: "standard", partTypeFromMirror: true, modified: ["partType"] });
     store.set(key, JSON.stringify({ v: 11, savedAt: 1, rows: [], rootBomDB: null, rootBom: null }));
     expect(readTreeCache(key)).toBeNull();
   });

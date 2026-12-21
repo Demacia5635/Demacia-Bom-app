@@ -365,7 +365,9 @@ function replaceAssembly(rows: AssemblyBomRow[], gone: AssemblyBomRow, kit: Asse
  * On load: parts and sub-assemblies whose name is a bought item's with the
  * Mirrored marker are set to Standard (an unpublished change, which can be
  * changed; `partTypeFromMirror` says why, on hover). Not when a Part type was
- * already saved for it (someone picked one: theirs stays). Sub-assemblies
+ * already saved for it (someone picked one: theirs stays); an old saved tick
+ * (no type saved, read as Purchased) is turned into Standard, as the server's
+ * rule expects (shared/util/parts/partType.ts). Sub-assemblies
  * first, so the insides of a mirrored kit are left as its insides. The same
  * array when there's nothing to mark.
  */
@@ -380,8 +382,8 @@ export function markMirroredBought(rows: AssemblyBomRow[]): AssemblyBomRow[] {
         .filter(
           (r) =>
             r.isAssembly === assemblies &&
-            !isBoughtItself(r) &&
             r.partTypeSaved === undefined &&
+            (!isBoughtItself(r) || (r.partType === "purchased" && !r.isStandardContent)) &&
             !inside.has(r) &&
             hasMirrorMarker(r.name) &&
             boughtNames.has(mirrorBase(r.name))
