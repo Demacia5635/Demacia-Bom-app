@@ -18,6 +18,8 @@ export interface PendingRequest {
   target: Target;
   label: string;
   startedAt: number;
+  /** "GET" (loading) or a save. */
+  method: string;
 }
 
 const pending = new Map<number, PendingRequest>();
@@ -43,7 +45,7 @@ function describe(url: string, method: string): PendingRequest | null {
     else if (/\/parasolid$/.test(path)) label = t("onshapeParasolid");
     else if (/\/metadata\//.test(path)) label = method === "GET" ? t("onshapeReadProps") : t("onshapeSaveProps");
     else if (/\/users\/sessioninfo/.test(path)) label = t("onshapeSignIn");
-    return { target: "onshape", label, startedAt: now };
+    return { target: "onshape", label, startedAt: now, method };
   }
 
   if (!path.startsWith("/api/")) return null;
@@ -54,7 +56,7 @@ function describe(url: string, method: string): PendingRequest | null {
   else if (path.startsWith("/api/db/part")) label = method === "GET" ? t("partsLoad") : t("partSave");
   else if (path.startsWith("/api/db/bom")) label = method === "GET" ? t("bomsLoad") : t("bomSave");
   else if (path.startsWith("/api/db/workOrder")) label = method === "GET" ? t("workOrdersLoad") : t("workOrderSave");
-  return { target: "server", label, startedAt: now };
+  return { target: "server", label, startedAt: now, method };
 }
 
 /** Wraps window.fetch once so every request is tracked. */
