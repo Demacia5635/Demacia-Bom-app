@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
+import { englishOptionLabel } from "../../../../shared/util/workOrders/workOrders.strings";
 
 /** Done: status "Finished Manufacturing" (made) or "Finished" (bought), or priority "Finished" (the table keeps them in step). */
 export const isFinishedRow = (row: WorkOrderTableRow) =>
@@ -65,8 +66,8 @@ export function useWorkOrderFilters() {
     /** The active filters in words (for the PDF export, whose contents stay English). */
     const describe = (): string[] =>
         [
-            methodFilter.length > 0 && `Manufacturing method: ${methodFilter.join(", ")}`,
-            priorityFilter.length > 0 && `Priority: ${priorityFilter.join(", ")}`,
+            methodFilter.length > 0 && `Production method: ${methodFilter.map(englishOptionLabel).join(", ")}`,
+            priorityFilter.length > 0 && `Priority: ${priorityFilter.map(englishOptionLabel).join(", ")}`,
             hidePurchased && "purchased & standard items hidden",
             hideFinished && "finished parts hidden",
         ].filter((line): line is string => !!line);

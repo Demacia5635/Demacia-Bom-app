@@ -14,7 +14,7 @@ import { useServerDown } from "../util/serverStatus";
 // build, which doesn't use this bar.
 const APP_VERSION = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 
-export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSidebar?: boolean }> = ({ onOpenDrawer, title = "Bom App", isSidebar = true }) => {
+export const Appbar: React.FC<{ onOpenDrawer: () => void, title?: string, isSidebar?: boolean }> = ({ onOpenDrawer, title = "Demacia PIM", isSidebar = true }) => {
     const { isLight, theme, setTheme } = useThemeSync();
     const extensionLabel = extensionVersionLabel(useExtensionVersions());
     const session = useSession();

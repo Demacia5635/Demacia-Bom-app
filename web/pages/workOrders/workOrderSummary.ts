@@ -2,6 +2,7 @@ import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import { progressOfSummary, type Progress } from "../../util/workOrders/workOrderProgress";
 import { isRtl, isolate } from "../../../shared/i18n/language";
 import { strings } from "./workOrders.strings";
+import { optionLabel } from "../../../shared/util/workOrders/workOrders.strings";
 
 /**
  * One work order's progress, from GET /db/workOrder/summary (server/API.md).
@@ -48,10 +49,10 @@ const STATUS_ORDER = ["In Planning", "Manufacturing approved", "In manufacturing
 
 /**
  * A work order's grey summary line in the list: its made parts by status,
- * then its bought parts: "2 in manufacturing · 24 finished manufacturing ·
+ * then its bought parts: "2 in production · 24 finished ·
  * 1 to buy · 19 bought". Untracked parts (made or bought) aren't listed, as
  * the progress bar leaves them out. "" when there's nothing to list.
- * In Hebrew the statuses stay as stored (English, as in the work order table).
+ * Statuses as shown in the work order table (optionLabel), lower-case in English.
  */
 export function summaryLine(summary: Pick<WorkOrderSummary, "byStatus" | "purchased">): string {
   const made = Object.entries(summary.byStatus ?? {})
@@ -60,7 +61,7 @@ export function summaryLine(summary: Pick<WorkOrderSummary, "byStatus" | "purcha
       const ia = STATUS_ORDER.indexOf(a), ib = STATUS_ORDER.indexOf(b);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
     })
-    .map(([status, count]) => strings.t("statusCount", { count, status: isRtl() ? isolate(status) : status.toLowerCase() }));
+    .map(([status, count]) => strings.t("statusCount", { count, status: isRtl() ? isolate(optionLabel(status)) : optionLabel(status).toLowerCase() }));
   const bought = summary.purchased;
   const boughtParts = [
     bought?.toBuy ? strings.t("toBuy", { count: bought.toBuy }) : "",
