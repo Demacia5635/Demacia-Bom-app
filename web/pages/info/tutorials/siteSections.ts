@@ -592,6 +592,26 @@ export const SITE_SECTIONS: TutorialSection[] = [
         media: [m("wo-delete.webp", "Delete asks first", "[[מחיקה]] שואל קודם", true)],
       },
       {
+        id: "files",
+        title: { en: "Files: G-code, pictures, drawings", he: "קבצים: ג׳י־קוד, תמונות, שרטוטים" },
+        points: {
+          en: [
+            "Files (N) on a made part's line opens its files: G-code and pictures for this work order, and the part's drawings (PDF), which show on every work order with the part. Bought items have none.",
+            "Add G-code, Add picture and Add drawing add a file (up to 20 MB). Download saves it; Show shows a picture right there. Nothing opens in a new tab.",
+            "Each file says its state: Up to date; ⚠ Needs a decision (amber: the part changed since the file was made, so check before making anything with it; decide in Publish BOM, or replace it); Old; Obsolete (no download). \"set by\" says who decided.",
+            "Replace swaps in a new file and keeps the old one as Old, or makes it Obsolete. ⚠ Files (N) on the line means some files wait for a decision.",
+            "The admin can make a file obsolete, and restore a removed one as Old or Up to date. Removed files can be restored for 30 days.",
+          ],
+          he: [
+            "[[קבצים (3)]] בשורה של חלק מיוצר פותח את הקבצים שלו: ג׳י־קוד ותמונות של פקודת העבודה הזו, והשרטוטים (PDF) של החלק, שמופיעים בכל פקודת עבודה שיש בה אותו. לפריטים קנויים אין קבצים.",
+            "[[הוספת ג׳י־קוד]], [[הוספת תמונה]] ו[[הוספת שרטוט]] מוסיפים קובץ (עד 20 מגה־בייט). [[הורדה]] שומר אותו; [[הצגה]] מציג תמונה במקום. שום דבר לא נפתח בלשונית חדשה.",
+            "ליד כל קובץ כתוב המצב שלו: [[עדכני]]; [[⚠ ממתין להחלטה]] (בכתום: החלק השתנה מאז שהקובץ נוצר, אז בודקים לפני שמייצרים לפיו; מחליטים בפרסום הבום מהתוסף או מחליפים אותו); [[ישן]]; [[לא בתוקף]] (בלי הורדה). ״נקבע ע״י״ אומר מי החליט.",
+            "[[החלפה]] מכניס קובץ חדש ומשאיר את הקודם כ[[ישן]], או מסמן אותו [[לא בתוקף]]. [[⚠ קבצים (1)]] בשורה אומר שיש קבצים שממתינים להחלטה.",
+            "המנהל יכול לסמן קובץ כלא בתוקף, ולשחזר קובץ שהוסר כ[[ישן]] או כ[[עדכני]]. ניתן לשחזר קבצים שהוסרו במשך 30 יום.",
+          ],
+        },
+      },
+      {
         id: "phone",
         title: { en: "On a phone", he: "בטלפון" },
         points: {

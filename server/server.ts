@@ -17,7 +17,7 @@ function settingsSummary(): string {
     `port ${PORT}`,
     `NODE_ENV ${process.env.NODE_ENV || "(not set)"}`,
     `origins ${allowedOrigins.join(", ") || "(none)"}`,
-    `Drive folders: image ${set(google.imageFolderId)}, STL ${set(google.stlFolderId)}, Parasolid ${set(google.parasolidFolderId)}`,
+    `Drive folders: image ${set(google.imageFolderId)}, STL ${set(google.stlFolderId)}, Parasolid ${set(google.parasolidFolderId)}, production files ${set(google.productionFolderId)}`,
     `telemetry kept ${Math.round(TELEMETRY_TTL_SECONDS / 86_400)} days`,
     `admin routes ${ADMIN_SECRET ? "on" : "off (ADMIN_SECRET not set)"}`,
     `sign-in ${GOOGLE_SIGNIN_CLIENT_IDS.length && SESSION_SECRET ? `on (${allowedCount()} allowed emails, admin email ${ADMIN_EMAIL ? "set" : "MISSING"})` : "off (GOOGLE_SIGNIN_CLIENT_ID or SESSION_SECRET not set)"}`,

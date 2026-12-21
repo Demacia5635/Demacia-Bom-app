@@ -108,7 +108,7 @@ export function viaOf(req: Request, res: Response): string {
 
 interface AuditInput {
     action: string;
-    collection: "part" | "bom" | "workOrder" | "driveFile" | "system";
+    collection: "part" | "bom" | "workOrder" | "driveFile" | "productionFile" | "system";
     recordId?: string;
     recordName?: string;
     /** The record before and after: changes are worked out from them. */

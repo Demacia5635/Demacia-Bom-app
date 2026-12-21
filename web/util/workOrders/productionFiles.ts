@@ -1,0 +1,177 @@
+/**
+ * Work-order files (#40; server/API.md "Work-order files and drawings"):
+ * G-code and pictures on a work-order line, drawings (PDF) on the part.
+ *
+ * Security review (phase 5), for the downloads:
+ * - a file is fetched with the session (never a plain link), into a blob of
+ *   the type the server sent;
+ * - only the three picture types are ever shown (<img>); everything else,
+ *   G-code and drawings included, is only saved as a download (a.download).
+ *   Nothing is opened in a tab or a frame, and PDFs are never shown inline;
+ * - blob URLs are revoked once used.
+ * Obsolete and trashed files have no download (the server answers 404
+ * FILE_REMOVED anyway).
+ */
+import { ApiRequestError, authHeader, fetchFromApi, updatedByHeader } from "../../../shared/util/api/ApiService";
+import { apiUrl } from "../../../src/util/backendHost";
+import { adminFetch } from "../../auth/adminUnlock";
+
+export type FileKind = "gcode" | "picture" | "drawing";
+export type FileState = "current" | "pending" | "old" | "obsolete";
+
+/** A file as the server lists it (publicFile in server/services/productionFiles). */
+export interface ProductionFile {
+  id: string;
+  kind: FileKind;
+  partID: string;
+  workOrderID?: string;
+  /** The uploader's file name (cleaned by the server): text only. */
+  label: string;
+  /** Its Drive name, e.g. "9901-1101 v3 Up to date.gcode". */
+  name: string;
+  mimeType: string;
+  size: number;
+  catalogNumber: string;
+  revision?: number;
+  state: FileState;
+  /** Why it waits for a decision: "geometry", "revision", "leftBom" or "partGone". */
+  pendingReason?: string;
+  replacedBy?: string;
+  trashedAt?: string;
+  trashedBy?: string;
+  /** Drive empties its trash then: the admin can restore it until this date. */
+  restoreUntil?: string;
+  uploadedBy: string;
+  createdAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  /** Drawings exported by the extension: the Onshape drawing tab. */
+  onshapeURL?: string;
+}
+
+export interface WorkOrderFiles {
+  files: ProductionFile[];
+  drawings: ProductionFile[];
+}
+
+/** The server's limit (PRODUCTION_MAX_BYTES). */
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+/** What each kind accepts (the server checks the bytes again). */
+export const ACCEPT: Record<FileKind, string> = {
+  gcode: ".gcode,.nc,.ngc,.tap,.txt,text/plain",
+  picture: "image/png,image/jpeg,image/webp",
+  drawing: "application/pdf,.pdf",
+};
+/** The only types ever shown in the page. */
+const SHOWN_PICTURE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+/** Has a download: not obsolete and not in the trash. */
+export const downloadable = (file: ProductionFile) => file.state !== "obsolete" && !file.trashedAt;
+/** Still in use on the line (counted, replaceable): not old, obsolete or trashed. */
+export const isOpen = (file: ProductionFile) => (file.state === "current" || file.state === "pending") && !file.trashedAt;
+
+export function loadWorkOrderFiles(workOrderID: string): Promise<WorkOrderFiles> {
+  return fetchFromApi<WorkOrderFiles>(`/db/workOrder/id/${encodeURIComponent(workOrderID)}/files`);
+}
+
+/** Uploads one file as its raw bytes. `replaces`: a file on the same line (or the part's drawing) this one replaces. */
+export function uploadFile(
+  workOrderID: string,
+  partID: string,
+  kind: FileKind,
+  file: File,
+  replace?: { id: string; as: "old" | "obsolete" },
+): Promise<ProductionFile> {
+  const query = new URLSearchParams({ partID, kind, label: file.name });
+  if (replace) {
+    query.set("replaces", replace.id);
+    query.set("replacedAs", replace.as);
+  }
+  return fetchFromApi<ProductionFile>(`/db/workOrder/id/${encodeURIComponent(workOrderID)}/files?${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: file,
+  });
+}
+
+/** The file's bytes, with the session, as the type the server sent. Errors as ApiRequestError (e.g. 404 FILE_REMOVED). */
+export async function fetchFileBlob(fileId: string): Promise<Blob> {
+  const secret = import.meta.env.VITE_CLIENT_SECRET;
+  if (!secret) throw new ApiRequestError("VITE_CLIENT_SECRET is missing from environment variables.", undefined, { code: "NO_SECRET" });
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(`/db/workOrder/files/${encodeURIComponent(fileId)}/content`), {
+      headers: { "x-client-secret": secret, ...authHeader() },
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiRequestError("No answer from the server", undefined, { code: "NO_ANSWER" });
+  }
+  if (!response.ok) {
+    let body: { code?: string; message?: string } = {};
+    try {
+      body = await response.json();
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiRequestError(body.message || `Download failed (${response.status})`, response.status, { code: body.code });
+  }
+  const type = (response.headers.get("content-type") ?? "application/octet-stream").split(";")[0].trim().toLowerCase();
+  return new Blob([await response.arrayBuffer()], { type });
+}
+
+/**
+ * Whether a downloaded file may be shown as a picture: only PNG, JPEG or
+ * WebP, by the type the server sent, which must also be the type the file's
+ * record says (never by its name or extension).
+ */
+export const isShownPicture = (blob: Blob, file: ProductionFile) =>
+  SHOWN_PICTURE_TYPES.has(blob.type) && blob.type === String(file.mimeType ?? "").toLowerCase();
+
+/** Saves a blob as a download, never opening it; its URL is revoked afterwards. */
+export function saveBlob(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName || "file";
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Not straight away: some browsers start the download after click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** The file name to save as: the server's own name for it (never the uploader's label). */
+export const downloadName = (file: ProductionFile) => file.name || `${file.kind}-${file.id.slice(0, 8)}`;
+
+/** Admin: make a file obsolete (Drive's trash, restorable for 30 days). */
+export function trashFile(fileId: string): Promise<void> {
+  return adminFetch<void>(`/admin/production-files/${encodeURIComponent(fileId)}/trash`, { method: "POST", headers: updatedByHeader() });
+}
+
+/** Admin: take a file out of Drive's trash as old or current (410 TRASH_EXPIRED after 30 days). */
+export function restoreFile(fileId: string, state: "old" | "current"): Promise<ProductionFile> {
+  return adminFetch<ProductionFile>(`/admin/production-files/${encodeURIComponent(fileId)}/restore`, {
+    method: "POST",
+    body: JSON.stringify({ state }),
+  });
+}
+
+/** The files of one line: its G-code and pictures, and its part's drawings. */
+export function filesOfPart(all: WorkOrderFiles | null, partID: string | undefined) {
+  const mine = (list: ProductionFile[] | undefined) => (partID ? (list ?? []).filter((f) => f.partID === partID) : []);
+  const files = mine(all?.files);
+  return {
+    gcode: files.filter((f) => f.kind === "gcode"),
+    picture: files.filter((f) => f.kind === "picture"),
+    drawing: mine(all?.drawings),
+  };
+}
+
+/** A line's counts for its Files button: open files, and how many wait for a decision. */
+export function fileCounts(all: WorkOrderFiles | null, partID: string | undefined): { open: number; pending: number } {
+  const { gcode, picture, drawing } = filesOfPart(all, partID);
+  const every = [...gcode, ...picture, ...drawing];
+  return { open: every.filter(isOpen).length, pending: every.filter((f) => f.state === "pending" && !f.trashedAt).length };
+}

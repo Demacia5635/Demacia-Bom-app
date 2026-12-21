@@ -10,6 +10,9 @@ import { partTypeLabel } from "../../../util/partTypeLabel";
 import { partTypeOf } from "../../../../shared/util/parts/partType";
 import { workOrderTitle } from "../../../util/workOrders/workOrderAddress";
 import { strings } from "../workOrder.strings";
+import { filesOfPart, type WorkOrderFiles } from "../../../util/workOrders/productionFiles";
+import { stateText } from "../files/fileState";
+import { strings as fileStrings } from "../files/files.strings";
 
 interface PdfExportOptions {
   /** The row a table <tr> shows. */
@@ -21,6 +24,8 @@ interface PdfExportOptions {
   totals: { parts: number; quantity: number; progress: Progress };
   /** The active filters in words (none: all parts). */
   filterLines: string[];
+  /** The work order's files (#40): listed by name and state only. */
+  files: WorkOrderFiles | null;
 }
 
 /** The date as the team writes it (Israel time), e.g. "23/11/2026". */
@@ -36,7 +41,18 @@ const day = (value?: string | Date) => {
  * Parasolid. In the language the site is in. Put `tableAreaRef` on the
  * element around the table; `pdfProgress` is null when idle.
  */
-export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, totals, filterLines }: PdfExportOptions) {
+/**
+ * A line's files as text for the PDF: "name (state)" each, G-code, pictures,
+ * then drawings; removed ones say so. Never their content or a link (#57, #40).
+ */
+export function filesText(files: WorkOrderFiles | null, partID: string | undefined, t: typeof fileStrings.t = fileStrings.t): string {
+  const { gcode, picture, drawing } = filesOfPart(files, partID);
+  return [...gcode, ...picture, ...drawing]
+    .map((f) => `${f.label || f.name} (${f.trashedAt ? t("stateObsolete") : stateText(f, t).text})`)
+    .join("; ");
+}
+
+export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, totals, filterLines, files }: PdfExportOptions) {
   const t = strings.useT();
   const tableAreaRef = useRef<HTMLDivElement>(null);
   /** null when idle; otherwise pictures loaded so far. */
@@ -66,6 +82,7 @@ export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, tot
       { label: t("colMaterial"), kind: "text" },
       { label: t("colSize"), kind: "num" },
       { label: t("colComments"), kind: "text" },
+      { label: fileStrings.t("colFiles"), kind: "text" },
     ];
     const label = (value?: string) => (value ? optionLabel(value) : "");
     const { progress } = totals;
@@ -101,6 +118,7 @@ export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, tot
             r.material,
             r.size ?? "",
             r.comments,
+            filesText(files, r.partID),
           ],
         })),
         onProgress: (loaded, total) => setPdfProgress({ loaded, total }),

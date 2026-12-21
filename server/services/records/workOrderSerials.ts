@@ -19,7 +19,7 @@ import Counter from "../../models/Counter";
 import WorkOrder from "../../models/WorkOrder";
 import { isDuplicateKeyError } from "../../controllers/shared/upsert";
 
-export const FIRST_SERIAL = 1000;
+const FIRST_SERIAL = 1000;
 const KEY = "workOrderSerial";
 /** Tries when a new number clashes with a stored one. */
 const MAX_TRIES = 5;
@@ -33,7 +33,7 @@ export class SerialsNotReady extends Error {
 }
 
 /** The highest stored serial number (FIRST_SERIAL - 1 when there's none). */
-export async function maxSerial(): Promise<number> {
+async function maxSerial(): Promise<number> {
     const top = await WorkOrder.findOne({ serialNumber: { $exists: true } }, { serialNumber: 1 }).sort({ serialNumber: -1 }).lean<{ serialNumber?: number }>();
     return Number.isInteger(top?.serialNumber) ? (top!.serialNumber as number) : FIRST_SERIAL - 1;
 }
@@ -49,7 +49,7 @@ async function ensureReady(): Promise<void> {
 }
 
 /** The next serial number, taken atomically. Throws SerialsNotReady before the existing ones are numbered. */
-export async function nextSerial(): Promise<number> {
+async function nextSerial(): Promise<number> {
     await ensureReady();
     const counter = await Counter.findOneAndUpdate({ _id: KEY, state: "ready" }, { $inc: { seq: 1 } }, { returnDocument: "after" }).lean<{ seq: number }>();
     if (!counter) throw new SerialsNotReady();

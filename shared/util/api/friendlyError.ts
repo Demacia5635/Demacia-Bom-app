@@ -262,6 +262,32 @@ function serverWords(err: ApiRequestError): string | null {
       return t("serialsNotReady");
     case "BAD_SERIAL":
       return t("badSerial");
+    case "FILES_NOT_CONFIGURED":
+      return t("filesNotConfigured");
+    case "UPLOADS_BUSY":
+      return t("uploadsBusy");
+    case "TOO_MANY_UPLOADS":
+      return t("tooManyUploads");
+    case "FILE_TOO_BIG":
+      return t("fileTooBig");
+    case "PART_NOT_IN_WORK_ORDER":
+      return t("partNotInWorkOrder");
+    case "NOT_A_MADE_PART":
+      return t("notAMadePart");
+    case "TOO_MANY_FILES":
+      return t("tooManyFiles");
+    case "EMPTY_FILE":
+      return t("emptyFile");
+    case "BAD_FILE_TYPE":
+      return t("badFileType");
+    case "FILE_REMOVED":
+      return t("fileRemoved");
+    case "TOO_MANY_DOWNLOADS":
+      return t("tooManyDownloads");
+    case "DRIVE_FAILED":
+      return t("driveFailed");
+    case "TRASH_EXPIRED":
+      return t("trashExpired");
     default:
       return null;
   }
