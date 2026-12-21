@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import { setServerHooks } from "../../shared/util/api/ApiService";
 import { downKind, probeServer as probe, type ServerDown } from "../../shared/util/api/serverDown";
+import { hasUnsavedEdits } from "./saveTracker";
 
 /**
- * The website's "being updated" screen: while the server is redeploying,
- * waking from sleep, or reconnecting to its database, the page is covered by a
- * calm notice (ServerUpdatingScreen) instead of failing requests. GET /api is
- * checked every 5 s (or Retry-After); when it says "ready", the page reloads.
+ * The website's "server is down" state: while the server is redeploying,
+ * waking from sleep, or reconnecting to its database, the page is covered by
+ * the loading screen (layout/SiteIntro.tsx) instead of failing requests, so
+ * nobody edits into a server that isn't there. GET /api is checked every 5 s
+ * (or Retry-After); when it says "ready", the page reloads if a request failed
+ * meanwhile (to load it again), unless an edit is still waiting or wasn't
+ * saved: then the screen just lifts, and the page's "Not saved" notice stays
+ * (the edit is retried with its next change). Requests that were only slow
+ * and got their answer: the screen just lifts, onto the page they filled.
  * Also the GitHub Pages swap after a website deploy (a missing page file):
  * reload once, or show "The website was just updated" if that just happened.
  */
@@ -27,6 +33,8 @@ let pollTimer: ReturnType<typeof setTimeout> | undefined;
 /** The server has answered since the page opened: no answer now means "updating", not "waking". */
 let everAnswered = false;
 let probing = false;
+/** A request failed because the server was down (not just slow): recovery reloads the page. */
+let failedWhileDown = false;
 
 function setShown(next: ServerDown | null): void {
   if (next === shown) return;
@@ -43,11 +51,18 @@ function schedulePoll(ms: number): void {
 async function poll(): Promise<void> {
   const result = await probe();
   if (result !== "no-answer" && result.down === null) {
-    // Back. If the screen showed, start over with a full reload (the user's choice);
-    // a blip that never showed it just ends.
+    // Back. If the screen showed and a request failed meanwhile, start over
+    // with a full reload (the user's choice), but never over edits not on the
+    // server yet: then just lift the screen. Nothing failed (requests were only
+    // slow), or a blip that never showed it: it just ends.
     clearTimeout(showTimer);
     pending = null;
-    if (shown) window.location.reload();
+    const failed = failedWhileDown;
+    failedWhileDown = false;
+    if (shown) {
+      if (failed && !hasUnsavedEdits()) window.location.reload();
+      else setShown(null);
+    }
     return;
   }
   const kind = result === "no-answer" ? (everAnswered ? "updating" : "waking") : result.down!;
@@ -72,7 +87,10 @@ setServerHooks({
   onAnswer: () => {
     everAnswered = true;
   },
-  onTrouble: (trouble, retryAfter) => troubleSeen(downKind(trouble, everAnswered), retryAfter),
+  onTrouble: (trouble, retryAfter) => {
+    failedWhileDown = true;
+    troubleSeen(downKind(trouble, everAnswered), retryAfter);
+  },
   // A request still running after 5 s: ask GET /api; only no answer there shows the screen.
   onSlow: () => {
     if (probing || shown || pending) return;
