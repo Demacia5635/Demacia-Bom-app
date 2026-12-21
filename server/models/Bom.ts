@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { PART_TYPES } from "../../shared/util/parts/partType";
 
 const onshapeIDSchema = new mongoose.Schema(
   {
@@ -61,6 +62,11 @@ const bomSchema = new mongoose.Schema(
     // its insides aren't loaded or published, and parent assemblies list it
     // under `parts` (a part record with the same id) instead of `subAssemblies`.
     markedStandard: { type: Boolean, default: false },
+    // Regular / Standard / Purchased (#44, shared/util/parts/partType.ts),
+    // replacing markedStandard (still stored, no longer counts). Standard or
+    // Purchased: bought whole, as described above. Absent on records not saved
+    // since (partTypeOf derives Regular).
+    partType: { type: String, enum: PART_TYPES },
   },
   // No _id: false here: a top-level document needs its _id for .save()/create().
   { timestamps: true },

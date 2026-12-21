@@ -15,6 +15,7 @@ import type { NextFunction, Request, Response } from "express";
 import Part from "../../models/Part";
 import WorkOrder, { LIVE_ORDERS } from "../../models/WorkOrder";
 import { loadBoms, type BomRecord } from "../boms/bomTree";
+import { isBoughtType } from "../../../shared/util/parts/partType";
 
 /** Generous limits: the walk below stops at cycles itself. */
 const MAX_DEPTH = 50;
@@ -32,8 +33,8 @@ export function statusName(code: unknown): string {
     return typeof code === "string" && code.trim() !== "" ? code : "In Planning";
 }
 
-/** Bought whole: marked standard, or with a vendor (website: isBoughtAssembly). */
-const isBoughtAssembly = (bom: BomRecord | undefined) => !!bom?.markedStandard || !!bom?.vendor?.trim();
+/** Bought whole: part type Standard or Purchased (website: isBoughtAssembly; shared/util/parts/partType.ts). */
+const isBoughtAssembly = (bom: BomRecord | undefined) => isBoughtType(bom);
 
 /**
  * The work-order lines (website: workOrderLines): partID -> total quantity,
@@ -185,7 +186,7 @@ export async function loadOrderLines(filter: Record<string, unknown> = LIVE_ORDE
     const partRecords = lineIDs.size
         ? await Part.find(
             { id: { $in: [...lineIDs] } },
-            { id: 1, name: 1, catalogNumber: 1, material: 1, revision: 1, updatedAt: 1, isStandardContent: 1, markedStandard: 1, vendor: 1, manufacturingMethod: 1 },
+            { id: 1, name: 1, catalogNumber: 1, material: 1, revision: 1, updatedAt: 1, isStandardContent: 1, markedStandard: 1, partType: 1, manufacturingMethod: 1 },
         ).lean<Record_[]>()
         : [];
     const parts = new Map(partRecords.map((p) => [p.id, p]));
@@ -199,13 +200,13 @@ export async function loadOrderLines(filter: Record<string, unknown> = LIVE_ORDE
             const boughtBom = c.bought.get(partID);
             const record = parts.get(partID);
             // The part record, or (a bought sub-assembly without one) its BOM record.
-            const part = record ?? (boughtBom ? { vendor: boughtBom.vendor, markedStandard: boughtBom.markedStandard } : undefined);
+            const part = record ?? (boughtBom ? { partType: boughtBom.partType } : undefined);
 
             const status = boughtBom && !entry ? "Untracked" : statusName(entry?.statusCode);
             const priority = entry?.Priority || "Medium";
             const method = entry?.manufacturingMethod || part?.manufacturingMethod || (boughtBom ? "Purchased" : "Manual");
-            const purchased = !!part?.isStandardContent || !!part?.markedStandard
-                || (part?.vendor ?? "").trim() !== "" || method === "Purchased";
+            // Bought: a Standard / Purchased part, a bought sub-assembly, or set to "Purchased" in the work order.
+            const purchased = !!boughtBom || isBoughtType(part) || method === "Purchased";
             const finished = status === "Finished Manufacturing" || priority === "Finished";
             lines.push({
                 partID, quantity, status, priority, method, purchased, finished,

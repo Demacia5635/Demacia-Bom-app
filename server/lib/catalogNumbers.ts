@@ -6,8 +6,8 @@
  * record (and its id, which BOMs and work orders link to) stays, found by
  * its catalog number.
  *
- * Only MADE parts are identified this way. Bought ones (Standard Content,
- * marked standard, or with a vendor) often share a vendor number or a
+ * Only MADE parts are identified this way. Bought ones (part type Standard
+ * or Purchased, shared/util/parts/partType.ts) often share a vendor number or a
  * placeholder ("N/A"), so they keep their Onshape key as identity.
  *
  * The comparison rule is the panel's (extension/panel/bom/rows/sameParts.ts,
@@ -15,11 +15,15 @@
  * It's copied, not imported (Render runs server/ alone); catalogNumbers.test.ts
  * checks that the two agree.
  */
+import { isBoughtType } from "../../shared/util/parts/partType";
+
 type Rec = Record<string, any>;
 
-/** Bought, not made (Standard Content, marked standard, or with a vendor): no revision, no catalogKey. */
-export const isStandardPart = (part: Rec | null | undefined) =>
-    !!part?.isStandardContent || !!part?.markedStandard || (typeof part?.vendor === "string" && part.vendor.trim() !== "");
+/**
+ * Bought, not made (part type Standard or Purchased; a vendor or the old hand
+ * tick no longer count, #44): no revision, no catalogKey.
+ */
+export const isStandardPart = (part: Rec | null | undefined) => isBoughtType(part);
 
 /** Values that mean "no number yet". Same as the panel's PLACEHOLDER. */
 const PLACEHOLDER = /^(-+|_+|\?+|tbd|tba|n\/?a|none|x+)$/i;

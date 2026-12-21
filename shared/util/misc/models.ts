@@ -1,3 +1,5 @@
+import { isBoughtType, type PartType } from "../parts/partType";
+
 interface OnshapeID {
   documentID: string;
   wvmType: string;
@@ -20,8 +22,10 @@ export interface BomModel {
   vendor?: string;
   /** Model version the saved thumbnail was rendered from. */
   filesModelVersion?: string;
-  /** Marked as a standard (bought) part in the extension: its insides aren't used. */
+  /** The older hand tick (still stored): no longer counts, see partType. */
   markedStandard?: boolean;
+  /** Regular, Standard or Purchased (shared/util/parts/partType.ts); absent on older records (partTypeOf derives it). Standard/Purchased: bought whole, its insides aren't used. */
+  partType?: PartType;
   projectCatalogNumber?: string;
   /** Older image fields (recordImage.ts); new records use avatarID. */
   driveFileId?: string;
@@ -61,11 +65,16 @@ export interface PartModel {
   /** Onshape Standard Content (screws, nuts, washers...): bought, not made. */
   isStandardContent?: boolean;
   /**
-   * Marked as a standard (bought) part in the extension (a bearing, a motor...);
-   * saved with isStandardContent true as well. Also set on the part record a
-   * marked sub-assembly is saved as.
+   * The older hand tick (a bearing, a motor...), saved with isStandardContent
+   * true as well: still stored, no longer counts (see partType).
    */
   markedStandard?: boolean;
+  /**
+   * Regular, Standard or Purchased (shared/util/parts/partType.ts); absent on
+   * older records (partTypeOf derives it). Also set on the part record a
+   * bought sub-assembly is saved as.
+   */
+  partType?: PartType;
   /** Whether Publish BOM keeps an STL / Parasolid for this part (absent on older records). */
   wantStl?: boolean;
   wantParasolid?: boolean;
@@ -91,13 +100,14 @@ export interface PartModel {
 }
 
 /**
- * Bought rather than made: has a vendor, is Onshape Standard Content, or was
- * marked standard in the extension (older records may have only that mark).
+ * Bought rather than made: part type Standard or Purchased (partType.ts; older
+ * records: Onshape Standard Content). A vendor or the old hand tick no longer
+ * count (#44).
  */
 export function isPurchasedPart(
-  part: Pick<PartModel, "vendor" | "isStandardContent" | "markedStandard"> | null | undefined
+  part: Pick<PartModel, "partType" | "isStandardContent" | "markedStandard"> | null | undefined
 ): boolean {
-  return Boolean(part?.isStandardContent || part?.markedStandard || (part?.vendor && part.vendor.trim() !== ""));
+  return isBoughtType(part);
 }
 
 export interface WorkOrderPartModel {

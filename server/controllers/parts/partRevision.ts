@@ -74,7 +74,7 @@ const MAX_LISTED = 500;
 export async function initRevisions(req: Request, res: Response, next: NextFunction) {
     try {
         const dryRun = req.body?.dryRun === true;
-        const parts = await Part.find({}, { id: 1, name: 1, revision: 1, isStandardContent: 1, markedStandard: 1, vendor: 1 }).lean<Rec[]>();
+        const parts = await Part.find({}, { id: 1, name: 1, revision: 1, isStandardContent: 1, markedStandard: 1, partType: 1, vendor: 1 }).lean<Rec[]>();
         const toSet: string[] = [];
         const toClear: string[] = [];
         const overwritten: { id: string; name?: string; old: unknown }[] = [];

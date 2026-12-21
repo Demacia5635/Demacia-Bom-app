@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { PART_TYPES } from "../../shared/util/parts/partType";
 
 const onshapeIDSchema = new mongoose.Schema(
   {
@@ -50,11 +51,15 @@ const partSchema = new mongoose.Schema(
     vendor: { type: String },
     // Onshape Standard Content (screws, nuts, washers...): bought, not made.
     isStandardContent: { type: Boolean, default: false },
-    // Marked as a standard (bought) part in the BOM extension, e.g. a bearing
-    // or motor modelled in a team document. Such parts are saved with
-    // isStandardContent true too. A marked sub-assembly is also saved as a
-    // part (same id as its assembly record) so it lists as one bought item.
+    // The older hand tick ("standard", e.g. a bearing or motor modelled in a
+    // team document), saved with isStandardContent true too. Still stored, no
+    // longer counts: partType replaced it (#44).
     markedStandard: { type: Boolean, default: false },
+    // Regular / Standard / Purchased (shared/util/parts/partType.ts), set on
+    // every save (controllers/parts/partTypeSave.ts); absent on records not
+    // saved since (partTypeOf derives it). A bought sub-assembly is also saved
+    // as a part (same id as its assembly record) so it lists as one bought item.
+    partType: { type: String, enum: PART_TYPES },
 
     // Which files Publish BOM keeps for this part (set in the BOM extension).
     // Absent on parts saved before these choices existed.
