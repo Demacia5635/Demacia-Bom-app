@@ -48,6 +48,10 @@ export const tWoFiles = texts(
     // Drawings: found by the Catalog No. in a Drawing tab's name (fallback: the part's name).
     stepDrawing: ["Exporting its drawing", "ייצוא השרטוט"],
     drawingFailed: ['Couldn\'t export the drawing of "{name}": {error}', `לא ניתן היה לייצא את השרטוט של "${v("name")}": {error}`],
+    drawingsServerOff: [
+      "Drawings weren't saved: the server has no folder for production files yet.",
+      "השרטוטים לא נשמרו: לשרת עדיין אין תיקייה לקבצי ייצור.",
+    ],
     drawingsNeedUpdate: [
       "Drawings weren't exported: this version of the extension can't export them yet.",
       "השרטוטים לא יוצאו: הגרסה הזו של התוסף עדיין לא יכולה לייצא אותם.",
