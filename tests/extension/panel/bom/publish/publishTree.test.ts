@@ -160,14 +160,15 @@ describe("publish in two phases", () => {
     expect(api.upsertPartById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased" }));
   });
 
-  it("a sub-assembly saved as bought and Regular now: saved Regular, and its part record is removed", async () => {
+  it("a sub-assembly saved as bought and Regular now: saved Regular, its part record never deleted (its price and comments stay)", async () => {
     const { fetchFromApi } = await import("../../../../../shared/util/api/ApiService");
     vi.mocked(fetchFromApi).mockResolvedValue(undefined as never);
     api.upsertBomById.mockResolvedValue({ updatedAt: "2026-11-30T10:00:00Z" });
-    const asm = withChangeTracking(testRow({ id: "a", isAssembly: true, source: "db", partType: "regular", savedAsBoughtPart: true, saved: { avatarID: "img", filesModelVersion: "t2" } }), null);
+    const asm = withChangeTracking(testRow({ id: "a", isAssembly: true, source: "db", partType: "regular", saved: { avatarID: "img", filesModelVersion: "t2" } }), null);
     await (await prepareRow(asm, progress, context([asm]))).commit(progress);
     expect(api.upsertBomById).toHaveBeenLastCalledWith("a", expect.objectContaining({ partType: "regular" }));
-    expect(fetchFromApi).toHaveBeenCalledWith("/db/part/id/a", { method: "DELETE" });
+    expect(fetchFromApi).not.toHaveBeenCalled();
+    expect(api.upsertPartById).not.toHaveBeenCalled();
   });
 
   it("a part found by catalog number saves to that record, under this copy's Onshape key (2026-12-05)", async () => {

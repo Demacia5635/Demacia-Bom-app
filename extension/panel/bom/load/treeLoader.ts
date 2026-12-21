@@ -174,8 +174,6 @@ export async function resolveBomNode(
     ...(configuration ? { configuration } : {}),
     partType,
     ...(partTypeSaved ? { partTypeSaved } : {}),
-    // Saved as one bought item (the old tick, or a bought Part type): it has a part record.
-    ...(dbBom && rootBom !== "root" && (isBoughtPick(partTypeOfRecord(dbBom)) || dbBom.markedStandard) ? { savedAsBoughtPart: true } : {}),
   };
 
   const tracked = withChangeTracking(

@@ -10,7 +10,6 @@
  *    children before parents (publishPlan.ts), the top assembly last, then
  *    moves the staged files to their folders and trashes the replaced ones.
  */
-import { fetchFromApi } from "../../../../shared/util/api/ApiService";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import {
   deleteDriveFile,
@@ -277,14 +276,9 @@ async function prepareAssembly(
       partType: "regular",
       markedStandard: false,
     });
-    // It was saved as a bought item and is Regular now: the part record it
-    // was listed as isn't used any more (it shares its thumbnail, which stays).
-    if (row.savedAsBoughtPart) {
-      commitProgress.step(tPublish("stepRemoveStandard"));
-      await fetchFromApi(`/db/part/id/${encodeURIComponent(row.id)}`, { method: "DELETE" }).catch((err: any) => {
-        if (err?.statusCode !== 404) ctx.problems.push(tPublish("removeStandardFailed", { name: String(row.name ?? ""), error: String(err?.message || err) }));
-      });
-    }
+    // Saved as a bought item before and Regular now: the part record it was
+    // listed as is left in place (never deleted here: its price and comments
+    // stay; Data Health can tidy it up later).
     ctx.rowUpdates.set(row.id, {
       saved: { avatarID, filesModelVersion: !unchanged && !avatar ? undefined : ctx.versions.tree ?? undefined },
       dbUpdatedAt: stampOf(savedBom?.updatedAt),

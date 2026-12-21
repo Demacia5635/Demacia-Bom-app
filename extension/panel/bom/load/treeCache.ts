@@ -12,6 +12,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import type { BomModel } from "../../../../shared/util/misc/models";
 import type { OnshapeKey } from "../api/bomApi";
 import { keyString } from "../models/onshapeKeys";
+import { changedFields, type FieldValues } from "../rows/rowRules";
 import { counted } from "../../i18n/texts";
 import { tLoad } from "../../i18n/texts/load";
 
@@ -27,7 +28,8 @@ import { tLoad } from "../../i18n/texts/load";
 // 10: vendor parts and sub-assemblies are always marked standard.
 // 11: parts modeled several times in one Part Studio are one row with its copies (copies, copyGroup, keepSeparate).
 // 12: parts are combined by catalog number only when the user says so; no copyGroup / keepSeparate.
-// 13: Part type (#44) replaces the standard mark (partType, partTypeSaved, savedAsBoughtPart).
+// 13: Part type (#44) replaces the standard mark (partType, partTypeSaved); no description edits.
+//     A version-12 copy is migrated (migrateFrom12), so its unpublished edits are kept.
 const VERSION = 13;
 const PREFIX = "demacia-bom-tree:";
 const INDEX_KEY = "demacia-bom-tree-index";
@@ -77,10 +79,38 @@ export function readTreeCache(key: string): CachedTree | null {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedTree;
-    return parsed?.v === VERSION && Array.isArray(parsed.rows) ? parsed : null;
+    if (!Array.isArray(parsed?.rows)) return null;
+    if (parsed.v === 12) return { ...parsed, v: VERSION, rows: parsed.rows.map(migrateFrom12) };
+    return parsed.v === VERSION ? parsed : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * A row saved by the panel before Part type (#44, cache version 12), as this
+ * version would have it, keeping the user's unpublished edits:
+ * - the Standard tick becomes a Part type only where the user changed it
+ *   (ticked: Purchased, the hand-picked kind; unticked: Regular). Otherwise
+ *   its type is what a fresh load gives a record with no type saved:
+ *   Standard for Onshape Standard Content, else Regular (a mark set on load,
+ *   by a vendor or a mirrored copy, is worked out again);
+ * - the description is no longer edited: its edit is dropped.
+ */
+export function migrateFrom12(old: AssemblyBomRow): AssemblyBomRow {
+  type Old = AssemblyBomRow & { markedStandard?: unknown; markedStandardFromMirror?: unknown };
+  const { markedStandard, markedStandardFromMirror, ...rest } = old as Old;
+  const derived = old.isStandardContent ? "standard" : "regular";
+  const values = (v: FieldValues | undefined) => {
+    if (!v) return v;
+    const { markedStandard: _tick, description: _description, ...kept } = v as FieldValues & { markedStandard?: unknown; description?: unknown };
+    return { ...kept, partType: derived } as FieldValues;
+  };
+  const loadedTick = !!(old.loaded as Record<string, unknown> | undefined)?.markedStandard;
+  const userChanged = !old.isStandardContent && !markedStandardFromMirror && !!markedStandard !== loadedTick;
+  const partType = userChanged ? (markedStandard ? "purchased" : "regular") : derived;
+  const row = { ...rest, partType, loaded: values(old.loaded), baseline: values(old.baseline) } as AssemblyBomRow;
+  return { ...row, modified: changedFields(row, row.baseline ?? row.loaded) };
 }
 
 /** `savedAt`: when the tree was loaded from Onshape (defaults to now). */

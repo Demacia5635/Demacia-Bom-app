@@ -59,7 +59,6 @@ export const tPublish = texts(
     stepThumbnail: ["Making its thumbnail", "יצירת התמונה הממוזערת"],
     stepSaveDb: ["Saving its data", "שמירת הנתונים שלו"],
     stepSaveStandard: ["Saving as a bought item", "שמירה כפריט קנוי"],
-    stepRemoveStandard: ["Removing it from the bought items", "הסרתו מהפריטים הקנויים"],
     stepExporting: ["Exporting {list}", "ייצוא {list}"],
     thumbnailWord: ["thumbnail", "תמונה ממוזערת"],
     stepSize: ["Reading its size", "קריאת המידות"],
@@ -73,7 +72,6 @@ export const tPublish = texts(
     minutesLeft: [" - about {n} min left", ` - נותרו כ-${v("n")} דק׳`],
     writeEditsFailed: ['Writing the edits of "{name}" to Onshape failed: {error}', `כתיבת השינויים של "${v("name")}" ל-Onshape נכשלה: {error}`],
     thumbnailOf: ['Thumbnail of "{name}"', `התמונה הממוזערת של "${v("name")}"`],
-    removeStandardFailed: ['Couldn\'t remove "{name}" from the bought items: {error}', `לא ניתן היה להסיר את "${v("name")}" מהפריטים הקנויים: {error}`],
 
     // runPublish.ts
     andMore: [" and {n} more", ` ועוד ${v("n")}`],
