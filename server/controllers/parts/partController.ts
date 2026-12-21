@@ -10,6 +10,7 @@ import { rememberMovedOff, unsignedFileChangeProblem } from "../../services/auth
 import { makeGetByIds } from "../shared/getByIds";
 import { makeListAll } from "../shared/listAll";
 import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../../lib/catalogNumbers";
+import { isWebsiteSave, websitePartProblem } from "./websitePartFields";
 import { imageFieldError } from "../../lib/imageFields";
 import { measureChangeError } from "../../lib/onshapeMeasures";
 
@@ -120,13 +121,22 @@ export async function upsertPartByID(
       return res.status(400).json({ message: "geometryHash must be text of at most 200 characters", fields: ["geometryHash"] });
     }
 
-    const updateData: any = { ...cleanUpdateBody(req.body), id: id };
+    const body = cleanUpdateBody(req.body);
+    // Mass and size first: a website save changing them keeps its own code (MEASURED_IN_ONSHAPE).
+    const measureProblem = measureChangeError(body, existing, res.locals.user);
+    if (measureProblem) return res.status(400).json({ code: "MEASURED_IN_ONSHAPE", message: measureProblem.message, fields: [measureProblem.field] });
+    // The website changes comments and price only (websitePartFields.ts).
+    if (isWebsiteSave(res.locals.user)) {
+      const problem = websitePartProblem(body, existing);
+      if (problem) {
+        const { status, ...reply } = problem;
+        return res.status(status).json(reply);
+      }
+    }
+    const updateData: any = { ...body, id: id };
     // Image fields: a Drive file ID, a data: image or empty (security review L9).
     const imageProblem = imageFieldError(updateData, existing);
     if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
-    // Mass and size: changed only by the extension's publish (the user's rule, onshapeMeasures.ts).
-    const measureProblem = measureChangeError(updateData, existing, res.locals.user);
-    if (measureProblem) return res.status(400).json({ code: "MEASURED_IN_ONSHAPE", message: measureProblem.message, fields: [measureProblem.field] });
     if (typeof updateData.geometryHash === "string" && updateData.geometryHash.trim() !== "") updateData.geometryHash = updateData.geometryHash.trim();
     else delete updateData.geometryHash;
 
