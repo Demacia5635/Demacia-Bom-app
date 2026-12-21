@@ -247,6 +247,14 @@ function PublishGroup({ group, names, onOnlyRecord }: { group: Extract<AuditGrou
   );
 }
 
+/**
+ * The "Only …" chip's name: a work order is named by its bare number ("1042",
+ * #50), so the chip says "Work order 1042"; other records by their name.
+ */
+function onlyLabel(e: AuditEntry, recordName: string): string {
+  return e.collection === "workOrder" && /^\d{1,9}$/.test(recordName) ? `Work order ${recordName}` : recordName;
+}
+
 function EntryCard({ entry: e, names, onOnlyRecord, nested = false }: { entry: AuditEntry; names: Map<string, string>; onOnlyRecord: OnlyRecord; nested?: boolean }) {
   const theme = useThemeClasses();
   const { isLight } = useThemeSync();
@@ -267,7 +275,7 @@ function EntryCard({ entry: e, names, onOnlyRecord, nested = false }: { entry: A
           <span className="font-medium break-words">{recordName}</span>
         )}
         {e.recordId && (
-          <button type="button" onClick={() => onOnlyRecord({ id: e.recordId!, name: recordName })} className={`text-[11px] hover:underline ${theme.textMuted}`} title="Show only this record's changes">
+          <button type="button" onClick={() => onOnlyRecord({ id: e.recordId!, name: onlyLabel(e, recordName) })} className={`text-[11px] hover:underline ${theme.textMuted}`} title="Show only this record's changes">
             only this
           </button>
         )}

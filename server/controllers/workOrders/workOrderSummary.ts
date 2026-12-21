@@ -81,6 +81,8 @@ export async function bomLineIDs(bomID: string): Promise<Set<string>> {
 
 interface WorkOrderSummary {
     id: string;
+    /** #50; absent until the admin numbers the older work orders. */
+    serialNumber?: number;
     name?: string;
     owner?: string;
     createdAt?: Date;
@@ -163,7 +165,7 @@ export async function loadOrderLines(filter: Record<string, unknown> = LIVE_ORDE
     const workOrders = await WorkOrder.find(
         filter,
         {
-            id: 1, name: 1, workOrderOwner: 1, createdAt: 1, updatedAt: 1, bomID: 1, deletion: 1,
+            id: 1, serialNumber: 1, name: 1, workOrderOwner: 1, createdAt: 1, updatedAt: 1, bomID: 1, deletion: 1,
             "parts.partID": 1, "parts.statusCode": 1, "parts.Priority": 1, "parts.manufacturingMethod": 1,
             "parts.revisionAtCreation": 1, "parts.quantityAtCreation": 1,
         },
@@ -295,6 +297,7 @@ export const summariesOf = (orders: OrderLines[]): WorkOrderSummary[] =>
 
 const baseOf = (wo: Record_): WorkOrderSummary => ({
     id: wo.id,
+    ...(Number.isInteger(wo.serialNumber) ? { serialNumber: wo.serialNumber } : {}),
     name: wo.name,
     owner: wo.workOrderOwner,
     createdAt: wo.createdAt,
@@ -452,7 +455,7 @@ export async function getStale(req: Request, res: Response, next: NextFunction) 
             }
             if (changes.length) {
                 result.push({
-                    workOrder: { id: wo.id, name: wo.name, owner: wo.workOrderOwner, bomID: wo.bomID, createdAt: wo.createdAt },
+                    workOrder: { id: wo.id, ...(Number.isInteger(wo.serialNumber) ? { serialNumber: wo.serialNumber } : {}), name: wo.name, owner: wo.workOrderOwner, bomID: wo.bomID, createdAt: wo.createdAt },
                     open: isOpenOrder(lines),
                     snapshot,
                     parts: changes,

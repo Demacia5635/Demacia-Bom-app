@@ -9,7 +9,7 @@ import SignInGate from './auth/SignInGate';
 // so opening one page doesn't download the others, /tele included.
 const BomsPage = lazy(() => import('./pages/boms/BomsPage'));
 const BomDetailsPage = lazy(() => import('./pages/bom/BomDetailsPage'));
-const WorkOrderDetailsPage = lazy(() => import('./pages/workOrder/WorkOrderDetailsPage'));
+const WorkOrderAddress = lazy(() => import('./pages/workOrder/WorkOrderAddress'));
 const PartsSearchPage = lazy(() => import('./pages/parts/searchParts/SearchPartsPage'));
 const WorkOrdersPage = lazy(() => import('./pages/workOrders/WorkOrderPage'));
 const TelemetryPage = lazy(() => import('./pages/admin/telemetry/TelemetryPage'));
@@ -41,9 +41,10 @@ function AssemblyTreeRoute() {
   const { bomId } = useParams();
   return <AssemblyTreePage key={bomId} />;
 }
+// #/workOrder/<number> (or an old id): WorkOrderAddress finds it, and keys the page by the
+// work order's id, so the move from an old id address to the number doesn't reload it.
 function WorkOrderRoute() {
-  const { workOrderID } = useParams();
-  return <WorkOrderDetailsPage key={workOrderID} />;
+  return <WorkOrderAddress />;
 }
 
 // The assembly BOM itself lives in the Chrome extension (extension/; the panel is extension/panel);

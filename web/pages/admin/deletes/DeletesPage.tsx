@@ -28,6 +28,7 @@ import {
   type DeleteItem,
   type WorkOrderDeletion,
 } from "../../../util/workOrders/workOrderDeletion";
+import { workOrderPath, workOrderTitle } from "../../../util/workOrders/workOrderAddress";
 
 type Tab = WorkOrderDeletion["state"];
 
@@ -58,7 +59,7 @@ export default function DeletesPage() {
   }, [reloads]);
 
   const act = async (item: DeleteItem, action: "accept" | "deny") => {
-    const name = item.name || item.id;
+    const name = workOrderTitle(item);
     setBusy(item.id);
     try {
       if (action === "accept") {
@@ -114,8 +115,8 @@ export default function DeletesPage() {
               <li key={item.id} className={`border rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${theme.cardWithText}`}>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <Link to={`/workOrder/${encodeURIComponent(item.id)}`} className="font-semibold text-blue-500 hover:underline break-words">
-                      {item.name || item.id}
+                    <Link to={workOrderPath(item)} className="font-semibold text-blue-500 hover:underline break-words">
+                      {workOrderTitle(item)}
                     </Link>
                     {item.owner && <span className={`text-xs ${theme.textMuted}`}>{item.owner}</span>}
                   </div>

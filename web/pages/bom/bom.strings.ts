@@ -68,7 +68,6 @@ export const strings = defineStrings(
     workOrdersAria: "Work orders for this assembly",
     workOrdersCount: "Work orders ({count})",
     workOrdersNone: "None yet. \"Create Work Order\" makes one.",
-    unnamedWorkOrder: "Unnamed work order",
 
     // Sub-assembly summary
     catalogHash: "Catalog No.",
@@ -109,8 +108,7 @@ export const strings = defineStrings(
     assemblyIdMissing: "This assembly couldn't be read. Reload the page, then try again.",
     workOrderNotCreated: "The work order wasn't created",
     workOrderDetails: "Work Order Details",
-    name: "Name",
-    namePlaceholder: "Enter work order name",
+    numberNote: "It gets the next work-order number (Work order 1000, 1001, …) when it's created.",
     owner: "Work Order Owner",
     ownerPlaceholder: "Enter owner name",
     commentsPlaceholder: "Add any extra notes or comments",
@@ -179,7 +177,6 @@ export const strings = defineStrings(
     workOrdersAria: "פקודות עבודה למכלול הזה",
     workOrdersCount: "פקודות עבודה ({count})",
     workOrdersNone: "עדיין אין. \"יצירת פקודת עבודה\" יוצרת אחת.",
-    unnamedWorkOrder: "פקודת עבודה ללא שם",
 
     catalogHash: "מק״ט",
     engineer: "מתכנן",
@@ -217,8 +214,7 @@ export const strings = defineStrings(
     assemblyIdMissing: "לא הצלחנו לקרוא את המכלול הזה. טענו את העמוד מחדש ונסו שוב.",
     workOrderNotCreated: "פקודת העבודה לא נוצרה",
     workOrderDetails: "פרטי פקודת העבודה",
-    name: "שם",
-    namePlaceholder: "הזינו שם לפקודת העבודה",
+    numberNote: "היא תקבל את מספר פקודת העבודה הבא (פקודת עבודה 1000, 1001, …) כשתיווצר.",
     owner: "אחראי פקודת העבודה",
     ownerPlaceholder: "הזינו את שם האחראי",
     commentsPlaceholder: "הוסיפו הערות נוספות",

@@ -10,6 +10,8 @@ router.get('/all', workOrderController.getAllWorkOrders);
 router.get('/summary', getWorkOrderSummary);
 
 router.get('/id/:id', workOrderController.getWorkOrderByID);
+// #50: by serial number (1-9 digits; 404 when none has it).
+router.get('/serial/:serial', workOrderController.getWorkOrderBySerial);
 router.post('/id/:id', workOrderController.upsertWorkOrderByID);
 // One part's fields: { partID, changes } (partID in the body: part IDs can contain "/").
 router.post('/id/:id/part', refuseHiddenOrder, workOrderController.updateWorkOrderPart);

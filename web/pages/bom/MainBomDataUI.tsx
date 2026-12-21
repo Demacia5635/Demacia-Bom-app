@@ -14,6 +14,7 @@ import { useSession } from "../../auth/auth";
 import { safeOnshapeUrl } from "../../../shared/util/misc/openExternal";
 import { isolate, localeOf } from "../../../shared/i18n/language";
 import { strings } from "./bom.strings";
+import { workOrderPath } from "../../util/workOrders/workOrderAddress";
 
 /** "21/11/26, 14:05" in Israel time (in the language's locale), or "" for no / a bad date. */
 function formatPublished(iso: string | undefined): string {
@@ -109,7 +110,7 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
         <ConfirmDialog
           title={existingOrderQuestion(existing)}
           confirmLabel={t("openWorkOrder")}
-          onConfirm={() => navigate(`/workOrder/${encodeURIComponent(existing[0].id)}`)}
+          onConfirm={() => navigate(workOrderPath(existing[0]))}
           secondaryLabel={t("createAnother")}
           onSecondary={() => {
             setExisting(null);

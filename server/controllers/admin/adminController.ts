@@ -104,13 +104,13 @@ export async function getRevisions(req: Request, res: Response, next: NextFuncti
         ]);
         const partsByID = new Map(parts.map((p) => [p.id, p]));
         // partID -> the open work orders that contain it.
-        const openByPart = new Map<string, { id: string; name?: string; status: string; method: string }[]>();
+        const openByPart = new Map<string, { id: string; serialNumber?: number; name?: string; status: string; method: string }[]>();
         for (const { wo, lines } of orders) {
             if (!lines || !isOpenOrder(lines)) continue;
             for (const line of lines) {
                 if (!partIDs.includes(line.partID)) continue;
                 const list = openByPart.get(line.partID) ?? [];
-                list.push({ id: wo.id, name: wo.name, status: line.status, method: line.method });
+                list.push({ id: wo.id, ...(Number.isInteger(wo.serialNumber) ? { serialNumber: wo.serialNumber } : {}), name: wo.name, status: line.status, method: line.method });
                 openByPart.set(line.partID, list);
             }
         }

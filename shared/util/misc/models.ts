@@ -158,6 +158,8 @@ export interface WorkOrderDeletion {
 /** A work order as stored (server/models/WorkOrder.ts). */
 export interface WorkOrderModel {
   id: string;
+  /** From 1000 up, given by the server on create; never changes (#50). Absent on older work orders until the admin numbers them. */
+  serialNumber?: number;
   name?: string;
   bomID?: string;
   workOrderOwner?: string;

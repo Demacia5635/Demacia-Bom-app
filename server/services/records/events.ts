@@ -13,6 +13,7 @@
  * - boms.mergeConfigTwin (details: { from, to, filled, workOrders, filesTrashed })
  * - auth.sharedPick (details: { client }), auth.sharedSwitch (details: { from, to, client }):
  *   a member picked their name on the team's shared account
+ * - workOrders.serials (the admin numbered the existing work orders, #50; details: { updated, first, last, alreadyNumbered })
  * - parts.cleanup, drive.organize, drive.fileDelete, revisions.init, admin.locked
  * Part saves that don't change the revision aren't recorded (a publish saves
  * every part; the feed would hold only the last few publishes).

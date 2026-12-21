@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { workOrderLabel } from "../../lib/workOrderLabel";
 import { NextFunction, Request, Response } from "express";
 import WorkOrder, { LIVE_ORDERS } from "../../models/WorkOrder";
 import Part from "../../models/Part";
@@ -11,6 +12,7 @@ import { diffRecords, plainRecord, recordAudit } from "../../services/records/au
 import { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, PRIORITIES } from "../../../shared/util/workOrders/workOrderOptions";
 import { cncMergeCheck } from "../../../shared/util/workOrders/cncRules";
 import { imageFieldError } from "../../lib/imageFields";
+import { SerialsNotReady, withNewSerial } from "../../services/records/workOrderSerials";
 
 interface SubPartBody {
   partID: string;
@@ -58,6 +60,26 @@ export async function getWorkOrderByID(
     const workOrder = await WorkOrder.findOne({ id: id });
     if (!workOrder)
       return res.status(404).json({ message: `Work Order ${id} not found` });
+    return res.status(200).json(workOrder);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/** A serial number as written in an address: 1-9 digits, nothing else. */
+const SERIAL = /^\d{1,9}$/;
+
+/** GET /serial/:serial: the work order with this serial number (#50), or 404. Same access as GET /id/:id. */
+export async function getWorkOrderBySerial(
+  req: Request<{ serial: string }>,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const serial = req.params.serial;
+    if (!SERIAL.test(serial)) return res.status(400).json({ code: "BAD_SERIAL", message: "A serial number is 1-9 digits", fields: ["serial"] });
+    const workOrder = await WorkOrder.findOne({ serialNumber: Number(serial) });
+    if (!workOrder) return res.status(404).json({ message: `Work order ${serial} not found` });
     return res.status(200).json(workOrder);
   } catch (err) {
     return next(err);
@@ -172,8 +194,9 @@ export async function upsertWorkOrderByID(
     const fieldError = workOrderFieldError(fields);
     if (fieldError) return res.status(400).json({ message: fieldError.message, fields: [fieldError.field], ...codeOf(fieldError) });
     const update: Record<string, unknown> = { $set: { ...fields, ...updatedByOf(req), id: id } };
+    const isNew = !(await WorkOrder.exists({ id }));
     // Lines are written only on create, so they're checked (and used) only then.
-    if (parts !== undefined && !(await WorkOrder.exists({ id }))) {
+    if (parts !== undefined && isNew) {
       const lines = await newOrderLines(uniqueParts(parts), fields.bomID);
       if ("error" in lines) {
         const { error, partIDs, ...codes } = lines;
@@ -194,14 +217,24 @@ export async function upsertWorkOrderByID(
     // Image fields: a Drive file ID, a data: image or empty (security review L9).
     const imageProblem = imageFieldError(fields, before);
     if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
-    const { doc: workOrder, created } = await upsertByID(WorkOrder, id, update);
+    // A new work order gets the next serial number (workOrderSerials.ts), in the same atomic write.
+    let saved: { doc: unknown; created: boolean };
+    try {
+      saved = isNew
+        ? await withNewSerial((serialNumber) => upsertByID(WorkOrder, id, { ...update, $setOnInsert: { ...((update.$setOnInsert as object) ?? {}), serialNumber } }))
+        : await upsertByID(WorkOrder, id, update);
+    } catch (err) {
+      if (err instanceof SerialsNotReady) return res.status(503).json({ code: err.code, message: err.message });
+      throw err;
+    }
+    const { doc: workOrder, created } = saved;
     recordAudit(req, res, {
       action: created ? "create" : "update", collection: "workOrder", recordId: id,
-      recordName: (workOrder as Record<string, any> | null)?.name, before, after: plainRecord(workOrder),
+      recordName: workOrderLabel(workOrder as Record<string, any> | null, id), before, after: plainRecord(workOrder),
     });
 
     const who = updatedByOf(req).updatedBy;
-    const name = (workOrder as Record<string, any> | null)?.name || id;
+    const name = workOrderLabel(workOrder as Record<string, any> | null, id);
     recordEvent({
       kind: created ? "workOrder.create" : "workOrder.save", who, record: { kind: "workOrder", id, name },
       message: `${whoOf(who)} ${created ? "created" : "saved"} work order ${name}`,
@@ -322,7 +355,7 @@ export async function updateWorkOrderPart(
     }
 
     const part = (result.parts as unknown as { partID: string }[]).find((p) => p.partID === partID);
-    const woName = (result as Record<string, any>).name || id;
+    const woName = workOrderLabel(result as Record<string, any>, id);
     recordAudit(req, res, {
       action: "update", collection: "workOrder", recordId: id, recordName: woName,
       changes: diffRecords(beforeOrder?.parts?.[0] ?? null, plainRecord(part))
@@ -488,7 +521,7 @@ export async function updateCncGroup(
     // A links-only change for a group someone removed meanwhile wasn't saved: say so.
     if (keepParts && !cncGroups.some((g) => g.id === groupID))
       return res.status(409).json({ message: "This CNC group was changed or removed by someone else; reload the page" });
-    const woName = (result as Record<string, any>).name || id;
+    const woName = workOrderLabel(result as Record<string, any>, id);
     recordAudit(req, res, {
       action: "update", collection: "workOrder", recordId: id, recordName: woName,
       before: { cncGroups: beforeGroups?.cncGroups ?? [] }, after: { cncGroups: (result as Record<string, any>).cncGroups ?? [] },

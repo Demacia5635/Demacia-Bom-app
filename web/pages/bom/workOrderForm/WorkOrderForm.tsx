@@ -13,6 +13,7 @@ import { isolate } from "../../../../shared/i18n/language";
 import { strings } from "../bom.strings";
 import { getSession } from "../../../auth/auth";
 import { catalogProblemText } from "../../../../shared/util/parts/parts.strings";
+import { rememberSerial, workOrderPath } from "../../../util/workOrders/workOrderAddress";
 
 /**
  * A made part's manufacturing method from the files it keeps (the STL /
@@ -31,7 +32,6 @@ function methodFromFiles(part: PartModel | null): string | undefined {
 }
 
 interface WorkOrderFormData {
-    name: string;
     workOrderOwner: string;
     comments: string;
 }
@@ -51,7 +51,6 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
     const navigate = useNavigate();
 
     const [formData, setFormData] = useState<WorkOrderFormData>({
-        name: "",
         // The signed-in person (on the team's shared account: the one picked); they can change it.
         workOrderOwner: getSession()?.user.name ?? "",
         comments: "",
@@ -158,7 +157,6 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
 
             const payload: WorkOrderModel = {
                 id: id,
-                name: formData.name.trim(),
                 bomID: bomId,
                 workOrderOwner: formData.workOrderOwner.trim(),
                 parts: parts,
@@ -169,12 +167,14 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
             };
 
             // Same server as every other request (localhost:5050 when run locally).
-            await fetchFromApi(`/db/workOrder/id/${encodeURIComponent(id)}`, {
+            const created = await fetchFromApi<WorkOrderModel>(`/db/workOrder/id/${encodeURIComponent(id)}`, {
                 method: "POST",
                 body: JSON.stringify(payload),
             });
 
-            navigate(`/workOrder/${id}`);
+            // By its new number (by id if the reply has none: the page moves the address once loaded).
+            rememberSerial(created);
+            navigate(workOrderPath({ ...created, id }));
         } catch (err: any) {
             setError(errorNote(t("workOrderNotCreated"), err, "Creating a work order"));
         } finally {
@@ -203,45 +203,26 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                 </ErrorBanner>
             )}
 
-            {/* Name and Work Order Owner in a single row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                    <label
-                        htmlFor="name"
-                        className={`block text-xs font-semibold uppercase tracking-wider ${theme.textLabel}`}
-                    >
-                        {t("name")}
-                    </label>
-                    <input
-                        type="text"
-                        id="name"
-                        name="name"
-                        value={formData.name}
-                        onChange={handleChange}
-                        placeholder={t("namePlaceholder")}
-                        required
-                        className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all ${inputBg}`}
-                    />
-                </div>
+            {/* No name: the server gives a new work order the next number ("Work order 1042", #50). */}
+            <p className={`text-xs ${theme.textMuted}`}>{t("numberNote")}</p>
 
-                <div className="space-y-1.5">
-                    <label
-                        htmlFor="workOrderOwner"
-                        className={`block text-xs font-semibold uppercase tracking-wider ${theme.textLabel}`}
-                    >
-                        {t("owner")}
-                    </label>
-                    <input
-                        type="text"
-                        id="workOrderOwner"
-                        name="workOrderOwner"
-                        value={formData.workOrderOwner}
-                        onChange={handleChange}
-                        placeholder={t("ownerPlaceholder")}
-                        required
-                        className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all ${inputBg}`}
-                    />
-                </div>
+            <div className="space-y-1.5">
+                <label
+                    htmlFor="workOrderOwner"
+                    className={`block text-xs font-semibold uppercase tracking-wider ${theme.textLabel}`}
+                >
+                    {t("owner")}
+                </label>
+                <input
+                    type="text"
+                    id="workOrderOwner"
+                    name="workOrderOwner"
+                    value={formData.workOrderOwner}
+                    onChange={handleChange}
+                    placeholder={t("ownerPlaceholder")}
+                    required
+                    className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all ${inputBg}`}
+                />
             </div>
 
             {/* Comments */}

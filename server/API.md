@@ -127,7 +127,8 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 | `GET /api/admin/production` | **Admin.** Work orders' progress for `#/production`, described below. |
 | `GET /api/admin/events?limit=&before=&kind=` | **Admin.** What happened, newest first (`#/activity`), described below. |
 | `GET /api/admin/revisions?limit=&before=` | **Admin.** Revision bumps for `#/revisions`, each with the open work orders that contain the part, described below. |
-| `POST /api/admin/workorders/repair-finished` | **Admin**, one-off. Body `{ "dryRun": true }` or `{}`. Work-order lines saved with Priority `"Finished"` but a status that isn't finished (not `"Finished Manufacturing"`, `"Finished"` or the old code `4`) counted as finished forever; this sets their Priority to `"Medium"`, leaving their `updatedAt` alone. It's one update that re-checks each line, so running it again changes nothing. Returns `{ dryRun, count, lines: [{ workOrder: { id, name }, partID, partName, status }], updated? }` (at most 1000 lines listed). The real run writes one log line and a `workOrders.repairFinished` event. |
+| `POST /api/admin/workorders/repair-finished` | **Admin**, one-off. Body `{ "dryRun": true }` or `{}`. Work-order lines saved with Priority `"Finished"` but a status that isn't finished (not `"Finished Manufacturing"`, `"Finished"` or the old code `4`) counted as finished forever; this sets their Priority to `"Medium"`, leaving their `updatedAt` alone. It's one update that re-checks each line, so running it again changes nothing. Returns `{ dryRun, count, lines: [{ workOrder: { id, serialNumber?, name }, partID, partName, status }], updated? }` (at most 1000 lines listed). The real run writes one log line and a `workOrders.repairFinished` event. |
+| `POST /api/admin/workorders/serials` | **Admin**, one-off (#50). Body `{}` (a dry run) or `{ "apply": true }`; any other `apply` is `400`. Numbers the work orders that have no `serialNumber`, deleted ones included, by `createdAt` then `_id` (oldest first; any without a date first), after the highest number already given out (1000 for the first). New work orders are refused (`503 SERIALS_NOT_READY`) while it runs; afterwards the counter is set to the highest number. Leaves `updatedAt` alone. Running it again numbers only work orders still without one. Returns `{ dryRun, alreadyNumbered, toNumber, first?, last?, orders: [{ id, name, createdAt, serialNumber }], updated? }` (at most 1000 listed). The real run writes one log line, an audit entry and a `workOrders.serials` event. |
 | `POST /api/admin/boms/merge-config-twins` | **Admin**, one-off migration for extension panel 6.1.8. Body `{}` (a dry run) or `{ "apply": true }`, optionally `ids` (1-200 old record IDs). Merges the old records of configured sub-assemblies into the records their configuration now gives them, described below. |
 | `GET /api/admin/audit?limit=&before=&who=&recordId=&collection=&grouped=1` | **Admin.** The audit log: every write, by anyone, described below. |
 | `GET /api/admin/stale` | **Admin.** Work orders whose parts changed since they were created (`#/stale`), described below. |
@@ -206,6 +207,7 @@ An `events` collection, capped so that MongoDB keeps the last 5000, records what
 - **Paging:** `limit` is 1-200 (default 50). For the next page, pass `before=<next>`; `next` is `null` on the last page.
 - **Filtering:** `kind=` keeps only one kind.
 - **`message`:** one line ready to show.
+- **Work orders** are named by their serial number (#50) in `message`, `record.name` and the audit log's `recordName` ("work order 1042"; `record.name` is `"1042"`); one not numbered yet by its name, then its id.
 
 | `kind` | When | `details` |
 |---|---|---|
@@ -252,7 +254,7 @@ Reply `200 { dryRun, merge: [{ collection, oldId, newId, name, catalogNumber, fi
 
 ### `GET /api/admin/revisions`
 
-`{ items: [{ event, part: { id, name, catalogNumber, revisionNow }, openWorkOrders: [{ id, name, status, method }] }], next }`
+`{ items: [{ event, part: { id, name, catalogNumber, revisionNow }, openWorkOrders: [{ id, serialNumber?, name, status, method }] }], next }`
 - **`event`:** a `part.revision` event, newest first, paged like `/events`.
 - **`openWorkOrders`:** the work orders open now (not 100% finished, as in `#/production`) that contain the part, with its status and method in each, whatever that status is.
 
@@ -273,7 +275,7 @@ The route returns `{ entries, next }`, newest first. `limit` is 1-500 (default 1
 
 ### `GET /api/admin/stale`
 
-`[{ workOrder: { id, name, owner, bomID, createdAt }, open, snapshot, parts: [{ partID, name?, change, revisionAtCreation?, revisionNow?, quantityAtCreation?, quantityNow? }] }]`, listing only work orders with at least one change.
+`[{ workOrder: { id, serialNumber?, name, owner, bomID, createdAt }, open, snapshot, parts: [{ partID, name?, change, revisionAtCreation?, revisionNow?, quantityAtCreation?, quantityNow? }] }]`, listing only work orders with at least one change.
 
 - **`snapshot: true`:** created after snapshots existed, so they're compared exactly with the live BOM. `change` is one of:
   - `revision`: the part's revision went up;
@@ -439,7 +441,8 @@ The server makes one query per level, then one for all the parts. A sub-assembly
 | `GET /all` | | Every work order, oldest first. `?bomID=` keeps only the work orders of that assembly (also with paging). See [Lists](#lists). |
 | `GET /summary` | | Every work order with its progress (below). |
 | `GET /id/:id` | | The work order, or `404`. |
-| `POST /id/:id` | The work order's fields | Creates or updates it: `201` or `200`. `parts` is used only on create (deduplicated by `partID`, first wins). On create, the server also stores each part's `revisionAtCreation` and `quantityAtCreation` (its total through the live BOM) for `#/stale`; values the client sends for them are ignored. `cncGroups` is ignored. Both change only through the routes below. Checked (security review L15), see below. |
+| `GET /serial/:serial` | | The work order with this serial number (#50, below), or `404`. `serial` must be 1-9 digits, else `400 BAD_SERIAL`. Same access as `GET /id/:id`. |
+| `POST /id/:id` | The work order's fields | Creates or updates it: `201` or `200`. `parts` is used only on create (deduplicated by `partID`, first wins). On create, the server also stores each part's `revisionAtCreation` and `quantityAtCreation` (its total through the live BOM) for `#/stale`; values the client sends for them are ignored. `cncGroups` is ignored. Both change only through the routes below. Checked (security review L15), see below. A new work order gets its `serialNumber` (below); until the existing ones are numbered, creating one is `503 SERIALS_NOT_READY`. |
 | `POST /id/:id/part` | `{ partID, changes: { field: value } }` | Changes one part of the work order (it is added if missing). Returns that part. Editable fields: `statusCode`, `Priority`, `manufacturingMethod`, `productionGCOwner`, `productionMakingOwner`, `comments`, `links`, `approxArrivalDate`, `quantityMade`. Checked (security review L14), see below. |
 | `POST /id/:id/cncGroup` | `{ groupID?, partIDs?, links? }` | Creates, changes or dissolves a CNC group (parts cut together that share one G-code link). Returns `{ groupID, cncGroups }`. |
 | `DELETE /id/:id` | | Soft delete (see Deleting a work order below): `202 { id, deletion }`, or `404`. |
@@ -469,6 +472,13 @@ How the CNC-group route behaves:
 - **A `groupID` with no `partIDs`:** changes only the links. If someone else removed the group meanwhile, the reply is `409`.
 
 The whole change is a single atomic update, so people merging at the same time don't overwrite each other.
+
+### Serial numbers (#50)
+
+Every work order has a `serialNumber`, from 1000 up, so people can name it ("work order 1042"). It comes back in every work-order reply, including `GET /all` and `GET /summary`.
+- **Only the server gives them out.** A new work order takes the next number in the same write that creates it (an atomic counter, `counters` collection; a unique index on `serialNumber` backs it, and a clash moves the counter past the highest stored number and tries again). A `serialNumber` in a request body is ignored. A number never changes and is never given out twice; numbers may skip (e.g. two saves creating the same work order at the same moment).
+- **The existing work orders** are numbered once by the admin: `POST /api/admin/workorders/serials` (below). Until a real run has finished, and while one runs, creating a work order answers `503 { code: "SERIALS_NOT_READY" }`, so no new work order takes a number before the older ones. A database with no work order missing a number (new, or after the run) is ready by itself. Older work orders show no `serialNumber` until then.
+- Rules: `server/services/records/workOrderSerials.ts`.
 
 ### Deleting a work order
 
