@@ -49,6 +49,9 @@ import { isWorkOrderDeletedError, saveRefusedDeleted } from "../../util/workOrde
 import { isolate, useLanguage } from "../../../shared/i18n/language";
 import { strings } from "./workOrder.strings";
 import { rememberSerial, workOrderPath, workOrderTitle } from "../../util/workOrders/workOrderAddress";
+import { filesColumn, useWorkOrderFiles } from "./files/useWorkOrderFiles";
+import LineFilesDialog from "./files/LineFilesDialog";
+import CardFilesButton from "./files/CardFilesButton";
 
 /** The table columns without Size, for when "Show size" is off. */
 const withoutSize = <C extends { key: string }>(columns: C[]): C[] => columns.filter((c) => c.key !== "size");
@@ -72,12 +75,18 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
     const navigate = useNavigate();
     const location = useLocation();
     const theme = useThemeClasses();
-    // The columns in the language picked (labels and shown values; keys and stored values never change).
+    // The line's files (#40): G-code, pictures, drawings; a Files button per line opens them.
+    const { files: woFiles, reload: reloadFiles } = useWorkOrderFiles(workOrderID);
+    const [filesFor, setFilesFor] = useState<WorkOrderTableRow | null>(null);
+    // The columns in the language picked (labels and shown values; keys and stored values never change),
+    // with the Files column before Links (its counts follow the files).
     const columns = useMemo(() => {
         void language; // rebuilt when the language changes
-        const all = workOrderColumns();
+        const base = workOrderColumns();
+        const at = base.findIndex((c) => c.key === "links");
+        const all = [...base.slice(0, at), filesColumn(woFiles, setFilesFor), ...base.slice(at)];
         return { all, withoutSize: withoutSize(all), readOnly: readOnlyColumns(all), readOnlyWithoutSize: readOnlyColumns(withoutSize(all)) };
-    }, [language]);
+    }, [language, woFiles]);
 
     // The work order and its rows from the live BOM (useWorkOrderRows.ts). Its
     // CNC groups go to useCncGroups (below, as it needs the rows) once loaded.
@@ -283,6 +292,7 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
         assembly,
         totals: rowTotals,
         filterLines: filters.describe(),
+        files: woFiles,
     });
 
     // The pictures of the rows as shown (filter and sort), for ← / → in the viewer.
@@ -471,7 +481,7 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                                 if (!tableAreaRef.current) return;
                                 // The file's header stays English (an exported file).
                                 const csvColumns = workOrderColumns(englishT);
-                                downloadTableCsv(tableAreaRef.current, showSize ? csvColumns : withoutSize(csvColumns), rowFromElement, safeFileName(workOrderData?.name || "Work order", "csv"));
+                                downloadTableCsv(tableAreaRef.current, showSize ? csvColumns : withoutSize(csvColumns), rowFromElement, safeFileName(workOrderTitle(workOrderData, true), "csv"));
                             }}
                             title={t("exportCsvTitle")}
                             className={`rounded-lg border px-3 py-1 text-xs font-semibold ${theme.border} ${theme.textValue} hover:bg-zinc-500/10 disabled:opacity-50 disabled:cursor-default`}
@@ -582,7 +592,12 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                                 tag: isPurchasedRow(row) ? t("bought") : undefined,
                             })}
                             onOpen={(row) => void handleShowPartData(row)}
-                            extra={(row) => <WorkOrderCardChips row={row} readOnly={hidden} onChange={(changes) => handleTableDataChange(displayRows.map((r) => (r.id === row.id ? { ...r, ...changes } : r)))} />}
+                            extra={(row) => (
+                                <>
+                                    <WorkOrderCardChips row={row} readOnly={hidden} onChange={(changes) => handleTableDataChange(displayRows.map((r) => (r.id === row.id ? { ...r, ...changes } : r)))} />
+                                    <CardFilesButton row={row} files={woFiles} onOpen={setFilesFor} />
+                                </>
+                            )}
                             empty={rows.length === 0 ? t("noParts") : t("noMatch")}
                         />
                     ) : (
@@ -688,6 +703,18 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
               <RecordDialog onClose={() => setSelectedSubBom(null)}>
                 <SubAssemblySummary bom={selectedSubBom} />
               </RecordDialog>
+            )}
+
+            {filesFor?.partID && (
+              <LineFilesDialog
+                workOrderID={workOrderID}
+                partID={filesFor.partID}
+                title={[filesFor.catalogNumber, filesFor.name].filter(Boolean).join(" ")}
+                files={woFiles}
+                readOnly={hidden}
+                onChanged={reloadFiles}
+                onClose={() => setFilesFor(null)}
+              />
             )}
 
             {selectedPart && (

@@ -77,6 +77,10 @@ export interface ColumnConfig<T extends RowData = any> {
     /** Starting width in px (until the user resizes it); default: the table's defaultColWidth. */
     width?: number;
     buttonText?: string;
+    /** A button's text for one row, instead of `buttonText` (e.g. "Files (3)"). */
+    rowButtonText?: (row: T) => string;
+    /** Extra class for one row's button (e.g. a warning tone). */
+    rowButtonClass?: (row: T) => string | undefined;
     /** The button's tooltip (and accessible name), e.g. what an icon button does. */
     buttonTitle?: string;
     onButtonClick?: (row: T) => void;

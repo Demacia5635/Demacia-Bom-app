@@ -26,6 +26,7 @@
  * The dry run connects with autoIndex and autoCreate off and only reads.
  */
 import { catalogKeyOf } from "../lib/catalogNumbers";
+import { workOrderLabel } from "../lib/workOrderLabel";
 
 type Rec = Record<string, any>;
 
@@ -139,7 +140,7 @@ export function planMerge(input: { parts: Rec[]; boms: Rec[]; workOrders: Rec[] 
             const touched = lines.some((l) => otherIds.has(l.partID)) || cnc.some((g) => (g.partIDs ?? []).some((id: string) => otherIds.has(id)));
             if (!touched) continue;
             const ids = lines.map((l) => (otherIds.has(l.partID) ? keep.id : l.partID));
-            if (new Set(ids).size !== ids.length) decisions.push(`work order ${order.name || order.id} lists more than one of these records (two lines would become one)`);
+            if (new Set(ids).size !== ids.length) decisions.push(`work order ${workOrderLabel(order)} lists more than one of these records (two lines would become one)`);
             workOrderRewrites.push({
                 id: order.id, name: order.name, deleted: !!order.deletion,
                 from: [...new Set([...lines.map((l) => l.partID), ...cnc.flatMap((g) => g.partIDs ?? [])].filter((id) => otherIds.has(id)))],
@@ -292,7 +293,7 @@ async function main() {
             Part.find({}).lean<Rec[]>(),
             Bom.find({}, { id: 1, name: 1, catalogNumber: 1, parts: 1, avatarID: 1, driveFileId: 1 }).lean<Rec[]>(),
             // Deleted (hidden) work orders too: a restore must find its links.
-            WorkOrder.find({}, { id: 1, name: 1, parts: 1, cncGroups: 1, deletion: 1 }).lean<Rec[]>(),
+            WorkOrder.find({}, { id: 1, serialNumber: 1, name: 1, parts: 1, cncGroups: 1, deletion: 1 }).lean<Rec[]>(),
         ]);
         const plan = planMerge({ parts, boms, workOrders });
         console.log(args.has("--json") ? JSON.stringify(plan, null, 2) : describePlan(plan));

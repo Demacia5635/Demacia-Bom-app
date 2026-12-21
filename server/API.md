@@ -132,6 +132,8 @@ Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `upda
 | `POST /api/admin/boms/merge-config-twins` | **Admin**, one-off migration for extension panel 6.1.8. Body `{}` (a dry run) or `{ "apply": true }`, optionally `ids` (1-200 old record IDs). Merges the old records of configured sub-assemblies into the records their configuration now gives them, described below. |
 | `GET /api/admin/audit?limit=&before=&who=&recordId=&collection=&grouped=1` | **Admin.** The audit log: every write, by anyone, described below. |
 | `GET /api/admin/stale` | **Admin.** Work orders whose parts changed since they were created (`#/stale`), described below. |
+| `POST /api/admin/production-files/:fileId/trash` | **Admin** (#40). Makes a work-order file or drawing obsolete and moves it to Drive's trash, like a member's Obsolete choice ([Work-order files](#work-order-files-and-drawings-40)). `204`; `404` when it's unknown or already in the trash. |
+| `POST /api/admin/production-files/:fileId/restore` | **Admin** (#40). Body `{ state: "old" | "current" }`. Takes a trashed file out of Drive's trash and gives it that state (the Drive sort moves and renames it). `200` with the file; `404` when it isn't in the trash; `410 TRASH_EXPIRED` once Drive has emptied it (30 days after `trashedAt`: see the file's `restoreUntil`). Audited, event `productionFile.restore`. |
 | `GET /api/admin/files[?refresh=1]` | **Admin.** The team's Drive files for `#/files`, described below. |
 | `POST /api/admin/files/delete` | **Admin.** `{ ids }` (1-200 Drive file IDs): moves unused files to Drive's trash. Each file is re-checked first and refused if a part or BOM uses it, if it isn't in the team folders, or if it's not found. Returns `200 { deleted: [{ fileId, name }], refused: [{ fileId, reason }] }`, with one log line per file. |
 | `GET /api/db/health` | Every problem in the parts and BOMs (the website's data health page), described below. Read-only. |
@@ -219,6 +221,11 @@ An `events` collection, capped so that MongoDB keeps the last 5000, records what
 | `workOrder.create`, `workOrder.save` | A work order was created or saved whole. | |
 | `workOrder.part` | One line of a work order changed. | `{ partID, fields, partName, catalogNumber, changes: [{ field, label, from, to }] }` |
 | `workOrder.cncGroup` | A CNC job was set, changed or dissolved. | `{ groupID, partIDs?, links? }` |
+| `workOrder.file` | G-code or a picture was added to a work-order line (or replaced one). | `{ fileId, partID, kind, replaced?, replacedAs? }` |
+| `part.drawing` | A part's drawing was saved: by the extension, or by hand on the website (`byHand`). | `{ fileId, pending? }` or `{ fileId, workOrderID, byHand, replaced?, replacedAs? }` |
+| `part.filesDecided` | Publish BOM decided a part's pending files (one per part). | `{ partID, from, to, fileIds, labels, bomID? }` |
+| `productionFile.trash` | A file became obsolete and went to Drive's trash. | `{ fileId, label, partID, workOrderID?, kind, why }` |
+| `productionFile.restore` | The admin took a file out of Drive's trash. | `{ fileId, label, partID, workOrderID?, state }` |
 | `drive.organize` | A manual Drive sort or dry run ended. | `{ jobId, summary, ... }` |
 | `parts.cleanup` | A publish's run moved files or deleted dropped parts. | `{ jobId, summary, cleanup }` |
 | `drive.fileDelete` | An unused Drive file went to the trash. | `{ fileId, name }` |
@@ -361,6 +368,10 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 | `GET /id/:id` | | The part (`onshapeID` and `onshapeURL` filled in from the id when missing), or `404`. |
 | `POST /id/:id` | The part's fields | Creates or updates it: `201` created, `200` updated, with the record. A new part without a usable `name` gets one from `title`, `catalogNumber` or its Onshape part ID. An empty `name` never overwrites a saved one. |
 | `DELETE /id/:id` | | `204`, or `404`. Refused with `409 PART_IN_USE` while a BOM lists the part, or while it is the part record of a bought assembly (as for `GET /orphans`). An assembly's leftover part record, once it's Regular and unticked, may go, even if its parent still lists it (the extension deletes it during a publish). Drive files are left alone. Each delete is logged with the whole record. |
+| `POST /files/pending` | `{ partIDs, bomID? }` (at most 500) | **Signed in** (#40). The parts' files waiting for a decision: `[{ partID, name, catalogNumber, files }]`, only parts that have some. Checks for changed parts first. With `bomID`, only files in that BOM's scope (as for `/files/states`), so Publish BOM lists only what it can decide. |
+| `POST /files/states` | `{ states: { [partID]: "current" \| "old" \| "obsolete" }, bomID? }` (at most 500) | **The extension's session only** (Publish BOM), else `403`. Decides each part's *pending* files (others don't change): `{ files: { [partID]: [file] } }`. Every key must be a part with pending files (with `bomID`: on that BOM's work orders, or a drawing of a part in it); otherwise `400 { code: "NOTHING_PENDING", partIDs }` and nothing changes. With `bomID`, only those files are decided; another BOM's wait for its own Publish BOM. One audit entry and `part.filesDecided` event per part. Obsolete ones go to Drive's trash. |
+| `POST /drawings/exports` | `{ partIDs }` (at most 500) | **Signed in.** `{ [partID]: microversion }`: the drawing tab version each part's drawing was last exported from (parts with none, or only hand-uploaded ones, are left out). |
+| `POST /drawing?partID=&eid=&mv=&tabName=` | The PDF (`application/octet-stream`) | **The extension's session only.** Saves the part's drawing exported from Onshape (`eid` the drawing tab, `mv` its microversion, both 24 hex). The document comes from the part record (`400 PART_HAS_NO_DOCUMENT` without one) and the link is built here. The same tab and microversion as a saved drawing: `200 { unchanged: true }`, nothing saved. Otherwise `201` with the file; the part's earlier drawings become *pending*. |
 | `GET /d/:documentID/wvmT/:wvmType/wvmI/:wvmID/e/:elementID/p/:partID` | | The part with this Onshape identity, or `404`. Read-only. |
 | `DELETE` (same path) | | **Turned off:** `405`. |
 
@@ -495,6 +506,22 @@ Security review M4, the user's design: a member's Delete only asks the admin; no
   - `GET /api/admin/status` has `pendingDeletes`.
 - **Purge:** MongoDB removes a deleted order at `purgeAt` by itself (a TTL index on `deletion.purgeAt`); that isn't logged when it happens, but the accept's entries say when.
 - **Audit and events:** audit actions `deleteRequest` (with the whole order, as a delete always had), `deleteAccept`, `deleteDeny` and `restore` (deny on a deleted order); events `workOrder.deleteRequest`, `.deleteAccept`, `.deleteDeny`, `.restore` for `#/activity`. The admin's own Delete writes `deleteRequest` and `deleteAccept`.
+
+### Work-order files and drawings (#40)
+
+G-code and pictures belong to a work-order line; drawings (PDF) belong to the part and show on every work order that has it. They're kept in the production Drive folder (`GOOGLE_DRIVE_PRODUCTION_FOLDER_ID`; without it these routes answer `503 FILES_NOT_CONFIGURED`), never sent to Drive by the client.
+
+| Route | Body | Reply |
+|---|---|---|
+| `POST /id/:id/files?partID=&kind=gcode\|picture\|drawing&label=[&replaces=&replacedAs=old\|obsolete]` | The file (`application/octet-stream` only, else `415`; at most 20 MB, else `413 FILE_TOO_BIG`) | **Signed in** (a name-pending session: `401 NAME_REQUIRED`). `201` with the file. |
+| `GET /id/:id/files` | | **Signed in.** `{ files, drawings }`: the work order's files and its parts' drawings, trashed ones included. `404` for a deleted work order. |
+| `GET /files/:fileId/content` | | **Signed in.** The file, through this server only: G-code as `text/plain; charset=utf-8`, drawings as `application/pdf`, both as attachments; pictures (PNG, JPEG, WebP) inline. Always `nosniff`, `Content-Security-Policy: sandbox; default-src 'none'` and `Cache-Control: private, no-cache` (with an ETag), so an obsolete file can't open from the browser's cache. `404 FILE_REMOVED` once the file is obsolete. |
+
+- **Upload checks, before anything reaches Drive:** the part is a line of the work order (`400 PART_NOT_IN_WORK_ORDER`) and a made part (`400 NOT_A_MADE_PART`); the work order isn't hidden (`409`); at most 20 open files per line (per part for drawings; `409 TOO_MANY_FILES`); 60 uploads an hour per person (`429 TOO_MANY_UPLOADS`), 3 at once on the server (`503 UPLOADS_BUSY`). Then the type comes from the bytes (`400 BAD_FILE_TYPE`): PNG/JPEG/WebP magic, G-code as UTF-8 text that isn't HTML or XML, PDF for drawings.
+- **From the server, never the request:** the revision and geometry snapshot (from the stored part), the state, who uploaded it, the Drive name `<Catalog No.> v<revision> <Up to date | Needs a decision | Old>[ (n)].<ext>` (also the download's file name, from the state now). A hand-uploaded drawing has no Onshape link; only the extension's export sets one (`POST /api/db/part/drawing`).
+- **States:** `current`, `pending`, `old`, `obsolete`. When the part changes (geometry, revision) or leaves the work order's BOM, or a newer drawing is exported, its files become `pending` (`pendingReason`): never old or obsolete by themselves. A person decides: Publish BOM (`POST /api/db/part/files/states`), or `replaces` on an upload (same line and kind, current or pending; `replacedAs` defaults to `old`).
+- **Drive:** a current file sits in its part's assembly folder (like the images); an old one moves into that folder's `archive`. An obsolete one goes to Drive's trash (never deleted for good; the server never calls a permanent delete): the record is written first (`state`, `trashedAt`, `trashedBy`), so downloads stop at once, then Drive is told, retried if it fails. The file stays listed with `trashedAt`, `trashedBy` and `restoreUntil` (Drive empties its trash after 30 days); the admin can restore it until then. Each trash is audited, with a `productionFile.trash` event.
+- **Not done yet:** files stay in the assembly folder they were uploaded to when the tree changes later (a renumbered assembly).
 
 ### `GET /api/db/workOrder/summary`
 

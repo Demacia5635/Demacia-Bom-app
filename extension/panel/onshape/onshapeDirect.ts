@@ -295,6 +295,44 @@ export async function getElementMicroversions(documentID: string, workspaceID: s
   return new Map((elements ?? []).filter((e) => e.microversionId).map((e) => [e.id, e.microversionId as string]));
 }
 
+/** Every tab of a document workspace: its ID, name, type ("DRAWING"...) and change marker. One request per document. */
+export async function listDocumentElements(
+  documentID: string,
+  workspaceID: string
+): Promise<{ id: string; name: string; elementType?: string; microversionId?: string }[]> {
+  return (await onshapeJson<{ id: string; name: string; elementType?: string; microversionId?: string }[]>(`/v9/documents/d/${documentID}/w/${workspaceID}/elements`)) ?? [];
+}
+
+/** How long a drawing's PDF translation may take, and how often it's checked. */
+const TRANSLATION_TIMEOUT_MS = 120_000;
+const TRANSLATION_POLL_MS = 1500;
+
+/**
+ * A Drawing tab as one PDF, all sheets (#40), through Onshape's translation
+ * API: start it with storeInDocument false (the result is external data,
+ * not a new tab in the team's document), wait until it's DONE, download it.
+ * NOT YET CHECKED LIVE (docs only, 2026-12-21): the "PDF" format name and that
+ * no tab is made. The frozen 6.0.0 shell refuses these calls (NOT_ALLOWED);
+ * drawings.ts turns that into "this extension can't export drawings yet".
+ */
+export async function exportDrawingPdf(documentID: string, workspaceID: string, elementID: string): Promise<Blob> {
+  type Translation = { id: string; requestState?: string; failureReason?: string; resultExternalDataIds?: string[] };
+  let t = await onshapeJson<Translation>(`/drawings/d/${documentID}/w/${workspaceID}/e/${elementID}/translations`, {
+    method: "POST",
+    body: { formatName: "PDF", storeInDocument: false },
+  });
+  const started = Date.now();
+  while (t?.requestState === "ACTIVE") {
+    if (Date.now() - started > TRANSLATION_TIMEOUT_MS) throw new Error("Onshape took too long to make the PDF");
+    await new Promise((r) => setTimeout(r, TRANSLATION_POLL_MS));
+    t = await onshapeJson<Translation>(`/translations/${t.id}`);
+  }
+  if (t?.requestState !== "DONE") throw new Error(t?.failureReason || "Onshape couldn't make the PDF");
+  const fileId = t.resultExternalDataIds?.[0];
+  if (!fileId) throw new Error("Onshape made no PDF");
+  return onshapeBlob(`/documents/d/${documentID}/externaldata/${fileId}`, "application/pdf");
+}
+
 /**
  * The document's current microversion in a workspace: what `/m/{id}` paths
  * take (a tab's own microversionId above isn't one). Reading at it gives the

@@ -47,6 +47,8 @@ interface FolderPlan {
     unplaced: { fileId: string; record: { kind: "part" | "bom"; id: string; name?: string } }[];
     /** Top-level assembly IDs, in walk order. */
     topIDs: string[];
+    /** "part:<id>" / "bom:<id>" -> the folder path its files belong in (records no walk reached aren't listed). */
+    paths: Map<string, string[]>;
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -94,12 +96,14 @@ export function planFolders(boms: BomRecord[], parts: PartRecord[]): FolderPlan 
     const partsByID = new Map(parts.map((part) => [part.id, part]));
     const placements = new Map<string, Placement>();
     const placedRecords = new Set<string>();
+    const paths = new Map<string, string[]>();
     const reachedBoms = new Set<string>();
 
     const place = (record: Record<string, any>, kind: "part" | "bom", path: string[], topID: string) => {
         const key = `${kind}:${record.id}`;
         if (placedRecords.has(key)) return;
         placedRecords.add(key);
+        paths.set(key, path);
         for (const { fileId, field } of filesOf(record)) {
             if (placements.has(fileId)) continue;
             placements.set(fileId, { fileId, path, record: { kind, id: record.id, name: record.name }, field, topID });
@@ -149,5 +153,5 @@ export function planFolders(boms: BomRecord[], parts: PartRecord[]): FolderPlan 
     boms.forEach((bom) => collect(bom, "bom"));
     parts.forEach((part) => collect(part, "part"));
 
-    return { placements, unplaced, topIDs: tops.map((top) => top.id) };
+    return { placements, unplaced, topIDs: tops.map((top) => top.id), paths };
 }

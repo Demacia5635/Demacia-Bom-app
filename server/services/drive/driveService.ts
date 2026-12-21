@@ -10,6 +10,7 @@ const DRIVE_UPLOAD_TIMEOUT_MS = 120_000;
 const IMAGE_FOLDER_ID = googleConfig.imageFolderId;
 const STL_FOLDER_ID = googleConfig.stlFolderId;
 const PARASOLID_FOLDER_ID = googleConfig.parasolidFolderId;
+const PRODUCTION_FOLDER_ID = googleConfig.productionFolderId;
 
 for (const [name, value] of [
   ["GOOGLE_DRIVE_IMAGE_FOLDER_ID", IMAGE_FOLDER_ID],
@@ -51,9 +52,9 @@ interface UploadFileParams {
   folderId?: string;
 }
 
-/** The team's Drive folders (images, STL, Parasolid) that the API may touch. */
+/** The team's Drive folders (images, STL, Parasolid, production files) that the API may touch. */
 export function isTeamFolder(folderId: string): boolean {
-  return !!folderId && [IMAGE_FOLDER_ID, STL_FOLDER_ID, PARASOLID_FOLDER_ID].includes(folderId);
+  return !!folderId && [IMAGE_FOLDER_ID, STL_FOLDER_ID, PARASOLID_FOLDER_ID, PRODUCTION_FOLDER_ID].filter(Boolean).includes(folderId);
 }
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";
@@ -447,11 +448,41 @@ export class GoogleDriveService {
     );
   }
 
+  /**
+   * Renames and/or moves a file in one request (production files' archive
+   * moves, services/productionFiles). Its ID doesn't change.
+   */
+  async updateFileNow(fileId: string, change: { name?: string; toFolderId?: string; fromFolderIds?: string[] }): Promise<void> {
+    await this.stagingCall(() =>
+      this.drive.files.update({
+        fileId,
+        ...(change.toFolderId ? { addParents: change.toFolderId, removeParents: (change.fromFolderIds ?? []).join(",") } : {}),
+        ...(change.name !== undefined ? { requestBody: { name: change.name } } : {}),
+        fields: "id",
+      }),
+    );
+  }
+
+  /** The oldest folder with this name directly inside `parentId`, made when missing (not queued: an upload waits on it). */
+  async folderNow(name: string, parentId: string): Promise<string> {
+    const found = await this.listChildren(parentId, name);
+    if (found[0]) {
+      this.teamFolderCache.set(found[0].id, true);
+      return found[0].id;
+    }
+    return this.createFolder(name, parentId);
+  }
+
   /** Moves a file or folder to Drive's trash (a folder takes what's inside with it). */
   async trashNow(fileId: string): Promise<void> {
     await this.stagingCall(() => this.drive.files.update({ fileId, requestBody: { trashed: true } }));
     this.teamFileCache.delete(fileId);
     this.notTeamFileCache.delete(fileId);
+  }
+
+  /** Takes a file out of Drive's trash (the admin's restore of an obsolete production file). */
+  async untrashNow(fileId: string): Promise<void> {
+    await this.stagingCall(() => this.drive.files.update({ fileId, requestBody: { trashed: false } }));
   }
 
   private assertImageFolderConfigured() {

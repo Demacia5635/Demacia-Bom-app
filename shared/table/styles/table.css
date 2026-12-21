@@ -280,6 +280,9 @@ body.light-theme-active .cell-thumb { background: var(--color-zinc-100); }
 }
 .cell-btn:focus-visible { outline: 2px solid var(--tbl-accent); outline-offset: 2px; }
 .cell-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+/* A button that needs attention (e.g. files waiting for a decision): amber, never like "all fine". */
+.cell-btn.cell-btn-warn { border-color: #d97706; color: #fbbf24; background: rgba(245, 158, 11, 0.14); }
+body.light-theme-active .cell-btn.cell-btn-warn { color: #b45309; }
 
 /* Ticks. */
 .cell-checkbox {

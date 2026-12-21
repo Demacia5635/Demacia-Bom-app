@@ -12,6 +12,8 @@ import { useLanguage } from "../../../i18n/language";
 import { counted } from "../../../i18n/texts";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 import { tCommon } from "../../../i18n/texts/common";
+import FileStatesStep from "./FileStatesStep";
+import type { FileStateChoices, PendingPartFiles } from "../../publish/woFiles";
 
 export interface PublishBomFormValues {
   name: string;
@@ -117,6 +119,8 @@ interface PublishBomModalProps {
    * Offered when some are held; `status` while it runs.
    */
   readyParts?: { parts: AssemblyBomRow[]; held: AssemblyBomRow[]; onPublish: () => void; status: string | null } | null;
+  /** The required last step (#40): the states of the changed parts' work-order files, until saved. */
+  fileStates?: { pending: PendingPartFiles[]; notice?: string | null; onSave: (choices: FileStateChoices) => Promise<void> } | null;
 }
 
 export default function PublishBomModal({
@@ -140,6 +144,7 @@ export default function PublishBomModal({
   changes = [],
   checkingShapes = false,
   readyParts = null,
+  fileStates = null,
 }: PublishBomModalProps) {
   useReturnFocus();
   useLanguage();
@@ -328,7 +333,9 @@ export default function PublishBomModal({
             </div>
           )}
 
-          {submitting && progress && (
+          {submitting && fileStates && <FileStatesStep pending={fileStates.pending} notice={fileStates.notice ?? null} onSave={fileStates.onSave} />}
+
+          {submitting && progress && !fileStates && (
             <div className="publish-progress" role="status" aria-live="polite">
               <div className="publish-progress-row">
                 <span>

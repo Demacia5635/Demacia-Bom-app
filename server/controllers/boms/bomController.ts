@@ -13,6 +13,7 @@ import { makeListAll } from '../shared/listAll';
 import { imageFieldError } from "../../lib/imageFields";
 import { recordTypeChange, resolvePartType } from "../parts/partTypeSave";
 import { isWebsiteSave } from "../parts/websitePartFields";
+import { refreshPendingLater } from "../../services/productionFiles/productionFiles";
 
 interface OnshapeID {
     documentID: string;
@@ -242,6 +243,9 @@ export async function upsertBomByID(
             console.log(`[bom save ${res.locals.requestId}] unsigned save of ${id} dropped ${dropped.length} part(s): not deleted automatically (sign-in needed); they stay for /orphans`);
         }
         scheduleOrganizeAfterSave(id, signedIn ? dropped : [], updatedBy ?? "");
+        // Files of the parts it lists or dropped: "pending" when a part changed or left a work order's BOM (#40).
+        const listed = Array.isArray(fields.parts) ? (fields.parts as Record<string, any>[]).map((p) => p?.partID).filter((p): p is string => typeof p === "string") : [];
+        refreshPendingLater([...listed, ...dropped]);
 
         return res.status(created ? 201 : 200).json(bom);
     } catch (err) {

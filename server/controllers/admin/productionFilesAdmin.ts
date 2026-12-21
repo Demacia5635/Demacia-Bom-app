@@ -1,0 +1,85 @@
+/**
+ * Admin routes for work-order files and drawings (#40, security review D2).
+ *
+ * POST /api/admin/production-files/:fileId/trash
+ *   Makes the file obsolete and moves it to Drive's trash, like a member's
+ *   Obsolete choice (database first, then Drive). It stays listed.
+ * POST /api/admin/production-files/:fileId/restore { state: "old" | "current" }
+ *   Takes a trashed file out of Drive's trash (only before Drive empties it,
+ *   30 days after trashedAt: then 410 TRASH_EXPIRED) and gives it that state;
+ *   the Drive sort then moves and renames it.
+ */
+import type { NextFunction, Request, Response } from "express";
+import ProductionFile from "../../models/ProductionFile";
+import { drive } from "../../services/drive/driveClient";
+import { FILE_ID } from "../workOrders/workOrderFiles";
+import { obsoleteSet, publicFile, queueDriveSync } from "../../services/productionFiles/productionFiles";
+import { recordTrash } from "../../services/productionFiles/trashRecords";
+import { recordAudit } from "../../services/records/audit";
+import { recordEvent, whoOf } from "../../services/records/events";
+import { updatedByOf } from "../shared/upsert";
+import { fail } from "../shared/fail";
+
+type Rec = Record<string, any>;
+const RESTORED_STATES = ["old", "current"] as const;
+
+
+export async function trashProductionFile(req: Request<{ fileId: string }>, res: Response, next: NextFunction) {
+    try {
+        const id = req.params.fileId;
+        if (!FILE_ID.test(id)) return fail(res, 400, "BAD_FILE_ID", "A file id is required", ["fileId"]);
+        const who = updatedByOf(req).updatedBy;
+        const file = await ProductionFile.findOneAndUpdate(
+            { _id: id, trashedAt: { $exists: false } },
+            { $set: { ...obsoleteSet(who), decidedBy: who ?? "", decidedAt: new Date() }, $unset: { pendingReason: "", pendingSince: "" } },
+            { returnDocument: "after" },
+        ).lean<Rec>();
+        if (!file) return fail(res, 404, "FILE_NOT_FOUND", "File not found (or already in the trash)");
+        recordTrash(req, res, file, who, "the admin");
+        await queueDriveSync(id);
+        return res.status(204).send();
+    } catch (err) {
+        return next(err);
+    }
+}
+
+export async function restoreProductionFile(req: Request<{ fileId: string }>, res: Response, next: NextFunction) {
+    try {
+        const id = req.params.fileId;
+        if (!FILE_ID.test(id)) return fail(res, 400, "BAD_FILE_ID", "A file id is required", ["fileId"]);
+        const state = req.body?.state;
+        if (!(RESTORED_STATES as readonly unknown[]).includes(state)) return fail(res, 400, "BAD_STATE", 'state must be "old" or "current"', ["state"]);
+        const file = await ProductionFile.findById(id).lean<Rec>();
+        if (!file || !file.trashedAt) return fail(res, 404, "FILE_NOT_FOUND", "No file in the trash with this id");
+        if (!file.trashPending) {
+            try {
+                await drive.untrashNow(file.driveFileId);
+            } catch (err: any) {
+                const status = Number(err?.response?.status ?? err?.code);
+                if (status === 404) return fail(res, 410, "TRASH_EXPIRED", "Google Drive no longer has this file (its trash is emptied after 30 days)");
+                throw err;
+            }
+        }
+        const who = updatedByOf(req).updatedBy;
+        const restored = await ProductionFile.findOneAndUpdate(
+            { _id: id, trashedAt: { $exists: true } },
+            { $set: { state, decidedBy: who ?? "", decidedAt: new Date() }, $unset: { trashedAt: "", trashedBy: "", trashPending: "" } },
+            { returnDocument: "after" },
+        ).lean<Rec>();
+        if (!restored) return fail(res, 404, "FILE_NOT_FOUND", "No file in the trash with this id");
+        recordAudit(req, res, {
+            action: "update", collection: "productionFile", recordId: id, recordName: file.driveName || file.label || id,
+            changes: [{ field: "trash", before: `Obsolete, in Drive's trash since ${new Date(file.trashedAt).toISOString()}`, after: `restored as ${state}` }],
+        });
+        recordEvent({
+            kind: "productionFile.restore", who,
+            record: file.workOrderID ? { kind: "workOrder", id: file.workOrderID } : { kind: "part", id: file.partID },
+            message: `${whoOf(who)} restored ${file.label || file.driveName || "a file"} from Drive's trash as ${state === "current" ? "up to date" : "old"}`,
+            details: { fileId: id, label: file.label ?? "", partID: file.partID, ...(file.workOrderID ? { workOrderID: file.workOrderID } : {}), state },
+        });
+        await queueDriveSync(id);
+        return res.status(200).json(publicFile(restored));
+    } catch (err) {
+        return next(err);
+    }
+}

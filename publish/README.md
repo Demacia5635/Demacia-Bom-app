@@ -15,6 +15,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
+| [6.6.2](6.6.2/v6.6.2.md) | 2026-12-22 (hosted panel) | Publish BOM asks about work-order files |
 | [6.6.1](6.6.1/v6.6.1.md) | 2026-12-22 (hosted panel) | Part type replaces the Standard tick |
 | [6.6.0](6.6.0/v6.6.0.md) | 2026-12-21 (hosted panel) | No more descriptions |
 | [6.5.0](6.5.0/v6.5.0.md) | 2026-12-21 (hosted panel) | Demacia PIM; Designer; פורסם |
