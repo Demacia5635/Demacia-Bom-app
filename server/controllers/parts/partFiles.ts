@@ -26,14 +26,13 @@ import { PART_ID, needsProductionFolder, takeUploadSlot, takeUploaderTurn } from
 import { recordAudit, viaOf } from "../../services/records/audit";
 import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
+import { fail } from "../shared/fail";
 import { recordTrash } from "../../services/productionFiles/trashRecords";
 
 type Rec = Record<string, any>;
 const MAX_IDS = 500;
 const HEX24 = /^[0-9a-f]{24}$/;
 
-const fail = (res: Response, status: number, code: string, message: string, fields?: string[]) =>
-    res.status(status).json({ code, message, ...(fields ? { fields } : {}) });
 
 /** { partIDs: [...] }: 1-500 part IDs, or null after answering 400. */
 function partIDsOf(req: Request, res: Response): string[] | null {

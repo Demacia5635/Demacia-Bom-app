@@ -18,12 +18,11 @@ import { recordTrash } from "../../services/productionFiles/trashRecords";
 import { recordAudit } from "../../services/records/audit";
 import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
+import { fail } from "../shared/fail";
 
 type Rec = Record<string, any>;
 const RESTORED_STATES = ["old", "current"] as const;
 
-const fail = (res: Response, status: number, code: string, message: string, fields?: string[]) =>
-    res.status(status).json({ code, message, ...(fields ? { fields } : {}) });
 
 export async function trashProductionFile(req: Request<{ fileId: string }>, res: Response, next: NextFunction) {
     try {

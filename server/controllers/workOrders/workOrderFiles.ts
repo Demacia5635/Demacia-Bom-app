@@ -34,6 +34,7 @@ import { drive } from "../../services/drive/driveClient";
 import { recordAudit, viaOf } from "../../services/records/audit";
 import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
+import { fail } from "../shared/fail";
 import { recordTrash } from "../../services/productionFiles/trashRecords";
 
 type Rec = Record<string, any>;
@@ -49,8 +50,6 @@ const isUploadKind = (value: unknown): value is (typeof UPLOAD_KINDS)[number] =>
 const MAX_ACTIVE_UPLOADS = 3;
 let activeUploads = 0;
 
-const fail = (res: Response, status: number, code: string, message: string, fields?: string[]) =>
-    res.status(status).json({ code, message, ...(fields ? { fields } : {}) });
 
 /** A query value as one string (express may give arrays), or undefined. */
 const one = (value: unknown) => (typeof value === "string" ? value : undefined);
