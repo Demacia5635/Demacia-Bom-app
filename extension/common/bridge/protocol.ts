@@ -94,7 +94,8 @@ export type ErrorCode =
 /**
  * Protocol 1's messages, as a typed list: documentation of the permanent
  * contract with the installed 6.0.0 shell (shellMain.ts and client.ts don't
- * use these types). Never change or remove a message; only add new ones.
+ * use these types; foreverCompatible.test.ts checks them against
+ * PROTOCOL_1_FEATURES). Never change or remove a message; only add new ones.
  */
 
 /** Requests the panel sends over the port (each with an `id`). */
