@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-const { applyToAll, choicesToSend, decideFiles, fileText, partsLeft } = await import("../../../../../extension/panel/bom/publish/woFiles");
+const { applyToAll, choicesToSend, decideFiles, filesToTrash, fileText, partsLeft } = await import("../../../../../extension/panel/bom/publish/woFiles");
 const { exportChangedDrawings, findDrawingTab, resetDrawingExports } = await import("../../../../../extension/panel/bom/publish/drawings");
 const { testRow } = await import("../rows/testRows");
 import type AssemblyBomRow from "../../../../../extension/panel/bom/models/assemblyBomRow";
@@ -22,6 +22,14 @@ describe("work-order file states (#40: no automatic states)", () => {
     expect(partsLeft(pending, all)).toEqual([]);
     expect(choicesToSend(pending, { ...all, b: "current", other: "old" })).toEqual({ a: "obsolete", b: "current" });
     expect(pending.flatMap((p) => p.files.map(fileText))).toEqual(["G-code", "axle.nc", "f3"]);
+  });
+
+  it("counts the files Obsolete sends to the trash (the warning before Save), Apply to all included", () => {
+    expect(filesToTrash(pending, {})).toBe(0);
+    expect(filesToTrash(pending, { a: "old", b: "current" })).toBe(0);
+    expect(filesToTrash(pending, { a: "obsolete", b: "old" })).toBe(1);
+    expect(filesToTrash(pending, applyToAll(pending, "obsolete"))).toBe(3);
+    expect(filesToTrash(pending, { x: "obsolete" })).toBe(0); // not a listed part
   });
 
   it("saves the answers with the BOM; a part with nothing pending any more: the list is read again without it, nothing lost", async () => {

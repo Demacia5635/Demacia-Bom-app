@@ -58,6 +58,11 @@ export function choicesToSend(pending: PendingPartFiles[], choices: FileStateCho
   return Object.fromEntries(pending.filter((p) => FILE_STATES.includes(choices[p.partID])).map((p) => [p.partID, choices[p.partID]]));
 }
 
+/** How many files the answers send to Drive's trash (Obsolete; the admin can restore them for 30 days). */
+export function filesToTrash(pending: PendingPartFiles[], choices: FileStateChoices): number {
+  return pending.filter((p) => choices[p.partID] === "obsolete").reduce((n, p) => n + p.files.length, 0);
+}
+
 /** The server's refusal when a part has nothing pending (any more, or not in this BOM): nothing was changed. */
 export interface NothingPendingError {
   code: "NOTHING_PENDING";

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLanguage } from "../../../i18n/language";
 import { counted } from "../../../i18n/texts";
 import { tWoFiles as t } from "../../../i18n/texts/woFiles";
-import { applyToAll, choicesToSend, FILE_STATES, fileText, partsLeft, type FileState, type FileStateChoices, type PendingPartFiles } from "../../publish/woFiles";
+import { applyToAll, choicesToSend, FILE_STATES, filesToTrash, fileText, partsLeft, type FileState, type FileStateChoices, type PendingPartFiles } from "../../publish/woFiles";
 
 const LABEL: Record<FileState, "stateUpToDate" | "stateOld" | "stateObsolete"> = {
   current: "stateUpToDate",
@@ -40,6 +40,7 @@ export default function FileStatesStep({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const left = partsLeft(pending, choices);
+  const trashed = filesToTrash(pending, choices);
 
   const save = async () => {
     if (left.length > 0 || saving) return;
@@ -101,6 +102,11 @@ export default function FileStatesStep({
         ))}
       </ul>
       {left.length > 0 && <p className="text-xs mt-2">{counted(t, left.length, "leftOne", "leftMany")}</p>}
+      {trashed > 0 && (
+        <p className="file-states-notice text-xs mt-2" role="status">
+          {counted(t, trashed, "trashOne", "trashMany")}
+        </p>
+      )}
       {error && (
         <p className="publish-error text-xs mt-2" role="alert">
           {error}
