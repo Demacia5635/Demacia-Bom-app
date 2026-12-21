@@ -54,6 +54,9 @@ import { useRowContextMenu } from "../../../shared/table/hooks/useRowContextMenu
 import RowMenu from "./components/table/RowMenu";
 import PublishedElsewhereCover from "./components/dialogs/PublishedElsewhereCover";
 import SelectionEditBar, { type BulkField } from "./components/table/SelectionEditBar";
+import { drawingsApi, drawingSources, woFilesApi } from "./api/woFilesApi";
+import { decideFiles, type PendingPartFiles } from "./publish/woFiles";
+import { tWoFiles } from "../i18n/texts/woFiles";
 import { suggestFix } from "./problems/problemFixes";
 import { openExternal } from "../../../shared/util/misc/openExternal";
 import { useServerStatus } from "./hooks/useServerStatus";
@@ -928,9 +931,17 @@ export default function BomPage() {
           setRows,
           setRootBomDB,
           setRootIsPublished,
+          // #40: Serv's routes. Drawings stop for the session when the extension can't export them (drawings.ts).
+          woFiles: woFilesApi,
+          askFileStates: (pending, bomID) => new Promise<void>((resolve) => setFileStatesAsk({ pending, bomID, resolve, notice: null })),
+          drawings: { api: drawingsApi, sources: drawingSources },
         })
       ),
     [rootKey, client, context.server, restartChangeWatch, clearHistory]
+  );
+  /** The required last step of Publish (#40): its parts, and what finishes the publish once their answers are saved. */
+  const [fileStatesAsk, setFileStatesAsk] = useState<{ pending: PendingPartFiles[]; bomID: string; resolve: () => void; notice: string | null } | null>(
+    null
   );
 
   /**
@@ -1567,6 +1578,25 @@ export default function BomPage() {
             changes={publishChanges}
             checkingShapes={publishShapes === null}
             phase={publishPhase}
+            fileStates={
+              fileStatesAsk
+                ? {
+                    pending: fileStatesAsk.pending,
+                    notice: fileStatesAsk.notice,
+                    onSave: async (choices) => {
+                      // Serv's route; the step stays open with the error if it fails. Some part
+                      // with nothing pending any more: the list is read again, to check and save again.
+                      const result = await decideFiles(woFilesApi, fileStatesAsk.pending, choices, fileStatesAsk.bomID);
+                      if ("pending" in result) {
+                        setFileStatesAsk({ ...fileStatesAsk, pending: result.pending, notice: tWoFiles("statesNothingPending") });
+                      } else {
+                        fileStatesAsk.resolve();
+                        setFileStatesAsk(null);
+                      }
+                    },
+                  }
+                : null
+            }
             onStop={() => setConfirmStop(true)}
             // A saved copy (or Onshape changed): the dialog reloads first (openPublish).
             preparing={null}
