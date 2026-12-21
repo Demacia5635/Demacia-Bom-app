@@ -20,8 +20,8 @@ describe("Publish ready parts (assembly dialog)", () => {
     const rows = [
       testRow({ id: "asm", isAssembly: true, name: "Pod", catalogNumber: "2610-1100" }),
       testRow({ id: "new", parentId: "asm", name: "Fork", catalogNumber: "2610-1101" }),
-      testRow({ id: "edited", parentId: "asm", source: "db", name: "Axle", catalogNumber: "2610-1102", modified: ["description"] }),
-      testRow({ id: "edited", parentId: null, source: "db", name: "Axle", catalogNumber: "2610-1102", modified: ["description"] }),
+      testRow({ id: "edited", parentId: "asm", source: "db", name: "Axle", catalogNumber: "2610-1102", modified: ["comments"] }),
+      testRow({ id: "edited", parentId: null, source: "db", name: "Axle", catalogNumber: "2610-1102", modified: ["comments"] }),
       testRow({ id: "same", parentId: "asm", source: "db", name: "Hub", catalogNumber: "2610-1103" }),
       testRow({ id: "screw", parentId: "asm", isStandardContent: true, name: "Screw", catalogNumber: "" }),
     ];

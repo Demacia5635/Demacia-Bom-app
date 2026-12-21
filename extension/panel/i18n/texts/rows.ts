@@ -7,7 +7,6 @@ const v = (name: string) => `⁨{${name}}⁩`;
 export const tRows = texts(
   {
     labelName: ["Name", "שם"],
-    labelDescription: ["Description", "תיאור"],
     labelCatalogNumber: ["Catalog No.", "מק״ט"],
     labelEngineer: ["Designer", "מתכנן"],
     labelMaterial: ["Material", "חומר"],

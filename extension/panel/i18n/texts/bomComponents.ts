@@ -62,7 +62,7 @@ export const tBomUi = texts(
     srvAria: ["Server: {label}. Click to check again.", "שרת: {label}. לחצו כדי לבדוק שוב."],
 
     // BomToolbar
-    searchPlaceholder: ["Search name, catalog #, description...", "חיפוש לפי שם, מק״ט, תיאור..."],
+    searchPlaceholder: ["Search by name or Catalog No.", "חיפוש לפי שם או מק״ט"],
     searchLabel: ["Search the BOM", "חיפוש בבום"],
     searchTitle: ["Search the BOM ({key}); Esc clears it", "חיפוש בבום ‏({key}); ‏Esc מנקה אותו"],
     undo: ["Undo ({key})", "ביטול פעולה ({key})"],
@@ -118,7 +118,6 @@ export const tBomUi = texts(
     colRevertButton: ["↺ Revert", "↺ חזור"],
     colRevertTitle: ["Put this row back to its saved values (Ctrl+Z undoes it)", "החזרת השורה לערכים השמורים (Ctrl+Z מבטל זאת)"],
     colSize: ["Size", "מידות"],
-    colDescription: ["Description", "תיאור"],
     colCatalogNo: ["Catalog No.", "מק״ט"],
     revisionNew: ["new", "חדשה"],
     colRevision: ["Revision", "מהדורה"],
@@ -268,7 +267,6 @@ export const tBomUi = texts(
     pbDefaultEngineer: ["Default designer", "מתכנן ברירת מחדל"],
     pbNamePlaceholder: ["Assembly name", "שם המכלול"],
     pbCatalogPlaceholder: ["e.g. 1234-A", "למשל 1234-A"],
-    pbDescriptionPlaceholder: ["What is this assembly?", "מה המכלול הזה?"],
     pbCommentsPlaceholder: ["Anything worth noting", "כל דבר שכדאי לציין"],
     pbEngineerPlaceholder: ["For new items without one; saved items keep theirs", "למרכיבים חדשים בלי מתכנן; מרכיבים שמורים שומרים את שלהם"],
     pbCatalogRequired: ["Required: the assembly needs a catalog number to publish.", "חובה: למכלול צריך מק״ט כדי לפרסם."],

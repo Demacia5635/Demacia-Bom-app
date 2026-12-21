@@ -123,7 +123,6 @@ async function writeEditsToOnshape(row: AssemblyBomRow, key: OnshapeKey, progres
       if (row.isAssembly) {
         const data: Record<string, unknown> = {};
         if (edited.includes("name")) data.name = row.name;
-        if (edited.includes("description")) data.description = row.description;
         if (edited.includes("catalogNumber")) data["part number"] = row.catalogNumber;
         if (Object.keys(data).length > 0) await updateOnshapeBomMetadata(key, data);
       } else {
@@ -201,7 +200,6 @@ async function prepareStandardAssembly(
     const savedBom = await upsertBomById(row.id, {
       id: row.id,
       name: row.name,
-      description: row.description,
       catalogNumber: row.catalogNumber,
       comments: row.comments,
       engineer,
@@ -216,7 +214,6 @@ async function prepareStandardAssembly(
     await upsertPartById(row.id, {
       id: row.id,
       name: row.name,
-      description: row.description,
       catalogNumber: row.catalogNumber,
       comments: row.comments,
       engineer,
@@ -259,7 +256,6 @@ async function prepareAssembly(
     const savedBom = await upsertBomById(row.id, {
       id: row.id,
       name: row.name,
-      description: row.description,
       catalogNumber: row.catalogNumber,
       comments: row.comments,
       engineer,
@@ -380,7 +376,6 @@ async function preparePart(
       ...(geometryHash ? { geometryHash } : {}),
       id: recordIdOf(row),
       name: row.name,
-      description: row.description,
       catalogNumber: row.catalogNumber,
       material: row.material,
       // From Onshape only: left out when Onshape couldn't give it (the saved one stays).

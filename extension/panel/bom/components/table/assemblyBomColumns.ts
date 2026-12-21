@@ -57,7 +57,6 @@ export default function buildAssemblyBomColumns(
       : []),
     // Parts named only by catalog number (spacers...) can be told apart by size.
     ...(showSize ? [{ key: "size", label: t("colSize"), type: "string", isDisabled: () => true } satisfies ColumnConfig] : []),
-    editable("description", t("colDescription"), "string"),
     {
       ...editable("catalogNumber", t("colCatalogNo"), "string"),
       // Filled from the name (not typed): said on hover, so it isn't taken for the user's own edit.

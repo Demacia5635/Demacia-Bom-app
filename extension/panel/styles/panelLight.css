@@ -41,7 +41,6 @@ body.light-theme-active .border-red-500 { border-color: #fca5a5; }
 /* Its Tailwind dark: border follows the OS, not this setting. */
 body.light-theme-active .assembly-bom-header { border-color: var(--color-zinc-200, #e4e4e7); }
 body.light-theme-active .assembly-bom-title { color: var(--color-zinc-900, #18181b); }
-body.light-theme-active .assembly-bom-subtitle,
 body.light-theme-active .bom-toolbar-note,
 body.light-theme-active .publish-modal-header p,
 body.light-theme-active .publish-progress-step,

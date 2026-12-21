@@ -49,7 +49,6 @@ export const tPs = texts(
     revision: ["Revision", "מהדורה"],
     mass: ["Mass", "מסה"],
     size: ["Size", "מידות"],
-    description: ["Description", "תיאור"],
     files: ["Files", "קבצים"],
     revisionOnPublish: ["→ {next} on Publish", "← ⁨{next}⁩ בפרסום"],
     revisionOnPublishShape: ["→ {next} (shape changed) on Publish", "← ⁨{next}⁩ בפרסום (הצורה השתנתה)"],
