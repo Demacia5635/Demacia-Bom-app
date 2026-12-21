@@ -83,7 +83,7 @@ export async function listPendingFiles(req: Request, res: Response, next: NextFu
         if (!scope) return;
         await refreshPending(partIDs);
         const files = partIDs.length
-            ? (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending" }).sort({ createdAt: 1 }).lean<Rec[]>()).filter(scope.inScope)
+            ? (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false } }).sort({ createdAt: 1 }).lean<Rec[]>()).filter(scope.inScope)
             : [];
         const ids = [...new Set(files.map((f) => f.partID as string))];
         const parts = new Map((await Part.find({ id: { $in: ids } }, { id: 1, name: 1, catalogNumber: 1 }).lean<Rec[]>()).map((p) => [p.id, p]));
@@ -112,7 +112,7 @@ export async function setFileStates(req: Request, res: Response, next: NextFunct
         const { bomID, inScope } = scope;
         // Everything is checked before anything changes: each part must have pending files (in the BOM's scope, when given).
         const partIDs = entries.map(([id]) => id);
-        const pending = await ProductionFile.find({ partID: { $in: partIDs }, state: "pending" }, { partID: 1, workOrderID: 1 }).lean<Rec[]>();
+        const pending = await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false } }, { partID: 1, workOrderID: 1 }).lean<Rec[]>();
         const decidable = new Set(pending.filter(inScope).map((f) => f.partID));
         const badKeys = partIDs.filter((id) => !decidable.has(id));
         if (badKeys.length) {

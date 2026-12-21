@@ -407,6 +407,12 @@ describe("states: pending, then Publish BOM decides", () => {
         expect(files.find((f) => f._id === mine.id)?.state).toBe("old");
         expect(files.find((f) => f._id === theirs.id)?.state).toBe("pending");
     });
+    it("a file in the trash is never listed or decided as pending, even if a record says so", async () => {
+        files.push({ _id: "22222222-2222-4222-8222-222222222222", workOrderID: "wo-1", partID: PART, kind: "gcode", state: "pending", trashedAt: new Date(), label: "odd.nc" });
+        expect(await (await post("/db/part/files/pending", { partIDs: [PART] })).json()).toEqual([]);
+        expect((await post("/db/part/files/states", { states: { [PART]: "current" } })).status).toBe(400);
+        expect(files[0].state).toBe("pending");
+    });
     it("deciding 'current' takes the part as it is now, so it isn't flagged again", async () => {
         await upload({}, GCODE);
         parts[0].revision = 4;
