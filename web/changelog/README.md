@@ -35,6 +35,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 | [4.4.1](v4.4.1.md) | 2026-12-15 | Bought items called items, one "Catalog No." spelling, הקבוצה, extension panel 6.4.1 |
 | [4.4.2](v4.4.2.md) | 2026-12-15 | Bought items say item, not part, in the last few places |
 | [4.5.0](v4.5.0.md) | 2026-12-15 | Data Health in Hebrew; bought kits no longer flagged |
+| [4.6.0](v4.6.0.md) | 2026-12-21 | Demacia PIM; BOMs, Designer and the new work-order words; extension panel 6.5.0 |
 | [3.7.2](v3.7.2.md) | 2026-12-06 | One extension version in the top bar, plain-language extension notes |
 | [3.7.1](v3.7.1.md) | 2026-12-06 | Extension 6.0.0 shown in the top bar |
 | [3.7.0](v3.7.0.md) | 2026-12-05 | Six colour themes |
