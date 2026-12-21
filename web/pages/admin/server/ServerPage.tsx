@@ -15,6 +15,7 @@ import { formatUptime, jobCounts, maskIp, proxyCheckLine, type ProxyCheck } from
 import { CheckCircle2, XCircle } from "lucide-react";
 import { extensionSignInView, type ExtensionSignInStatus } from "./extensionSignIn";
 import { timeAgo } from "../activity/activityData";
+import WorkOrderSerialsSection from "./WorkOrderSerialsSection";
 
 interface OrganizeJob {
   id: string;
@@ -149,6 +150,8 @@ export default function ServerPage() {
                 </div>
               </div>
             </div>
+
+            <WorkOrderSerialsSection className={tile} />
 
             <section className={`${tile} space-y-2`}>
               <h2 className={head}>Drive sort and cleanup runs</h2>

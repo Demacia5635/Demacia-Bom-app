@@ -60,6 +60,9 @@ const deletionSchema = new mongoose.Schema(
 const workOrderSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, index: true },
+    // #50: 1000 up, given only by the server on create (services/records/workOrderSerials.ts);
+    // never changes. Absent on older work orders until the admin numbers them.
+    serialNumber: { type: Number },
     // Who saved it last (X-Updated-By): a convenience, not an audit trail.
     updatedBy: { type: String },
 
@@ -83,6 +86,8 @@ const workOrderSchema = new mongoose.Schema(
 
 // GET /all lists work orders oldest first (IDs are UUIDs, so not by id).
 workOrderSchema.index({ createdAt: 1, id: 1 });
+// Unique serials; older work orders without one aren't indexed (sparse).
+workOrderSchema.index({ serialNumber: 1 }, { unique: true, sparse: true });
 // An accepted deletion: MongoDB removes the work order at deletion.purgeAt.
 workOrderSchema.index({ "deletion.purgeAt": 1 }, { expireAfterSeconds: 0 });
 // #/deletes and the pendingDeletes count.

@@ -14,6 +14,7 @@ import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
 import ErrorBanner from "../../../components/ErrorBanner";
 import { adminFetch } from "../../../auth/adminUnlock";
 import { partChanges, sortStale, type StaleOrder } from "./staleData";
+import { workOrderPath, workOrderTitle } from "../../../util/workOrders/workOrderAddress";
 
 function day(iso?: string): string {
   if (!iso) return "";
@@ -104,8 +105,8 @@ export default function StalePage() {
                 className={`border rounded-xl p-4 space-y-2 ${theme.cardWithText} ${o.snapshot ? (o.open ? "border-red-500/50" : "") : "opacity-70"}`}
               >
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <Link to={`/workOrder/${encodeURIComponent(o.workOrder.id)}`} className="font-semibold text-blue-500 hover:underline break-words">
-                    {o.workOrder.name || o.workOrder.id}
+                  <Link to={workOrderPath(o.workOrder)} className="font-semibold text-blue-500 hover:underline break-words">
+                    {workOrderTitle(o.workOrder)}
                   </Link>
                   {o.workOrder.owner && <span className={`text-xs ${theme.textMuted}`}>{o.workOrder.owner}</span>}
                   {!o.open && <span className="text-xs rounded px-1.5 py-0.5 bg-green-500/15 text-green-500">finished</span>}
@@ -118,7 +119,7 @@ export default function StalePage() {
                   {rows.map((r) => (
                     <li key={r.partID} className="py-1.5 flex flex-wrap gap-x-3">
                       <Link
-                        to={`/workOrder/${encodeURIComponent(o.workOrder.id)}?part=${encodeURIComponent(r.partID)}`}
+                        to={`${workOrderPath(o.workOrder)}?part=${encodeURIComponent(r.partID)}`}
                         className={`font-medium hover:underline ${r.maybe ? theme.textMuted : ""}`}
                       >
                         {r.name}

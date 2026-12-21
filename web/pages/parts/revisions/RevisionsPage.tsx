@@ -17,6 +17,7 @@ import TeamAccountTag from "../../../components/TeamAccountTag";
 import { adminFetch } from "../../../auth/adminUnlock";
 import { timeAgo } from "../../admin/activity/activityData";
 import { changedFields, revisionChange, severity, withinDays, type RevisionItem, type RevisionsReply } from "./revisionsData";
+import { workOrderPath, workOrderTitle } from "../../../util/workOrders/workOrderAddress";
 
 const PAGE = 100;
 const RANGES: { key: string; label: string; days: number | null }[] = [
@@ -182,10 +183,10 @@ function RevisionRow({ item }: { item: RevisionItem }) {
             return (
               <Link
                 key={w.id}
-                to={`/workOrder/${encodeURIComponent(w.id)}?part=${encodeURIComponent(item.part.id)}`}
+                to={`${workOrderPath(w)}?part=${encodeURIComponent(item.part.id)}`}
                 className={`rounded-lg border px-2 py-0.5 text-xs hover:underline ${started ? "border-red-500/60 text-red-500" : "border-amber-500/60 text-amber-500"}`}
               >
-                {w.name || w.id}: {w.status || "no status"}
+                {workOrderTitle(w)}: {w.status || "no status"}
                 {w.method ? ` · ${w.method}` : ""}
               </Link>
             );

@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { serverMongoose } from "../../helpers/testApp";
+import { fakeCounter } from "../../helpers/fakeCounter";
 
 // Loading the whole app can take well over the default 10 s hook limit on a busy machine.
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
@@ -80,6 +81,8 @@ beforeAll(async () => {
         groupWrites++;
         return clone(orders.find((o) => o.id === filter.id) ?? null);
     };
+    // New work orders take a serial number (#50): an in-memory counter.
+    fakeCounter((await import("../../../../server/models/Counter")).default);
     const Bom = (await import("../../../../server/models/Bom")).default as any;
     Bom.find = (filter: Rec) => query(() => clone(boms.filter((b) => inList(b.id, filter.id))));
     const Part = (await import("../../../../server/models/Part")).default as any;

@@ -4,7 +4,6 @@ import { defineStrings } from "../../../shared/i18n/language";
 export const strings = defineStrings(
   {
     // Header (WorkOrderDataUI)
-    docTitleKind: "Work Order",
     thumbnailAlt: "Work Order Thumbnail",
     unnamedAssembly: "Unnamed Assembly",
     factCatalogNumber: "Catalog No.",
@@ -60,6 +59,8 @@ export const strings = defineStrings(
     showSizeTitle:
       "Each made part's size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought items and parts published before sizes were saved.",
     errorLoading: "Couldn't load this work order",
+    notFoundTitle: "Work order not found",
+    notFoundSerial: "There's no work order number {n}. Check the number, or find it in the Work Orders list.",
     loadingParts: "Loading the work order's parts…",
     noAssembly: "This work order isn't linked to an assembly, so it has no parts to show.",
     noParts: "This work order has no parts.",
@@ -80,11 +81,19 @@ export const strings = defineStrings(
     exportCsv: "Export CSV",
     exportCsvTitle: "Save the parts shown below (their columns, in order) as a CSV file (opens in Excel)",
     exportPdf: "Export PDF",
-    exportPdfTitle: "Save the parts shown below (image, name, quantity) as a PDF",
+    exportPdfTitle: "Save the work order as one compact PDF: its details and the parts shown below with all their data and a small picture",
     loadingImages: "Loading images {loaded}/{total}…",
     preparingPdf: "Preparing PDF…",
     nothingToExport: "No parts are shown, so there's nothing to export.",
     couldntExportPdf: "Couldn't export the PDF",
+    pdfAssembly: "Assembly",
+    pdfCreated: "Created",
+    pdfFinished: "Finished",
+    pdfShown: "Parts in this PDF",
+    pdfAllParts: "All parts",
+    pdfExported: "Exported",
+    pdfPartType: "Part type",
+    pdfQty: "Qty",
 
     // CNC merge
     cncMerge: "CNC merge",
@@ -120,7 +129,6 @@ export const strings = defineStrings(
     restore: "Restore",
   },
   {
-    docTitleKind: "פקודת עבודה",
     thumbnailAlt: "תמונת פקודת העבודה",
     unnamedAssembly: "מכלול ללא שם",
     factCatalogNumber: "מק״ט",
@@ -172,6 +180,8 @@ export const strings = defineStrings(
     showSizeTitle:
       "המידות של כל חלק מיוצר ב־Onshape (התיבה החוסמת, הצלע הארוכה קודם), נשמרות בפרסום הבום. ריק לפריטים קנויים ולחלקים שפורסמו לפני שהתחלנו לשמור מידות.",
     errorLoading: "לא הצלחנו לטעון את פקודת העבודה הזו",
+    notFoundTitle: "פקודת העבודה לא נמצאה",
+    notFoundSerial: "אין פקודת עבודה מספר {n}. בדקו את המספר, או חפשו אותה ברשימת פקודות העבודה.",
     loadingParts: "טוענים את החלקים של פקודת העבודה…",
     noAssembly: "פקודת העבודה הזו לא מקושרת למכלול, אז אין בה חלקים להצגה.",
     noParts: "בפקודת העבודה הזו אין חלקים.",
@@ -191,11 +201,19 @@ export const strings = defineStrings(
     exportCsv: "ייצוא CSV",
     exportCsvTitle: "שמירת החלקים שמוצגים למטה (העמודות שלהם, לפי הסדר) כקובץ CSV (נפתח ב־Excel)",
     exportPdf: "ייצוא PDF",
-    exportPdfTitle: "שמירת החלקים שמוצגים למטה (תמונה, שם, כמות) כקובץ PDF",
+    exportPdfTitle: "שמירת פקודת העבודה כקובץ PDF אחד ותמציתי: הפרטים שלה והחלקים שמוצגים למטה עם כל הנתונים ותמונה קטנה",
     loadingImages: "טוענים תמונות {loaded} מתוך {total}…",
     preparingPdf: "מכינים את ה־PDF…",
     nothingToExport: "לא מוצגים חלקים, אז אין מה לייצא.",
     couldntExportPdf: "לא הצלחנו לייצא את ה־PDF",
+    pdfAssembly: "מכלול",
+    pdfCreated: "נוצרה",
+    pdfFinished: "הסתיימו",
+    pdfShown: "החלקים בקובץ",
+    pdfAllParts: "כל החלקים",
+    pdfExported: "יוצא",
+    pdfPartType: "סוג פריט",
+    pdfQty: "כמות",
 
     cncMerge: "איחוד ל־CNC",
     cncMergeTitle:

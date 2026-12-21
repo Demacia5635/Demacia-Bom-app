@@ -5,6 +5,7 @@ import type { WorkOrderModel } from "../../../shared/util/misc/models";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { localeOf } from "../../../shared/i18n/language";
 import { strings } from "./bom.strings";
+import { workOrderPath, workOrderTitle } from "../../util/workOrders/workOrderAddress";
 
 /** dd/mm/yy in Israel time, in the language's locale; "" for no / a bad date. */
 const formatDate = (iso: string | undefined) => {
@@ -51,10 +52,10 @@ export default function BomWorkOrders({ bomId }: { bomId: string }) {
         {workOrders.map((wo) => (
           <Link
             key={wo.id}
-            to={`/workOrder/${encodeURIComponent(wo.id)}`}
+            to={workOrderPath(wo)}
             className={`inline-flex items-baseline gap-1.5 rounded-full border px-2.5 py-0.5 hover:border-blue-500 hover:text-blue-500 ${theme.border} ${theme.textValue}`}
           >
-            <span className="font-medium">{wo.name ? <bdi>{wo.name}</bdi> : t("unnamedWorkOrder")}</span>
+            <span className="font-medium">{workOrderTitle(wo)}</span>
             {(wo.workOrderOwner || wo.createdAt) && (
               <span className={`text-xs ${theme.textMuted}`}>
                 <bdi>{[wo.workOrderOwner, formatDate(wo.createdAt)].filter(Boolean).join(" · ")}</bdi>
