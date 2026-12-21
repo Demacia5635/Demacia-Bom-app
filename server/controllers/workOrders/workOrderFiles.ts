@@ -35,6 +35,7 @@ import { recordAudit, viaOf } from "../../services/records/audit";
 import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
 import { fail } from "../shared/fail";
+import { workOrderLabel } from "../../lib/workOrderLabel";
 import { recordTrash } from "../../services/productionFiles/trashRecords";
 
 type Rec = Record<string, any>;
@@ -113,7 +114,7 @@ export async function checkWorkOrderUpload(req: Request<{ id: string }>, res: Re
         if (!(REPLACED_AS as readonly string[]).includes(replacedAs)) return fail(res, 400, "BAD_REPLACED_AS", "replacedAs must be old or obsolete", ["replacedAs"]);
         if (req.query.label !== undefined && typeof req.query.label !== "string") return fail(res, 400, "BAD_LABEL", "label must be text", ["label"]);
 
-        const order = await WorkOrder.findOne({ id: req.params.id }, { id: 1, name: 1, bomID: 1, "parts.partID": 1, deletion: 1 }).lean<Rec>();
+        const order = await WorkOrder.findOne({ id: req.params.id }, { id: 1, serialNumber: 1, name: 1, bomID: 1, "parts.partID": 1, deletion: 1 }).lean<Rec>();
         if (!order) return fail(res, 404, "WORK_ORDER_NOT_FOUND", `Work order ${req.params.id} not found`);
         if (order.deletion) return hiddenOrderReply(res, order);
         if (!(await isLineOf(order, partID))) return fail(res, 400, "PART_NOT_IN_WORK_ORDER", "This part isn't a line of this work order", ["partID"]);
@@ -169,19 +170,19 @@ export async function uploadWorkOrderFile(req: Request<{ id: string }>, res: Res
         recordAudit(req, res, {
             action: "create", collection: "productionFile", recordId: saved._id, recordName: saved.driveName,
             changes: [
-                { field: "file", before: null, after: `${what} for ${part.name || part.id} in work order ${order.name || order.id} (${saved.mimeType}, ${saved.size} bytes)` },
+                { field: "file", before: null, after: `${what} for ${part.name || part.id} in work order ${workOrderLabel(order)} (${saved.mimeType}, ${saved.size} bytes)` },
                 ...(replaced ? [{ field: "replaces", before: replaced._id, after: `${replaced._id} -> ${replacedAs}` }] : []),
             ],
         });
         recordEvent(drawing
             ? {
                 kind: "part.drawing", who, record: { kind: "part", id: part.id, name: part.name },
-                message: `${whoOf(who)} ${replaced ? "replaced" : "added"} a drawing of ${part.name || part.id} (by hand, from work order ${order.name || order.id})`,
+                message: `${whoOf(who)} ${replaced ? "replaced" : "added"} a drawing of ${part.name || part.id} (by hand, from work order ${workOrderLabel(order)})`,
                 details: { fileId: saved._id, workOrderID: order.id, byHand: true, ...(replaced ? { replaced: [replaced._id], replacedAs } : {}) },
             }
             : {
-                kind: "workOrder.file", who, record: { kind: "workOrder", id: order.id, name: order.name },
-                message: `${whoOf(who)} ${replaced ? "replaced" : "added"} ${what} for ${part.name || part.id} in work order ${order.name || order.id}`,
+                kind: "workOrder.file", who, record: { kind: "workOrder", id: order.id, name: workOrderLabel(order) },
+                message: `${whoOf(who)} ${replaced ? "replaced" : "added"} ${what} for ${part.name || part.id} in work order ${workOrderLabel(order)}`,
                 details: { fileId: saved._id, partID: part.id, kind, ...(replaced ? { replaced: replaced._id, replacedAs } : {}) },
             });
         return res.status(201).json(publicFile(saved));
