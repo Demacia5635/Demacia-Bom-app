@@ -1,9 +1,9 @@
 import { defineStrings } from "../../../shared/i18n/language";
 
-/** The BOMs page (the list of published assemblies). */
+/** The BOMs page (the home page: the list of published assemblies). */
 export const strings = defineStrings(
   {
-    title: "Assemblies",
+    title: "BOMs",
     loading: "Loading assemblies…",
     search: "Search assemblies",
     searchPlaceholder: "Search by name or Catalog No.…   ( / )",
@@ -12,7 +12,7 @@ export const strings = defineStrings(
     noMatch: "No assemblies match \"{query}\"",
     image: "Image",
     assemblyName: "Assembly Name",
-    engineer: "Engineer",
+    engineer: "Designer",
     empty: "No assemblies published yet. Publish one from the BOM extension in Onshape.",
     clickToEnlarge: "Click to enlarge image",
     toggleSubassemblies: "Show or hide sub-assemblies",
@@ -22,7 +22,7 @@ export const strings = defineStrings(
     notAvailable: "N/A",
   },
   {
-    title: "מכלולים",
+    title: "בומים",
     loading: "טוען מכלולים…",
     search: "חיפוש מכלולים",
     searchPlaceholder: "חיפוש לפי שם או מק״ט…   ( / )",
@@ -31,7 +31,7 @@ export const strings = defineStrings(
     noMatch: "אין מכלולים שמתאימים ל־\"\u2068{query}\u2069\"",
     image: "תמונה",
     assemblyName: "שם המכלול",
-    engineer: "מהנדס",
+    engineer: "מתכנן",
     empty: "עוד לא פורסמו מכלולים. פרסמו אחד מתוסף הבום ב־Onshape.",
     clickToEnlarge: "לחצו להגדלת התמונה",
     toggleSubassemblies: "הצגה או הסתרה של תתי-המכלולים",

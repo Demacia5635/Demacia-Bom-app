@@ -28,8 +28,8 @@ export const strings = defineStrings(
     colRevision: "Revision",
     colQuantity: "Qty Per Assembly",
     colStatus: "Status",
-    colArrival: "Approx. Arrival Date",
-    colMethod: "Manufacturing Method",
+    colArrival: "ETC",
+    colMethod: "Production Method",
     colMaterial: "Material",
     colPriority: "Priority",
     colComments: "Comments",
@@ -45,7 +45,7 @@ export const strings = defineStrings(
     bulkList: "{label} for {count} selected",
 
     // Filters (WorkOrderFilters)
-    filterMethod: "Manufacturing method",
+    filterMethod: "Production method",
     filterPriority: "Priority",
     hidePurchased: "Hide purchased & standard items ({n})",
     hideFinished: "Hide finished parts ({n})",
@@ -143,7 +143,7 @@ export const strings = defineStrings(
     colRevision: "מהדורה",
     colQuantity: "כמות למכלול",
     colStatus: "סטטוס",
-    colArrival: "תאריך הגעה משוער",
+    colArrival: "צפי סיום",
     colMethod: "שיטת ייצור",
     colMaterial: "חומר",
     colPriority: "עדיפות",

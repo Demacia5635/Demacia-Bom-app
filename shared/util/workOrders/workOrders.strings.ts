@@ -9,13 +9,13 @@ import type { CncProblem } from "./cncRules";
  */
 export const strings = defineStrings(
   {
-    // Manufacturing methods
+    // Production methods
     optManual: "Manual",
     optMilled: "Milled",
     optLathed: "Lathed",
     optCnc: "CNC",
     optPrinted: "Printed",
-    optExternallyProduced: "Externally produced",
+    optExternallyProduced: "Outsourced",
     optPurchased: "Purchased",
     // Priorities
     optHigh: "High",
@@ -25,10 +25,10 @@ export const strings = defineStrings(
     optFinished: "Finished",
     // Statuses (made, then bought)
     optCatnumWritten: "CATNUM Written",
-    optInPlanning: "In Planning",
-    optManufacturingApproved: "Manufacturing approved",
-    optInManufacturing: "In manufacturing",
-    optFinishedManufacturing: "Finished Manufacturing",
+    optInPlanning: "In Design",
+    optManufacturingApproved: "Production approved",
+    optInManufacturing: "In production",
+    optFinishedManufacturing: "Finished",
     optToBuy: "To buy",
     // CNC merge rule (the same English as cncRules.ts)
     cncFewParts: "Pick at least two parts",
@@ -43,7 +43,7 @@ export const strings = defineStrings(
     optLathed: "חריטה",
     optCnc: "CNC",
     optPrinted: "הדפסה",
-    optExternallyProduced: "ייצור חיצוני",
+    optExternallyProduced: "מיקור חוץ",
     optPurchased: "נקנה",
     optHigh: "גבוהה",
     optMedium: "בינונית",
@@ -51,10 +51,10 @@ export const strings = defineStrings(
     optUntracked: "לא למעקב",
     optFinished: "הסתיים",
     optCatnumWritten: "נרשם מק״ט",
-    optInPlanning: "בתכנון",
+    optInPlanning: "בתיכון",
     optManufacturingApproved: "מאושר לייצור",
     optInManufacturing: "בייצור",
-    optFinishedManufacturing: "סיום ייצור",
+    optFinishedManufacturing: "הושלם",
     optToBuy: "לקנות",
     cncFewParts: "בחרו לפחות שני חלקים",
     cncMaterial: "אפשר לאחד ל־CNC רק חלקי פוליקרבונט או אלומיניום",
@@ -96,6 +96,12 @@ export const OPTION_KEYS: Record<string, Key> = {
 export function optionLabel(value: string): string {
   const key = Object.hasOwn(OPTION_KEYS, value) ? OPTION_KEYS[value] : undefined;
   return key ? strings.t(key) : value;
+}
+
+/** A stored choice as shown in English, whatever the language (for texts that stay English, e.g. the PDF). */
+export function englishOptionLabel(value: string): string {
+  const key = Object.hasOwn(OPTION_KEYS, value) ? OPTION_KEYS[value] : undefined;
+  return key ? strings.en[key] : value;
 }
 
 const PROBLEM_KEYS: Record<CncProblem, Key> = {

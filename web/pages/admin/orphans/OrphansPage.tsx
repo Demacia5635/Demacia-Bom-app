@@ -200,7 +200,7 @@ function OrphanCard({ part, onOpen, onDelete, selection }: {
 
   const fields: [string, React.ReactNode][] = [
     ["Revision", revisionLabel(part)],
-    ["Engineer", part.engineer],
+    ["Designer", part.engineer],
     ["Material", part.material],
     ["Mass", formatGrams(part.mass)],
     ["Size", part.size],

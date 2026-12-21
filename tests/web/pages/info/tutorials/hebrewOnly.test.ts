@@ -9,10 +9,10 @@ import { INTRO, SECTIONS } from "../../../../../web/pages/info/tutorials/tutoria
  */
 const ALLOWED = [
   // Product and format names.
-  "Demacia BOM", "Demacia", "Bom App", "Onshape", "Part Studio", "STL", "Parasolid", "CNC", "CSV", "PDF", "CAD", "Excel",
+  "Demacia PIM", "Demacia", "Onshape", "Part Studio", "STL", "Parasolid", "CNC", "CSV", "PDF", "CAD", "Excel",
   "Google Drive", "Google", "Drive", "G-code", "Chrome",
   // Key names.
-  "Ctrl", "Shift", "Alt", "Enter", "Esc", "Tab", "F2", "PageUp", "PageDown", "End",
+  "Ctrl", "Shift", "Alt", "Enter", "Esc", "Tab", "F2", "PageUp", "PageDown", "Home", "End",
   // Catalog-number patterns, and the sort labels' letters (מיון A → Z).
   "AABB-CDEF", "AAAA-BBBB", "A", "Z", "C", "D", "F", "R", "V", "X", "Y",
 ];

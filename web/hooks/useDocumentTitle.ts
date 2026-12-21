@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 
 /** The browser tab's title everywhere else (index.html). */
-const DEFAULT_TITLE = "Demacia BOM";
+const DEFAULT_TITLE = "Demacia PIM";
 
 /**
  * Shows `title` in the browser tab while the page is open (nothing changes
- * until it's known), and puts back "Demacia BOM" on leaving. Set only when the
+ * until it's known), and puts back "Demacia PIM" on leaving. Set only when the
  * title changes, so the PDF export's temporary title (util/exportPartsPdf.ts)
  * isn't overwritten while printing; it restores this one after.
  */

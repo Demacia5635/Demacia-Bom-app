@@ -41,7 +41,7 @@ export const strings = defineStrings(
     finishedOfTotal: "{finished}/{total} finished ({percent}%)",
     nothingToFollow: "No parts to follow (all untracked)",
 
-    // Summary line: "2 in manufacturing · 1 to buy · 19 bought"
+    // Summary line: "2 in production · 1 to buy · 19 bought"
     statusCount: "{count} {status}",
     toBuy: "{count} to buy",
     boughtCount: "{count} bought",
