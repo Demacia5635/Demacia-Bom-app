@@ -16,6 +16,7 @@ import { plainRecord, recordAudit } from "../../services/records/audit";
 import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
 import { loadOrderLines, summariesOf } from "./workOrderSummary";
+import { workOrderLabel } from "../../lib/workOrderLabel";
 
 /** How long an accepted deletion can still be restored. */
 const PURGE_DAYS = 30;
@@ -26,7 +27,7 @@ type Rec = Record<string, any>;
 const isAdminSession = (res: Response) => res.locals.user?.role === "admin";
 /** Who decided on the admin routes: the admin's name, or "admin" with the admin secret. */
 const adminName = (req: Request) => updatedByOf(req).updatedBy || "admin";
-const nameOf = (order: Rec | null | undefined, id: string) => order?.name || id;
+const nameOf = (order: Rec | null | undefined, id: string) => workOrderLabel(order, id);
 
 /** The deletion as sent to the website: dates as ISO text. */
 function deletionReply(deletion: Rec | undefined | null) {
@@ -65,7 +66,7 @@ export async function refuseHiddenOrder(req: Request<{ id: string }>, res: Respo
 
 function audit(req: Request, res: Response, action: string, order: Rec, before: Rec | null, after: Rec | null) {
     recordAudit(req, res, {
-        action, collection: "workOrder", recordId: order.id, recordName: order.name,
+        action, collection: "workOrder", recordId: order.id, recordName: nameOf(order, order.id),
         ...(before === null && after === null ? { changes: [] } : { before, after }),
     });
 }
@@ -101,7 +102,7 @@ export async function deleteWorkOrderByID(req: Request<{ id: string }>, res: Res
         }
         const order = plainRecord(before) as Rec;
         // The whole order goes into the audit log, as a delete always did.
-        recordAudit(req, res, { action: "deleteRequest", collection: "workOrder", recordId: id, recordName: order.name, before: order, after: null });
+        recordAudit(req, res, { action: "deleteRequest", collection: "workOrder", recordId: id, recordName: nameOf(order, id), before: order, after: null });
         if (admin) {
             audit(req, res, "deleteAccept", order, null, null);
             event("deleteAccept", who, order, `${whoOf(who)} deleted work order ${nameOf(order, id)} (kept until ${dateText(deletion.purgeAt!)})`);

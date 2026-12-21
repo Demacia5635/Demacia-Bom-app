@@ -455,7 +455,7 @@ export async function getStale(req: Request, res: Response, next: NextFunction) 
             }
             if (changes.length) {
                 result.push({
-                    workOrder: { id: wo.id, name: wo.name, owner: wo.workOrderOwner, bomID: wo.bomID, createdAt: wo.createdAt },
+                    workOrder: { id: wo.id, ...(Number.isInteger(wo.serialNumber) ? { serialNumber: wo.serialNumber } : {}), name: wo.name, owner: wo.workOrderOwner, bomID: wo.bomID, createdAt: wo.createdAt },
                     open: isOpenOrder(lines),
                     snapshot,
                     parts: changes,
