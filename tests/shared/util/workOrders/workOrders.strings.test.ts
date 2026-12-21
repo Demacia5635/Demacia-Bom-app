@@ -10,7 +10,7 @@ vi.stubGlobal("localStorage", {
 vi.stubGlobal("document", { documentElement: {} });
 
 const { setLanguage } = await import("../../../../shared/i18n/language");
-const { cncProblemText, OPTION_KEYS, optionLabel } = await import("../../../../shared/util/workOrders/workOrders.strings");
+const { cncProblemText, englishOptionLabel, OPTION_KEYS, optionLabel } = await import("../../../../shared/util/workOrders/workOrders.strings");
 const { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, PRIORITIES } = await import("../../../../shared/util/workOrders/workOrderOptions");
 const { cncMergeCheck } = await import("../../../../shared/util/workOrders/cncRules");
 
@@ -26,8 +26,20 @@ describe("optionLabel", () => {
     for (const value of ALL) expect(Object.hasOwn(OPTION_KEYS, value), value).toBe(true);
   });
 
-  it("shows the stored value itself in English", () => {
-    for (const value of ALL) expect(optionLabel(value)).toBe(value);
+  it("shows the stored value itself in English, except the renamed ones (#52–#56)", () => {
+    const RENAMED: Record<string, string> = {
+      "Externally produced": "Outsourced",
+      "In Planning": "In Design",
+      "Manufacturing approved": "Production approved",
+      "In manufacturing": "In production",
+      "Finished Manufacturing": "Finished",
+    };
+    for (const value of ALL) expect(optionLabel(value)).toBe(RENAMED[value] ?? value);
+    // The made status "Finished Manufacturing" and the bought "Finished" stay apart in Hebrew.
+    setLanguage("he");
+    expect(optionLabel("Finished Manufacturing")).toBe("הושלם");
+    expect(optionLabel("Finished")).toBe("הסתיים");
+    expect(englishOptionLabel("In Planning")).toBe("In Design");
   });
 
   it("shows Hebrew in Hebrew", () => {

@@ -9,11 +9,13 @@ export const tRows = texts(
     labelName: ["Name", "שם"],
     labelDescription: ["Description", "תיאור"],
     labelCatalogNumber: ["Catalog No.", "מק״ט"],
-    labelEngineer: ["Engineer", "מהנדס"],
+    labelEngineer: ["Designer", "מתכנן"],
     labelMaterial: ["Material", "חומר"],
     labelPrice: ["Price", "מחיר"],
     labelComments: ["Comments", "הערות"],
     labelMarkedStandard: ["Standard item", "פריט סטנדרטי"],
+    // The stored engineer "Standard Part" (rowRules STANDARD_PART_ENGINEER) as shown.
+    standardPartEngineer: ["Standard item", "פריט סטנדרטי"],
     materialInOnshape: [
       "Also change the material in Onshape's Part Studio. The BOM doesn't change the model.",
       "שנו את החומר גם ב-Part Studio של Onshape. הבום לא משנה את המודל.",

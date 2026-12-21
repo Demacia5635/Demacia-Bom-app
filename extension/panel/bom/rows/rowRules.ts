@@ -47,7 +47,13 @@ for (const [field, label] of Object.entries({
 export function describeFieldValue(field: string, value: unknown): string {
   if (BOOLEAN_FIELDS.has(field)) return tCommon(value ? "yes" : "no");
   const text = String(value ?? "").trim();
+  if (field === "engineer") return text === "" ? tCommon("empty") : engineerText(text);
   return text === "" ? tCommon("empty") : text;
+}
+
+/** An engineer as shown: the stored "Standard Part" reads as "Standard item" (display only; the value stays). */
+export function engineerText(value: string): string {
+  return value === STANDARD_PART_ENGINEER ? tRows("standardPartEngineer") : value;
 }
 
 /**

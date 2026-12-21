@@ -68,7 +68,7 @@ export default function GoogleSignInGate({ children }: { children: ReactNode }) 
 
   return (
     <div className="p-4">
-      <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
+      <h1 className="text-base font-bold mb-3">Demacia PIM</h1>
       {session === undefined ? (
         <p className="text-sm text-zinc-500">{tApp("checkingSignIn")}</p>
       ) : (

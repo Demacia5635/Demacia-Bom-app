@@ -39,7 +39,7 @@ describe("suggestFix", () => {
   });
 
   it("offers the Default engineer, when there is one", () => {
-    expect(suggestFix(testRow(), "engineer", rows, " Dana ")).toMatchObject({ label: "Use Dana (Default engineer)", value: "Dana" });
+    expect(suggestFix(testRow(), "engineer", rows, " Dana ")).toMatchObject({ label: "Use Dana (Default designer)", value: "Dana" });
     expect(suggestFix(testRow(), "engineer", rows, "")).toBeNull();
   });
 });

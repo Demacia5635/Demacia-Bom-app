@@ -3,7 +3,7 @@ import type AssemblyBomRow from "../../models/assemblyBomRow";
 import { openExternal } from "../../../../../shared/util/misc/openExternal";
 // Not editable: Standard Content (bolts, nuts...) and vendor parts, which come
 // from outside, and parts marked standard here (bought, locked like screws).
-import { FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
+import { engineerText, FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
 /** Why a cell's value would stop a work order, if it would. */
@@ -74,6 +74,8 @@ export default function buildAssemblyBomColumns(
     },
     {
       ...editable("engineer", t("colEngineer"), "string"),
+      // The stored "Standard Part" is shown as "Standard item"; the value itself is unchanged.
+      display: engineerText,
       // Only items not in the database yet get the default engineer on Publish.
       placeholder: (row: AssemblyBomRow) =>
         isLockedRow(row) || row.source === "db" ? undefined : defaultEngineer || undefined,

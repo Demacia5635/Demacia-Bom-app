@@ -10,11 +10,13 @@ import { matchesSearch, searchPattern } from "../../util/search";
 import { useSearchShortcut } from "../../hooks/useSearchShortcut";
 import { SkeletonList } from "../../components/Skeleton";
 import { strings } from "./boms.strings";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle";
 
 export type BomSummary = Omit<BomModel, 'description' | 'comments' | 'onshapeURL' | 'onshapeID' | 'parts' | 'subAssemblies' | 'createdAt'>;
 
 export default function BomsPage() {
   const t = strings.useT();
+  useDocumentTitle(t("title"));
   const { isLight } = useThemeSync();
 
   const [boms, setBoms] = useState<BomSummary[]>([]);

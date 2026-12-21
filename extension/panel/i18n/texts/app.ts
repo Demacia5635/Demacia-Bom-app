@@ -11,16 +11,16 @@ export const tApp = texts(
     readingTab: ["Reading this tab...", "קוראים את הלשונית..."],
     openAssembly: ["Open an Onshape assembly in this tab to see its bill of materials.", "פתחו מכלול של Onshape בלשונית הזו כדי לראות את רשימת החלקים שלו."],
     tabPartStudio: [
-      "This is a Part Studio. Demacia BOM works with assemblies: open an assembly tab to see its bill of materials.",
-      "זהו Part Studio. ‏Demacia BOM עובד עם מכלולים: פתחו לשונית של מכלול כדי לראות את רשימת החלקים שלו.",
+      "This is a Part Studio. Demacia PIM works with assemblies: open an assembly tab to see its bill of materials.",
+      "זהו Part Studio. ‏Demacia PIM עובד עם מכלולים: פתחו לשונית של מכלול כדי לראות את רשימת החלקים שלו.",
     ],
     tabOther: ["This tab isn't an assembly. Open an assembly tab to see its bill of materials.", "הלשונית הזו אינה מכלול. פתחו לשונית של מכלול כדי לראות את רשימת החלקים שלו."],
     // HostedPanel
     starting: ["Starting…", "מתחילים…"],
-    openFromExtension: ["Open this from the Demacia BOM extension.", "פתחו את זה מהתוסף Demacia BOM."],
+    openFromExtension: ["Open this from the Demacia PIM extension.", "פתחו את זה מהתוסף Demacia PIM."],
     updateNeeded: [
-      "Please update the extension. This version of the panel needs a newer Demacia BOM extension. Download it from the team's Drive folder:",
-      "יש לעדכן את התוסף. הגרסה הזו של הפאנל צריכה גרסה חדשה יותר של התוסף Demacia BOM. הורידו אותה מתיקיית ה-Drive של הקבוצה:",
+      "Please update the extension. This version of the panel needs a newer Demacia PIM extension. Download it from the team's Drive folder:",
+      "יש לעדכן את התוסף. הגרסה הזו של הפאנל צריכה גרסה חדשה יותר של התוסף Demacia PIM. הורידו אותה מתיקיית ה-Drive של הקבוצה:",
     ],
     openFolder: ["Open the folder", "פתיחת התיקייה"],
     noAnswer: ["The extension didn't answer.", "התוסף לא ענה."],

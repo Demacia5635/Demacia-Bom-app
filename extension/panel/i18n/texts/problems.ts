@@ -22,15 +22,15 @@ export const tProblems = texts(
     ],
     mirrorPending: ["Mirrored copy: answer the question above", "עותק משוקף: ענו על השאלה למעלה"],
     needMaterial: ["Add a material: a work order needs one for every part we make.", "הוסיפו חומר: פקודת עבודה צריכה חומר לכל חלק שאנחנו מייצרים."],
-    needEngineer: ["Add an engineer: a work order needs one for every part we make.", "הוסיפו מהנדס: פקודת עבודה צריכה מהנדס לכל חלק שאנחנו מייצרים."],
+    needEngineer: ["Add a designer: a work order needs one for every part we make.", "הוסיפו מתכנן: פקודת עבודה צריכה מתכנן לכל חלק שאנחנו מייצרים."],
     needEngineerOrDefault: [
-      "Add an engineer, or fill in Default engineer when you publish: a work order needs one for every part we make.",
-      'הוסיפו מהנדס, או מלאו "מהנדס ברירת מחדל" בפרסום: פקודת עבודה צריכה מהנדס לכל חלק שאנחנו מייצרים.',
+      "Add a designer, or fill in Default designer when you publish: a work order needs one for every part we make.",
+      'הוסיפו מתכנן, או מלאו "מתכנן ברירת מחדל" בפרסום: פקודת עבודה צריכה מתכנן לכל חלק שאנחנו מייצרים.',
     ],
     fixFromName: ["Use {value} (from the name)", `שימוש ב-${v("value")} (מהשם)`],
     fixMaterialOne: ["Use {value} (used by {n} part here)", `שימוש ב-${v("value")} (בשימוש ב-${v("n")} חלק כאן)`],
     fixMaterialMany: ["Use {value} (used by {n} parts here)", `שימוש ב-${v("value")} (בשימוש ב-${v("n")} חלקים כאן)`],
-    fixDefaultEngineer: ["Use {value} (Default engineer)", `שימוש ב-${v("value")} (מהנדס ברירת מחדל)`],
+    fixDefaultEngineer: ["Use {value} (Default designer)", `שימוש ב-${v("value")} (מתכנן ברירת מחדל)`],
   },
   "problems"
 );

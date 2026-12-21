@@ -10,7 +10,7 @@ export const strings = defineStrings(
     // Sidebar (its Admin section stays English)
     navigation: "Navigation",
     closeSidebar: "Close Sidebar",
-    navHome: "Home",
+    navHome: "BOMs",
     navSearchParts: "Item Master",
     navStandardParts: "Standard Items",
     navWorkOrders: "Work Orders",
@@ -46,7 +46,7 @@ export const strings = defineStrings(
     whatsNewExtension: "מה חדש בתוסף",
     navigation: "ניווט",
     closeSidebar: "סגירת התפריט",
-    navHome: "דף הבית",
+    navHome: "בומים",
     navSearchParts: "קטלוג כללי",
     navStandardParts: "פריטים סטנדרטיים",
     navWorkOrders: "פקודות עבודה",

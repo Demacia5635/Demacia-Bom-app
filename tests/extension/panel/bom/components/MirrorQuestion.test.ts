@@ -50,7 +50,7 @@ const render = (
 describe("MirrorQuestion (above the BOM table)", () => {
   it("asks about the kit first, in English", () => {
     const shown = render();
-    expect(shown).toContain("Mirrored copies of bought parts (1 of 2)");
+    expect(shown).toContain("Mirrored copies of bought items (1 of 2)");
     expect(shown).toContain('Merge "Input Slice-Mirrored" and "Output Slice-Mirrored" into one more "Gearbox"?');
     expect(shown).toContain('Yes: they count as one more "Gearbox"');
     expect(shown).toMatch(/>Merge<.*>Keep separate<.*>Later</);

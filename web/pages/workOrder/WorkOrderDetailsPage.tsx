@@ -99,7 +99,7 @@ export default function WorkOrderDetailsPage() {
     // A bought sub-assembly's line without a part record: its summary, as on the BOM page.
     const [selectedSubBom, setSelectedSubBom] = useState<BomModel | null>(null);
     // Browser tab: "<assembly's name> - Work Order" (else its catalog number;
-    // "Demacia BOM" until the assembly has loaded, or with neither).
+    // "Demacia PIM" until the assembly has loaded, or with neither).
     const assembly = bomName?.workOrderID === workOrderID ? bomName : null;
     useDocumentTitle(assembly ? recordTitle(t("docTitleKind"), assembly.name, assembly.catalogNumber) : null);
     const { menu: contextMenu, openFor: openContextMenu, close: closeContextMenu } = useRowContextMenu<WorkOrderTableRow>();

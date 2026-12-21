@@ -32,7 +32,7 @@ function Crashed({ error }: { error: unknown }) {
   useLanguage();
   return (
     <div className="p-4" role="alert">
-      <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
+      <h1 className="text-base font-bold mb-3">Demacia PIM</h1>
       <p className="text-sm mb-3 panel-error-alert">
         <ErrorLines text={errorText(describePanelError(error, "Showing the panel"))} icon />
       </p>
