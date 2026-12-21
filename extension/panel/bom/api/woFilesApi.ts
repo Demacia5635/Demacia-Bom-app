@@ -1,6 +1,6 @@
 /**
  * Work-order files and drawings (#40): Serv's routes (server/API.md, Parts).
- * - POST /db/part/files/pending { partIDs }: the parts' files waiting for a decision;
+ * - POST /db/part/files/pending { partIDs, bomID }: the parts' files waiting for a decision, in this BOM's scope;
  * - POST /db/part/files/states { states, bomID }: the user's answers (the
  *   extension's session only), refused as a whole with NOTHING_PENDING and
  *   the parts' IDs when one has nothing pending (in this BOM);
@@ -49,7 +49,7 @@ async function refusal(res: Response): Promise<Error & { statusCode: number; cod
 }
 
 export const woFilesApi: WoFilesApi = {
-  pendingFiles: (partIDs) => inChunks(partIDs, (chunk) => postJson<PendingPartFiles[]>("/db/part/files/pending", { partIDs: chunk })),
+  pendingFiles: (partIDs, bomID) => inChunks(partIDs, (chunk) => postJson<PendingPartFiles[]>("/db/part/files/pending", { partIDs: chunk, bomID })),
   async saveFileStates(choices: FileStateChoices, bomID: string) {
     // One request (at most MAX_PARTS answers: a BOM's changed parts with pending files).
     const res = await fetch(apiUrl("/db/part/files/states"), {

@@ -48,7 +48,7 @@ describe("work-order file states (#40: no automatic states)", () => {
 
     const refused = api({ code: "NOTHING_PENDING", partIDs: ["a"] });
     expect(await decideFiles(refused, pending, { a: "old", b: "current" }, "bom-1")).toEqual({ done: false, pending: [pending[1]] });
-    expect(refused.pendingFiles).toHaveBeenCalledWith(["a", "b"]);
+    expect(refused.pendingFiles).toHaveBeenCalledWith(["a", "b"], "bom-1");
 
     const allGone = api({ code: "NOTHING_PENDING", partIDs: ["a", "b"] });
     expect(await decideFiles(allGone, pending, { a: "old", b: "current" }, "bom-1")).toEqual({ done: true });

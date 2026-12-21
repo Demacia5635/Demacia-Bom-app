@@ -479,7 +479,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
         rootTrack.step(tWoFiles("stepFiles"));
         let pending: PendingPartFiles[] = [];
         try {
-          pending = await run.woFiles.pendingFiles([...new Set(madeParts.map(recordIdOf))]);
+          pending = await run.woFiles.pendingFiles([...new Set(madeParts.map(recordIdOf))], rootID);
         } catch (err) {
           problems.push(tWoFiles("statesCheckFailed", { error: describePublishError(err, "Check work-order files") }));
         }

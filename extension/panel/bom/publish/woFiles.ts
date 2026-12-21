@@ -6,7 +6,9 @@
  * have files waiting for a decision ("pending": the part changed, or a newer
  * drawing was exported), and doesn't finish until the user has picked Up to
  * date / Old / Obsolete for each of those parts; the choices then go to the
- * server (the extension's session only), scoped to this BOM.
+ * server (the extension's session only). Both calls send this BOM's record
+ * ID, so only files in its scope (its work orders, its parts' drawings) are
+ * listed and decided.
  *
  * The server calls come in through `WoFilesApi` (Serv's routes:
  * POST /db/part/files/pending and /files/states, woFilesApi.ts).
@@ -36,7 +38,7 @@ export type FileStateChoices = Record<string, FileState>;
 
 /** Serv's routes: which saved parts need an answer, and saving the answers (in this BOM's scope). */
 export interface WoFilesApi {
-  pendingFiles(partIDs: string[]): Promise<PendingPartFiles[]>;
+  pendingFiles(partIDs: string[], bomID: string): Promise<PendingPartFiles[]>;
   saveFileStates(choices: FileStateChoices, bomID: string): Promise<void>;
 }
 
@@ -90,7 +92,7 @@ export async function decideFiles(
   } catch (err) {
     if (!isNothingPending(err)) throw err;
     const refused = new Set(Array.isArray(err.partIDs) ? err.partIDs : []);
-    const fresh = (await api.pendingFiles(pending.map((p) => p.partID))).filter((p) => !refused.has(p.partID));
+    const fresh = (await api.pendingFiles(pending.map((p) => p.partID), bomID)).filter((p) => !refused.has(p.partID));
     return fresh.length === 0 ? { done: true } : { done: false, pending: fresh };
   }
 }

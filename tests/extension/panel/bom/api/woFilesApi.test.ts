@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // backendHost reads the page's address; telemetry listens for the page closing.
 vi.stubGlobal("window", { location: { hostname: "demacia5635.github.io" } });
+vi.stubEnv("VITE_CLIENT_SECRET", "test-secret"); // fetchFromApi refuses to send without one
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
 const { woFilesApi, drawingsApi } = await import("../../../../../extension/panel/bom/api/woFilesApi");
 const { isNothingPending } = await import("../../../../../extension/panel/bom/publish/woFiles");
@@ -25,6 +26,13 @@ describe("Serv's work-order file routes (#40)", () => {
     const err = await woFilesApi.saveFileStates({ p1: "old" }, "bom-1").catch((e: unknown) => e);
     expect(isNothingPending(err)).toBe(true);
     expect(err).toMatchObject({ statusCode: 400, partIDs: ["p1"], message: "Nothing pending" });
+  });
+
+  it("lists pending files in the BOM's scope", async () => {
+    reply(200, []);
+    await woFilesApi.pendingFiles(["p1", "p2"], "bom-1");
+    expect(calls[0].url).toMatch(/\/api\/db\/part\/files\/pending$/);
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ partIDs: ["p1", "p2"], bomID: "bom-1" });
   });
 
   it("saves a drawing as the PDF itself, the tab in the query (no link: the server builds it)", async () => {
