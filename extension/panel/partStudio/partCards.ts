@@ -85,7 +85,7 @@ export const isSuppressed = (row: AssemblyBomRow, suppressed: ReadonlySet<string
   !!suppressed?.has(row.entityID);
 
 /** What a card with the same number as others suggests, besides renumbering (in the language now). */
-export const sameNumberHint = (): string => t("sameNumberHint");
+const sameNumberHint = (): string => t("sameNumberHint");
 
 /**
  * Each card's problems by field (the BOM table's work-order checks; no
