@@ -1,3 +1,4 @@
+import { isBoughtType } from "../../../../shared/util/parts/partType";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
 import { cncMaterial, hasSide, isThickness, partSides, type CncMaterial } from "../../../../shared/util/workOrders/cncRules";
 import { cncProblemText } from "../../../../shared/util/workOrders/workOrders.strings";
@@ -74,7 +75,7 @@ interface CncSuggestion {
 
 /** Whether a row could be cut on the CNC (made here, not lathed / printed / bought). */
 export function isCncCandidate(row: WorkOrderTableRow): boolean {
-  return !row.isStandardContent && !row.markedStandard && (row.vendor ?? "").trim() === "" && !NOT_CNC.has(row.manufacturingMethod);
+  return !isBoughtType(row) && !NOT_CNC.has(row.manufacturingMethod);
 }
 
 /**

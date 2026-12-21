@@ -1,3 +1,4 @@
+import { isBoughtType } from "../../../shared/util/parts/partType";
 import { errorNote, showErrorToast } from "../../util/errorToast";
 import { useEffect, useMemo, useState, useRef, type MouseEvent } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
@@ -465,8 +466,8 @@ export default function BomDetailsPage() {
             setData={handleTableDataChange}
             newRowFunction={undefined}
             storageKey="bom-page-v2" // v2: the #45 column order (an old saved order would hide it)
-            // Standard parts (Standard Content or marked standard): a faint row tint.
-            rowTone={(row) => (row.isStandardContent || row.markedStandard ? "standard" : undefined)}
+            // Bought items (part type Standard or Purchased): a faint row tint.
+            rowTone={(row) => (isBoughtType(row) ? "standard" : undefined)}
             initialSort={{ key: "catalogNumber", direction: "asc" }}
             // Like Excel's freeze panes: header row + avatar and name stay visible.
             stickyHeader

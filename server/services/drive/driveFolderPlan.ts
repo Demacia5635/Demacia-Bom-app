@@ -16,6 +16,8 @@
  * This only plans (reading records); services/drive/driveOrganizer.ts moves files.
  */
 
+import { isBoughtType } from "../../../shared/util/parts/partType";
+
 const STANDARD_PARTS_FOLDER = "Standard parts";
 
 type BomRecord = Record<string, any>;
@@ -54,8 +56,9 @@ function folderNameOf(bom: BomRecord): string {
     return text(bom.catalogNumber) || text(bom.name) || String(bom.id);
 }
 
-const isBoughtBom = (bom: BomRecord) => !!bom.markedStandard || text(bom.vendor) !== "";
-const isBoughtPart = (part: PartRecord) => !!part.isStandardContent || !!part.markedStandard || text(part.vendor) !== "";
+/** Bought: part type Standard or Purchased (shared/util/parts/partType.ts). */
+const isBoughtBom = (bom: BomRecord) => isBoughtType(bom);
+const isBoughtPart = (part: PartRecord) => isBoughtType(part);
 
 /** A record's Drive file IDs, with the field each came from (each ID once). */
 function filesOf(record: Record<string, any>): { fileId: string; field: FileField }[] {

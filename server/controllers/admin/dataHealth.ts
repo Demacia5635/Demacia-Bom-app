@@ -22,6 +22,7 @@ import type { NextFunction, Request, Response } from "express";
 import Bom from "../../models/Bom";
 import Part from "../../models/Part";
 import { checkCatalogTree, type CatalogNode } from "../../../shared/util/parts/catalogNumbers";
+import { isBoughtType } from "../../../shared/util/parts/partType";
 import { bomClashes } from "../boms/bomNameClash";
 import { topLevelBoms } from "../../services/drive/driveFolderPlan";
 import { usedPartIDs } from "../parts/orphanParts";
@@ -71,10 +72,10 @@ interface HealthProblem {
 const STANDARD_PART_ENGINEER = "Standard Part";
 const MAX_PARENTS = 10;
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
-/** Bought, not made (website: isPurchasedPart). */
-const isPurchasedPart = (part: Rec) => !!part.isStandardContent || !!part.markedStandard || text(part.vendor) !== "";
-/** Bought whole (website: isBoughtAssembly). */
-const isBoughtAssembly = (bom: Rec) => !!bom.markedStandard || text(bom.vendor) !== "";
+/** Bought, not made: Standard or Purchased (website: isPurchasedPart; shared/util/parts/partType.ts). */
+const isPurchasedPart = (part: Rec) => isBoughtType(part);
+/** Bought whole: Standard or Purchased (website: isBoughtAssembly). */
+const isBoughtAssembly = (bom: Rec) => isBoughtType(bom);
 const hasImage = (record: Rec) => !!(text(record.avatarID) || text(record.driveFileId) || text(record.imageUrl) || text(record.thumbnailURL));
 const shortID = (id: string) => id.slice(0, 6);
 
@@ -218,11 +219,11 @@ export async function getDataHealth(req: Request, res: Response, next: NextFunct
         const [boms, parts] = await Promise.all([
             Bom.find({}, {
                 id: 1, name: 1, catalogNumber: 1, onshapeID: 1, onshapeURL: 1, createdAt: 1, parts: 1, subAssemblies: 1,
-                markedStandard: 1, vendor: 1, avatarID: 1, driveFileId: 1, imageUrl: 1, thumbnailURL: 1,
+                markedStandard: 1, partType: 1, vendor: 1, avatarID: 1, driveFileId: 1, imageUrl: 1, thumbnailURL: 1,
             }).lean<Rec[]>(),
             Part.find({}, {
                 id: 1, name: 1, catalogNumber: 1, onshapeURL: 1, material: 1, engineer: 1, vendor: 1, isStandardContent: 1,
-                markedStandard: 1, avatarID: 1, driveFileId: 1, imageUrl: 1, thumbnailURL: 1, stlLink: 1, parasolidLink: 1,
+                markedStandard: 1, partType: 1, avatarID: 1, driveFileId: 1, imageUrl: 1, thumbnailURL: 1, stlLink: 1, parasolidLink: 1,
                 wantStl: 1, wantParasolid: 1,
             }).lean<Rec[]>(),
         ]);

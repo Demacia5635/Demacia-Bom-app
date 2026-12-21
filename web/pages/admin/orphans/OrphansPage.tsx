@@ -1,3 +1,5 @@
+import { partTypeOf } from "../../../../shared/util/parts/partType";
+import { strings as partTypeStrings } from "../../../util/partTypeLabel";
 /**
  * Parts no assembly uses (server: GET /db/part/orphans), with everything
  * saved about each one and a Delete button per part (admin secret).
@@ -34,14 +36,9 @@ function formatDate(iso?: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("en-GB", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
 }
 
-/** Bought: Onshape Standard Content, marked standard in the extension, or from a vendor. */
-function boughtLabel(part: PartModel): string {
-  const kinds = [
-    part.isStandardContent && !part.markedStandard ? "Standard Content" : "",
-    part.markedStandard ? "Marked standard" : "",
-    part.vendor ? `Vendor: ${part.vendor}` : "",
-  ].filter(Boolean);
-  return kinds.length > 0 ? kinds.join(" · ") : "No (made)";
+/** Its part type (#44, in English like the rest of this page), and the vendor when it has one. */
+function partTypeText(part: PartModel): string {
+  return [partTypeStrings.en[partTypeOf(part)], part.vendor ? `Vendor: ${part.vendor}` : ""].filter(Boolean).join(" · ");
 }
 
 /** Whether the filter box text matches a part (name, catalog #, material, engineer, vendor). */
@@ -205,7 +202,7 @@ function OrphanCard({ part, onOpen, onDelete, selection }: {
     ["Mass", formatGrams(part.mass)],
     ["Size", part.size],
     ["Price", part.price ? `${part.price}` : ""],
-    ["Bought", boughtLabel(part)],
+    ["Part type", partTypeText(part)],
     ["Keeps STL / Parasolid", [part.wantStl ? "STL" : "", part.wantParasolid ? "Parasolid" : ""].filter(Boolean).join(", ") || (part.wantStl === false && part.wantParasolid === false ? "Neither" : "")],
     ["Comments", part.comments],
     ["Links", part.links],

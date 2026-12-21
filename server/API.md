@@ -354,11 +354,11 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 | `GET /all` | | Every part, by `id`. See [Lists](#lists) for paging. |
 | `POST /ids` | `{ ids: string[] }` (at most 500) | The parts that exist, in any order. Never creates any. |
 | `POST /usedIn` | `{ ids: string[] }` (at most 500, each 1-200 characters) | **Signed in.** Read-only: the BOMs whose own parts list has each part (not counting sub-assemblies), for the extension's Part Studio "Publish to BOM" cards. `{ [partId]: [{ id, name, catalogNumber }] }`, sorted by name; every asked ID is a key, with `[]` when no BOM lists it. One query on the `parts.partID` index. Bad `ids`: `400`. Not counted as a write. |
-| `GET /orphans` | | Read-only: the parts no BOM uses, newest first, as full part records plus `filesToTrash`: how many of the part's Drive files no other part or BOM points at. For the website's `/orphans` page. A part is **in use** when a BOM lists it in its `parts`, or when it is the part record of an assembly marked standard. An unmarked assembly's leftover part record is not in use. |
+| `GET /orphans` | | Read-only: the parts no BOM uses, newest first, as full part records plus `filesToTrash`: how many of the part's Drive files no other part or BOM points at. For the website's `/orphans` page. A part is **in use** when a BOM lists it in its `parts`, or when it is the part record of a bought assembly (part type Standard or Purchased, or still carrying the old hand tick `markedStandard`, so #44's change makes nothing deletable). A Regular, unticked assembly's leftover part record is not in use. |
 | `POST /orphans/delete` | `{ ids: string[] }` (1-200) | **Admin** (the `x-admin-secret` header as well, like the Drive sort; a missing or wrong one gets `404`). Deletes those parts if no BOM uses them, re-checking each one right before deleting it. Returns `200 { deleted: [{ id, name, catalogNumber, filesTrashed }], refused: [{ id, reason }] }`; a partial success is still `200`. A deleted part's Drive files that no other record points at go to Drive's trash, for 30 days; shared files stay. There's no undo: each delete is one server-log line with who (`X-Updated-By`), the trashed files and the whole record, so it can be restored by hand. |
 | `GET /id/:id` | | The part (`onshapeID` and `onshapeURL` filled in from the id when missing), or `404`. |
 | `POST /id/:id` | The part's fields | Creates or updates it: `201` created, `200` updated, with the record. A new part without a usable `name` gets one from `title`, `catalogNumber` or its Onshape part ID. An empty `name` never overwrites a saved one. |
-| `DELETE /id/:id` | | `204`, or `404`. Refused with `409 PART_IN_USE` while a BOM lists the part, or while it is the part record of an assembly marked standard. An assembly's leftover part record, once its mark is removed, may go, even if its parent still lists it (the extension deletes it during a publish). Drive files are left alone. Each delete is logged with the whole record. |
+| `DELETE /id/:id` | | `204`, or `404`. Refused with `409 PART_IN_USE` while a BOM lists the part, or while it is the part record of a bought assembly (as for `GET /orphans`). An assembly's leftover part record, once it's Regular and unticked, may go, even if its parent still lists it (the extension deletes it during a publish). Drive files are left alone. Each delete is logged with the whole record. |
 | `GET /d/:documentID/wvmT/:wvmType/wvmI/:wvmID/e/:elementID/p/:partID` | | The part with this Onshape identity, or `404`. Read-only. |
 | `DELETE` (same path) | | **Turned off:** `405`. |
 
@@ -370,7 +370,7 @@ Each order is `{ id, name, owner, createdAt, updatedAt, bomID, madeParts, finish
 - **`geometryHash`** is how geometry is followed. The extension sends it on a made part's save: a hash of the part's mass properties (volume, centroid, inertia), which changes only when that part's own geometry changes. It's text of at most 200 characters (else `400`); a blank value is ignored and the stored hash kept.
 - **A save whose `geometryHash` differs from the stored one** adds 1. It's compared only when both exist (as exact text), so the first save with a hash, or a save from an older extension without one, keeps the number.
 - **Any other save** keeps the number.
-- **Standard parts** (Standard Content, marked standard, or with a vendor) have **no** `revision`; the field is absent. A part that stops being standard starts again at `1`.
+- **Bought parts** (part type Standard or Purchased, see [Part type](#part-type-parttype)) have **no** `revision`; the field is absent. A part that becomes Regular starts again at `1`.
 - **A part saved before revisions existed** counts as `1` (`2` if that save changed it). A one-time run sets every other made part to `1`.
 
 The rules live in `server/controllers/parts/partRevision.ts` (`COUNTED_FIELDS`).
@@ -378,6 +378,15 @@ The rules live in `server/controllers/parts/partRevision.ts` (`COUNTED_FIELDS`).
 **The one-time start** is an admin route, `POST /api/db/part/revisions/init` with body `{ "dryRun": true }` or `{}`. It needs `x-admin-secret` as well, like the Drive sort, and answers `404` without it. It gives every made part without a whole-number revision `1`, overwriting old manual values, and removes the revision from standard parts. Parts that already have a number keep it, so running it again changes nothing.
 
 The reply is `{ dryRun, total, standard, alreadyNumbered, setTo1, standardCleared, overwrittenCount, overwritten: [{ id, name, old }], updated? }`. `overwritten` lists up to 500 entries; `updated` holds the real run's counts. The real run writes one log line. Run the dry run first.
+
+### Part type (`partType`)
+
+Every part and BOM has a type (#44), the extension's picklist that replaced the "Standard" tick: `"regular"` (made by the team, the default), `"standard"` (Onshape Standard Content and "-Mirrored" copies of bought items, set by the extension) or `"purchased"` (picked by hand). Standard and Purchased are both **bought**: exempt from the catalog-number rules (no `catalogKey`), no `revision`, listed in work orders as bought lines (Untracked / To buy / Finished), and a bought sub-assembly's contents aren't looked into. The rule is shared: `shared/util/parts/partType.ts` (`partTypeOf`, `isBoughtType`).
+
+- **On a save** (`POST /api/db/part/id/:id`, `POST /api/db/bom/id/:id` and the BOM Onshape-key save): `partType` may be sent; anything but the three values is `400 { code: "BAD_PART_TYPE", fields: ["partType"] }`. Not sent: the stored type stays. The resolved type is stored on every save, so every exemption reads a stored, checked value, never `isStandardContent`, `markedStandard` or `vendor` from the request.
+- **Records saved before the field existed** have none until their next save; they read as Standard when they are Onshape Standard Content (`isStandardContent` without `markedStandard`), as Purchased when they carry the old hand tick (`markedStandard`, still stored, saved with `isStandardContent` too; the user, 2026-12-21), else Regular. A vendor alone doesn't make anything bought. A mirror auto-tick is stored like a hand tick, so it reads as Purchased until the extension saves its type (Standard).
+- **Changing the type** needs a signed-in session: an unsigned save that would change it is `403 { code: "PART_TYPE_NEEDS_SIGN_IN" }`. Each change is an event, `part.type` or `bom.type` (`details: { from, to }`, with `who` and `actedVia` like every event), besides the save's audit entry.
+- **The website** can't set it: website sessions may change only a part's comments and price, and may not save BOMs (`400 NOT_EDITABLE_ON_WEBSITE`). The read-only `POST /ids` lookups stay open.
 
 ## BOMs (assemblies): `/api/db/bom`
 
@@ -389,7 +398,7 @@ The reply is `{ dryRun, total, standard, alreadyNumbered, setTo1, standardCleare
 | `GET /publishedElsewhere?documentID=&elementID=&wvmType=&wvmID=` | | Read-only: whether this Onshape assembly is already saved from another workspace or version, in which case saving it from this one is refused with `ASSEMBLY_PUBLISHED_ELSEWHERE`. Returns `{ elsewhere: false }` or `{ elsewhere: true, bom: { id, name, catalogNumber, onshapeURL, onshapeID: { documentID, wvmType, wvmID, elementID } } }`. Missing or malformed parameters give `400`. |
 | `GET /usedIn/:id` | | The BOMs that use this one as a sub-assembly, by name: `[{ id, name, catalogNumber, quantity, driveFileId, avatarID, imageUrl, thumbnailURL }]`. `quantity` is how many of it each one lists; the image fields appear only when set. An empty list when nothing uses it. |
 | `GET /id/:id` | | The BOM, or `404`. |
-| `POST /id/:id` | The BOM's fields | Creates or updates it: `201` or `200`, with the record. Refused with `409` when its folder name would clash (below). |
+| `POST /id/:id` | The BOM's fields | Creates or updates it: `201` or `200`, with the record. Refused with `409` when its folder name would clash (below). The extension's publish only: a website session gets `400 NOT_EDITABLE_ON_WEBSITE`. `partType`: see [Part type](#part-type-parttype). |
 | `DELETE /id/:id` | | **Turned off:** `405` "Deleting BOMs is turned off". |
 | `GET /d/:documentID/wvmT/:wvmType/wvmI/:wvmID/e/:elementID/b/:bomID` | | The BOM with this Onshape identity, or `404`. |
 | `POST` (same path) | The BOM's fields | Creates or updates it; `onshapeID` is taken from the path. |

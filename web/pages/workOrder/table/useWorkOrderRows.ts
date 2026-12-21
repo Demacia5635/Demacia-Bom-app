@@ -1,3 +1,4 @@
+import { partTypeOf } from "../../../../shared/util/parts/partType";
 import { useEffect, useRef, useState } from "react";
 import { fetchFromApi, type ApiError } from "../../../../shared/util/api/ApiService";
 import { loadBomTree, workOrderLines } from "../../../../shared/util/bom/bomTree";
@@ -130,6 +131,7 @@ export function useWorkOrderRows(workOrderID: string | undefined, onLoaded: (wor
                     onshapeURL: boughtBom.onshapeURL || "",
                     vendor: boughtBom.vendor,
                     markedStandard: boughtBom.markedStandard,
+                    partType: partTypeOf(boughtBom),
                 };
             } else if (!part) {
                 part = {
@@ -181,6 +183,7 @@ export function useWorkOrderRows(workOrderID: string | undefined, onLoaded: (wor
                 vendor: part?.vendor || "",
                 isStandardContent: !!part?.isStandardContent,
                 markedStandard: !!part?.markedStandard,
+                partType: partTypeOf(part),
             };
             // A bought item shows its own status list (stored values mapped, not rewritten).
             if (isPurchasedRow(partRow)) partRow.statusCode = boughtStatus(partRow.statusCode, partRow.Priority);

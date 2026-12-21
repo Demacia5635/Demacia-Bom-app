@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { onshapeLinkFor } from "../../../web/util/onshapeLink";
 
 describe("onshapeLinkFor", () => {
-  it("has no link for Standard Content or items marked standard", () => {
+  it("has no link for bought items (part type Standard or Purchased; older records: Standard Content)", () => {
     expect(onshapeLinkFor({ onshapeURL: "https://cad.onshape.com/documents/a", isStandardContent: true })).toBeNull();
-    expect(onshapeLinkFor({ onshapeURL: "https://cad.onshape.com/documents/a", markedStandard: true })).toBeNull();
+    expect(onshapeLinkFor({ onshapeURL: "https://cad.onshape.com/documents/a", partType: "standard" })).toBeNull();
+    expect(onshapeLinkFor({ onshapeURL: "https://cad.onshape.com/documents/a", partType: "purchased" })).toBeNull();
+    expect(onshapeLinkFor({ onshapeURL: "https://cad.onshape.com/documents/a", partType: "regular" })).toBe("https://cad.onshape.com/documents/a");
   });
 
   it("uses the saved link, or builds one from the Onshape IDs", () => {

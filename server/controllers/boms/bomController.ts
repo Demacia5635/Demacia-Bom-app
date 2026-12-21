@@ -11,6 +11,8 @@ import { cleanUpdateBody, updatedByOf, upsertByID } from '../shared/upsert';
 import { makeGetByIds } from '../shared/getByIds';
 import { makeListAll } from '../shared/listAll';
 import { imageFieldError } from "../../lib/imageFields";
+import { recordTypeChange, resolvePartType } from "../parts/partTypeSave";
+import { isWebsiteSave } from "../parts/websitePartFields";
 
 interface OnshapeID {
     documentID: string;
@@ -178,6 +180,10 @@ export async function upsertBomByID(
         const id = req.params.id;
         // Plain fields only, under $set: the body used to be passed as the
         // update itself, so {"$unset": ...} or {"$rename": ...} ran as operators.
+        // The website saves no BOMs (security review D2): only the extension's publish does.
+        if (isWebsiteSave(res.locals.user)) {
+            return res.status(400).json({ code: "NOT_EDITABLE_ON_WEBSITE", message: "Assemblies are saved by the extension's publish, not the website", fields: Object.keys(cleanUpdateBody(req.body)) });
+        }
         const fields = cleanUpdateBody(req.body);
         if (!validBodyOnshapeID(fields.onshapeID, "bomID")) {
             return res.status(400).json({ message: "onshapeID must hold Onshape IDs (24-character hex, wvmType w, v or m)", fields: ["onshapeID"] });
@@ -201,6 +207,13 @@ export async function upsertBomByID(
             const fileProblem = await unsignedFileChangeProblem(before, fields);
             if (fileProblem) return res.status(403).json({ code: "FILE_CHANGE_NEEDS_SIGN_IN", message: fileProblem.message, fields: [fileProblem.field] });
         }
+        // The part type (#44): checked, and always stored (partTypeSave.ts).
+        const type = resolvePartType(fields, before, !!res.locals.user);
+        if ("problem" in type) {
+            const { status, ...reply } = type.problem;
+            return res.status(status).json(reply);
+        }
+        fields.partType = type.partType;
         let dropped: string[] = [];
         if (Array.isArray(fields.parts)) {
             const listed = new Set((fields.parts as Record<string, any>[]).map((p) => p?.partID));
@@ -215,6 +228,7 @@ export async function upsertBomByID(
             action: created ? "create" : "update", collection: "bom", recordId: id,
             recordName: (bom as Record<string, any> | null)?.name, before, after: plainRecord(bom),
         });
+        if (type.from) recordTypeChange("bom", id, (bom as Record<string, any> | null)?.name || id, updatedBy, type.from, type.partType);
         // A minute after the publish's last save, in the background (never
         // fails this save): deletes the dropped parts no BOM uses by then,
         // and sorts its assembly's Drive files into folders. Only a signed-in

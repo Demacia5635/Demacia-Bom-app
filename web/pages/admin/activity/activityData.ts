@@ -1,4 +1,6 @@
 /** The activity feed's data (server: GET /api/admin/events, newest first, ~5000 kept). */
+import { isPartType } from "../../../../shared/util/parts/partType";
+import { strings as partTypeStrings } from "../../../util/partTypeLabel";
 
 export interface ActivityEvent {
   id: string;
@@ -26,6 +28,8 @@ export const KIND_LABELS: Record<string, string> = {
   "part.revision": "Revisions",
   "part.relink": "Re-links",
   "part.delete": "Part deletes",
+  "part.type": "Part type changes",
+  "bom.type": "Assembly type changes",
   "workOrder.create": "New work orders",
   "workOrder.save": "Work order edits",
   "workOrder.part": "Work order part edits",
@@ -104,6 +108,7 @@ export function partIdsOf(e: ActivityEvent): string[] {
  * (`fieldLabel`: the Change Log's field names; `parts`: the parts looked up).
  */
 export function readableMessage(e: ActivityEvent, parts: Map<string, PartLabel>, fieldLabel: (f: string) => string): string {
+  if (e.kind === "part.type" || e.kind === "bom.type") return typeChangeMessage(e);
   const partID = e.details?.partID;
   const fields = e.details?.fields;
   if (e.kind !== "workOrder.part" || typeof partID !== "string" || !Array.isArray(fields)) return e.message;
@@ -112,4 +117,17 @@ export function readableMessage(e: ActivityEvent, parts: Map<string, PartLabel>,
   const what = fields.map((f) => fieldLabel(String(f))).join(", ") || "something";
   const order = e.record?.name || e.record?.id || "a work order";
   return `${e.who || "Someone"} changed ${what} of ${partLabel(partID, parts.get(partID))} in work order ${order}`;
+}
+
+/**
+ * A part type change (#44; details { from, to }), with the types' names:
+ * "Dana set Kraken to Purchased (was Regular part)". The server's message
+ * when the details aren't types.
+ */
+function typeChangeMessage(e: ActivityEvent): string {
+  const { from, to } = e.details ?? {};
+  if (!isPartType(to)) return e.message;
+  const name = e.record?.name || e.record?.id || (e.kind === "bom.type" ? "an assembly" : "a part");
+  const was = isPartType(from) ? ` (was ${partTypeStrings.en[from]})` : "";
+  return `${e.who || "Someone"} set ${name} to ${partTypeStrings.en[to]}${was}`;
 }

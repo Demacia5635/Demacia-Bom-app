@@ -5,6 +5,8 @@ import { onshapeLinkFor } from "../../util/onshapeLink";
 import { fillIn } from "../../../shared/i18n/language";
 import { strings } from "./bom.strings";
 import { STANDARD_PART_ENGINEER } from "../../util/standardItems";
+import { partTypeLabel, strings as partTypeStrings } from "../../util/partTypeLabel";
+import { isPartType } from "../../../shared/util/parts/partType";
 
 type Translate = typeof strings.t;
 
@@ -15,7 +17,6 @@ export const englishT: Translate = (key, vars) => fillIn(strings.en[key], vars);
  * The Part type column (#44) comes with its data in the next step; until then
  * it's left out. Its place is right after Quantity (#45).
  */
-const SHOW_PART_TYPE = false;
 
 const locked = () => true;
 /** A part's comments are the only cell the website changes (#42); a sub-assembly row is the BOM's, not a part's. */
@@ -34,7 +35,9 @@ export function buildBomColumns(t: Translate = strings.t, { quantity = true }: {
     { key: "revision", label: t("colRevision"), type: "string", isDisabled: locked },
     { key: "name", label: t("colName"), type: "string", isDisabled: locked },
     quantity && { key: "quantity", label: t("colQuantity"), type: "number", isDisabled: locked },
-    SHOW_PART_TYPE && { key: "partType", label: t("colPartType"), type: "string", isDisabled: locked },
+    // Shown only (#44): picked in the extension. In the language of `t` (English for the CSV).
+    { key: "partType", label: t("colPartType"), type: "string", isDisabled: locked,
+      display: (v) => (isPartType(v) ? partTypeLabel(v, t === englishT ? (k) => partTypeStrings.en[k] : undefined) : String(v ?? "")) },
     // Bought items store the engineer "Standard Part": shown as "Standard Item" / "פריט סטנדרטי".
     { key: "engineer", label: t("colEngineer"), type: "string", isDisabled: locked, display: (v) => (v === STANDARD_PART_ENGINEER ? t("standardItemEngineer") : v) },
     { key: "material", label: t("colMaterial"), type: "string", isDisabled: locked },
