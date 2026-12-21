@@ -251,7 +251,8 @@ export async function getProductionFileContent(req: Request<{ fileId: string }>,
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
         res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; ${dispositionName(file.driveName || `file.${file.ext}`)}`);
-        res.setHeader("Cache-Control", "private, max-age=3600");
+        // Checked again on every open (the ETag saves the download), so a file just made obsolete can't come from the cache.
+        res.setHeader("Cache-Control", "private, no-cache");
         return res.status(200).send(content.data);
     } catch (err) {
         return next(err);

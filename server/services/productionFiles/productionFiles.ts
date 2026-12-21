@@ -60,8 +60,34 @@ export function driveNameOf(file: Rec, state: Exclude<FileState, "pending">): st
 
 // ---- Folders ----
 
-/** path -> Drive folder id, for this server's run (folders are found by name only once). */
-const folderCache = new Map<string, string>();
+/**
+ * path -> Drive folder id, for this server's run (folders are found by name
+ * once). A hit older than FOLDER_CHECK_MS is checked with Drive first: one
+ * that was trashed or deleted is dropped and found or made again.
+ */
+const folderCache = new Map<string, { id: string; at: number }>();
+const FOLDER_CHECK_MS = 10 * 60_000;
+
+/** Whether Drive still has this folder, not in its trash. */
+async function folderAlive(id: string): Promise<boolean> {
+    const where = await drive.fileLocation(id);
+    return !!where && !where.trashed && where.isFolder;
+}
+
+async function cachedFolder(key: string, make: () => Promise<string>): Promise<string> {
+    const hit = folderCache.get(key);
+    if (hit) {
+        if (Date.now() - hit.at < FOLDER_CHECK_MS) return hit.id;
+        if (await folderAlive(hit.id)) {
+            hit.at = Date.now();
+            return hit.id;
+        }
+        folderCache.delete(key);
+    }
+    const id = await make();
+    folderCache.set(key, { id, at: Date.now() });
+    return id;
+}
 
 async function folderFor(path: string[]): Promise<string> {
     let parent = googleConfig.productionFolderId;
@@ -70,12 +96,8 @@ async function folderFor(path: string[]): Promise<string> {
         const name = nameSafe(raw) || "_";
         walked.push(name);
         const key = walked.join("/");
-        let id = folderCache.get(key);
-        if (!id) {
-            id = await drive.folderNow(name, parent);
-            folderCache.set(key, id);
-        }
-        parent = id;
+        const above = parent;
+        parent = await cachedFolder(key, () => drive.folderNow(name, above));
     }
     return parent;
 }
@@ -92,13 +114,16 @@ export async function partFolder(partID: string): Promise<string> {
 
 /** The "archive" folder inside an assembly folder (made when missing). */
 async function archiveOf(folderId: string): Promise<string> {
-    const key = `#archive:${folderId}`;
-    let id = folderCache.get(key);
-    if (!id) {
-        id = await drive.folderNow(ARCHIVE_FOLDER, folderId);
-        folderCache.set(key, id);
-    }
-    return id;
+    return cachedFolder(`#archive:${folderId}`, () => drive.folderNow(ARCHIVE_FOLDER, folderId));
+}
+
+/** The file's assembly folder: the stored one, or found or made again when Drive no longer has it (stored then). */
+async function homeFolderOf(file: Rec): Promise<string> {
+    if (await folderAlive(file.folderId)) return file.folderId;
+    for (const key of [...folderCache.keys()]) if (folderCache.get(key)!.id === file.folderId) folderCache.delete(key);
+    const folderId = await partFolder(file.partID);
+    await ProductionFile.updateOne({ _id: file._id }, { $set: { folderId }, $unset: { archiveFolderId: "" } });
+    return folderId;
 }
 
 // ---- Drive moves (one at a time, by stored ids) ----
@@ -127,10 +152,11 @@ async function syncDrive(fileId: string): Promise<void> {
         if (file.trashPending) await trashInDrive(file);
         return;
     }
-    let target = file.folderId as string;
+    const home = await homeFolderOf(file);
+    let target = home;
     if (state !== "current") {
-        target = file.archiveFolderId || (await archiveOf(file.folderId));
-        if (!file.archiveFolderId) await ProductionFile.updateOne({ _id: fileId }, { $set: { archiveFolderId: target } });
+        target = await archiveOf(home);
+        if (file.archiveFolderId !== target) await ProductionFile.updateOne({ _id: fileId }, { $set: { archiveFolderId: target } });
     }
     const name = driveNameOf(file, state);
     const where = await drive.fileLocation(file.driveFileId);
@@ -191,10 +217,16 @@ export function retryPendingTrash(): void {
         .catch((err) => console.error("[production files] couldn't look for files waiting for the trash:", err?.message ?? err));
 }
 
-/** For tests: forget the retry timers' state. */
+/** For tests: forget the retry timers' state and the folder cache. */
 export function resetTrashRetries(): void {
     retries.clear();
     lastRetrySweep = 0;
+    folderCache.clear();
+}
+
+/** For tests: make every cached folder due for a check with Drive. */
+export function ageFolderCache(): void {
+    for (const hit of folderCache.values()) hit.at = 0;
 }
 
 // ---- States ----

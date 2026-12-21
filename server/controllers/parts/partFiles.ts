@@ -5,8 +5,11 @@
  *
  * POST /db/part/files/pending { partIDs } -> [{ partID, name, catalogNumber, files }]
  *   The parts (of those asked) whose files wait for a decision, checked now.
- * POST /db/part/files/states { states: { [partID]: "current" | "old" | "obsolete" } }
- *   Decides every pending file of each part. Only pending files change.
+ * POST /db/part/files/states { states: { [partID]: "current" | "old" | "obsolete" }, bomID? }
+ *   Decides every pending file of each part (the person's choice per part).
+ *   Every key must be a part with pending files (with bomID: on that BOM's
+ *   work orders, or a drawing of a part in it), else 400 NOTHING_PENDING
+ *   with the bad keys, and nothing changes. One audit entry and event per part.
  * POST /db/part/drawings/exports { partIDs } -> { [partID]: microversion }
  *   The drawing tab version each part's drawing was last saved from.
  * POST /db/part/drawing?partID=&eid=&mv=&tabName=
@@ -16,6 +19,8 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import Part from "../../models/Part";
+import WorkOrder from "../../models/WorkOrder";
+import { bomLineIDs } from "../workOrders/workOrderSummary";
 import Bom from "../../models/Bom";
 import ProductionFile from "../../models/ProductionFile";
 import { isBoughtType } from "../../../shared/util/parts/partType";
@@ -79,21 +84,43 @@ export async function setFileStates(req: Request, res: Response, next: NextFunct
             || !entries.every(([id, state]) => PART_ID.test(id) && (DECIDED_STATES as readonly unknown[]).includes(state))) {
             return fail(res, 400, "BAD_STATES", `states must map up to ${MAX_IDS} part IDs to "current", "old" or "obsolete"`, ["states"]);
         }
+        const bomID = req.body?.bomID;
+        if (bomID !== undefined && (typeof bomID !== "string" || !PART_ID.test(bomID))) return fail(res, 400, "BAD_BOM_ID", "bomID must be a BOM ID", ["bomID"]);
+        // Everything is checked before anything changes: each part must have pending files (in the BOM's scope, when given).
+        const partIDs = entries.map(([id]) => id);
+        const pending = await ProductionFile.find({ partID: { $in: partIDs }, state: "pending" }, { partID: 1, workOrderID: 1 }).lean<Rec[]>();
+        let inScope = (_file: Rec) => true;
+        if (typeof bomID === "string") {
+            const [lines, orders] = await Promise.all([bomLineIDs(bomID), WorkOrder.find({ bomID }, { id: 1 }).lean<Rec[]>()]);
+            const orderIDs = new Set(orders.map((o) => o.id));
+            inScope = (file) => (file.workOrderID ? orderIDs.has(file.workOrderID) : lines.has(file.partID));
+        }
+        const decidable = new Set(pending.filter(inScope).map((f) => f.partID));
+        const badKeys = partIDs.filter((id) => !decidable.has(id));
+        if (badKeys.length) {
+            return res.status(400).json({
+                code: "NOTHING_PENDING", message: "Some parts have no files waiting for a decision here: nothing was changed", fields: ["states"], partIDs: badKeys,
+            });
+        }
         const who = updatedByOf(req).updatedBy || "";
         const result: Record<string, ReturnType<typeof publicFile>[]> = {};
         for (const [partID, state] of entries as [string, DecidedState][]) {
             const changed = await decidePending(partID, state, who);
             result[partID] = changed.map(publicFile);
             if (!changed.length) continue;
+            const name = changed[0].catalogNumber || partID;
+            const labels = changed.map((f) => f.label || f.driveName || f._id);
+            const shown = state === "current" ? "up to date" : state;
+            // One audit entry and one event per part, so the Activity page shows each choice.
             recordAudit(req, res, {
-                action: "update", collection: "productionFile", recordId: partID, recordName: changed[0].catalogNumber || partID,
-                changes: changed.map((f) => ({ field: `${f._id}.state`, before: "pending", after: state })),
+                action: "update", collection: "productionFile", recordId: partID, recordName: name,
+                changes: changed.map((f) => ({ field: `${f.label || f._id} (${f._id}).state`, before: "pending", after: state })),
             });
             for (const f of changed) if (f.state === "obsolete") recordTrash(req, res, f, who, "Obsolete chosen in Publish BOM");
             recordEvent({
-                kind: "part.filesDecided", who, record: { kind: "part", id: partID, name: changed[0].catalogNumber || partID },
-                message: `${whoOf(who)} marked ${changed.length} file(s) of ${changed[0].catalogNumber || partID} as ${state === "current" ? "up to date" : state}`,
-                details: { state, fileIds: changed.map((f) => f._id) },
+                kind: "part.filesDecided", who, record: { kind: "part", id: partID, name },
+                message: `${whoOf(who)} marked ${labels.join(", ")} of ${name} as ${shown}`,
+                details: { partID, from: "pending", to: state, fileIds: changed.map((f) => f._id), labels, ...(typeof bomID === "string" ? { bomID } : {}) },
             });
         }
         return res.status(200).json({ files: result });

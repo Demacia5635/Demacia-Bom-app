@@ -40,10 +40,12 @@ let boms: Rec[] = [];
 let files: Rec[] = [];
 let driveFiles: Map<string, { name: string; parents: string[]; data: Buffer; mimeType: string; trashed?: boolean; expired?: boolean }>;
 let driveDown = false;
+let trashedFolders = new Set<string>();
 let driveCalls: string[] = [];
 let events: Rec[] = [];
 let audits: Rec[] = [];
 let resetTrashRetries: () => void = () => {};
+let ageFolderCache: () => void = () => {};
 
 const clone = <T>(v: T): T => structuredClone(v);
 function matches(doc: Rec, filter: Rec): boolean {
@@ -81,6 +83,7 @@ beforeAll(async () => {
 
     const WorkOrder = (await import("../../../../server/models/WorkOrder")).default as any;
     WorkOrder.findOne = (f: Rec) => query(() => first(orders, f));
+    WorkOrder.find = (f: Rec = {}) => query(() => orders.filter((o) => matches(o, f)));
     const Part = (await import("../../../../server/models/Part")).default as any;
     Part.findOne = (f: Rec) => query(() => first(parts, f));
     Part.find = (f: Rec = {}) => query(() => parts.filter((p) => matches(p, f)));
@@ -115,14 +118,23 @@ beforeAll(async () => {
     const { drive } = await import("../../../../server/services/drive/driveClient");
     let n = 0;
     Object.assign(drive, {
-        folderNow: async (name: string, parent: string) => { driveCalls.push(`folder ${parent}/${name}`); return `fold_${parent}_${name}`.replace(/[^\w]/g, "_"); },
+        folderNow: async (name: string, parent: string) => {
+            driveCalls.push(`folder ${parent}/${name}`);
+            let id = `fold_${parent}_${name}`.replace(/[^\w]/g, "_");
+            while (trashedFolders.has(id)) id += "_new";
+            return id;
+        },
         uploadFile: async ({ buffer, fileName, mimeType, folderId }: Rec) => {
             const id = `drv${String(++n).padStart(12, "0")}`;
             driveFiles.set(id, { name: fileName, parents: [folderId], data: Buffer.from(buffer), mimeType });
             driveCalls.push(`upload ${fileName}`);
             return { id, name: fileName, mimeType };
         },
-        fileLocation: async (id: string) => { const f = driveFiles.get(id); return f ? { name: f.name, parents: [...f.parents], trashed: !!f.trashed, isFolder: false } : null; },
+        fileLocation: async (id: string) => {
+            if (id.startsWith("fold_")) return { name: id, parents: [], trashed: trashedFolders.has(id), isFolder: true };
+            const f = driveFiles.get(id);
+            return f ? { name: f.name, parents: [...f.parents], trashed: !!f.trashed, isFolder: false } : null;
+        },
         updateFileNow: async (id: string, change: Rec) => {
             const f = driveFiles.get(id)!;
             if (change.name !== undefined) f.name = change.name;
@@ -146,7 +158,7 @@ beforeAll(async () => {
     ((await import("../../../../server/models/Event")).default as any).create = async (e: Rec) => { events.push(e); return e; };
     ((await import("../../../../server/models/AuditEntry")).default as any).create = async (a: Rec) => { audits.push(a); return a; };
     ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
-    ({ resetTrashRetries } = await import("../../../../server/services/productionFiles/productionFiles"));
+    ({ resetTrashRetries, ageFolderCache } = await import("../../../../server/services/productionFiles/productionFiles"));
     const mongoose = await serverMongoose();
     const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
@@ -169,6 +181,7 @@ beforeEach(() => {
     files = [];
     driveFiles = new Map();
     driveDown = false;
+    trashedFolders = new Set();
     resetTrashRetries();
     driveCalls = [];
     events = [];
@@ -307,6 +320,8 @@ describe("listing and downloading", () => {
         expect(r.headers.get("content-type")).toBe("text/plain; charset=utf-8");
         expect(r.headers.get("x-content-type-options")).toBe("nosniff");
         expect(r.headers.get("content-security-policy")).toBe("sandbox; default-src 'none'");
+        expect(r.headers.get("cache-control")).toBe("private, no-cache");
+        expect(r.headers.get("etag")).toBeTruthy();
         expect(r.headers.get("content-disposition")).toMatch(/^attachment; filename="2714-1102 v3 Up to date\.nc"/);
         expect(Buffer.from(await r.arrayBuffer()).equals(GCODE)).toBe(true);
         const p = await (await upload({ kind: "picture" }, PNG)).json();
@@ -342,8 +357,10 @@ describe("states: pending, then Publish BOM decides", () => {
         expect((await post("/db/part/files/states", { states: { [PART]: "obsolete" } }, "website")).status).toBe(403);
         expect((await post("/db/part/files/states", { states: { [PART]: "upToDate" } })).status).toBe(400);
         expect((await post("/db/part/files/states", { states: {} })).status).toBe(400);
-        // Not pending: nothing changes.
-        expect(await (await post("/db/part/files/states", { states: { [PART]: "obsolete" } })).json()).toEqual({ files: { [PART]: [] } });
+        // Not pending: the whole request is refused, nothing changes.
+        const none = await post("/db/part/files/states", { states: { [PART]: "obsolete" } });
+        expect(none.status).toBe(400);
+        expect(await none.json()).toMatchObject({ code: "NOTHING_PENDING", partIDs: [PART] });
         expect(files[0].state).toBe("current");
         parts[0].geometryHash = "hash-4";
         parts[0].revision = 4;
@@ -355,7 +372,24 @@ describe("states: pending, then Publish BOM decides", () => {
         expect(driveFiles.get(files[0].driveFileId)!.trashed).toBe(true);
         expect(files[0]).toMatchObject({ trashedBy: "Dana Bar" });
         await vi.waitFor(() => expect(events.some((e) => e.kind === "productionFile.trash" && e.details.why === "Obsolete chosen in Publish BOM")).toBe(true));
+        expect(events.find((e) => e.kind === "part.filesDecided")!.details).toMatchObject({ partID: PART, from: "pending", to: "obsolete", labels: ["plate op1.nc"] });
         await vi.waitFor(() => expect(events.some((e) => e.kind === "part.filesDecided")).toBe(true));
+    });
+    it("one bad key refuses everything; with bomID, only that BOM's files count", async () => {
+        await upload({}, GCODE);
+        parts[0].revision = 4;
+        await post("/db/part/files/pending", { partIDs: [PART] });
+        const mixed = await post("/db/part/files/states", { states: { [PART]: "old", [OTHER_PART]: "old" } });
+        expect(mixed.status).toBe(400);
+        expect(await mixed.json()).toMatchObject({ partIDs: [OTHER_PART] });
+        expect(files[0].state).toBe("pending");
+        const elsewhere = await post("/db/part/files/states", { states: { [PART]: "old" }, bomID: "bom-other" });
+        expect(elsewhere.status).toBe(400);
+        expect(files[0].state).toBe("pending");
+        expect((await post("/db/part/files/states", { states: { [PART]: "old" }, bomID: 5 })).status).toBe(400);
+        const ok = await post("/db/part/files/states", { states: { [PART]: "old" }, bomID: "bom-1" });
+        expect(ok.status).toBe(200);
+        expect(files[0].state).toBe("old");
     });
     it("deciding 'current' takes the part as it is now, so it isn't flagged again", async () => {
         await upload({}, GCODE);
@@ -443,6 +477,21 @@ describe("drawings uploaded by hand (until the extension saves them)", () => {
         expect((await drawing({})).status).toBe(201);
         expect(files.find((f) => f._id === hand.id)).toMatchObject({ state: "pending", pendingReason: "newDrawing" });
         expect(driveFiles.size).toBe(2);
+    });
+});
+
+describe("Drive folders", () => {
+    it("a cached folder that was trashed in Drive is found or made again", async () => {
+        await upload({}, GCODE);
+        trashedFolders.add("fold_prodRoot0000001_2714_1000");
+        ageFolderCache();
+        await upload({ kind: "picture" }, PNG);
+        expect([...driveFiles.values()][1].parents).toEqual(["fold_prodRoot0000001_2714_1000_new"]);
+        // An old file whose stored folder is gone goes to the archive of the new one.
+        const first = files[0];
+        await upload({ replaces: first._id }, GCODE);
+        await settle();
+        expect(driveFiles.get(first.driveFileId)!.parents).toEqual(["fold_fold_prodRoot0000001_2714_1000_new_archive"]);
     });
 });
 
