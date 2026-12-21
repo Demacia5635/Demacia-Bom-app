@@ -82,11 +82,20 @@ function tooMany(res: Response, wait: number, message: string) {
  * Content-Length, then a place among the uploads being read.
  */
 export function uploadGate(req: Request<{ fileName: string }>, res: Response, next: NextFunction) {
+    const max = maxBytesOf(req.params.fileName);
+    return gate(req, res, next, max, isImageUpload(req.params.fileName) ? "images" : "STL and Parasolid files");
+}
+
+/** uploadGate for another upload route: this size limit (413 FILE_TOO_BIG over it), the same byte budget and queue. */
+export function uploadGateFor(max: number, what: string) {
+    return (req: Request, res: Response, next: NextFunction) => gate(req, res, next, max, what);
+}
+
+function gate(req: Request, res: Response, next: NextFunction, max: number, what: string) {
     const ip = limitKey(req);
     const declared = Number(req.get("Content-Length")) || 0;
-    const max = maxBytesOf(req.params.fileName);
     if (declared > max) {
-        return res.status(413).json({ message: `This file is too big: at most ${Math.round(max / 1024 / 1024)} MB for ${isImageUpload(req.params.fileName) ? "images" : "STL and Parasolid files"}.` });
+        return res.status(413).json({ code: "FILE_TOO_BIG", max, message: `This file is too big: at most ${Math.round(max / 1024 / 1024)} MB for ${what}.` });
     }
     const bucket = bucketOf(ip);
     if (declared > bucket.bytes) {

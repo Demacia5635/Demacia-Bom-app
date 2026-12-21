@@ -12,13 +12,13 @@
  */
 
 /** The fields a website session may send. */
-export const WEBSITE_PART_FIELDS = ["comments", "price"] as const;
+const WEBSITE_PART_FIELDS = ["comments", "price"] as const;
 
 /** Longest comments a part may have. */
-export const MAX_PART_COMMENTS = 4000;
+const MAX_PART_COMMENTS = 4000;
 
 /** Highest price accepted (any currency): well above any real part, low enough to catch a typo. */
-export const MAX_PART_PRICE = 1_000_000;
+const MAX_PART_PRICE = 1_000_000;
 
 type Problem = { status: number; code: string; message: string; fields: string[]; max?: number };
 

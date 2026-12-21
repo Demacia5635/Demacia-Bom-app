@@ -12,6 +12,7 @@ import { makeListAll } from "../shared/listAll";
 import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../../lib/catalogNumbers";
 import { isWebsiteSave, websitePartProblem } from "./websitePartFields";
 import { recordTypeChange, resolvePartType } from "./partTypeSave";
+import { refreshPendingLater } from "../../services/productionFiles/productionFiles";
 import { imageFieldError } from "../../lib/imageFields";
 import { measureChangeError } from "../../lib/onshapeMeasures";
 
@@ -214,6 +215,8 @@ export async function upsertPartByID(
       });
     }
     if (type.from) recordTypeChange("part", id, name, who, type.from, type.partType);
+    // Its work-order files and drawings: "pending" when the part changed since they were made (#40).
+    refreshPendingLater([id]);
     if (created) {
       recordEvent({ kind: "part.create", who, record: { kind: "part", id, name }, message: `${whoOf(who)} added part ${name}` });
     } else if (existing && !isStandardPart(existing) && Number.isInteger(saved?.revision)) {
