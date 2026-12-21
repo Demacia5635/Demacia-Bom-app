@@ -9,7 +9,6 @@ interface RecordHeaderCardProps {
   imageSrc: string;
   imageAlt: string;
   title: string;
-  description?: string;
   /** Shown as "Label: value" under the title. */
   facts: { label: string; value: ReactNode }[];
   /** In the middle of the card, right of the title and facts (e.g. totals). */
@@ -22,7 +21,7 @@ interface RecordHeaderCardProps {
    * One slim row (the page fits the window, only its table scrolls): a small
    * picture, `above` (e.g. the breadcrumb) over the title, the facts on one
    * line, `middle`, the actions; `below` (e.g. "Used in" chips) on a short
-   * second line when given. The description and comments show on hover.
+   * second line when given. The comments show on hover.
    */
   compact?: boolean;
   above?: ReactNode;
@@ -30,7 +29,7 @@ interface RecordHeaderCardProps {
 }
 
 /** The card at the top of a BOM or work-order page: image, title, facts, actions and comments. */
-export default function RecordHeaderCard({ imageSrc, imageAlt, title, description, facts, middle, actions, comments, className = "", compact = false, above, below }: RecordHeaderCardProps) {
+export default function RecordHeaderCard({ imageSrc, imageAlt, title, facts, middle, actions, comments, className = "", compact = false, above, below }: RecordHeaderCardProps) {
   const t = strings.useT();
   const theme = useThemeClasses();
   const [enlargedImageSrc, setEnlargedImageSrc] = useState<string | null>(null);
@@ -49,7 +48,7 @@ export default function RecordHeaderCard({ imageSrc, imageAlt, title, descriptio
             </div>
             <div className="min-w-0">
               {above}
-              <h1 className={`text-lg leading-tight font-bold tracking-tight truncate ${theme.textHeading}`} title={[title, description].filter(Boolean).join(" — ")}>{title}</h1>
+              <h1 className={`text-lg leading-tight font-bold tracking-tight truncate ${theme.textHeading}`} title={title}>{title}</h1>
             </div>
           </div>
           {/* A fact that doesn't fit moves to a second line whole, so no label is cut off ("Last published" at narrow widths). */}
@@ -89,7 +88,6 @@ export default function RecordHeaderCard({ imageSrc, imageAlt, title, descriptio
         <div className="space-y-2 min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className={`text-xl sm:text-2xl font-bold tracking-tight break-words ${theme.textHeading}`}>{title}</h1>
-            {description && <p className={`text-sm ${theme.textMuted} italic`}>{description}</p>}
           </div>
 
           <div className={`flex items-center gap-x-5 gap-y-1 text-xs ${theme.textMuted} flex-wrap`}>

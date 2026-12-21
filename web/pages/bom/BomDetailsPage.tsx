@@ -8,12 +8,11 @@ import type BomTableRow from "../../../shared/util/misc/bomTableRow";
 import MainBomDataUI from "./MainBomDataUI";
 import SubAssemblySummary from "./SubAssemblySummary";
 import { buildBomColumns, englishT } from "./BomColumns";
+import { partRecordRow, subAssemblyRow } from "./bomRows";
 import PartPortal from "../parts/searchParts/PartPortal";
-import { recordImageSrc } from "../../../shared/util/parts/recordImage";
 import { loadBomTree, workOrderLines, type BomTree } from "../../../shared/util/bom/bomTree";
 import { useThemeSync } from "../../hooks/useThemeSync";
 import { partDisplayName } from "../../util/partDisplayName";
-import { readShowSize, writeShowSize } from "../../../shared/util/parts/partSize";
 import ImageLightbox from "../../../shared/components/ImageLightbox";
 import RecordDialog from "../../components/RecordDialog";
 import { useRowContextMenu } from "../../../shared/table/hooks/useRowContextMenu";
@@ -50,7 +49,9 @@ const SAVED_PART_FIELDS = BOM_SAVED_PART_FIELDS satisfies readonly (keyof BomTab
  * How the BOM's sub-assemblies are shown:
  * - single: one level, each sub-assembly is a row like a part.
  * - structured: each sub-assembly opens (▶) to show its own parts and sub-assemblies.
- * - flattened: structured with every sub-assembly already open.
+ * - flattened: not a tree (#46): every part and bought item once, with its
+ *   total quantity for one assembly (multiplied down the tree); no
+ *   sub-assembly rows.
  */
 type BomView = "single" | "structured" | "flattened";
 
@@ -71,87 +72,49 @@ function savedView(): BomView {
   return "single";
 }
 
+/** A part's row from the loaded tree (a part missing from the database shows with its id). */
+function partRow(tree: BomTree, partId: string, parentId: string | null, quantity: number): BomTableRow {
+  return partRecordRow(tree.parts.get(partId) ?? ({ id: partId } as PartModel), partId, parentId, quantity);
+}
+
+/** Flattened (#46): each part and bought sub-assembly once with its total quantity; null when the tree can't be totalled (it contains itself, or a sub-assembly isn't saved). */
+function flattenedRows(tree: BomTree): BomTableRow[] | null {
+  let lines: ReturnType<typeof workOrderLines>;
+  try {
+    lines = workOrderLines(tree);
+  } catch {
+    return null;
+  }
+  return [...lines.totals].map(([id, quantity]) => {
+    const bought = lines.bought.get(id);
+    return bought ? subAssemblyRow(bought, id, `sub-${id}`, null, quantity, false) : partRow(tree, id, null, quantity);
+  });
+}
+
 /**
- * The table rows of `tree` in `view`. Quantities are per parent, as in Onshape's
- * structured BOM. A sub-assembly row's id is its path from the root, so the same
- * sub-assembly used in two places opens and closes on its own; a part's id is
- * its part id, so an edit shows on every row of that part.
+ * The table rows of `tree` in `view`. Single and Structured: quantities per
+ * parent, as in Onshape's structured BOM; a sub-assembly row's id is its path
+ * from the root, so the same sub-assembly used in two places opens and closes
+ * on its own. Flattened: see flattenedRows (all sub-assemblies open as a
+ * fallback when it can't be totalled).
  */
 function buildBomRows(tree: BomTree, view: BomView): BomTableRow[] {
+  if (view === "flattened") {
+    const flat = flattenedRows(tree);
+    if (flat) return flat;
+  }
   const rows: BomTableRow[] = [];
-
   const addBom = (bom: BomModel, parentRowId: string | null, path: string[]) => {
     for (const sub of bom.subAssemblies || []) {
       const record = tree.boms.get(sub.bomID) ?? null;
       const subPath = [...path, sub.bomID];
       const rowId = `sub-${subPath.join("/")}`;
-      rows.push({
-        id: rowId,
-        parentId: parentRowId,
-        isExpanded: view === "flattened",
-        isSubAssembly: true,
-        subBomId: sub.bomID,
-        avatar: recordImageSrc(record),
-        name: partDisplayName(record, sub.bomID),
-        catalogNumber: record?.catalogNumber || "",
-        revision: "—", // parts have revisions; assemblies don't
-        description: record?.description || "",
-        engineer: record?.engineer || "",
-        material: "-",
-        mass: 0,
-        price: 0,
-        quantity: sub.quantity || 1,
-        comments: record?.comments || "",
-        documentID: record?.onshapeID?.documentID || "",
-        wvmType: record?.onshapeID?.wvmType || "w",
-        wvmID: record?.onshapeID?.wvmID || "",
-        elementID: record?.onshapeID?.elementID || "",
-        entityID: record?.onshapeID?.bomID || record?.id || sub.bomID,
-        onshapeURL: record?.onshapeURL || "",
-        exportSTL: "",
-        exportParasolid: "",
-        vendor: record?.vendor || "",
-        markedStandard: !!record?.markedStandard,
-      });
+      rows.push(subAssemblyRow(record, sub.bomID, rowId, parentRowId, sub.quantity || 1, view === "flattened"));
       // `path` guards against a BOM that (wrongly) contains itself.
       if (view !== "single" && record && !path.includes(sub.bomID)) addBom(record, rowId, subPath);
     }
-
-    for (const p of bom.parts || []) {
-      // A part missing from the database shows as a plain row with its ID.
-      const part = tree.parts.get(p.partID) ?? ({ id: p.partID } as PartModel);
-      rows.push({
-        id: `part-${p.partID}`,
-        parentId: parentRowId,
-        isExpanded: false,
-        isSubAssembly: false,
-        avatar: recordImageSrc(part),
-        name: partDisplayName(part, p.partID),
-        catalogNumber: part.catalogNumber || "",
-        revision: revisionLabel(part),
-        description: part.description || "",
-        engineer: part.engineer || "",
-        material: part.material || "",
-        mass: kgToGrams(part.mass), // shown in grams; stored in kg
-        size: part.size || "",
-        price: part.price || 0,
-        quantity: p.quantity || 1,
-        comments: part.comments || "",
-        documentID: part.onshapeID?.documentID || "",
-        wvmType: part.onshapeID?.wvmType || "w",
-        wvmID: part.onshapeID?.wvmID || "",
-        elementID: part.onshapeID?.elementID || "",
-        entityID: p.partID,
-        onshapeURL: part.onshapeURL || "",
-        exportSTL: part.stlLink || "",
-        exportParasolid: part.parasolidLink || "",
-        vendor: part.vendor || "",
-        isStandardContent: !!part.isStandardContent,
-        markedStandard: !!part.markedStandard,
-      });
-    }
+    for (const p of bom.parts || []) rows.push(partRow(tree, p.partID, parentRowId, p.quantity || 1));
   };
-
   addBom(tree.root, null, [tree.rootId]);
   return rows;
 }
@@ -159,12 +122,11 @@ function buildBomRows(tree: BomTree, view: BomView): BomTableRow[] {
 export default function BomDetailsPage() {
   const t = strings.useT();
   const language = useLanguage();
-  // The columns in the language picked; without Size when "Show size" is off.
+  // The columns in the language picked.
   const bomColumns = useMemo(() => {
     void language; // rebuilt (labels) when the language changes
     return buildBomColumns();
   }, [language]);
-  const columnsWithoutSize = useMemo(() => bomColumns.filter((c) => c.key !== "size"), [bomColumns]);
   const { bomId } = useParams<{ bomId: string }>();
   // The assemblies above this one you came through (?trail=), for the breadcrumbs.
   const [searchParams] = useSearchParams();
@@ -209,15 +171,12 @@ export default function BomDetailsPage() {
   const phone = usePhoneCards();
   // Signed out: look only (no edits, no work orders).
   const session = useSession();
-  // The cards: the BOM's own rows, sorted like the table opens (catalog #);
-  // flattened, every part instead (rows inside sub-assemblies are hidden otherwise).
+  // The cards: the top-level rows (Flattened has only those), sorted like the
+  // table opens (catalog #); rows inside sub-assemblies are hidden otherwise.
   const cardRows = useMemo(() => {
-    const list = view === "flattened" ? rows.filter((r) => !r.isSubAssembly) : rows.filter((r) => !r.parentId);
+    const list = rows.filter((r) => !r.parentId);
     return [...list].sort((a, b) => (a.catalogNumber || "").localeCompare(b.catalogNumber || "", undefined, { numeric: true }));
-  }, [rows, view]);
-  /** "Show size" checkbox, shared with the work-order page (remembered in this browser). */
-  const [showSize, setShowSize] = useState(readShowSize);
-  useEffect(() => writeShowSize(showSize), [showSize]);
+  }, [rows]);
 
   // Edits go out shortly after the last change, per part and only the changed
   // fields: the rest of the record (e.g. a newer publish from the extension) is
@@ -250,7 +209,7 @@ export default function BomDetailsPage() {
     return () => { cancelled = true; };
   }, [bomId]);
 
-  // A new view starts as it's defined: Structured all closed, Flattened all open.
+  // A new view starts as it's defined: Structured all closed.
   useEffect(() => {
     if (!tree) return;
     const edits = partEditsRef.current;
@@ -270,7 +229,6 @@ export default function BomDetailsPage() {
       name: partDisplayName(saved, saved.id),
       catalogNumber: saved.catalogNumber || "",
       revision: revisionLabel(saved),
-      description: saved.description || "",
       engineer: saved.engineer || "",
       material: saved.material || "",
       mass: kgToGrams(saved.mass),
@@ -279,7 +237,7 @@ export default function BomDetailsPage() {
     };
     partEditsRef.current.set(saved.id, {
       ...partEditsRef.current.get(saved.id),
-      name: saved.name, catalogNumber: saved.catalogNumber, description: saved.description,
+      name: saved.name, catalogNumber: saved.catalogNumber,
       engineer: saved.engineer, material: saved.material, mass: saved.mass, price: saved.price, comments: saved.comments,
     });
     setRows((current) => current.map((r) => (!r.isSubAssembly && r.entityID === saved.id ? { ...r, ...fields } : r)));
@@ -449,7 +407,7 @@ export default function BomDetailsPage() {
             {t("treeDiagram")}
           </Link>
         )}
-        {/* Right of the view buttons, under the title card: save status, then "Show size". */}
+        {/* Right of the view buttons, under the title card: save status, cards/table, CSV. */}
         <span className="ms-auto"><SaveStatus /></span>
         {phone.narrow && <CardViewToggle tableView={phone.tableView} onChange={phone.setTableView} />}
         {/* The table as shown (rows, columns, order) for Excel (QW9). */}
@@ -459,7 +417,7 @@ export default function BomDetailsPage() {
           onClick={() => {
             if (!tableAreaRef.current) return;
             // English headers whatever the language (as the work order's CSV).
-            const csvColumns = buildBomColumns(englishT).filter((c) => showSize || c.key !== "size");
+            const csvColumns = buildBomColumns(englishT);
             downloadTableCsv(tableAreaRef.current, csvColumns, rowOfElement, safeFileName(mainBomData?.name || "BOM", "csv"));
           }}
           title={t("exportCsvTitle")}
@@ -467,10 +425,6 @@ export default function BomDetailsPage() {
         >
           {t("exportCsv")}
         </button>
-        <label className={`flex items-center gap-2 cursor-pointer text-sm whitespace-nowrap ${theme.textMuted}`} title={t("showSizeTitle")}>
-          <input type="checkbox" checked={showSize} onChange={(e) => setShowSize(e.target.checked)} />
-          {t("showSize")}
-        </label>
       </div>
 
       {loading ? (
@@ -507,10 +461,10 @@ export default function BomDetailsPage() {
         >
           <Table
             data={rows}
-            columnsData={session ? (showSize ? bomColumns : columnsWithoutSize) : readOnlyColumns(showSize ? bomColumns : columnsWithoutSize)}
+            columnsData={session ? bomColumns : readOnlyColumns(bomColumns)}
             setData={handleTableDataChange}
             newRowFunction={undefined}
-            storageKey="bom-page"
+            storageKey="bom-page-v2" // v2: the #45 column order (an old saved order would hide it)
             // Standard parts (Standard Content or marked standard): a faint row tint.
             rowTone={(row) => (row.isStandardContent || row.markedStandard ? "standard" : undefined)}
             initialSort={{ key: "catalogNumber", direction: "asc" }}

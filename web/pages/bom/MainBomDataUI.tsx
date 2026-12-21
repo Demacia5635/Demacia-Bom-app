@@ -71,7 +71,6 @@ const MainBomDataUI: React.FC<{ bom: BomModel; totals?: { parts: number; quantit
         imageSrc={recordImageSrc(bom)}
         imageAlt={bom.name || t("bomThumbnail")}
         title={bom.name || t("unnamedAssembly")}
-        description={bom.description}
         facts={[
           { label: t("catalogNo"), value: <CatalogNumber value={bom.catalogNumber} onHover={false} /> },
           { label: t("engineer"), value: bom.engineer ? <bdi>{bom.engineer}</bdi> : t("notAvailable") },

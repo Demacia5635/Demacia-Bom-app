@@ -10,6 +10,7 @@ import { fetchBomsByIds } from "../../../shared/util/api/records";
 import ImageLightbox from "../../../shared/components/ImageLightbox";
 import { bomPath } from "../../util/bomTrail";
 import { strings } from "./boms.strings";
+import { CatalogNumber } from "../../components/CopyButton";
 
 interface BomRowProps {
   bom: BomSummary;
@@ -130,6 +131,9 @@ const BomRow: React.FC<BomRowProps> = ({
             )}
           </div>
         </td>
+        <td className={`py-3 px-2 sm:px-4 text-xs font-mono whitespace-nowrap ${theme.textValue}`}>
+          <CatalogNumber value={bom.catalogNumber} />
+        </td>
         <td className="py-3 px-2 sm:px-4 font-medium text-sm">
           <div className="flex items-center gap-2">
             {/* Show expand arrow ONLY if sub-assemblies exist */}
@@ -200,6 +204,7 @@ const BomTable: React.FC<{ boms: BomSummary[]; emptyText?: string }> = ({ boms, 
         <thead>
           <tr className={`${theme.tableHeader} border-b ${theme.border} text-xs font-semibold uppercase tracking-wider`}>
             <th className="py-3.5 px-2 sm:px-4 w-16 sm:w-24">{t("image")}</th>
+            <th className="py-3.5 px-2 sm:px-4">{t("catalogNo")}</th>
             <th className="py-3.5 px-2 sm:px-4">{t("assemblyName")}</th>
             <th className="py-3.5 px-2 sm:px-4 hidden sm:table-cell">{t("engineer")}</th>
           </tr>
@@ -207,7 +212,7 @@ const BomTable: React.FC<{ boms: BomSummary[]; emptyText?: string }> = ({ boms, 
         <tbody>
           {rootBoms.length === 0 && (
             <tr>
-              <td colSpan={3} className={`py-8 text-center text-sm ${theme.textMuted}`}>
+              <td colSpan={4} className={`py-8 text-center text-sm ${theme.textMuted}`}>
                 {emptyText ?? t("empty")}
               </td>
             </tr>

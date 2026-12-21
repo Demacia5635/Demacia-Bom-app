@@ -207,7 +207,6 @@ function OrphanCard({ part, onOpen, onDelete, selection }: {
     ["Price", part.price ? `${part.price}` : ""],
     ["Bought", boughtLabel(part)],
     ["Keeps STL / Parasolid", [part.wantStl ? "STL" : "", part.wantParasolid ? "Parasolid" : ""].filter(Boolean).join(", ") || (part.wantStl === false && part.wantParasolid === false ? "Neither" : "")],
-    ["Description", part.description],
     ["Comments", part.comments],
     ["Links", part.links],
     ["Created", formatDate(part.createdAt)],
