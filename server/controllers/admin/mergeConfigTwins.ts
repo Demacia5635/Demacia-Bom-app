@@ -51,7 +51,7 @@ const OLD_ID = /^[0-9a-f]{24}_[wvm]_[0-9a-f]{24}_[0-9a-f]{24}_[A-Za-z0-9]+$/;
 const TAGGED_ID = /^(.+)_c[0-9a-f]{8}$/;
 const MAX_IDS = 200;
 
-/** Fields copied to T when it has none. Not vendor / markedStandard (they decide how parents list it: the publish sets them). */
+/** Fields copied to T when it has none. Not vendor / markedStandard / partType (they decide how parents list it: the publish sets them). */
 const FILL: Record<Collection, readonly string[]> = {
     bom: ["name", "catalogNumber", "projectCatalogNumber", "description", "engineer", "comments", "onshapeURL"],
     // Not mass / size / STL / Parasolid: they come from Onshape, in T's configuration.

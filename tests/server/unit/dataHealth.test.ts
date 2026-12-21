@@ -22,7 +22,7 @@ const boms = [
     { id: "s1", name: "Arm", catalogNumber: "", parts: [], subAssemblies: [] },
     { id: "s2", name: "Arm", catalogNumber: "", parts: [], subAssemblies: [] },
     // Bought whole, linked as a part (and saved as a part record with the same id).
-    { id: "bought", name: "Sport Gearbox (AM)", catalogNumber: "", markedStandard: true, parts: [], subAssemblies: [] },
+    { id: "bought", name: "Sport Gearbox (AM)", catalogNumber: "", markedStandard: true, partType: "purchased", parts: [], subAssemblies: [] },
     { id: "x1", name: "Spare A", catalogNumber: "2603-2000", parts: [], subAssemblies: [] },
     { id: "x2", name: "Spare B", catalogNumber: "2603-2000", parts: [], subAssemblies: [] },
     { id: `${D}_w_${W1}_${E}_b1`, name: "Intake", catalogNumber: "2603-3000", parts: [], subAssemblies: [] },
@@ -30,7 +30,7 @@ const boms = [
 ];
 const parts = [
     { id: "p1", name: "Plate", catalogNumber: "abc", material: "Aluminium", engineer: "Dana", avatarID: "img" },
-    { id: "bought", name: "Sport Gearbox (AM)", catalogNumber: "", isStandardContent: true, markedStandard: true },
+    { id: "bought", name: "Sport Gearbox (AM)", catalogNumber: "", isStandardContent: true, markedStandard: true, partType: "purchased" },
 ];
 
 type Problems = ReturnType<typeof import("../../../server/controllers/admin/dataHealth").findProblems>;
