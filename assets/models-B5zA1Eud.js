@@ -1,0 +1,1 @@
+import{t as e}from"./partType-8JDi2tSr.js";function t(t){return e(t)}export{t};

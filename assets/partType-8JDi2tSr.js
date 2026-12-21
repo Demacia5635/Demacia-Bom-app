@@ -1,0 +1,1 @@
+var e=[`regular`,`standard`,`purchased`];function t(t){return typeof t==`string`&&e.includes(t)}function n(e){return e?t(e.partType)?e.partType:e.markedStandard?`purchased`:e.isStandardContent?`standard`:`regular`:`regular`}function r(e){return n(e)!==`regular`}export{t as n,n as r,r as t};
