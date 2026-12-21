@@ -15,6 +15,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
+| [6.5.0](6.5.0/v6.5.0.md) | 2026-12-21 (hosted panel) | Demacia PIM; Designer; פורסם |
 | [6.4.1](6.4.1/v6.4.1.md) | 2026-12-15 (hosted panel) | Singular counts in the product tree |
 | [6.4.0](6.4.0/v6.4.0.md) | 2026-12-15 (hosted panel) | The team's terms (מכלול, פקודת עבודה, מהדורה…); NumNum for admins |
 | [6.3.2](6.3.2/v6.3.2.md) | 2026-12-13 (hosted panel) | Same-name parts asked about only when the shapes match; warning icon inline |
