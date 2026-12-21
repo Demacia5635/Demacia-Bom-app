@@ -566,12 +566,12 @@ export const SITE_SECTIONS: TutorialSection[] = [
         points: {
           en: [
             "Export CSV saves the parts shown, with their columns in order, for Excel.",
-            "Export PDF prepares a sheet of the parts shown (picture, name, catalogue number, size, quantity and an empty Done box to tick by hand) and opens the print window: choose Save as PDF.",
+            "Export PDF makes one compact document of the work order: its details (number, assembly, owner, dates, progress, comments), then the parts shown, one short row each with a small picture, all their work-order data and an empty Done box to tick by hand. No links or STL / Parasolid files. It opens the print window: choose Save as PDF.",
             "Copy list copies the parts shown as text (\"9901-1101 – Wheel fork ×1\" per line, with the work order's number and date) to paste in a message to a supplier or WhatsApp. It keeps the right order in Hebrew messages too.",
           ],
           he: [
             "[[ייצוא CSV]] שומר את החלקים שמוצגים, עם העמודות לפי הסדר, לאקסל.",
-            "[[ייצוא PDF]] מכין דף של החלקים שמוצגים (תמונה, שם, מק״ט, גודל, כמות ותיבת [[בוצע]] ריקה לסימון ביד) ופותח את חלון ההדפסה: בוחרים לשמור כ-PDF.",
+            "[[ייצוא PDF]] מכין מסמך אחד ותמציתי של פקודת העבודה: הפרטים שלה (מספר, מכלול, אחראי, תאריכים, התקדמות, הערות), ואחריהם החלקים שמוצגים, שורה קצרה לכל אחד עם תמונה קטנה, כל הנתונים שלו בפקודה ותיבת [[בוצע]] ריקה לסימון ביד. בלי קישורים ובלי קובצי STL / Parasolid. הוא פותח את חלון ההדפסה: בוחרים לשמור כ-PDF.",
             "[[העתקת הרשימה]] מעתיק את החלקים שמוצגים כטקסט (מק״ט, שם וכמות בכל שורה, עם מספר הפקודה והתאריך) כדי להדביק בהודעה לספק או בוואטסאפ. הסדר נשמר נכון גם בהודעה בעברית.",
           ],
         },

@@ -276,11 +276,12 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
     const [filtersOpen, setFiltersOpen] = useState(false);
     const filtersActive = filters.describe().length;
 
-    // ---- Export the shown parts (image, name, quantity) to PDF ----
+    // ---- The work order as one compact PDF (#57): its details and the parts shown ----
     const { tableAreaRef, pdfProgress, exportPdf: handleExportPdf } = useWorkOrderPdfExport({
         rowFromElement,
-        title: workOrderTitle(workOrderData, true),
-        assemblyName: bomName?.workOrderID === workOrderID ? bomName?.name || undefined : undefined,
+        workOrder: workOrderData,
+        assembly,
+        totals: rowTotals,
         filterLines: filters.describe(),
     });
 
