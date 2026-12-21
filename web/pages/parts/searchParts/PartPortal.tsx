@@ -25,8 +25,9 @@ import { strings } from "./searchParts.strings";
 import { STANDARD_PART_ENGINEER } from "../../../util/standardItems";
 
 /**
- * The fields this form edits. Everything else (files, Onshape IDs, …) belongs to
- * the extension's publish; the revision is the server's (raised on each change).
+ * The fields this form edits (#42): comments and price, on every part. The
+ * rest is shown only: it comes from Onshape and the extension's publish; the
+ * revision is the server's (raised on each change).
  */
 const EDITABLE_FIELDS = PART_PORTAL_FIELDS;
 
@@ -37,19 +38,14 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
     const theme = useThemeClasses();
     const navigate = useNavigate();
 
-    // Bought parts (a vendor, Onshape Standard Content, or marked standard in the
-    // extension) are locked, as in the extension.
-    // A part with no vendor field at all isn't one.
+    // Bought items (Onshape Standard Content, a vendor, marked standard) use the
+    // item words; their comments and price are editable like a part's.
     // Signed out, nothing can be changed (only looked at).
     const session = useSession();
     const bought = isPurchasedPart(part);
-    const locked = bought || !session;
+    const locked = !session;
     /** Why the card can't be edited (shown at the top), or null. */
-    const lockNote = !session
-        ? t(bought ? "signInToEditItem" : "signInToEdit")
-        : bought
-            ? t("standardLocked")
-            : null;
+    const lockNote = !session ? t(bought ? "signInToEditItem" : "signInToEdit") : null;
     const [formData, setFormData] = useState<PartModel>({ ...part });
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
@@ -80,16 +76,18 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
 
     const handleUpsert = async (e: FormEvent) => {
         e.preventDefault();
-        if (locked) return; // bought parts are edited in the extension (Enter in a field would submit)
+        if (locked) return; // signed out (Enter in a field would submit)
         setIsSaving(true);
         setSaveError(null);
         setSaved(false);
 
         try {
-            // Only the edited fields that changed: the rest of the record (e.g. a
-            // publish from the extension while this was open) is left as it is.
+            // Only the edited fields that changed, nothing else (not even the id):
+            // the server refuses any other field from the website.
             const changes = Object.fromEntries(
-                EDITABLE_FIELDS.filter((k) => formData[k] !== savedValuesRef.current[k]).map((k) => [k, formData[k]])
+                EDITABLE_FIELDS.filter((k) => (formData[k] ?? null) !== (savedValuesRef.current[k] ?? null))
+                    // A cleared price is sent as null (JSON drops undefined).
+                    .map((k) => [k, formData[k] ?? null])
             );
             if (Object.keys(changes).length > 0) {
                 // Same server as every other request (localhost:5050 when run locally).
@@ -143,13 +141,12 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
 
     // Dynamic theme classes
     const labelColor = isLight ? "text-zinc-600" : "text-zinc-500";
-    const inputBg = isLight ? "bg-zinc-50 border-zinc-300 text-zinc-900 placeholder-zinc-500 focus:ring-blue-600/50" : "bg-zinc-950 border-zinc-800 text-white placeholder-zinc-600 focus:ring-blue-500/50";
     const cardBg = isLight ? "bg-zinc-50 border-zinc-200" : "bg-zinc-950 border-zinc-800/80";
     const subInputBg = isLight ? "bg-white border-zinc-300 text-zinc-900 focus:ring-blue-600/50" : "bg-zinc-900 border-zinc-800 text-zinc-100 focus:ring-blue-500/50";
-    // Locked (a standard part, or signed out): the fields read as text, not inputs.
+    // Shown-only fields (and every field when signed out) read as text, not inputs.
     const readOnlyField = "bg-transparent border-transparent cursor-default focus:ring-0 px-0";
     const fieldBg = locked ? readOnlyField : subInputBg;
-    const nameBg = locked ? `${readOnlyField} ${isLight ? "text-zinc-900" : "text-white"}` : inputBg;
+    const nameBg = `${readOnlyField} ${isLight ? "text-zinc-900" : "text-white"}`;
     const commentsColor = isLight ? "text-zinc-700 italic" : "text-zinc-300 italic";
 
     return (
@@ -182,8 +179,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                                 type="text"
                                 name="name"
                                 value={formData.name || ""}
-                                onChange={handleChange}
-                                disabled={locked}
+                                readOnly
                                 placeholder={t(bought ? "itemNamePlaceholder" : "partNamePlaceholder")}
                                 className={`w-full border rounded-lg px-3.5 py-2 text-lg font-bold focus:outline-none focus:ring-2 ${nameBg}`}
                             />
@@ -216,10 +212,9 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             type="text"
                             name="catalogNumber"
                             value={formData.catalogNumber || ""}
-                            disabled={locked}
-                            onChange={handleChange}
-                            placeholder={t("catalogPlaceholder")}
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 ${fieldBg}`}
+                            readOnly
+                            placeholder="—"
+                            className={`w-full border rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none ${readOnlyField}`}
                         />
                     </div>
 
@@ -243,12 +238,11 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         <input
                             type="text"
                             name="engineer"
-                            // A locked card only shows it: the stored "Standard Part" reads as the item term.
-                            value={locked && formData.engineer === STANDARD_PART_ENGINEER ? t("standardItemEngineer") : formData.engineer || ""}
-                            disabled={locked}
-                            onChange={handleChange}
-                            placeholder={t("engineerPlaceholder")}
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
+                            // Shown only: the stored "Standard Part" reads as the item term.
+                            value={formData.engineer === STANDARD_PART_ENGINEER ? t("standardItemEngineer") : formData.engineer || ""}
+                            readOnly
+                            placeholder="—"
+                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none ${readOnlyField}`}
                         />
                     </div>
                 </div>
@@ -263,10 +257,9 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                             type="text"
                             name="material"
                             value={formData.material || ""}
-                            disabled={locked}
-                            onChange={handleChange}
-                            placeholder={t("materialPlaceholder")}
-                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 ${fieldBg}`}
+                            readOnly
+                            placeholder="—"
+                            className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none ${readOnlyField}`}
                         />
                     </div>
 
@@ -290,6 +283,8 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         <input
                             type="number"
                             step="any"
+                            min={0}
+                            max={1000000}
                             name="price"
                             value={formData.price ? formData.price : ""}
                             disabled={locked}
@@ -361,22 +356,6 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                     </div>
                 </div>
 
-                {/* Expanded Description Section */}
-                <div className={`border rounded-xl p-4 space-y-1.5 ${cardBg}`}>
-                    <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
-                        {t("description")}
-                    </label>
-                    <textarea
-                        name="description"
-                        rows={3}
-                        value={formData.description || ""}
-                        onChange={handleChange}
-                        disabled={locked}
-                        placeholder={t(bought ? "itemDescriptionPlaceholder" : "descriptionPlaceholder")}
-                        className={`w-full border rounded-lg p-3 text-xs ${isLight ? "placeholder-zinc-500" : "placeholder-zinc-400"} focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-y ${fieldBg} ${theme.textValue}`}
-                    />
-                </div>
-
                 {/* Expanded Comments Section */}
                 <div className={`border rounded-xl p-4 space-y-1.5 ${cardBg}`}>
                     <label className={`text-[10px] font-semibold uppercase tracking-wider block ${labelColor}`}>
@@ -385,6 +364,7 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                     <textarea
                         name="comments"
                         rows={4}
+                        maxLength={4000}
                         value={formData.comments || ""}
                         onChange={handleChange}
                         disabled={locked}

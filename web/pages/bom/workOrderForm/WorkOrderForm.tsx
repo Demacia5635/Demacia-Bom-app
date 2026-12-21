@@ -33,7 +33,6 @@ function methodFromFiles(part: PartModel | null): string | undefined {
 interface WorkOrderFormData {
     name: string;
     workOrderOwner: string;
-    description: string;
     comments: string;
 }
 
@@ -55,7 +54,6 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
         name: "",
         // The signed-in person (on the team's shared account: the one picked); they can change it.
         workOrderOwner: getSession()?.user.name ?? "",
-        description: "",
         comments: "",
     });
     const [error, setError] = useState<string | null>(null);
@@ -163,7 +161,6 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                 name: formData.name.trim(),
                 bomID: bomId,
                 workOrderOwner: formData.workOrderOwner.trim(),
-                description: formData.description.trim(),
                 parts: parts,
                 avatarID: avatarID,
                 comments: formData.comments,
@@ -245,25 +242,6 @@ export function WorkOrderForm({ bomId, avatarID, onCancel, onBusyChange }: WorkO
                         className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all ${inputBg}`}
                     />
                 </div>
-            </div>
-
-            {/* Description */}
-            <div className="space-y-1.5">
-                <label
-                    htmlFor="description"
-                    className={`block text-xs font-semibold uppercase tracking-wider ${theme.textLabel}`}
-                >
-                    {t("description")}
-                </label>
-                <textarea
-                    id="description"
-                    name="description"
-                    rows={2}
-                    value={formData.description}
-                    onChange={handleChange}
-                    placeholder={t("descriptionPlaceholder")}
-                    className={`w-full border rounded-lg px-3.5 py-2 text-sm focus:outline-none focus:ring-2 transition-all resize-none ${inputBg}`}
-                />
             </div>
 
             {/* Comments */}

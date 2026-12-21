@@ -39,7 +39,6 @@ export function partDisplayName(record: any, entityID: string): string {
         if (usable(value, ...ids)) return value.trim();
     }
     if (usable(record?.catalogNumber, ...ids)) return record.catalogNumber.trim();
-    if (usable(record?.description, ...ids) && record.description.length < 50) return record.description.trim();
 
     // Only an id: show its last part (Onshape's part id) rather than the whole thing.
     if (entityID && entityID.includes("_")) {

@@ -247,7 +247,15 @@ function serverWords(err: ApiRequestError): string | null {
     case "CONFLICT":
       return t("conflict");
     case "TEXT_TOO_LONG":
-      return about.max ? t("tooLong", { max: about.max }) : null;
+      return about.max ? t("tooLong", { max: about.max }) : t("tooLongNoMax");
+    case "NOT_EDITABLE_ON_WEBSITE":
+      return t("notEditableOnWebsite");
+    case "BAD_PRICE":
+      return t("badPrice");
+    case "BAD_COMMENTS":
+      return t("badComments");
+    case "PART_NOT_FOUND":
+      return t("partNotFound");
     case "LINES_NOT_IN_BOM":
       return t("bomChanged");
     default:
