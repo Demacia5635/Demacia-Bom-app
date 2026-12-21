@@ -9,6 +9,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import type { CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
 import { catalogTreeOf, TOP_ASSEMBLY_ID } from "../problems/workOrderProblems";
 import { numNum, type NumNumResult } from "./numNum";
+import { isLockedRow } from "../rows/rowRules";
 
 /** One new number, as the dialog lists it. */
 export interface NumNumProposal {
@@ -30,7 +31,7 @@ export interface NumNumPlan {
 
 /** The plan for the made rows (withoutBoughtInsides) under the opened top. */
 export function planNumNum(rows: AssemblyBomRow[], top: { name: string; number: string }, start?: string): NumNumPlan {
-  const root = catalogTreeOf(rows, top);
+  const root = catalogTreeOf(rows, top, isLockedRow);
   const result = numNum(root, start ? { start } : {});
   const proposals: NumNumProposal[] = [];
   const seen = new Set<string>();

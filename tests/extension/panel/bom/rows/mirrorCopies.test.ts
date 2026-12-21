@@ -22,9 +22,9 @@ const keep = (r: AssemblyBomRow) => r;
 
 /** A part with its own Onshape item (entityID = id). */
 const part = (id: string, name: string, fields: Partial<AssemblyBomRow> = {}) => testRow({ id, entityID: id, name, ...fields });
-const bought = (id: string, name: string, fields: Partial<AssemblyBomRow> = {}) => part(id, name, { vendor: "REV", ...fields });
+const bought = (id: string, name: string, fields: Partial<AssemblyBomRow> = {}) => part(id, name, { vendor: "REV", partType: "purchased", ...fields });
 const kit = (id: string, name: string, fields: Partial<AssemblyBomRow> = {}) =>
-  testRow({ id, entityID: id, name, isAssembly: true, markedStandard: true, vendor: "REV", ...fields });
+  testRow({ id, entityID: id, name, isAssembly: true, partType: "purchased", vendor: "REV", ...fields });
 
 describe("mirrorBase", () => {
   it("takes a trailing Mirrored / Mirror off, in any form, and normalises", () => {
@@ -70,7 +70,7 @@ describe("findMirrorCandidates", () => {
 
   it("standard content and parts marked standard are bought too; another row with the same name and shape is asked about", () => {
     const screw = part("screw", "Socket head", { isStandardContent: true });
-    const bearing = part("bearing", "Bearing", { markedStandard: true });
+    const bearing = part("bearing", "Bearing", { partType: "purchased" });
     const rows = [screw, bearing, part("s-m", "Socket head-Mirrored"), part("b-m", "Bearing-Mirrored"), bought("b2", "Bearing")];
     const shapes = new Map([
       ["bearing", "round"],
@@ -254,30 +254,30 @@ const climbModel = () => [
   kit("max", "MAXPlanetary (REV)"),
   bought("slice", "MAXPlanetary 3:1 Slice", { parentId: "max" }),
   bought("brake", "REV MAXPlanetary Brake", { parentId: "max" }),
-  testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, loaded: { markedStandard: "" } }),
+  testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, loaded: { partType: "regular" } }),
   part("slice-m", "MAXPlanetary 3:1 Slice-Mirrored", { parentId: "max-m" }),
   part("brake-m", "REV MAXPlanetary Brake-Mirrored", { parentId: "max-m" }),
   bought("collar", "Hex collar"),
   part("collar-m", "Hex collar-Mirrored"),
   part("p13", "Part 13"),
   part("p13-m", "Part 13-Mirrored"),
-  part("p1", "Part 1", { markedStandard: true }),
+  part("p1", "Part 1", { partType: "purchased" }),
   part("p1b", "Part 1"),
 ];
 
 describe("markMirroredBought (<bought name>-Mirrored = bought, 2026-12-13)", () => {
   it("marks mirrored copies of bought items, parts and sub-assemblies, as an unpublished change", () => {
     const out = markMirroredBought(climbModel());
-    const marked = out.filter((r) => r.markedStandardFromMirror).map((r) => r.id);
+    const marked = out.filter((r) => r.partTypeFromMirror).map((r) => r.id);
     expect(marked).toEqual(["max-m", "collar-m"]);
     const kitRow = out.find((r) => r.id === "max-m")!;
-    expect(kitRow.markedStandard).toBe(true);
-    expect(kitRow.modified).toContain("markedStandard");
+    expect(kitRow.partType).toBe("standard");
+    expect(kitRow.modified).toContain("partType");
   });
 
   it("leaves the insides of a mirrored kit as its insides, made originals, and a plain same name alone", () => {
     const out = markMirroredBought(climbModel());
-    for (const id of ["slice-m", "brake-m", "p13-m", "p1b"]) expect(out.find((r) => r.id === id)!.markedStandard).toBeFalsy();
+    for (const id of ["slice-m", "brake-m", "p13-m", "p1b"]) expect(out.find((r) => r.id === id)!.partType ?? "regular").toBe("regular");
   });
 
   it("nothing to mark: the same rows", () => {
@@ -324,7 +324,7 @@ describe("a mirrored sub-assembly of a bought kit", () => {
     const rows = [
       testRow({ id: "arm", entityID: "arm", isAssembly: true, name: "Arm" }),
       ...markMirroredBought(climbModel()).map((r) => (r.id === "max-m" ? { ...r, quantity: 2 } : r)),
-      testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, markedStandard: true, parentId: "arm" }),
+      testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, partType: "purchased", parentId: "arm" }),
     ];
     const [c] = findMirrorCandidates(rows, []);
     expect(c.mirrored.map((m) => m.parentId)).toEqual([null, "arm"]);

@@ -10,6 +10,7 @@
 import type { TreeInput, TreeInputPart } from "../../../../shared/tree/assemblyTreeLayout";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { TOP_ASSEMBLY_ID } from "../problems/workOrderProblems";
+import { isBoughtRow } from "./partType";
 
 interface PanelTreeRoot {
   name: string;
@@ -19,7 +20,7 @@ interface PanelTreeRoot {
 }
 
 /** Bought, not made: Standard Content, marked standard, or a vendor part (the server's rule). */
-const isPurchasedRow = (row: AssemblyBomRow) => !!row.isStandardContent || !!row.markedStandard || !!row.vendor?.trim();
+const isPurchasedRow = (row: AssemblyBomRow) => isBoughtRow(row);
 
 /** Problems by row id, then by field (findWorkOrderProblems; the top assembly under TOP_ASSEMBLY_ID). */
 type Problems = ReadonlyMap<string, ReadonlyMap<string, string>>;
@@ -66,7 +67,7 @@ export function treeInputFromRows(rows: AssemblyBomRow[], root: PanelTreeRoot, p
       catalogNumber: String(row.catalogNumber ?? ""),
       name: String(row.name ?? ""),
       quantity: Number(row.quantity) || 1,
-      bought: !!row.markedStandard,
+      bought: isBoughtRow(row),
       missing: false,
       imageSrc: row.avatar || "",
       ...problemOf(row.id),

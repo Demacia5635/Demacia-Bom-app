@@ -99,12 +99,12 @@ export const tBomUi = texts(
     collapseAllTitle: ["Show only the top level", "הצגת הרמה העליונה בלבד"],
     collapseAll: ["Collapse all", "כיווץ הכול"],
     hideStdPartsTitle: [
-      "Onshape Standard Content (screws, nuts...) and parts marked as standard items",
-      "פריטים סטנדרטיים של Onshape (ברגים, אומים...) וחלקים שסומנו כסטנדרטיים",
+      "Parts whose Part type is Standard or Purchased (screws, bearings...)",
+      "חלקים שסוג המרכיב שלהם הוא פריט סטנדרטי או פריט קנוי (ברגים, מסבים...)",
     ],
-    hideStdParts: ["Hide standard items ({n})", "הסתרת פריטים סטנדרטיים ({n})"],
-    hideStdAsmTitle: ["Sub-assemblies marked as standard items (motors...)", "תת-מכלולים שסומנו כפריטים סטנדרטיים (מנועים...)"],
-    hideStdAsm: ["Hide standard assemblies ({n})", "הסתרת מכלולים סטנדרטיים ({n})"],
+    hideStdParts: ["Hide bought items ({n})", "הסתרת פריטים קנויים ({n})"],
+    hideStdAsmTitle: ["Sub-assemblies whose Part type is Standard or Purchased (motors...), and what's inside them", "תת-מכלולים שסוג המרכיב שלהם הוא פריט סטנדרטי או פריט קנוי (מנועים...), ומה שבתוכם"],
+    hideStdAsm: ["Hide bought assemblies ({n})", "הסתרת מכלולים קנויים ({n})"],
     showSizeTitle: [
       "Each made part's size in Onshape (bounding box, longest side first), e.g. a spacer's length. Read from Onshape while this is on.",
       "המידות של כל חלק מיוצר ב-Onshape (התיבה החוסמת, הצלע הארוכה קודם), למשל אורך של ספייסר. נקראות מ-Onshape כל עוד זה מסומן.",
@@ -129,7 +129,7 @@ export const tBomUi = texts(
     colComments: ["Comments", "הערות"],
     colLinks: ["Links", "קישורים"],
     colOpenOnshape: ["Open Onshape", "פתיחה ב-Onshape"],
-    colStandardPart: ["Standard item", "פריט סטנדרטי"],
+    colPartType: ["Part type", "סוג מרכיב"],
 
     // SelectionEditBar
     selSetTitle: ["Set {label} on the selected rows (Enter)", "הגדרת {label} בשורות שנבחרו (Enter)"],
@@ -181,7 +181,7 @@ export const tBomUi = texts(
       "Yes: it counts as one more {kit}. No: it stays a separate bought assembly.",
       "כן: הוא ייספר כעוד {kit} אחת. לא: הוא יישאר מכלול קנוי נפרד.",
     ],
-    mirrorMarkedStandard: ["Marked standard: a mirrored copy of a bought item", "סומן כסטנדרטי: עותק משוקף של פריט קנוי"],
+    mirrorMarkedStandard: ["Set to Standard: a mirrored copy of a bought item", "הוגדר כפריט סטנדרטי: עותק משוקף של פריט קנוי"],
     mirrorPartQuestion: ["Merge {mirrored} into {original}?", "לאחד את {mirrored} עם {original}?"],
     // An item in the question and the answers list: its catalog number, then its name (the user's format, 2026-12-13);
     // without a number, its quoted name. Same or close names add where each one is: mirrorPlace.

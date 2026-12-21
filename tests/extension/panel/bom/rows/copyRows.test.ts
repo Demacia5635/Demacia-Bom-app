@@ -66,7 +66,7 @@ describe("combineSameNumber", () => {
       spacer("s2", "p1", 1),
       testRow({ id: "x", catalogNumber: "2714-2000" }),
       testRow({ id: "asm", catalogNumber: "2714-1003", name: "Spacer", isAssembly: true }),
-      testRow({ id: "bought", catalogNumber: "2714-1003", name: "Spacer", vendor: "McMaster" }),
+      testRow({ id: "bought", catalogNumber: "2714-1003", name: "Spacer", vendor: "McMaster", partType: "purchased" }),
     ];
     const out = combineSameNumber(rows, new Set(["2714-1003"]), keep);
     expect(out.map((r) => r.id)).toEqual(["s1", "x", "asm", "bought"]);

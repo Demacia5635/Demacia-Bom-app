@@ -73,6 +73,8 @@ export function explainPublishError(err: unknown, action = "Publish", item?: str
     }
     if (!code || code === "CONFLICT") return said(t("savedSameMoment"), retry());
   }
+  if (code === "PART_TYPE_NEEDS_SIGN_IN") return said(t("partTypeNeedsSignIn"), t("partTypeNeedsSignInNext"));
+  if (code === "BAD_PART_TYPE") return said(t("badPartType"), t("refreshBomThen"));
   if (status === 404) return said(t("serverNotFound"), t("refreshBomThen"));
   if (status === 0 && !(err instanceof Error && !(err instanceof ApiRequestError)) && code !== "NOT_JSON" && code !== "NO_SECRET") {
     // A request to our server that never got an answer (ApiRequestError, or
