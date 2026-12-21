@@ -197,4 +197,6 @@ export const google = {
     imageFolderId: process.env.GOOGLE_DRIVE_IMAGE_FOLDER_ID as string,
     stlFolderId: process.env.GOOGLE_DRIVE_STL_FOLDER_ID as string,
     parasolidFolderId: process.env.GOOGLE_DRIVE_PARASOLID_FOLDER_ID as string,
+    /** Work-order G-code and pictures, and part drawings (#40); unset: those uploads answer 503 FILES_NOT_CONFIGURED. */
+    productionFolderId: process.env.GOOGLE_DRIVE_PRODUCTION_FOLDER_ID as string,
 };
