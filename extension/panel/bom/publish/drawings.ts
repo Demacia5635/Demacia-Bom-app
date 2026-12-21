@@ -2,8 +2,10 @@
  * Drawings on Publish BOM (#40, local/WO_FILES.md): for each made (Regular)
  * part, the Drawing tab in its Onshape document whose name holds the part's
  * Catalog No. (else its name) is exported to PDF (all sheets) when it changed
- * since the last export (its microversion), and sent to the server with the
- * tab's link. A failure is a problem line, never a stop.
+ * since the last export (its microversion), and sent to the server (which
+ * builds the tab's link from the part record, and makes the part's earlier
+ * drawings pending: the file states step then asks about them). A failure is
+ * a problem line, never a stop.
  *
  * Built ahead of what it needs (Monitor, 2026-12-21): the export goes through
  * Onshape's translation API, which the frozen 6.0.0 shell refuses
@@ -25,15 +27,14 @@ export interface DocumentElement {
 
 /** Serv's routes: the microversion each part's drawing was last exported at, and saving a new export. */
 export interface DrawingsApi {
-  lastExports(partIds: string[]): Promise<Record<string, string>>;
-  saveDrawing(partId: string, pdf: Blob, drawing: { elementId: string; microversion: string; link: string; tabName: string }): Promise<void>;
+  lastExports(partIDs: string[]): Promise<Record<string, string>>;
+  saveDrawing(partID: string, pdf: Blob, drawing: { elementId: string; microversion: string; tabName: string }): Promise<void>;
 }
 
 /** What the export needs from Onshape (onshapeDirect in the panel, stand-ins in tests). */
 export interface DrawingSources {
   listElements(documentID: string, workspaceID: string): Promise<DocumentElement[]>;
   exportPdf(documentID: string, workspaceID: string, elementID: string): Promise<Blob>;
-  tabLink(documentID: string, workspaceID: string, elementID: string): string;
 }
 
 /** Compared ignoring case, spaces and dashes' look-alikes. */
@@ -113,10 +114,11 @@ export async function exportChangedDrawings(
       if (!tab) continue;
       const id = deps.recordIdOf(part);
       const microversion = tab.microversionId ?? "";
-      if (microversion && last[id] === microversion) continue; // unchanged since its last export
+      if (!/^[0-9a-f]{24}$/.test(microversion)) continue; // no version to record it by (the server needs one)
+      if (last[id] === microversion) continue; // unchanged since its last export
       deps.onStep?.(part);
       const pdf = await deps.sources.exportPdf(part.documentID, part.wvmID, tab.id);
-      await deps.api.saveDrawing(id, pdf, { elementId: tab.id, microversion, link: deps.sources.tabLink(part.documentID, part.wvmID, tab.id), tabName: tab.name });
+      await deps.api.saveDrawing(id, pdf, { elementId: tab.id, microversion, tabName: tab.name });
       result.exported++;
     } catch (err) {
       if (isRefused(err)) {

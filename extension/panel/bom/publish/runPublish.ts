@@ -79,12 +79,12 @@ interface PublishRun {
   setRootBomDB: Setter<BomModel | null>;
   setRootIsPublished: Setter<boolean>;
   /**
-   * Work-order files (#40): Serv's routes, or null while there are none
-   * (then the step is skipped). `askFileStates` shows the required step and
-   * resolves once the user's answers are saved.
+   * Work-order files (#40): Serv's routes, or null (then the step is
+   * skipped). `askFileStates` shows the required step for this BOM (its
+   * record ID scopes the answers) and resolves once they're saved.
    */
   woFiles?: WoFilesApi | null;
-  askFileStates?: (pending: PendingPartFiles[]) => Promise<void>;
+  askFileStates?: (pending: PendingPartFiles[], bomID: string) => Promise<void>;
   /** Drawings (#40): Serv's routes and Onshape's export, or null while either is missing. */
   drawings?: { api: DrawingsApi; sources: DrawingSources } | null;
 }
@@ -485,7 +485,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
         }
         if (pending.length > 0) {
           rootTrack.step(tWoFiles("stepAskStates"));
-          await run.askFileStates(pending);
+          await run.askFileStates(pending, rootID);
         }
       }
       rootTrack.finish(true);

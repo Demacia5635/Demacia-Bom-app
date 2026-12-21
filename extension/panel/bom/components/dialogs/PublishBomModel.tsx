@@ -120,7 +120,7 @@ interface PublishBomModalProps {
    */
   readyParts?: { parts: AssemblyBomRow[]; held: AssemblyBomRow[]; onPublish: () => void; status: string | null } | null;
   /** The required last step (#40): the states of the changed parts' work-order files, until saved. */
-  fileStates?: { pending: PendingPartFiles[]; onSave: (choices: FileStateChoices) => Promise<void> } | null;
+  fileStates?: { pending: PendingPartFiles[]; notice?: string | null; onSave: (choices: FileStateChoices) => Promise<void> } | null;
 }
 
 export default function PublishBomModal({
@@ -333,7 +333,7 @@ export default function PublishBomModal({
             </div>
           )}
 
-          {submitting && fileStates && <FileStatesStep pending={fileStates.pending} onSave={fileStates.onSave} />}
+          {submitting && fileStates && <FileStatesStep pending={fileStates.pending} notice={fileStates.notice ?? null} onSave={fileStates.onSave} />}
 
           {submitting && progress && !fileStates && (
             <div className="publish-progress" role="status" aria-live="polite">

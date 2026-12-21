@@ -13,8 +13,8 @@ export const tWoFiles = texts(
     // The step (after the saves): one row per changed part that has files.
     statesTitle: ["Work-order files of the parts you changed", "קבצים בפקודות עבודה של החלקים ששיניתם"],
     statesLead: [
-      "These parts changed, and work orders have files for them (G-code, pictures, drawings). Say what each part's files are now. The publish finishes when every part has an answer.",
-      "החלקים האלה השתנו, ויש להם קבצים בפקודות עבודה (G-code, תמונות, שרטוטים). קבעו מה מצב הקבצים של כל חלק. הפרסום יסתיים כשלכל חלק תהיה תשובה.",
+      "These parts changed (or got a new drawing), and they have files waiting for a decision (G-code, pictures, drawings). Say what each part's files are now. The publish finishes when every part has an answer.",
+      "החלקים האלה השתנו (או קיבלו שרטוט חדש), ויש להם קבצים שממתינים להחלטה (G-code, תמונות, שרטוטים). קבעו מה מצב הקבצים של כל חלק. הפרסום יסתיים כשלכל חלק תהיה תשובה.",
     ],
     stateUpToDate: ["Up to date", "מעודכן"],
     stateOld: ["Old", "ישן"],
@@ -31,6 +31,10 @@ export const tWoFiles = texts(
     saveStates: ["Save and finish", "שמירה וסיום"],
     savingStates: ["Saving…", "שומרים…"],
     statesFailed: ["Couldn't save the answers: {error}", `לא ניתן היה לשמור את התשובות: {error}`],
+    statesNothingPending: [
+      "Some of these files were decided elsewhere meanwhile, so nothing was saved. The list is up to date again: check it and save again.",
+      "על חלק מהקבצים האלה כבר הוחלט במקום אחר בינתיים, ולכן שום דבר לא נשמר. הרשימה עודכנה: בדקו אותה ושמרו שוב.",
+    ],
     statesCheckFailed: [
       "Couldn't check which changed parts have work-order files: {error}. Set their files' states on the website.",
       `לא ניתן היה לבדוק לאילו חלקים ששונו יש קבצים בפקודות עבודה: {error}. קבעו את מצב הקבצים שלהם באתר.`,

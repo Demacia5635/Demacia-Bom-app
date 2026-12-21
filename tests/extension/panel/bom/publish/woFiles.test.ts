@@ -2,34 +2,63 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-const { applyToAll, choicesToSend, partsLeft } = await import("../../../../../extension/panel/bom/publish/woFiles");
+const { applyToAll, choicesToSend, decideFiles, fileText, partsLeft } = await import("../../../../../extension/panel/bom/publish/woFiles");
 const { exportChangedDrawings, findDrawingTab, resetDrawingExports } = await import("../../../../../extension/panel/bom/publish/drawings");
 const { testRow } = await import("../rows/testRows");
 import type AssemblyBomRow from "../../../../../extension/panel/bom/models/assemblyBomRow";
 
 const pending = [
-  { partId: "a", name: "Plate", catalogNumber: "2714-1001", files: ["plate.nc"] },
-  { partId: "b", name: "Axle", catalogNumber: "2714-1002", files: ["axle.nc", "axle.png"] },
+  { partID: "a", name: "Plate", catalogNumber: "2714-1001", files: [{ id: "f1", label: "G-code", name: "2714-1001 v2 Up to date.nc" }] },
+  { partID: "b", name: "Axle", catalogNumber: "2714-1002", files: [{ id: "f2", name: "axle.nc" }, { id: "f3" }] },
 ];
 
 describe("work-order file states (#40: no automatic states)", () => {
   it("every part needs an answer; Apply to all answers them all; only these parts' answers are sent", () => {
-    expect(partsLeft(pending, {}).map((p) => p.partId)).toEqual(["a", "b"]);
-    expect(partsLeft(pending, { a: "old" }).map((p) => p.partId)).toEqual(["b"]);
-    expect(partsLeft(pending, { a: "old", b: "bogus" as never }).map((p) => p.partId)).toEqual(["b"]);
+    expect(partsLeft(pending, {}).map((p) => p.partID)).toEqual(["a", "b"]);
+    expect(partsLeft(pending, { a: "old" }).map((p) => p.partID)).toEqual(["b"]);
+    expect(partsLeft(pending, { a: "old", b: "upToDate" as never }).map((p) => p.partID)).toEqual(["b"]);
     const all = applyToAll(pending, "obsolete");
     expect(all).toEqual({ a: "obsolete", b: "obsolete" });
     expect(partsLeft(pending, all)).toEqual([]);
-    expect(choicesToSend(pending, { ...all, b: "upToDate", other: "old" })).toEqual({ a: "obsolete", b: "upToDate" });
+    expect(choicesToSend(pending, { ...all, b: "current", other: "old" })).toEqual({ a: "obsolete", b: "current" });
+    expect(pending.flatMap((p) => p.files.map(fileText))).toEqual(["G-code", "axle.nc", "f3"]);
+  });
+
+  it("saves the answers with the BOM; a part with nothing pending any more: the list is read again without it, nothing lost", async () => {
+    const saved: unknown[] = [];
+    const api = (refuse: unknown, fresh = pending) => ({
+      pendingFiles: vi.fn(async () => fresh),
+      saveFileStates: vi.fn(async (choices: unknown, bomID: string) => {
+        saved.push({ choices, bomID });
+        if (refuse) throw refuse;
+      }),
+    });
+    const ok = api(null);
+    expect(await decideFiles(ok, pending, { a: "old", b: "current", x: "old" }, "bom-1")).toEqual({ done: true });
+    expect(saved).toEqual([{ choices: { a: "old", b: "current" }, bomID: "bom-1" }]);
+    expect(ok.pendingFiles).not.toHaveBeenCalled();
+
+    const refused = api({ code: "NOTHING_PENDING", partIDs: ["a"] });
+    expect(await decideFiles(refused, pending, { a: "old", b: "current" }, "bom-1")).toEqual({ done: false, pending: [pending[1]] });
+    expect(refused.pendingFiles).toHaveBeenCalledWith(["a", "b"]);
+
+    const allGone = api({ code: "NOTHING_PENDING", partIDs: ["a", "b"] });
+    expect(await decideFiles(allGone, pending, { a: "old", b: "current" }, "bom-1")).toEqual({ done: true });
+
+    const down = api(Object.assign(new Error("HTTP 500"), { statusCode: 500 }));
+    await expect(decideFiles(down, pending, { a: "old", b: "current" }, "bom-1")).rejects.toThrow("HTTP 500");
   });
 });
+
+const MV1 = "1".repeat(24);
+const MV2 = "2".repeat(24);
 
 describe("drawings (#40)", () => {
   const tabs = [
     { id: "e1", name: "Part Studio 1", elementType: "PARTSTUDIO" },
-    { id: "d1", name: "2714-1001 plate drawing", elementType: "DRAWING", microversionId: "mv1" },
-    { id: "d2", name: "Axle", elementType: "DRAWING", microversionId: "mv2" },
-    { id: "d3", name: "Axle v2", elementType: "DRAWING", microversionId: "mv3" },
+    { id: "d1", name: "2714-1001 plate drawing", elementType: "DRAWING", microversionId: MV1 },
+    { id: "d2", name: "Axle", elementType: "DRAWING", microversionId: MV2 },
+    { id: "d3", name: "Axle v2", elementType: "DRAWING", microversionId: "3".repeat(24) },
   ];
 
   it("finds the Drawing tab by Catalog No., else by name (an exact name first); never by a default name", () => {
@@ -48,7 +77,7 @@ describe("drawings (#40)", () => {
       saveDrawing,
       deps: {
         api: { lastExports: async () => last, saveDrawing },
-        sources: { listElements: vi.fn(async () => tabs), exportPdf, tabLink: (_d: string, _w: string, e: string) => `link/${e}` },
+        sources: { listElements: vi.fn(async () => tabs), exportPdf },
         recordIdOf: (r: AssemblyBomRow) => r.id,
         failed: (name: string, error: string) => `${name}: ${error}`,
       },
@@ -56,7 +85,7 @@ describe("drawings (#40)", () => {
   };
 
   it("exports only changed drawings of made parts, reading each document's tabs once", async () => {
-    const { deps: d, saveDrawing } = deps(async () => new Blob(["%PDF"]), { b: "mv2" });
+    const { deps: d, saveDrawing } = deps(async () => new Blob(["%PDF"]), { b: MV2 });
     const parts = [
       part({ id: "a", catalogNumber: "2714-1001", name: "Plate" }),
       part({ id: "b", catalogNumber: "", name: "Axle" }),
@@ -64,7 +93,7 @@ describe("drawings (#40)", () => {
     ];
     const out = await exportChangedDrawings(parts, d);
     expect(out).toEqual({ exported: 1, problems: [], unavailable: false });
-    expect(saveDrawing).toHaveBeenCalledWith("a", expect.any(Blob), { elementId: "d1", microversion: "mv1", link: "link/d1", tabName: "2714-1001 plate drawing" });
+    expect(saveDrawing).toHaveBeenCalledWith("a", expect.any(Blob), { elementId: "d1", microversion: MV1, tabName: "2714-1001 plate drawing" });
     expect(d.sources.listElements).toHaveBeenCalledTimes(1);
   });
 
