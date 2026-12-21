@@ -2,7 +2,7 @@
   "name": "bom-app",
   "private": true,
   "version": "6.0.0",
-  "panelVersion": "6.5.0",
+  "panelVersion": "6.6.0",
   "type": "module",
   "scripts": {
     "predeploy": "npm run build",
