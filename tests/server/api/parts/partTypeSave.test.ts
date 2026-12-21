@@ -92,22 +92,23 @@ describe("partType on part saves", () => {
         expect(part!.partType).toBeUndefined();
     });
     it("stores the one sent, and records the change with who (the session's name), from and to", async () => {
-        const r = await savePart({ partType: "purchased" });
+        // The hand-ticked Kraken reads as Purchased; set it to Regular.
+        const r = await savePart({ partType: "regular" });
         expect(r.status).toBe(200);
-        expect(part!.partType).toBe("purchased");
+        expect(part!.partType).toBe("regular");
         await vi.waitFor(() => expect(events.some((e) => e.kind === "part.type")).toBe(true));
         expect(events.find((e) => e.kind === "part.type")).toMatchObject({
             who: "Member", record: { kind: "part", id: ID, name: "Kraken" },
-            message: "Member set Kraken to Purchased (was Regular part)", details: { from: "regular", to: "purchased" },
+            message: "Member set Kraken to Regular part (was Purchased)", details: { from: "purchased", to: "regular" },
         });
         await vi.waitFor(() => expect(audits.length).toBeGreaterThan(0));
     });
-    it("a Purchased part is exempt from catalog identity; a hand-ticked one is Regular and gets its catalogKey", async () => {
-        expect((await savePart({ partType: "purchased" })).status).toBe(200);
+    it("a hand-ticked part is Purchased (exempt from catalog identity); set to Regular it gets its catalogKey", async () => {
+        expect((await savePart({ comments: "x" })).status).toBe(200);
+        expect(part!.partType).toBe("purchased");
         expect(part!.catalogKey).toBeUndefined();
         expect(part!.revision).toBeUndefined();
-        part = { id: ID, name: "Kraken", catalogNumber: "WCP-0940", isStandardContent: true, markedStandard: true };
-        expect((await savePart({ comments: "x" })).status).toBe(200);
+        expect((await savePart({ partType: "regular" })).status).toBe(200);
         expect(part).toMatchObject({ partType: "regular", catalogKey: "WCP-0940", revision: 1 });
     });
     it("without partType: keeps the stored one, or stores the derived one (no event)", async () => {
@@ -129,13 +130,13 @@ describe("partType on part saves", () => {
         expect(part!.partType).toBe("purchased");
     });
     it("only a signed-in save may change it", async () => {
-        const r = await savePart({ partType: "purchased" }, "unsigned");
+        const r = await savePart({ partType: "regular" }, "unsigned");
         expect(r.status).toBe(403);
         expect(await r.json()).toMatchObject({ code: "PART_TYPE_NEEDS_SIGN_IN", fields: ["partType"] });
         expect(part!.partType).toBeUndefined();
-        // The same type it has (derived) passes.
-        expect((await savePart({ partType: "regular" }, "unsigned")).status).toBe(200);
-        expect(part!.partType).toBe("regular");
+        // The same type it has (derived: Purchased) passes.
+        expect((await savePart({ partType: "purchased" }, "unsigned")).status).toBe(200);
+        expect(part!.partType).toBe("purchased");
     });
     it("the website can't send it (comments and price only)", async () => {
         const r = await savePart({ partType: "purchased" }, "website");
@@ -150,14 +151,14 @@ describe("partType on BOM saves", () => {
         expect((await saveBom({ name: "Gearbox", partType: "standard" })).status).toBe(200);
         expect(bom!.partType).toBe("standard");
         await vi.waitFor(() => expect(events.some((e) => e.kind === "bom.type")).toBe(true));
-        expect(events.find((e) => e.kind === "bom.type")).toMatchObject({ details: { from: "regular", to: "standard" }, record: { kind: "bom", id: ID } });
+        expect(events.find((e) => e.kind === "bom.type")).toMatchObject({ details: { from: "purchased", to: "standard" }, record: { kind: "bom", id: ID } });
     });
-    it("a marked BOM without partType is Regular (the old tick no longer counts)", async () => {
+    it("a marked BOM without partType is Purchased (the old tick)", async () => {
         expect((await saveBom({ name: "Gearbox" })).status).toBe(200);
-        expect(bom!.partType).toBe("regular");
+        expect(bom!.partType).toBe("purchased");
     });
     it("only a signed-in save may change it", async () => {
-        const r = await saveBom({ partType: "purchased" }, "unsigned");
+        const r = await saveBom({ partType: "regular" }, "unsigned");
         expect(r.status).toBe(403);
         expect(await r.json()).toMatchObject({ code: "PART_TYPE_NEEDS_SIGN_IN" });
     });

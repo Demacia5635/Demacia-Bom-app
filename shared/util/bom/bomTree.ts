@@ -27,8 +27,8 @@ export interface BomTree {
 /**
  * A sub-assembly bought whole (part type Standard or Purchased, partType.ts):
  * a work order lists it as one purchased line, not the parts inside, and the
- * catalog-number check skips it. A vendor or the old hand tick no longer
- * count (#44).
+ * catalog-number check skips it. Older records: the old hand tick reads as
+ * Purchased (partTypeOf); a vendor alone doesn't count (#44).
  */
 export function isBoughtAssembly(bom: Pick<BomModel, "partType" | "markedStandard"> | null | undefined): boolean {
   return isBoughtType(bom);

@@ -22,7 +22,7 @@ export interface BomModel {
   vendor?: string;
   /** Model version the saved thumbnail was rendered from. */
   filesModelVersion?: string;
-  /** The older hand tick (still stored): no longer counts, see partType. */
+  /** The older hand tick (still stored): read as Purchased when partType is missing (partType.ts). */
   markedStandard?: boolean;
   /** Regular, Standard or Purchased (shared/util/parts/partType.ts); absent on older records (partTypeOf derives it). Standard/Purchased: bought whole, its insides aren't used. */
   partType?: PartType;
@@ -66,7 +66,7 @@ export interface PartModel {
   isStandardContent?: boolean;
   /**
    * The older hand tick (a bearing, a motor...), saved with isStandardContent
-   * true as well: still stored, no longer counts (see partType).
+   * true as well: still stored; read as Purchased when partType is missing.
    */
   markedStandard?: boolean;
   /**
@@ -101,8 +101,8 @@ export interface PartModel {
 
 /**
  * Bought rather than made: part type Standard or Purchased (partType.ts; older
- * records: Onshape Standard Content). A vendor or the old hand tick no longer
- * count (#44).
+ * records: Onshape Standard Content or the old hand tick, partTypeOf). A
+ * vendor alone doesn't count (#44).
  */
 export function isPurchasedPart(
   part: Pick<PartModel, "partType" | "isStandardContent" | "markedStandard"> | null | undefined

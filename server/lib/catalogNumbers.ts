@@ -20,8 +20,8 @@ import { isBoughtType } from "../../shared/util/parts/partType";
 type Rec = Record<string, any>;
 
 /**
- * Bought, not made (part type Standard or Purchased; a vendor or the old hand
- * tick no longer count, #44): no revision, no catalogKey.
+ * Bought, not made (part type Standard or Purchased, partTypeOf; a vendor
+ * alone doesn't count, #44): no revision, no catalogKey.
  */
 export const isStandardPart = (part: Rec | null | undefined) => isBoughtType(part);
 

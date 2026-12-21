@@ -15,11 +15,11 @@ function tree(boms: Record<string, Partial<BomModel>>, parts: Record<string, Par
 }
 
 describe("isBoughtAssembly", () => {
-  it("is part type Standard or Purchased; the old hand tick and a vendor no longer count (#44)", () => {
+  it("is part type Standard or Purchased (older records: the old hand tick is Purchased); a vendor alone doesn't count (#44)", () => {
     expect(isBoughtAssembly({ partType: "purchased" })).toBe(true);
     expect(isBoughtAssembly({ partType: "standard" })).toBe(true);
     expect(isBoughtAssembly({ partType: "regular", markedStandard: true })).toBe(false);
-    expect(isBoughtAssembly({ markedStandard: true })).toBe(false);
+    expect(isBoughtAssembly({ markedStandard: true })).toBe(true);
     expect(isBoughtAssembly({ vendor: " ACME " } as never)).toBe(false);
     expect(isBoughtAssembly({})).toBe(false);
     expect(isBoughtAssembly(null)).toBe(false);
