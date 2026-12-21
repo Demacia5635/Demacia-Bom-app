@@ -30,6 +30,7 @@ import { isSavedSizeStale, needsSize, readPartSize } from "../load/partSize";
 import { describePublishError } from "./publishErrors";
 import type { linkArrays } from "./publishPlan";
 import { changedFields, DATABASE_ONLY_FIELDS, hasNoRevision, isStandardRow, revisionLabel, stampOf, STANDARD_PART_ENGINEER } from "../rows/rowRules";
+import { isBoughtRow, partTypeOf } from "../rows/partType";
 import { tPublish } from "../../i18n/texts/publish";
 
 /**
@@ -208,6 +209,8 @@ async function prepareStandardAssembly(
       filesModelVersion,
       onshapeID: { ...key, bomID: row.entityID },
       vendor: row.vendor,
+      // The server reads partType (#44); the old mark is kept for older readers.
+      partType: partTypeOf(row),
       markedStandard: true,
     });
     commitProgress.step(tPublish("stepSaveStandard"));
@@ -224,6 +227,7 @@ async function prepareStandardAssembly(
       onshapeID: { ...key, partID: row.entityID },
       vendor: row.vendor,
       isStandardContent: true,
+      partType: partTypeOf(row),
       markedStandard: true,
       wantStl: false,
       wantParasolid: false,
@@ -270,11 +274,12 @@ async function prepareAssembly(
         bomID: row.entityID,
       },
       vendor: row.vendor,
+      partType: "regular",
       markedStandard: false,
     });
-    // Its standard mark was just removed: the part record it was listed
-    // as isn't used any more (it shares its thumbnail, which stays).
-    if (row.baseline?.markedStandard) {
+    // It was saved as a bought item and is Regular now: the part record it
+    // was listed as isn't used any more (it shares its thumbnail, which stays).
+    if (row.savedAsBoughtPart) {
       commitProgress.step(tPublish("stepRemoveStandard"));
       await fetchFromApi(`/db/part/id/${encodeURIComponent(row.id)}`, { method: "DELETE" }).catch((err: any) => {
         if (err?.statusCode !== 404) ctx.problems.push(tPublish("removeStandardFailed", { name: String(row.name ?? ""), error: String(err?.message || err) }));
@@ -297,7 +302,7 @@ async function preparePart(
   progress: PublishStep,
   ctx: PublishRowContext
 ): Promise<PreparedRow["commit"]> {
-  // Standard Content (screws, nuts...) and parts marked standard are bought,
+  // Standard Content (screws, nuts...) and Standard / Purchased parts are bought,
   // not made: no STL / Parasolid / Onshape link. Other parts keep the files
   // ticked in the STL / Parasolid columns.
   const standard = isStandardRow(row);
@@ -394,7 +399,9 @@ async function preparePart(
       vendor: row.vendor,
       // Work orders treat these as purchased (no catalog number needed).
       isStandardContent: standard,
-      markedStandard: !!row.markedStandard,
+      // The server reads partType (#44); the old mark is kept for older readers.
+      partType: partTypeOf(row),
+      markedStandard: standard && !row.isStandardContent,
       wantStl,
       wantParasolid,
       filesModelVersion: saved.filesModelVersion ?? "",
@@ -424,7 +431,7 @@ export async function prepareRow(row: AssemblyBomRow, progress: PublishStep, ctx
   const toDelete: string[] = [];
   const uploaded: string[] = [];
   const save =
-    row.isAssembly && row.markedStandard
+    row.isAssembly && isBoughtRow(row)
       ? await prepareStandardAssembly(row, key, engineer, toDelete, uploaded, progress, ctx)
       : row.isAssembly
         ? await prepareAssembly(row, key, engineer, toDelete, uploaded, progress, ctx)

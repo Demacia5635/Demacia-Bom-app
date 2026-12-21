@@ -21,6 +21,10 @@ export const tProblems = texts(
       'לחצו על "איחוד בכל זאת" מעל הטבלה אם זה אותו חלק',
     ],
     mirrorPending: ["Mirrored copy: answer the question above", "עותק משוקף: ענו על השאלה למעלה"],
+    vendorPartType: [
+      "A part from a vendor's library, set to Regular part: if it's bought, set its Part type to Purchased or Standard.",
+      "חלק מספריית ספק שמוגדר כחלק רגיל: אם הוא נקנה, הגדירו את סוג המרכיב שלו כפריט קנוי או כפריט סטנדרטי.",
+    ],
     needMaterial: ["Add a material: a work order needs one for every part we make.", "הוסיפו חומר: פקודת עבודה צריכה חומר לכל חלק שאנחנו מייצרים."],
     needEngineer: ["Add a designer: a work order needs one for every part we make.", "הוסיפו מתכנן: פקודת עבודה צריכה מתכנן לכל חלק שאנחנו מייצרים."],
     needEngineerOrDefault: [

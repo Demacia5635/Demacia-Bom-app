@@ -15,9 +15,9 @@ describe("isGrouped", () => {
   it("skips bought items, items without a number and default part names", () => {
     expect(isGrouped(testRow({ catalogNumber: "2714-1003" }))).toBe(true);
     expect(isGrouped(testRow({ catalogNumber: "" }))).toBe(false);
-    expect(isGrouped(testRow({ catalogNumber: "2714-1003", vendor: "McMaster" }))).toBe(false);
+    expect(isGrouped(testRow({ catalogNumber: "2714-1003", vendor: "McMaster", partType: "purchased" }))).toBe(false);
     expect(isGrouped(testRow({ catalogNumber: "2714-1003", isStandardContent: true }))).toBe(false);
-    expect(isGrouped(testRow({ catalogNumber: "2714-1003", markedStandard: true }))).toBe(false);
+    expect(isGrouped(testRow({ catalogNumber: "2714-1003", partType: "standard" }))).toBe(false);
     expect(isGrouped(testRow({ catalogNumber: "2714-1003", name: "Part 12" }))).toBe(false);
     // An assembly counts even with a default-looking name.
     expect(isGrouped(testRow({ catalogNumber: "2714-1000", name: "Part 1", isAssembly: true }))).toBe(true);

@@ -7,6 +7,7 @@
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { isHiddenByStandardToggle, needsCatalogNumber } from "./rowRules";
+import { isBoughtRow } from "./partType";
 
 export interface TableFilters {
   search: string;
@@ -34,7 +35,7 @@ export function filtersHiding(row: AssemblyBomRow, above: readonly AssemblyBomRo
   if (f.problemsOnly && !f.hasProblem) out.add("problemsOnly");
   if (f.missingNumbersOnly && !needsCatalogNumber(row)) out.add("missingNumbersOnly");
   for (const r of [row, ...above]) {
-    if (f.hideStandardAssemblies && (!!r.insideBought || (r.isAssembly && !!r.markedStandard))) out.add("hideStandardAssemblies");
+    if (f.hideStandardAssemblies && (!!r.insideBought || (r.isAssembly && isBoughtRow(r)))) out.add("hideStandardAssemblies");
     if (f.hideStandardParts && !r.isAssembly && isHiddenByStandardToggle(r)) out.add("hideStandardParts");
   }
   return out;

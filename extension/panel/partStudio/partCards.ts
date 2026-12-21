@@ -109,7 +109,7 @@ export function cardProblems(rows: AssemblyBomRow[], defaultEngineer: string, su
  */
 export function publishBlocker(row: AssemblyBomRow, rows: AssemblyBomRow[], suppressed?: ReadonlySet<string> | null): string | null {
   if (isSuppressed(row, suppressed)) return t("blockSuppressed");
-  if (isLockedRow(row) && !row.markedStandard) return t("blockLocked");
+  if (row.isStandardContent || row.insideBought) return t("blockLocked");
   if (needsCatalogNumber(row)) return t("blockNoNumber");
   const number = String(row.catalogNumber ?? "").trim();
   if (!isLockedRow(row) && !CATALOG_NUMBER_FORMAT.test(number)) return t("blockBadNumber", { number });

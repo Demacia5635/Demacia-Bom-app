@@ -3,7 +3,8 @@ import type AssemblyBomRow from "../../models/assemblyBomRow";
 import { openExternal } from "../../../../../shared/util/misc/openExternal";
 // Not editable: Standard Content (bolts, nuts...) and vendor parts, which come
 // from outside, and parts marked standard here (bought, locked like screws).
-import { engineerText, FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
+import { canPickPartType, engineerText, FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
+import { PART_TYPES, partTypeLabel, partTypeOf } from "../../rows/partType";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 
 /** Why a cell's value would stop a work order, if it would. */
@@ -114,20 +115,22 @@ export default function buildAssemblyBomColumns(
       isDisabled: (row: AssemblyBomRow) => row.isAssembly || isLockedRow(row),
       isModified: (row: AssemblyBomRow) => !!row.modified?.includes("wantParasolid"),
     },
-    // Bought rather than made (a bearing, a motor...): locked like Standard
-    // Content, no files; a sub-assembly becomes one item (its insides stay
-    // under it, locked, and aren't published). Saved on Publish BOM. Onshape
-    // Standard Content already is; vendor parts and sub-assemblies are always
-    // marked (ticked, locked).
+    // Part type (#44): Standard and Purchased are bought, not made (a bearing,
+    // a motor...): locked, no files; a sub-assembly becomes one item (its
+    // insides stay under it, locked, and aren't published). Saved on Publish
+    // BOM. Onshape Standard Content is always Standard (not pickable).
     {
-      key: "markedStandard",
-      label: t("colStandardPart"),
-      type: "boolean",
-      isDisabled: (row: AssemblyBomRow) => row.vendor !== "" || !!row.isStandardContent || !!row.insideBought,
-      isModified: (row: AssemblyBomRow) => !!row.modified?.includes("markedStandard"),
-      // Ticked on load as a mirrored copy of a bought item (mirrorCopies.ts): said on hover until published or unticked.
+      key: "partType",
+      label: t("colPartType"),
+      type: "select",
+      options: [...PART_TYPES],
+      display: partTypeLabel,
+      isDisabled: (row: AssemblyBomRow) => !canPickPartType(row),
+      isModified: (row: AssemblyBomRow) => !!row.modified?.includes("partType"),
+      problem: cellProblem ? (row: AssemblyBomRow) => cellProblem(row, "partType") : undefined,
+      // Set on load as a mirrored copy of a bought item (mirrorCopies.ts): said on hover until published or changed.
       cellTitle: (row: AssemblyBomRow) =>
-        row.markedStandardFromMirror && row.markedStandard && row.modified?.includes("markedStandard") ? t("mirrorMarkedStandard") : undefined,
+        row.partTypeFromMirror && partTypeOf(row) === "standard" && row.modified?.includes("partType") ? t("mirrorMarkedStandard") : undefined,
     },
   ];
 }

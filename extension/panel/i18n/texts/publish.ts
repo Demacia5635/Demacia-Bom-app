@@ -24,6 +24,10 @@ export const tPublish = texts(
     ],
     refreshBomThen: ["Press Refresh BOM, then publish again.", "לחצו על רענון בום, ואז פרסמו שוב."],
     refreshThen: ["Press Refresh, then publish again.", "לחצו על רענון, ואז פרסמו שוב."],
+    // The server refuses a Part type change (#44) from a session that isn't signed in, or a value it doesn't know.
+    partTypeNeedsSignIn: ["Changing a Part type needs a signed-in user.", "שינוי של סוג מרכיב דורש משתמש מחובר."],
+    partTypeNeedsSignInNext: ["Sign in with Google in the panel, then publish again.", "התחברו עם Google בפאנל, ואז פרסמו שוב."],
+    badPartType: ["The server didn't accept this Part type.", "השרת לא קיבל את סוג המרכיב הזה."],
     savedSameMoment: ["Someone else saved the same item at the same moment.", "מישהו אחר שמר את אותו מרכיב באותו רגע."],
     serverNotFound: ["Something this BOM uses was deleted or changed since it was loaded.", "משהו שהבום הזה משתמש בו נמחק או השתנה מאז שהוא נטען."],
     serverUnreachable: [
@@ -54,8 +58,8 @@ export const tPublish = texts(
     stepWriteOnshape: ["Writing edits to Onshape", "כתיבת השינויים ל-Onshape"],
     stepThumbnail: ["Making its thumbnail", "יצירת התמונה הממוזערת"],
     stepSaveDb: ["Saving its data", "שמירת הנתונים שלו"],
-    stepSaveStandard: ["Saving as a standard item", "שמירה כפריט סטנדרטי"],
-    stepRemoveStandard: ["Removing it from the standard items", "הסרתו מהפריטים הסטנדרטיים"],
+    stepSaveStandard: ["Saving as a bought item", "שמירה כפריט קנוי"],
+    stepRemoveStandard: ["Removing it from the bought items", "הסרתו מהפריטים הקנויים"],
     stepExporting: ["Exporting {list}", "ייצוא {list}"],
     thumbnailWord: ["thumbnail", "תמונה ממוזערת"],
     stepSize: ["Reading its size", "קריאת המידות"],
@@ -69,7 +73,7 @@ export const tPublish = texts(
     minutesLeft: [" - about {n} min left", ` - נותרו כ-${v("n")} דק׳`],
     writeEditsFailed: ['Writing the edits of "{name}" to Onshape failed: {error}', `כתיבת השינויים של "${v("name")}" ל-Onshape נכשלה: {error}`],
     thumbnailOf: ['Thumbnail of "{name}"', `התמונה הממוזערת של "${v("name")}"`],
-    removeStandardFailed: ['Couldn\'t remove "{name}" from the standard items: {error}', `לא ניתן היה להסיר את "${v("name")}" מהפריטים הסטנדרטיים: {error}`],
+    removeStandardFailed: ['Couldn\'t remove "{name}" from the bought items: {error}', `לא ניתן היה להסיר את "${v("name")}" מהפריטים הקנויים: {error}`],
 
     // runPublish.ts
     andMore: [" and {n} more", ` ועוד ${v("n")}`],

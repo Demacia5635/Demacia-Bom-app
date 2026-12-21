@@ -1,4 +1,5 @@
 import type BomTableRow from "../../../../shared/util/misc/bomTableRow";
+import type { PartType } from "../rows/partType";
 
 /**
  * Whether the item has a database record:
@@ -20,17 +21,25 @@ export default interface AssemblyBomRow extends BomTableRow {
   /** Onshape Standard Content (screws, nuts, washers...): bought, not made, and not editable. */
   isStandardContent?: boolean;
   /**
-   * Marked as a standard (bought) part in this extension: a bearing, motor...
-   * Locked like Standard Content. A marked sub-assembly is one bought item:
-   * its insides are shown under it (locked, greyed) but not checked or
-   * published (withoutBoughtInsides). Saved on Publish BOM.
+   * Part type (rows/partType.ts): "regular" (made), "standard" or "purchased"
+   * (both bought: locked, no files or revision). A bought sub-assembly is one
+   * item: its insides are shown under it (locked, greyed) but not checked or
+   * published (withoutBoughtInsides). Saved on Publish BOM. Read it with
+   * partTypeOf (Standard Content is always "standard").
    */
-  markedStandard?: boolean;
+  partType?: PartType;
   /**
-   * Marked standard on load as a mirrored copy of a bought item
-   * (markMirroredBought): said on hover while the mark is still an unpublished change.
+   * Set to Standard on load as a mirrored copy of a bought item
+   * (markMirroredBought): said on hover while it's still an unpublished change.
    */
-  markedStandardFromMirror?: boolean;
+  partTypeFromMirror?: boolean;
+  /** The Part type saved in its record, when one was (undefined: never picked, so the automatic rules apply). */
+  partTypeSaved?: PartType;
+  /**
+   * A sub-assembly saved as a bought item (it has a part record with its id):
+   * Publish removes that record if it's Regular now.
+   */
+  savedAsBoughtPart?: boolean;
   /**
    * The mirrored-copy questions (mirrorQuestionKey) whose Yes merged a copy
    * into this row (applyMirrorAnswers): checked against the saved answers.

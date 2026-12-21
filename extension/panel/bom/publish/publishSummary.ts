@@ -9,6 +9,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import { recordIdOf } from "../models/onshapeKeys";
 import { membersOf, pickRecordRow } from "../rows/copyRows";
 import { describeFieldValue, FIELD_LABELS, isStandardRow, MATERIAL_IN_ONSHAPE_NOTE, revisionChange } from "../rows/rowRules";
+import { isBoughtPick, partTypeOfRecord } from "../rows/partType";
 import { catalogKey, type findSameNumberGroups, isGrouped, itemsText, normalizeCatalogNumber, quotedList } from "../rows/sameParts";
 import { distinctRows } from "./publishPlan";
 import { tPublish } from "../../i18n/texts/publish";
@@ -112,9 +113,9 @@ export function numbersUsedOutside(savedRecords: SavedRecords, rows: AssemblyBom
   if (rootBomDB?.id) ownIds.add(rootBomDB.id);
   const usedBy = new Map<string, { number: string; items: { name: string; isAssembly: boolean }[] }>();
   const boms = new Set<unknown>(savedRecords.boms);
-  const records = [...savedRecords.parts, ...savedRecords.boms] as Array<PartModel & { markedStandard?: boolean }>;
+  const records = [...savedRecords.parts, ...savedRecords.boms] as Array<PartModel & { markedStandard?: boolean; partType?: unknown }>;
   for (const rec of records) {
-    if (!rec?.id || ownIds.has(rec.id) || rec.isStandardContent || rec.markedStandard) continue;
+    if (!rec?.id || ownIds.has(rec.id) || isBoughtPick(partTypeOfRecord(rec))) continue;
     const key = normalizeCatalogNumber(rec.catalogNumber);
     const number = numbersHere.get(key);
     if (number === undefined) continue;

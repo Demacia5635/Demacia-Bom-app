@@ -8,11 +8,13 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import { AuthenticatedImage } from "../../../shared/components/AuthenticatedImage";
 import type { UsedInBom } from "../bom/api/bomApi";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
-import { engineerText, isLockedRow, isStandardRow, STANDARD_PART_ENGINEER } from "../bom/rows/rowRules";
+import { canPickPartType, engineerText, isLockedRow, isStandardRow, STANDARD_PART_ENGINEER } from "../bom/rows/rowRules";
+import { PART_TYPES, partTypeLabel, partTypeOf } from "../bom/rows/partType";
 import { cardChanges, cardStatus, formatMass, revisionNote, type CardFacts, type CardStatus } from "./partCards";
 import { useLanguage } from "../i18n/language";
 import { counted } from "../i18n/texts";
 import { tPs as t } from "../i18n/texts/partStudio";
+import { tRows } from "../i18n/texts/rows";
 
 const STATUS_KEY = { new: "statusNew", changed: "statusChanged", current: "statusCurrent" } as const satisfies Record<CardStatus, string>;
 
@@ -124,11 +126,27 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
               {t(STATUS_KEY[status])}
             </span>
           )}
-          {standard && <span className="ps-pill ps-pill-standard" title={t("standardTitle")}>{t("standard")}</span>}
+          {standard && <span className="ps-pill ps-pill-standard" title={t("standardTitle")}>{partTypeLabel(partTypeOf(row))}</span>}
         </div>
       </div>
 
       <div className="ps-fields">
+        {/* Part type (#44): Standard / Purchased are bought (locked, no files); saved on Publish. */}
+        <label className={`ps-field${edited.has("partType") ? " ps-edited" : ""}`} title={t("partTypeTitle")}>
+          <span className="ps-label">{tRows("labelPartType")}</span>
+          <select
+            className="ps-select"
+            value={partTypeOf(row)}
+            disabled={busy || !canPickPartType(row)}
+            onChange={(e) => onEdit("partType", e.target.value)}
+          >
+            {PART_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {partTypeLabel(type)}
+              </option>
+            ))}
+          </select>
+        </label>
         {field("material", t("material"), { list: materials })}
         <EditableField
           label={t("engineer")}
@@ -148,7 +166,7 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
         />
         <ReadOnlyField label={t("mass")} value={row.massUnknown ? "—" : formatMass(row.mass)} title={row.massUnknown ? t("massUnknownTitle") : t("fromOnshape")} />
         <ReadOnlyField label={t("size")} value={row.size === undefined ? "…" : row.size || "—"} title={t("fromOnshape")} />
-        <div className={`ps-field ps-wide${edited.has("wantStl") || edited.has("wantParasolid") || edited.has("markedStandard") ? " ps-edited" : ""}`}>
+        <div className={`ps-field ps-wide${edited.has("wantStl") || edited.has("wantParasolid") ? " ps-edited" : ""}`}>
           <span className="ps-label">{t("files")}</span>
           <span className="ps-ticks">
             <label title={standard ? t("noFilesForBought") : t("keepStl")}>
@@ -156,9 +174,6 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
             </label>
             <label title={standard ? t("noFilesForBought") : t("keepParasolid")}>
               <input type="checkbox" checked={!standard && !!row.wantParasolid} disabled={locked || standard} onChange={(e) => onEdit("wantParasolid", e.target.checked)} /> Parasolid
-            </label>
-            <label title={t("standardTickTitle")}>
-              <input type="checkbox" checked={!!row.markedStandard} disabled={busy || !!row.isStandardContent} onChange={(e) => onEdit("markedStandard", e.target.checked)} /> {t("standard")}
             </label>
           </span>
         </div>

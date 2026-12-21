@@ -58,12 +58,14 @@ describe("initialFileChoice", () => {
 });
 
 describe("hasNoRevision", () => {
-  it("is true for Standard Content, marked standard and vendor parts, like the server", () => {
+  it("is true for bought parts (Standard Content, Part type Standard or Purchased), like the server", () => {
     expect(hasNoRevision({ isStandardContent: true })).toBe(true);
-    expect(hasNoRevision({ markedStandard: true })).toBe(true);
-    expect(hasNoRevision({ vendor: "McMaster" })).toBe(true);
-    expect(hasNoRevision({ vendor: "  " })).toBe(false);
-    expect(hasNoRevision({ vendor: "" })).toBe(false);
+    expect(hasNoRevision({ partType: "standard" })).toBe(true);
+    expect(hasNoRevision({ partType: "purchased" })).toBe(true);
+    expect(hasNoRevision({ partType: "regular" })).toBe(false);
+    expect(hasNoRevision({})).toBe(false);
+    // A vendor alone no longer makes a part bought (#44).
+    expect(hasNoRevision(testRow({ vendor: "McMaster" }))).toBe(false);
   });
 });
 
@@ -102,16 +104,15 @@ describe("revisionChange", () => {
 
   it("says nothing for unsaved, standard parts and assemblies", () => {
     expect(revisionChange(saved({ source: "onshape-only" }), "new")).toBeNull();
-    expect(revisionChange(saved({ markedStandard: true }), "new")).toBeNull();
-    expect(revisionChange(saved({ vendor: "McMaster" }), "new")).toBeNull();
+    expect(revisionChange(saved({ partType: "purchased" }), "new")).toBeNull();
+    expect(revisionChange(saved({ partType: "standard" }), "new")).toBeNull();
     expect(revisionChange(saved({ isAssembly: true }), "new")).toBeNull();
     expect(revisionChange(saved({ isStandardContent: true }), "new")).toBeNull();
   });
 
-  it("says a part unmarked as standard starts again at 1", () => {
-    // The baseline keeps the standard mark as a boolean (typed as text / numbers).
-    const baseline = { markedStandard: true } as unknown as Record<string, string | number>;
-    expect(revisionChange(saved({ revision: "—", modified: ["markedStandard"], baseline }))).toEqual({
+  it("says a part made again (bought before, Regular now) starts again at 1", () => {
+    const baseline = { partType: "purchased" };
+    expect(revisionChange(saved({ revision: "—", partType: "regular", modified: ["partType"], baseline }))).toEqual({
       from: "—",
       to: "1",
     });
@@ -126,10 +127,15 @@ describe("needsCatalogNumber (Publish waits for these)", () => {
     expect(needsCatalogNumber(testRow({ catalogNumber: "2714-1003" }))).toBe(false);
   });
 
-  it("skips bought items: Standard Content, vendor parts, items marked standard", () => {
+  it("skips bought items: Standard Content, Part type Standard or Purchased, and a bought kit's insides", () => {
     expect(needsCatalogNumber(testRow({ catalogNumber: "", isStandardContent: true }))).toBe(false);
-    expect(needsCatalogNumber(testRow({ catalogNumber: "", vendor: "McMaster" }))).toBe(false);
-    expect(needsCatalogNumber(testRow({ catalogNumber: "", markedStandard: true }))).toBe(false);
+    expect(needsCatalogNumber(testRow({ catalogNumber: "", partType: "purchased" }))).toBe(false);
+    expect(needsCatalogNumber(testRow({ catalogNumber: "", partType: "standard" }))).toBe(false);
+    expect(needsCatalogNumber(testRow({ catalogNumber: "", insideBought: true }))).toBe(false);
+  });
+
+  it("a vendor part left Regular still needs one (#44: a vendor alone isn't bought)", () => {
+    expect(needsCatalogNumber(testRow({ catalogNumber: "", vendor: "McMaster" }))).toBe(true);
   });
 });
 
@@ -215,7 +221,7 @@ describe("fillCatalogNumberAfterEdit (a name or number edit in the panel)", () =
     expect(fillCatalogNumberAfterEdit(numbered, { ...numbered, name: "9901-0006 beer" }).catalogNumber).toBe("9901-0007");
     const bought = { ...part, isStandardContent: true };
     expect(fillCatalogNumberAfterEdit(bought, { ...bought, name: "9901-0006 beer" }).catalogNumber).toBe("");
-    const marked = { ...part, markedStandard: true };
+    const marked = { ...part, partType: "purchased" as const };
     expect(fillCatalogNumberAfterEdit(marked, { ...marked, name: "9901-0006 beer" }).catalogNumber).toBe("");
   });
 

@@ -12,12 +12,12 @@ import { testRow } from "../rows/testRows";
 afterEach(() => setLanguage("en"));
 
 const rows = () => [
-  testRow({ id: "kit", entityID: "kit", name: "Gearbox", isAssembly: true, markedStandard: true, vendor: "REV" }),
-  testRow({ id: "a", entityID: "a", name: "Input Slice", parentId: "kit", vendor: "REV" }),
-  testRow({ id: "b", entityID: "b", name: "Output Slice", parentId: "kit", vendor: "REV" }),
+  testRow({ id: "kit", entityID: "kit", name: "Gearbox", isAssembly: true, partType: "purchased", vendor: "REV" }),
+  testRow({ id: "a", entityID: "a", name: "Input Slice", parentId: "kit", vendor: "REV", partType: "purchased" }),
+  testRow({ id: "b", entityID: "b", name: "Output Slice", parentId: "kit", vendor: "REV", partType: "purchased" }),
   testRow({ id: "a-m", entityID: "a-m", name: "Input Slice-Mirrored" }),
   testRow({ id: "b-m", entityID: "b-m", name: "Output Slice-Mirrored" }),
-  testRow({ id: "c", entityID: "c", name: "Hex collar", vendor: "WCP" }),
+  testRow({ id: "c", entityID: "c", name: "Hex collar", vendor: "WCP", partType: "purchased" }),
   testRow({ id: "c-m", entityID: "c-m", name: "Hex collar-Mirrored" }),
 ];
 
@@ -82,8 +82,8 @@ describe("MirrorQuestion (above the BOM table)", () => {
 
   it("a mirrored sub-assembly: one item, offered as one more of the kit", () => {
     const kitRows = [
-      testRow({ id: "max", entityID: "max", name: "MAXPlanetary (REV)", isAssembly: true, markedStandard: true, vendor: "REV" }),
-      testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, markedStandard: true }),
+      testRow({ id: "max", entityID: "max", name: "MAXPlanetary (REV)", isAssembly: true, partType: "purchased", vendor: "REV" }),
+      testRow({ id: "max-m", entityID: "max-m", name: "MAXPlanetary (REV)-Mirrored", isAssembly: true, partType: "purchased" }),
     ];
     const shown = render(findMirrorCandidates(kitRows, []));
     expect(shown).toContain('Merge "MAXPlanetary (REV)-Mirrored" into "MAXPlanetary (REV)" (one more "MAXPlanetary (REV)")?');
@@ -96,7 +96,7 @@ describe("finding the question's rows (the user's request, 2026-12-13)", () => {
   const sameNames = () => [
     testRow({ id: "drum", entityID: "drum", name: "Drum", isAssembly: true }),
     testRow({ id: "p-made", entityID: "p-made", name: "Part 1", catalogNumber: "2710-3015", parentId: "drum" }),
-    testRow({ id: "p-bought", entityID: "p-bought", name: "Part 1", catalogNumber: "2710-3001", vendor: "REV" }),
+    testRow({ id: "p-bought", entityID: "p-bought", name: "Part 1", catalogNumber: "2710-3001", vendor: "REV", partType: "purchased" }),
   ];
   const all = sameNames();
   // A plain same name pairs only with the same shape (mirrorCopies.ts).

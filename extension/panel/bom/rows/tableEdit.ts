@@ -5,11 +5,13 @@
  * Table edits stay in this browser until Publish BOM: cells that differ from
  * the database (or, for items not saved yet, from what was loaded) are
  * marked. Standard Content / vendor parts / the insides of a bought
- * sub-assembly: nothing editable. Marked standard: only the mark. While `locked` (a refresh, publish or loading runs) cell
+ * sub-assembly: nothing editable, except a vendor part's Part type. Bought
+ * (Standard or Purchased): only the Part type. While `locked` (a refresh, publish or loading runs) cell
  * edits are refused (they would be lost).
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
-import { changedFields, EDITABLE_FIELDS, fileRuleForMaterial, fillCatalogNumberAfterEdit, isExternalRow, markBoughtInsides } from "./rowRules";
+import { canPickPartType, changedFields, EDITABLE_FIELDS, fileRuleForMaterial, fillCatalogNumberAfterEdit, isExternalRow, markBoughtInsides } from "./rowRules";
+import { isBoughtRow, isPartType } from "./partType";
 
 interface TableEditResult {
   nextRows: AssemblyBomRow[];
@@ -17,7 +19,7 @@ interface TableEditResult {
   edited: boolean;
   /** Some cell edits were refused (put back). */
   blocked: boolean;
-  /** Sub-assemblies whose standard mark was removed: their insides need loading. */
+  /** Sub-assemblies that stopped being bought: their insides need loading. */
   unmarkedNow: AssemblyBomRow[];
 }
 
@@ -29,9 +31,9 @@ export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[]
   /** A cell value changed (not just a row expanded or collapsed): undoable. */
   let edited = false;
 
-  // Sub-assemblies whose standard-part mark was removed in this edit. Marking
-  // one keeps its insides: shown under it, locked, left out of checks and
-  // publishing (withoutBoughtInsides).
+  // Sub-assemblies that stopped being bought (Part type back to Regular) in
+  // this edit. A bought one keeps its insides: shown under it, locked, left
+  // out of checks and publishing (withoutBoughtInsides).
   const unmarkedNow: AssemblyBomRow[] = [];
 
   const nextRows = newData.map((shown) => {
@@ -45,11 +47,13 @@ export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[]
       (k) => (row as unknown as Record<string, unknown>)[k] !== (prev as unknown as Record<string, unknown>)[k]
     );
     if (editedKeys.length === 0) return row; // e.g. expanding/collapsing a row
-    // Standard Content / vendor parts: nothing editable. Marked standard: only
-    // the mark (to undo it). Mid-refresh or mid-publish edits would be lost.
-    const refused = editedKeys.filter(
-      (k) =>
-        locked || insideBought || isExternalRow(prev) || (prev.markedStandard && k !== "markedStandard")
+    // Standard Content / vendor parts: nothing editable but a vendor part's
+    // Part type. Bought: only the Part type (to change it back). A value that
+    // isn't a Part type (pasted text) is refused. Mid-refresh or mid-publish edits would be lost.
+    const refused = editedKeys.filter((k) =>
+      k === "partType"
+        ? locked || insideBought || !canPickPartType(prev) || !isPartType(row.partType)
+        : locked || insideBought || isExternalRow(prev) || isBoughtRow(prev)
     );
     if (refused.length < editedKeys.length) edited = true;
     if (refused.length > 0) {
@@ -67,7 +71,7 @@ export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[]
     // item; each sub-assembly is listed once here.)
     // A name that starts with a catalog number fills an empty one (same undo step).
     if (editedKeys.some((k) => (k === "name" || k === "catalogNumber") && !refused.includes(k))) row = fillCatalogNumberAfterEdit(prev, row);
-    if (row.isAssembly && !row.markedStandard && !!prev.markedStandard && !unmarkedNow.some((r) => r.id === row.id)) {
+    if (row.isAssembly && !isBoughtRow(row) && isBoughtRow(prev) && !unmarkedNow.some((r) => r.id === row.id)) {
       unmarkedNow.push(row);
     }
     // Marked only while it differs from the saved (or loaded) value: typing

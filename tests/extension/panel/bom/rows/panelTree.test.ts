@@ -32,7 +32,7 @@ describe("treeInputFromRows", () => {
       testRow({ id: "S", parentId: "A", isAssembly: true }),
       testRow({ id: "S", parentId: "B", isAssembly: true }),
       testRow({ id: "s1", parentId: "S" }),
-      testRow({ id: "bought", parentId: "A", isAssembly: true, markedStandard: true }),
+      testRow({ id: "bought", parentId: "A", isAssembly: true, partType: "purchased" }),
       testRow({ id: "A", parentId: "S", isAssembly: true }), // S contains A, which contains S
     ];
     const tree = treeInputFromRows(rows, root);

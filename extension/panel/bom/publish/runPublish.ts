@@ -48,6 +48,7 @@ import {
 } from "./publishTree";
 import { tPublish } from "../../i18n/texts/publish";
 import { counted } from "../../i18n/texts";
+import { isBoughtRow } from "../rows/partType";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
@@ -340,7 +341,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
               if (notSaved.has(row.id)) continue; // couldn't be prepared (already reported)
               const progress = track(row.name, "Saving", row.id);
               try {
-                const blocked = row.isAssembly && !row.markedStandard ? blockedBy(row.id) : [];
+                const blocked = row.isAssembly && !isBoughtRow(row) ? blockedBy(row.id) : [];
                 if (blocked.length > 0) {
                   failSave(row, tPublish("blockedInside", { name: String(row.name ?? ""), inner: String(blocked[0].name ?? "") }));
                   continue;

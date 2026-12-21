@@ -67,6 +67,7 @@ import {
   MATERIAL_IN_ONSHAPE_NOTE,
   materialEditedParts,
   isHiddenByStandardToggle,
+  canPickPartType,
   isLockedRow,
   needsCatalogNumber,
   countMissingCatalogNumbers,
@@ -103,6 +104,7 @@ import { useLanguage } from "../i18n/language";
 import { counted } from "../i18n/texts";
 import { tBom as t } from "../i18n/texts/bomPage";
 import { tBomUi } from "../i18n/texts/bomComponents";
+import { isBoughtRow } from "./rows/partType";
 
 
 export default function BomPage() {
@@ -617,7 +619,7 @@ export default function BomPage() {
             if (!mountedRef.current) return; // panel closed: don't touch the saved copy
             const current = currentTreeRef.current.rows;
             // Still unmarked (and still there)? Then add its insides.
-            if (!current.some((r) => r.id === row.id && !r.markedStandard)) return;
+            if (!current.some((r) => r.id === row.id && !isBoughtRow(r))) return;
             // Already has them (e.g. a Refresh reloaded the tree meanwhile):
             // adding them again would duplicate the rows.
             if (current.some((r) => r.parentId === row.id)) return;
@@ -715,10 +717,10 @@ export default function BomPage() {
     // A bought sub-assembly's insides go with it.
     return (row: AssemblyBomRow) =>
       (hideStandardAssemblies && !!row.insideBought) ||
-      (row.isAssembly ? hideStandardAssemblies && !!row.markedStandard : hideStandardParts && isHiddenByStandardToggle(row));
+      (row.isAssembly ? hideStandardAssemblies && isBoughtRow(row) : hideStandardParts && isHiddenByStandardToggle(row));
   }, [hideStandardParts, hideStandardAssemblies]);
   const standardPartCount = useMemo(() => rows.filter((r) => !r.isAssembly && isHiddenByStandardToggle(r)).length, [rows]);
-  const standardAssemblyCount = useMemo(() => rows.filter((r) => r.isAssembly && r.markedStandard).length, [rows]);
+  const standardAssemblyCount = useMemo(() => rows.filter((r) => r.isAssembly && isBoughtRow(r)).length, [rows]);
 
   /**
    * A click on a side of the mirrored-copy question: shows its rows. In the
@@ -832,15 +834,18 @@ export default function BomPage() {
   /** Rows covered by the table's cell selection (the "N rows selected" bar shows for 2 or more). */
   const [selectedRows, setSelectedRows] = useState<AssemblyBomRow[]>([]);
   const selectedEditable = useMemo(() => selectedRows.filter((r) => !isLockedRow(r)), [selectedRows]);
+  const selectedTypePickable = useMemo(() => selectedRows.filter(canPickPartType), [selectedRows]);
   /** Sets one cell on every selected row it applies to (a normal edit: Ctrl+Z undoes it). */
   const setOnSelected = useCallback(
     (field: BulkField, value: string | boolean) => {
-      const partsOnly = field !== "engineer"; // material and files are for parts
-      const ids = new Set(selectedEditable.filter((r) => !partsOnly || !r.isAssembly).map((r) => r.id));
+      const partsOnly = field !== "engineer" && field !== "partType"; // material and files are for parts
+      // The Part type can be picked on bought (locked) rows too.
+      const candidates = field === "partType" ? selectedTypePickable : selectedEditable;
+      const ids = new Set(candidates.filter((r) => !partsOnly || !r.isAssembly).map((r) => r.id));
       if (ids.size === 0) return;
       handleTableEdit(rows.map((r) => (ids.has(r.id) ? ({ ...r, [field]: value } as AssemblyBomRow) : r)));
     },
-    [selectedEditable, rows, handleTableEdit]
+    [selectedEditable, selectedTypePickable, rows, handleTableEdit]
   );
 
   /** Puts `value` in the `field` cell of every use of the item (a normal edit). */
@@ -1455,6 +1460,7 @@ export default function BomPage() {
             <SelectionEditBar
               rowCount={selectedRows.length}
               editableCount={selectedEditable.length}
+              partTypeCount={selectedTypePickable.length}
               disabled={busy}
               onSet={setOnSelected}
             />

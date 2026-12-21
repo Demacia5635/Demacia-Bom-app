@@ -31,7 +31,7 @@ describe("applyTableEdit (a table edit applied to the rows)", () => {
     const asm = loaded({ id: "a", isAssembly: true, source: "db" });
     const child = loaded({ id: "c", parentId: "a", isAssembly: true, source: "db" });
     const grandchild = loaded({ id: "g", parentId: "c", name: "Slice", source: "db" });
-    const marked = applyTableEdit([asm, child, grandchild], [{ ...asm, markedStandard: true }, child, grandchild], false);
+    const marked = applyTableEdit([asm, child, grandchild], [{ ...asm, partType: "purchased" }, child, grandchild], false);
     expect(marked.nextRows.map((r) => r.id)).toEqual(["a", "c", "g"]);
     // Its insides can't be edited now (from the table or any other way), and the table's flag isn't kept.
     const [a, c, g] = marked.nextRows;
@@ -39,7 +39,7 @@ describe("applyTableEdit (a table edit applied to the rows)", () => {
     expect(edit.nextRows[2].name).toBe("Slice");
     expect(edit.nextRows[2]).not.toHaveProperty("insideBought");
     expect(applyTableEdit(marked.nextRows, [a, c, { ...g, name: "Other" }], false).blocked).toBe(true);
-    const unmarked = applyTableEdit([a, c, g], [{ ...a, markedStandard: false }, c, g], false);
+    const unmarked = applyTableEdit([a, c, g], [{ ...a, partType: "regular" }, c, g], false);
     expect(unmarked.unmarkedNow.map((r) => r.id)).toEqual(["a"]);
     // Unmarked: editable again.
     expect(applyTableEdit(unmarked.nextRows, [unmarked.nextRows[0], c, { ...g, name: "Other" }], false).nextRows[2].name).toBe("Other");

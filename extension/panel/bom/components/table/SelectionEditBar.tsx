@@ -1,24 +1,29 @@
 import { useState } from "react";
 import { useLanguage } from "../../../i18n/language";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
+import { PART_TYPES, partTypeLabel, type PartType } from "../../rows/partType";
 
 /** The cells the bar can set on every selected row. */
-export type BulkField = "material" | "engineer" | "wantStl" | "wantParasolid";
+export type BulkField = "material" | "engineer" | "wantStl" | "wantParasolid" | "partType";
 
 /**
  * At the bottom of the panel while the selection covers several rows: sets Material,
- * Engineer, or the STL / Parasolid ticks on all of them at once. Bought
- * (locked) rows are skipped; material and files apply to parts only.
+ * Designer, the STL / Parasolid ticks or the Part type on all of them at once.
+ * Bought (locked) rows are skipped, except for the Part type; material and
+ * files apply to parts only.
  */
 export default function SelectionEditBar({
   rowCount,
   editableCount,
+  partTypeCount,
   disabled,
   onSet,
 }: {
   rowCount: number;
   /** Selected rows that aren't locked (bought / vendor / Standard Content). */
   editableCount: number;
+  /** Selected rows whose Part type can be picked (canPickPartType: bought ones too). */
+  partTypeCount: number;
   /** While loading or publishing. */
   disabled: boolean;
   onSet: (field: BulkField, value: string | boolean) => void;
@@ -26,6 +31,7 @@ export default function SelectionEditBar({
   useLanguage();
   const [material, setMaterial] = useState("");
   const [engineer, setEngineer] = useState("");
+  const [partType, setPartType] = useState<PartType>("purchased");
   const off = disabled || editableCount === 0;
   const textField = (label: string, field: "material" | "engineer", value: string, set: (v: string) => void) => (
     <label className="bom-toolbar-toggle">
@@ -74,6 +80,30 @@ export default function SelectionEditBar({
       {textField(t("colEngineer"), "engineer", engineer, setEngineer)}
       {tickField("STL", "wantStl")}
       {tickField("Parasolid", "wantParasolid")}
+      <label className="bom-toolbar-toggle">
+        {t("colPartType")}
+        <select
+          value={partType}
+          onChange={(e) => setPartType(e.target.value as PartType)}
+          disabled={disabled || partTypeCount === 0}
+          className="rounded border border-zinc-700 bg-transparent px-1 py-0.5"
+        >
+          {PART_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {partTypeLabel(type)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="bom-toolbar-btn"
+          disabled={disabled || partTypeCount === 0}
+          onClick={() => onSet("partType", partType)}
+          title={t("selSetTitle", { label: t("colPartType") })}
+        >
+          {t("selSet")}
+        </button>
+      </label>
     </div>
   );
 }

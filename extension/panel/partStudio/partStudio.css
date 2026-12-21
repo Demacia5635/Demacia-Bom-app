@@ -112,6 +112,8 @@ html[dir="rtl"] .ps-value { unicode-bidi: plaintext; text-align: right; }
 html[lang="he"] .ps-field.ps-edited > .ps-label::after { content: " · נערך"; }
 .ps-has-problem .ps-value { color: var(--ps-red); border-color: var(--ps-red); background: var(--ps-red-bg); }
 .ps-note { font-size: 11px; }
+.ps-select { font: inherit; color: inherit; background: var(--ps-field); border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; }
+.ps-select:disabled { opacity: 0.7; cursor: default; }
 .ps-ticks { display: flex; gap: 14px; padding-top: 2px; flex-wrap: wrap; }
 .ps-ticks label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
 .ps-ticks input { accent-color: var(--ps-accent); margin: 0; }

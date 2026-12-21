@@ -49,6 +49,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import { configTag } from "../models/onshapeKeys";
 import { combineByGroup } from "./copyRows";
 import { changedFields, rowsInsideBought } from "./rowRules";
+import { isBoughtRow } from "./partType";
 
 export type MirrorKind = "part" | "kit";
 
@@ -117,7 +118,7 @@ const answerKey = (kind: MirrorKind, mirrored: string, original: string) => `${k
 /** One question (and its answer), as a string. */
 export const mirrorQuestionKey = (c: Pick<MirrorCandidate, "kind" | "mirroredKey" | "originalKey">): string => answerKey(c.kind, c.mirroredKey, c.originalKey);
 
-const isBoughtItself = (r: AssemblyBomRow) => !!r.isStandardContent || !!r.markedStandard || !!r.vendor?.trim();
+const isBoughtItself = (r: AssemblyBomRow) => isBoughtRow(r);
 
 const quantityOf = (r: AssemblyBomRow) => Number(r.quantity) || 1;
 
@@ -362,8 +363,9 @@ function replaceAssembly(rows: AssemblyBomRow[], gone: AssemblyBomRow, kit: Asse
 
 /**
  * On load: parts and sub-assemblies whose name is a bought item's with the
- * Mirrored marker are marked standard (an unpublished change, which can be
- * unticked; `markedStandardFromMirror` says why, on hover). Sub-assemblies
+ * Mirrored marker are set to Standard (an unpublished change, which can be
+ * changed; `partTypeFromMirror` says why, on hover). Not when a Part type was
+ * already saved for it (someone picked one: theirs stays). Sub-assemblies
  * first, so the insides of a mirrored kit are left as its insides. The same
  * array when there's nothing to mark.
  */
@@ -375,13 +377,21 @@ export function markMirroredBought(rows: AssemblyBomRow[]): AssemblyBomRow[] {
     const boughtNames = new Set(bought.map((r) => norm(r.name)).filter(Boolean));
     const ids = new Set(
       list
-        .filter((r) => r.isAssembly === assemblies && !isBoughtItself(r) && !inside.has(r) && hasMirrorMarker(r.name) && boughtNames.has(mirrorBase(r.name)))
+        .filter(
+          (r) =>
+            r.isAssembly === assemblies &&
+            !isBoughtItself(r) &&
+            r.partTypeSaved === undefined &&
+            !inside.has(r) &&
+            hasMirrorMarker(r.name) &&
+            boughtNames.has(mirrorBase(r.name))
+        )
         .map((r) => r.id)
     );
     if (ids.size === 0) return list;
     return list.map((r) => {
       if (!ids.has(r.id)) return r;
-      const marked = { ...r, markedStandard: true, markedStandardFromMirror: true };
+      const marked: AssemblyBomRow = { ...r, partType: "standard", partTypeFromMirror: true };
       return { ...marked, modified: changedFields(marked, marked.baseline ?? marked.loaded) };
     });
   };
