@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import {
+  downloadable,
+  downloadName,
+  fileCounts,
+  filesOfPart,
+  isOpen,
+  isShownPicture,
+  type ProductionFile,
+  type WorkOrderFiles,
+} from "../../../../web/util/workOrders/productionFiles";
+import { stateText } from "../../../../web/pages/workOrder/files/fileState";
+import { strings } from "../../../../web/pages/workOrder/files/files.strings";
+import { filesText } from "../../../../web/pages/workOrder/export/useWorkOrderPdfExport";
+
+const t = (key: keyof typeof strings.en, vars?: Record<string, string>) =>
+  strings.en[key].replace(/\{(\w+)\}/g, (_, k: string) => vars?.[k] ?? "");
+
+const f = (over: Partial<ProductionFile>): ProductionFile => ({
+  id: "11111111-2222-3333-4444-555555555555",
+  kind: "gcode",
+  partID: "p1",
+  label: "plate.gcode",
+  name: "9901-1101 v3 Up to date.gcode",
+  mimeType: "text/plain",
+  size: 1200,
+  catalogNumber: "9901-1101",
+  state: "current",
+  uploadedBy: "Dana",
+  createdAt: "2026-12-20T10:00:00Z",
+  ...over,
+});
+
+const all: WorkOrderFiles = {
+  files: [
+    f({ id: "a", state: "current" }),
+    f({ id: "b", state: "pending", pendingReason: "geometry" }),
+    f({ id: "c", state: "old", kind: "picture", mimeType: "image/png" }),
+    f({ id: "d", state: "obsolete", trashedAt: "2026-12-21T10:00:00Z", restoreUntil: "2027-01-20T10:00:00Z" }),
+    f({ id: "e", partID: "p2" }),
+  ],
+  drawings: [f({ id: "g", kind: "drawing", mimeType: "application/pdf", state: "pending", pendingReason: "newDrawing" })],
+};
+
+describe("work-order files (#40)", () => {
+  it("groups a line's files and its part's drawings", () => {
+    const mine = filesOfPart(all, "p1");
+    expect(mine.gcode.map((x) => x.id)).toEqual(["a", "b", "d"]);
+    expect(mine.picture.map((x) => x.id)).toEqual(["c"]);
+    expect(mine.drawing.map((x) => x.id)).toEqual(["g"]);
+    expect(filesOfPart(null, "p1").gcode).toEqual([]);
+    expect(filesOfPart(all, undefined).drawing).toEqual([]);
+  });
+
+  it("counts open files and those waiting for a decision", () => {
+    expect(fileCounts(all, "p1")).toEqual({ open: 3, pending: 2 });
+    expect(fileCounts(all, "p2")).toEqual({ open: 1, pending: 0 });
+  });
+
+  it("never offers a download for obsolete or removed files", () => {
+    expect(downloadable(f({ state: "current" }))).toBe(true);
+    expect(downloadable(f({ state: "old" }))).toBe(true);
+    expect(downloadable(f({ state: "obsolete" }))).toBe(false);
+    expect(downloadable(f({ state: "old", trashedAt: "2026-12-21T10:00:00Z" }))).toBe(false);
+    expect(isOpen(f({ state: "old" }))).toBe(false);
+  });
+
+  it("shows a picture only when the server's type and the record's agree on PNG, JPEG or WebP", () => {
+    const png = f({ kind: "picture", mimeType: "image/png" });
+    expect(isShownPicture(new Blob([], { type: "image/png" }), png)).toBe(true);
+    expect(isShownPicture(new Blob([], { type: "image/jpeg" }), png)).toBe(false);
+    expect(isShownPicture(new Blob([], { type: "image/svg+xml" }), f({ mimeType: "image/svg+xml" }))).toBe(false);
+    expect(isShownPicture(new Blob([], { type: "application/pdf" }), f({ mimeType: "application/pdf" }))).toBe(false);
+    expect(isShownPicture(new Blob([], { type: "text/html" }), f({ mimeType: "text/html" }))).toBe(false);
+  });
+
+  it("saves under the server's name, never the uploader's label", () => {
+    expect(downloadName(f({ label: "../../evil.exe", name: "9901-1101 v3 Up to date.gcode" }))).toBe("9901-1101 v3 Up to date.gcode");
+    expect(downloadName(f({ label: "x.gcode", name: "" }))).toBe("gcode-11111111");
+  });
+
+  it("says pending as a warning, never as Up to date, and who decided", () => {
+    expect(stateText(f({ state: "pending" }), t)).toEqual({ text: "⚠ Needs a decision", tone: "warn" });
+    expect(stateText(f({ state: "current" }), t).text).toBe("Up to date");
+    expect(stateText(f({ state: "obsolete", decidedBy: "Noa", decidedAt: "2026-12-21T10:00:00Z" }), t).text).toBe("Obsolete, set by Noa, 21/12/2026");
+    expect(stateText(f({ state: "old", decidedBy: "Noa", decidedAt: "2026-12-21T10:00:00Z" }), t).text).toBe("Old, set by Noa, 21/12/2026");
+  });
+
+  it("lists files in the PDF by name and state only", () => {
+    const text = filesText(all, "p1", t);
+    expect(text).toBe("plate.gcode (Up to date); plate.gcode (⚠ Needs a decision); plate.gcode (Obsolete); plate.gcode (Old); plate.gcode (⚠ Needs a decision)");
+    expect(text).not.toMatch(/https?:|drive|\/api\//i);
+  });
+});

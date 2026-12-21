@@ -118,9 +118,9 @@ export default function TableCell<T extends RowData>({
                         onClick={(e) => { e.stopPropagation(); col.onButtonClick?.(row); }}
                         disabled={col.isDisabled?.(row) ?? false}
                         title={col.buttonTitle}
-                        className="cell-btn"
+                        className={`cell-btn ${col.rowButtonClass?.(row) ?? ""}`.trim()}
                     >
-                        {col.buttonText || t("action")}
+                        {col.rowButtonText?.(row) || col.buttonText || t("action")}
                     </button>
                 );
             case "boolean":
