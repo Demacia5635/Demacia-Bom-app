@@ -38,16 +38,16 @@ export const BOX_H = BOX_TEXT_H + 2 * (BOX_PAD_Y + BOX_BORDER);
 /** Height of a box showing its image (right of its text). */
 export const BOX_H_IMAGE = Math.max(BOX_TEXT_H, BOX_IMAGE) + 2 * (BOX_PAD_Y + BOX_BORDER);
 /** The widest a part's text gets when long names are off (then cut, with a tooltip). */
-export const PART_W = 200;
-export const PART_ROW = 22;
-export const PART_ROW_IMAGE = 32;
+const PART_W = 200;
+const PART_ROW = 22;
+const PART_ROW_IMAGE = 32;
 export const PART_IMAGE = 28;
 /** Between a part's text and its image. */
 export const PART_IMAGE_GAP = 6;
 /** Between the parts of a part label (number, name, quantity). */
-export const PART_TEXT_GAP = 6;
+const PART_TEXT_GAP = 6;
 /** A part's warning icon and the gap after it (only when it has a problem). */
-export const PART_WARN_W = 16;
+const PART_WARN_W = 16;
 /** A leaf's parts' line, from the box's left edge. */
 const LINE_INSET = 14;
 const TICK = 12;
@@ -127,11 +127,11 @@ export interface LayoutOptions {
 
 const FONT_PX: Record<TextKind, number> = { boxNumber: 13.6, boxName: 11.5, partNumber: 12, partName: 12, qty: 12 };
 /** A rough measure (tests): average character widths. */
-export const roughMeasure = (text: string, kind: TextKind) => text.length * FONT_PX[kind] * 0.56;
+const roughMeasure = (text: string, kind: TextKind) => text.length * FONT_PX[kind] * 0.56;
 
 /** The diagram's zoom range. */
-export const MIN_ZOOM = 0.1;
-export const MAX_ZOOM = 2;
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 2;
 export const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(z * 100) / 100));
 
 /**
@@ -144,7 +144,7 @@ export function fitZoomFor(available: number, width: number): number {
 }
 
 /** Catalog-number order, numbers within the text compared as numbers; items without one last. */
-export function byCatalogNumber(a: { catalogNumber: string; name: string }, b: { catalogNumber: string; name: string }): number {
+function byCatalogNumber(a: { catalogNumber: string; name: string }, b: { catalogNumber: string; name: string }): number {
   if (!a.catalogNumber !== !b.catalogNumber) return a.catalogNumber ? -1 : 1;
   return (
     a.catalogNumber.localeCompare(b.catalogNumber, undefined, { numeric: true }) ||

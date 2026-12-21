@@ -5,8 +5,9 @@
  *
  * The BOM extension saves a bought sub-assembly (a motor, a gearbox...) as a
  * BOM record with its part type, plus a part record with the same id. Records
- * saved before part types existed are typed by partTypeOf (a vendor or the old
- * hand tick no longer count).
+ * saved before part types existed are typed by partTypeOf: Onshape Standard
+ * Content is Standard, the old hand tick is Purchased, everything else
+ * (a vendor alone too) Regular.
  */
 import type { BomModel, PartModel } from "../../shared/util/misc/models";
 import { isBoughtType } from "../../shared/util/parts/partType";

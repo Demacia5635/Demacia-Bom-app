@@ -78,7 +78,7 @@ function Unbroken({ text }: { text: string }) {
 }
 
 /** "Or put it in the issues folder." with the folder's words linked. */
-export function IssuesFolderLink({ url, lang }: { url: string; lang: Language }) {
+function IssuesFolderLink({ url, lang }: { url: string; lang: Language }) {
   const [before, after = ""] = inLanguage(lang, () => strings.t("issuesFolder")).split("{link}");
   return (
     <span>
