@@ -24,7 +24,7 @@ One file per version: `v<version>.md`, listing what changed in the server (`serv
 | [6.11.0](v6.11.0.md) | 2026-12-13 | Saves the panel's mirrored-copy answers |
 | [6.12.0](v6.12.0.md) | 2026-12-15 | Data Health problems carry their kind and values; bought kits not checked as tops |
 | [6.13.0](v6.13.0.md) | 2026-12-21 | Website part edits limited to comments and price |
-| [6.13.1](v6.13.1.md) | 2026-12-21 | Part type stored on parts and assemblies |
+| [6.13.1](v6.13.1.md) | 2026-12-22 | Part type stored on parts and assemblies |
 | [6.5.5](v6.5.5.md) | 2026-12-06 | A new work order's lines keep only the editable fields (Sec N4) |
 | [6.5.4](v6.5.4.md) | 2026-12-05 | A new work order's lines checked, its text capped (Sec L15) |
 | [6.5.3](v6.5.3.md) | 2026-12-05 | Work-order line edits and CNC merges checked on the server (Sec L14) |
