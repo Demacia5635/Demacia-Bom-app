@@ -79,7 +79,7 @@ const save = (body: Rec, as: "website" | "admin" | "extension" | "unsigned") => 
 describe("mass and size on part saves", () => {
     it("the website can't change them: 400 MEASURED_IN_ONSHAPE, nothing saved", async () => {
         for (const [as, body] of [["website", { mass: 13 }], ["website", { size: "100 × 50 × 8 mm" }], ["admin", { mass: 1 }], ["website", { mass: null }], ["website", { size: "" }]] as const) {
-            const r = await save({ name: "Plate", ...body }, as);
+            const r = await save({ comments: "x", ...body }, as);
             expect(r.status).toBe(400);
             const reply = await r.json();
             expect(reply).toMatchObject({ code: "MEASURED_IN_ONSHAPE", message: "Mass and size come from Onshape: publish from the extension" });
@@ -88,17 +88,22 @@ describe("mass and size on part saves", () => {
         expect(writes).toEqual([]);
         expect(stored).toMatchObject({ mass: 12.5, size: "100 × 50 × 6 mm" });
     });
-    it("the website can save a part with them unchanged (also as text, or spaced)", async () => {
-        expect((await save({ name: "Plate 2", mass: 12.5, size: "100 × 50 × 6 mm" }, "website")).status).toBe(200);
-        expect((await save({ name: "Plate 3", mass: "12.5", size: " 100 × 50 × 6 mm " }, "website")).status).toBe(200);
-        expect((await save({ name: "Plate 4" }, "website")).status).toBe(200);
-        expect(stored!.name).toBe("Plate 4");
+    it("an unchanged value passes the mass check (also as text, or spaced); the website then may send only comments and price", async () => {
+        for (const body of [{ mass: 12.5, size: "100 × 50 × 6 mm" }, { mass: "12.5", size: " 100 × 50 × 6 mm " }]) {
+            const r = await save({ comments: "c", ...body }, "website");
+            expect(r.status).toBe(400);
+            expect(await r.json()).toMatchObject({ code: "NOT_EDITABLE_ON_WEBSITE" });
+        }
+        expect((await save({ name: "Plate 2", mass: 12.5 }, "extension")).status).toBe(200);
+        expect(stored!.name).toBe("Plate 2");
     });
     it("an empty value stays empty: a part without mass can be saved with mass null or \"\"", async () => {
         delete stored!.mass;
-        expect((await save({ name: "Plate", mass: null }, "website")).status).toBe(200);
-        expect((await save({ name: "Plate", mass: "" }, "website")).status).toBe(200);
-        expect((await save({ name: "Plate", mass: 3 }, "website")).status).toBe(400);
+        expect((await save({ name: "Plate", mass: null }, "extension")).status).toBe(200);
+        expect((await save({ name: "Plate", mass: "" }, "extension")).status).toBe(200);
+        const r = await save({ comments: "c", mass: 3 }, "website");
+        expect(r.status).toBe(400);
+        expect(await r.json()).toMatchObject({ code: "MEASURED_IN_ONSHAPE" });
     });
     it("the signed-in extension changes them", async () => {
         const r = await save({ mass: 13.2, size: "100 × 50 × 8 mm" }, "extension");

@@ -10,6 +10,8 @@ import { rememberMovedOff, unsignedFileChangeProblem } from "../../services/auth
 import { makeGetByIds } from "../shared/getByIds";
 import { makeListAll } from "../shared/listAll";
 import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../../lib/catalogNumbers";
+import { isWebsiteSave, websitePartProblem } from "./websitePartFields";
+import { recordTypeChange, resolvePartType } from "./partTypeSave";
 import { imageFieldError } from "../../lib/imageFields";
 import { measureChangeError } from "../../lib/onshapeMeasures";
 
@@ -48,7 +50,7 @@ function keyOf(onshapeID: Partial<OnshapeID> | null | undefined): string {
 /** The other made part that holds this catalogKey, if any (several only before the merge). */
 async function catalogHolder(catalogKey: string, exceptId: string): Promise<Record<string, any> | null> {
   const found = await Part.find(catalogKeyQuery([catalogKey]), {
-    id: 1, name: 1, catalogNumber: 1, isStandardContent: 1, markedStandard: 1, vendor: 1, updatedAt: 1,
+    id: 1, name: 1, catalogNumber: 1, isStandardContent: 1, markedStandard: 1, partType: 1, vendor: 1, updatedAt: 1,
   }).lean<Record<string, any>[]>();
   return preferredOf(found.filter((part) => part.id !== exceptId && catalogKeyOf(part) === catalogKey));
 }
@@ -120,13 +122,28 @@ export async function upsertPartByID(
       return res.status(400).json({ message: "geometryHash must be text of at most 200 characters", fields: ["geometryHash"] });
     }
 
-    const updateData: any = { ...cleanUpdateBody(req.body), id: id };
+    const body = cleanUpdateBody(req.body);
+    // Mass and size first: a website save changing them keeps its own code (MEASURED_IN_ONSHAPE).
+    const measureProblem = measureChangeError(body, existing, res.locals.user);
+    if (measureProblem) return res.status(400).json({ code: "MEASURED_IN_ONSHAPE", message: measureProblem.message, fields: [measureProblem.field] });
+    // The website changes comments and price only (websitePartFields.ts).
+    if (isWebsiteSave(res.locals.user)) {
+      const problem = websitePartProblem(body, existing);
+      if (problem) {
+        const { status, ...reply } = problem;
+        return res.status(status).json(reply);
+      }
+    }
+    // The part type: checked, and always stored (partTypeSave.ts).
+    const type = resolvePartType(body, existing, !!res.locals.user);
+    if ("problem" in type) {
+      const { status, ...reply } = type.problem;
+      return res.status(status).json(reply);
+    }
+    const updateData: any = { ...body, partType: type.partType, id: id };
     // Image fields: a Drive file ID, a data: image or empty (security review L9).
     const imageProblem = imageFieldError(updateData, existing);
     if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
-    // Mass and size: changed only by the extension's publish (the user's rule, onshapeMeasures.ts).
-    const measureProblem = measureChangeError(updateData, existing, res.locals.user);
-    if (measureProblem) return res.status(400).json({ code: "MEASURED_IN_ONSHAPE", message: measureProblem.message, fields: [measureProblem.field] });
     if (typeof updateData.geometryHash === "string" && updateData.geometryHash.trim() !== "") updateData.geometryHash = updateData.geometryHash.trim();
     else delete updateData.geometryHash;
 
@@ -196,6 +213,7 @@ export async function upsertPartByID(
         details: { from: fromKey, to: toKey },
       });
     }
+    if (type.from) recordTypeChange("part", id, name, who, type.from, type.partType);
     if (created) {
       recordEvent({ kind: "part.create", who, record: { kind: "part", id, name }, message: `${whoOf(who)} added part ${name}` });
     } else if (existing && !isStandardPart(existing) && Number.isInteger(saved?.revision)) {

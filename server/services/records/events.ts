@@ -6,6 +6,7 @@
  * Kinds:
  * - part.create, part.revision (details: { from, to, fields }), part.delete,
  *   part.relink (Onshape gave the part a new ID; details: { from, to } record keys)
+ * - part.type, bom.type (the part type changed, #44; details: { from, to })
  * - bom.publish (one per top-level assembly after a publish: details { bomSaves })
  * - workOrder.create, workOrder.save, workOrder.part (details: { partID, fields }),
  *   workOrder.cncGroup (details: { groupID, partIDs })

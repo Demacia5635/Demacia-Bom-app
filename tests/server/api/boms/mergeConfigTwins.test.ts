@@ -44,10 +44,10 @@ function seed() {
             { id: TWO + TAG2, name: "Wrist", subAssemblies: [], parts: [] },
         ],
         part: [
-            { id: KIT, name: "Planetary kit", catalogNumber: "9901-4000", markedStandard: true, price: 120, avatarID: "imgOldKit000001", stlLink: "stlOldKit000001" },
-            { id: KIT + TAG, name: "Planetary kit", markedStandard: true, avatarID: "imgNewKit000001" },
-            { id: BOTH, name: "Spacer kit", markedStandard: true },
-            { id: BOTH + TAG, name: "Spacer kit", markedStandard: true },
+            { id: KIT, name: "Planetary kit", catalogNumber: "9901-4000", markedStandard: true, partType: "purchased", price: 120, avatarID: "imgOldKit000001", stlLink: "stlOldKit000001" },
+            { id: KIT + TAG, name: "Planetary kit", markedStandard: true, partType: "purchased", avatarID: "imgNewKit000001" },
+            { id: BOTH, name: "Spacer kit", markedStandard: true, partType: "purchased" },
+            { id: BOTH + TAG, name: "Spacer kit", markedStandard: true, partType: "purchased" },
         ],
         workOrder: [
             { id: "9901-wo-1", name: "Gearbox x2", bomID: OLD, parts: [] },
@@ -170,7 +170,7 @@ describe("the plan", () => {
     });
     it("a made part's catalog number is its identity: never filled", () => {
         expect(fillsFor("part", { catalogNumber: "9901-2000", material: "Steel" }, {})).toEqual({ material: "Steel" });
-        expect(fillsFor("part", { catalogNumber: "9901-2000" }, { markedStandard: true })).toEqual({ catalogNumber: "9901-2000" });
+        expect(fillsFor("part", { catalogNumber: "9901-2000" }, { partType: "purchased" })).toEqual({ catalogNumber: "9901-2000" });
     });
     it("a file another record uses stays", () => {
         const boms = [{ id: OLD, driveFileId: "sharedFile00001" }, { id: OLD + TAG, avatarID: "imgOfTwin000001" }, { id: ROOT, driveFileId: "sharedFile00001" }];

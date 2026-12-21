@@ -27,11 +27,17 @@ describe("catalogKeyOf", () => {
     it("is the number for a made part", () => {
         expect(catalogKeyOf({ catalogNumber: "2714-1102 " })).toBe("2714-1102");
     });
-    it("is empty for bought parts (Standard Content, marked standard, vendor)", () => {
+    it("is empty for bought parts (Standard / Purchased, or older Onshape Standard Content)", () => {
         expect(catalogKeyOf({ catalogNumber: "WCP-0941", isStandardContent: true })).toBe("");
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", partType: "purchased" })).toBe("");
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", partType: "standard" })).toBe("");
+    });
+    it("the old hand tick is Purchased (no key); a vendor alone counts as made (#44)", () => {
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", isStandardContent: true, markedStandard: true })).toBe("");
         expect(catalogKeyOf({ catalogNumber: "WCP-0941", markedStandard: true })).toBe("");
-        expect(catalogKeyOf({ catalogNumber: "WCP-0941", vendor: "WCP" })).toBe("");
-        expect(catalogKeyOf({ catalogNumber: "WCP-0941", vendor: "  " })).toBe("WCP-0941");
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", markedStandard: true, partType: "regular" })).toBe("WCP-0941");
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", vendor: "WCP" })).toBe("WCP-0941");
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", isStandardContent: true, partType: "regular" })).toBe("WCP-0941");
     });
     it("is empty without a number", () => {
         expect(catalogKeyOf({ catalogNumber: "N/A" })).toBe("");
