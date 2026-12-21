@@ -4,6 +4,7 @@ import './styles/index.css';
 import App from './App';
 import { installRequestTracking } from '../shared/util/api/slowRequests';
 import SlowRequestNotice from '../shared/components/SlowRequestNotice';
+import SiteIntro from './layout/SiteIntro';
 import { confirmSession } from './auth/auth';
 // The "being updated" screen hears every request (util/serverStatus.ts).
 import { handleSiteUpdated } from './util/serverStatus';
@@ -30,5 +31,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
     <SlowRequestNotice />
+    {/* The opening animation, once per visit (skippable; none with reduce motion). */}
+    <SiteIntro />
   </StrictMode>,
 )

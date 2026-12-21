@@ -84,3 +84,22 @@ describe("part.relink", () => {
     expect(recordLink(relink.record)).toBe("/partSearch?part=d1_w_w1_e1_OLD");
   });
 });
+
+describe("part type changes (#44)", () => {
+  const ev = (kind: string, details: Record<string, unknown>, message = "server line") =>
+    ({ id: "1", at: "2026-12-21T10:00:00Z", kind, who: "Dana", record: { kind: kind.startsWith("bom") ? "bom" : "part", id: "k1", name: "Kraken" }, message, details }) as ActivityEvent;
+
+  it("names the types", () => {
+    expect(readableMessage(ev("part.type", { from: "regular", to: "purchased" }), new Map(), (f) => f)).toBe("Dana set Kraken to Purchased (was Regular part)");
+    expect(readableMessage(ev("bom.type", { to: "standard" }), new Map(), (f) => f)).toBe("Dana set Kraken to Standard");
+  });
+
+  it("keeps the server's line when the details aren't types", () => {
+    expect(readableMessage(ev("part.type", { to: "x" }), new Map(), (f) => f)).toBe("server line");
+  });
+
+  it("has a filter label", () => {
+    expect(KIND_LABELS["part.type"]).toBeTruthy();
+    expect(KIND_LABELS["bom.type"]).toBeTruthy();
+  });
+});

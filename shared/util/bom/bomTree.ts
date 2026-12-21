@@ -12,6 +12,7 @@ import { isolate } from "../../i18n/language";
 import type { CatalogNode } from "../parts/catalogNumbers";
 import { isPurchasedPart, type BomModel, type PartModel } from "../misc/models";
 import { fetchBomsByIds, fetchPartsByIds } from "../api/records";
+import { isBoughtType } from "../parts/partType";
 import { strings } from "./bom.strings";
 
 /** A BOM with every sub-assembly under it, and all their parts. */
@@ -24,12 +25,13 @@ export interface BomTree {
 }
 
 /**
- * A sub-assembly bought whole (marked standard in the extension, or with a
- * vendor): a work order lists it as one purchased line, not the parts inside,
- * and the catalog-number check skips it.
+ * A sub-assembly bought whole (part type Standard or Purchased, partType.ts):
+ * a work order lists it as one purchased line, not the parts inside, and the
+ * catalog-number check skips it. Older records: the old hand tick reads as
+ * Purchased (partTypeOf); a vendor alone doesn't count (#44).
  */
-export function isBoughtAssembly(bom: Pick<BomModel, "markedStandard" | "vendor"> | null | undefined): boolean {
-  return !!bom?.markedStandard || !!bom?.vendor?.trim();
+export function isBoughtAssembly(bom: Pick<BomModel, "partType" | "markedStandard"> | null | undefined): boolean {
+  return isBoughtType(bom);
 }
 
 /**

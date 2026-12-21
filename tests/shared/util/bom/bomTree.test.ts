@@ -15,10 +15,13 @@ function tree(boms: Record<string, Partial<BomModel>>, parts: Record<string, Par
 }
 
 describe("isBoughtAssembly", () => {
-  it("is marked standard or has a vendor", () => {
+  it("is part type Standard or Purchased (older records: the old hand tick is Purchased); a vendor alone doesn't count (#44)", () => {
+    expect(isBoughtAssembly({ partType: "purchased" })).toBe(true);
+    expect(isBoughtAssembly({ partType: "standard" })).toBe(true);
+    expect(isBoughtAssembly({ partType: "regular", markedStandard: true })).toBe(false);
     expect(isBoughtAssembly({ markedStandard: true })).toBe(true);
-    expect(isBoughtAssembly({ vendor: " ACME " })).toBe(true);
-    expect(isBoughtAssembly({ vendor: "   " })).toBe(false);
+    expect(isBoughtAssembly({ vendor: " ACME " } as never)).toBe(false);
+    expect(isBoughtAssembly({})).toBe(false);
     expect(isBoughtAssembly(null)).toBe(false);
   });
 });
@@ -28,8 +31,8 @@ describe("workOrderLines", () => {
     top: { parts: [{ partID: "p1", quantity: 2 }], subAssemblies: [{ bomID: "made", quantity: 3 }, { bomID: "motor", quantity: 2 }, { bomID: "vend", quantity: 1 }] },
     made: { parts: [{ partID: "p1", quantity: 1 }, { partID: "p2", quantity: 4 }], subAssemblies: [{ bomID: "motor", quantity: 1 }, { bomID: "deep", quantity: 2 }] },
     deep: { parts: [{ partID: "p3", quantity: 1 }, { partID: "p1", quantity: 1 }] },
-    motor: { markedStandard: true, parts: [{ partID: "inner", quantity: 5 }] },
-    vend: { vendor: "ACME", parts: [{ partID: "inner2", quantity: 1 }] },
+    motor: { partType: "purchased", parts: [{ partID: "inner", quantity: 5 }] },
+    vend: { partType: "standard", parts: [{ partID: "inner2", quantity: 1 }] },
   });
 
   it("multiplies quantities through sub-assemblies and adds up repeats, sub-assemblies first", () => {
@@ -45,7 +48,7 @@ describe("workOrderLines", () => {
   });
 
   it("always opens the root, even when it is marked standard", () => {
-    const t = tree({ top: { markedStandard: true, parts: [{ partID: "x", quantity: 1 }], subAssemblies: [{ bomID: "a", quantity: 2 }, { bomID: "a", quantity: 3 }] }, a: { parts: [{ partID: "y", quantity: 2 }] } });
+    const t = tree({ top: { partType: "purchased", parts: [{ partID: "x", quantity: 1 }], subAssemblies: [{ bomID: "a", quantity: 2 }, { bomID: "a", quantity: 3 }] }, a: { parts: [{ partID: "y", quantity: 2 }] } });
     expect([...workOrderLines(t).totals]).toEqual([["y", 10], ["x", 1]]);
   });
 
@@ -70,16 +73,16 @@ describe("catalogTree", () => {
         top: { name: "Top", catalogNumber: "T-1", parts: [{ partID: "p1", quantity: 1 }], subAssemblies: [{ bomID: "a", quantity: 1 }, { bomID: "b", quantity: 1 }, { bomID: "a", quantity: 1 }] },
         a: { name: "A", catalogNumber: "A-1", subAssemblies: [{ bomID: "m", quantity: 1 }] },
         b: { name: "B", subAssemblies: [{ bomID: "m", quantity: 1 }] },
-        m: { name: "Motor", vendor: "X" },
+        m: { name: "Motor", partType: "purchased" },
       },
-      { p1: { name: "One", catalogNumber: "1", vendor: "V" } }
+      { p1: { name: "One", catalogNumber: "1", partType: "purchased" } }
     );
     const { root, names } = catalogTree(t);
     expect(root.children.map((c) => c.id)).toEqual(["a", "b", "p1"]);
     expect(root.children[0].children.map((c) => c.id)).toEqual(["m"]);
     expect(root.children[1].children).toEqual([]); // m already checked under a
     expect(root.children[0].children[0].exempt).toBe(true); // bought sub-assembly
-    expect(root.children[2].exempt).toBe(true); // vendor part
+    expect(root.children[2].exempt).toBe(true); // purchased part
     expect(root.exempt).toBe(false); // the root is always checked
     expect(names.get("p1")).toBe("One");
   });

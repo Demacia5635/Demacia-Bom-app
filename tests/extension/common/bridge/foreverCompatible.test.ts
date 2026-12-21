@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FEATURES, PROTOCOL, PROTOCOL_1_FEATURES } from "../../../../extension/common/bridge/protocol";
+import { FEATURES, PROTOCOL, PROTOCOL_1_FEATURES, type BridgePush, type BridgeRequest } from "../../../../extension/common/bridge/protocol";
 import { MIN_SHELL_PROTOCOL, PANEL_NEEDS, bridgeProblemWith } from "../../../../extension/common/bridge/client";
 
 /**
@@ -28,6 +28,17 @@ describe("the hosted panel and the 6.0.0 shell (protocol 1), forever", () => {
     }
     expect(used.size).toBeGreaterThan(3); // the scan really found the calls
     for (const type of used) expect(PROTOCOL_1_FEATURES, `bridge request "${type}"`).toContain(type.split(".")[0]);
+  });
+
+  it("the typed protocol-1 messages are exactly its features", () => {
+    // Every request and push type, once (the compiler checks the lists are complete).
+    const requests: Record<BridgeRequest["type"], true> = {
+      onshape: true, image: true, notify: true, openTab: true, copy: true,
+      "session.get": true, "session.signIn": true, "session.signOut": true, "session.refresh": true, "shellOptions.get": true,
+    };
+    const pushes: Record<BridgePush["type"], true> = { location: true, session: true };
+    const features = new Set([...Object.keys(requests), ...Object.keys(pushes)].map((type) => type.split(".")[0]));
+    expect([...features].sort()).toEqual([...PROTOCOL_1_FEATURES].sort());
   });
 
   it("this shell still speaks protocol 1 with every protocol-1 feature", () => {

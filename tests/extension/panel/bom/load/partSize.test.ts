@@ -12,7 +12,7 @@ describe("needsSize", () => {
     expect(needsSize(testRow())).toBe(true);
     expect(needsSize(testRow({ isAssembly: true }))).toBe(false);
     expect(needsSize(testRow({ isStandardContent: true }))).toBe(false);
-    expect(needsSize(testRow({ vendor: "McMaster" }))).toBe(false);
+    expect(needsSize(testRow({ vendor: "McMaster", partType: "purchased" }))).toBe(false);
     expect(needsSize(testRow({ entityID: "" }))).toBe(false);
   });
 });

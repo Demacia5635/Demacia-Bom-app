@@ -12,7 +12,11 @@ export const tRows = texts(
     labelMaterial: ["Material", "חומר"],
     labelPrice: ["Price", "מחיר"],
     labelComments: ["Comments", "הערות"],
-    labelMarkedStandard: ["Standard item", "פריט סטנדרטי"],
+    // Part type (bom/rows/partType.ts, #44): the column and its list. The stored values stay regular/standard/purchased.
+    labelPartType: ["Part type", "סוג מרכיב"],
+    partTypeRegular: ["Regular part", "חלק רגיל"],
+    partTypeStandard: ["Standard", "פריט סטנדרטי"],
+    partTypePurchased: ["Purchased", "פריט קנוי"],
     // The stored engineer "Standard Part" (rowRules STANDARD_PART_ENGINEER) as shown.
     standardPartEngineer: ["Standard item", "פריט סטנדרטי"],
     materialInOnshape: [

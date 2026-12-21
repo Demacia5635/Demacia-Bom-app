@@ -58,9 +58,7 @@ export const DELETE_TEXTS = {
   },
 };
 
-/** A save refused because the order was deleted meanwhile (409 WORK_ORDER_DELETED). */
-export const SAVE_REFUSED_DELETED = "This work order was deleted, so your change wasn't saved. Ask the admin if you need it back.";
-/** The same, in the language shown (use this one: the constant above is always English). */
+/** A save refused because the order was deleted meanwhile (409 WORK_ORDER_DELETED), in the language shown. */
 export const saveRefusedDeleted = (): string => t("saveRefusedDeleted");
 
 /** The toasts on #/deletes and on a hidden order's page. */

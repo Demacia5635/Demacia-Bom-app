@@ -12,6 +12,7 @@ import { updatedByOf } from "../shared/upsert";
 import { recordEvent, whoOf } from "../../services/records/events";
 import { plainRecord, writeAudit } from "../../services/records/audit";
 import { forgetFile } from "../../services/drive/imageCache";
+import { isBoughtType } from "../../../shared/util/parts/partType";
 
 type Rec = Record<string, any>;
 
@@ -30,15 +31,20 @@ export function driveFilesOf(record: Rec): string[] {
 
 /**
  * The part IDs in use, from all the BOMs: every ID a BOM lists in its parts,
- * plus the ID of every BOM marked standard (a marked sub-assembly is also
- * saved as a part record with its own ID, which it needs while it's marked).
- * Once the mark is removed, that part record is a leftover: not in use.
+ * plus the ID of every bought BOM (part type Standard or Purchased, or the
+ * older hand tick, which reads as Purchased anyway): a bought
+ * sub-assembly is also saved as a part record with its own ID, which it needs
+ * while it's bought. Once it's Regular again (and unticked), that part record
+ * is a leftover: not in use.
  * The one rule for orphans everywhere (this list, the delete routes, /db/health).
  */
+/** Bought whole, for the orphan rule: Standard / Purchased, or still carrying the old hand tick. */
+const isBoughtBom = (bom: Rec) => isBoughtType(bom) || !!bom.markedStandard;
+
 export function usedPartIDs(boms: Rec[]): Set<string> {
     const used = new Set<string>();
     for (const bom of boms) {
-        if (bom.markedStandard) used.add(bom.id);
+        if (isBoughtBom(bom)) used.add(bom.id);
         for (const ref of bom.parts ?? []) if (ref?.partID) used.add(ref.partID);
     }
     return used;
@@ -46,7 +52,7 @@ export function usedPartIDs(boms: Rec[]): Set<string> {
 
 /** All BOMs (the fields the orphan rule and the file counts need) and the part IDs in use. */
 async function loadUsage() {
-    const boms = await Bom.find({}, { id: 1, name: 1, parts: 1, markedStandard: 1, ...Object.fromEntries(FILE_FIELDS.map((f) => [f, 1])) }).lean<Rec[]>();
+    const boms = await Bom.find({}, { id: 1, name: 1, parts: 1, markedStandard: 1, partType: 1, ...Object.fromEntries(FILE_FIELDS.map((f) => [f, 1])) }).lean<Rec[]>();
     return { boms, used: usedPartIDs(boms) };
 }
 
@@ -58,8 +64,8 @@ async function loadUsage() {
  * parent is saved).
  */
 export async function partInUse(id: string, allowUnmarkedLeftover = false): Promise<string | null> {
-    const own = await Bom.findOne({ id }, { id: 1, name: 1, markedStandard: 1 }).lean<Rec>();
-    if (own?.markedStandard) return `is the part record of the standard assembly ${own.name || own.id}`;
+    const own = await Bom.findOne({ id }, { id: 1, name: 1, markedStandard: 1, partType: 1 }).lean<Rec>();
+    if (own && isBoughtBom(own)) return `is the part record of the standard assembly ${own.name || own.id}`;
     if (own && allowUnmarkedLeftover) return null;
     const parent = await Bom.findOne({ "parts.partID": id }, { id: 1, name: 1 }).lean<Rec>();
     return parent ? `is used by assembly ${parent.name || parent.id} (${parent.id})` : null;

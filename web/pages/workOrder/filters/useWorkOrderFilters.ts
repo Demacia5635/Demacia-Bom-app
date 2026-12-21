@@ -1,3 +1,4 @@
+import { isBoughtType } from "../../../../shared/util/parts/partType";
 import { useEffect, useMemo, useState } from "react";
 import type WorkOrderTableRow from "../table/WorkOrderTableRow";
 import { englishOptionLabel } from "../../../../shared/util/workOrders/workOrders.strings";
@@ -6,9 +7,9 @@ import { englishOptionLabel } from "../../../../shared/util/workOrders/workOrder
 export const isFinishedRow = (row: WorkOrderTableRow) =>
     row.statusCode === "Finished Manufacturing" || row.statusCode === "Finished" || row.Priority === "Finished";
 
-/** Bought, not made: Onshape Standard Content, marked standard, a vendor part, or set to "Purchased". */
+/** Bought, not made: part type Standard or Purchased (#44), or the method set to "Purchased". */
 export const isPurchasedRow = (row: WorkOrderTableRow) =>
-    !!row.isStandardContent || !!row.markedStandard || (row.vendor ?? "").trim() !== "" || row.manufacturingMethod === "Purchased";
+    isBoughtType(row) || row.manufacturingMethod === "Purchased";
 
 // The work-order filters are remembered in this browser (the same for every work order).
 const FILTER_STORAGE_PREFIX = "workOrderFilter:";
@@ -68,7 +69,7 @@ export function useWorkOrderFilters() {
         [
             methodFilter.length > 0 && `Production method: ${methodFilter.map(englishOptionLabel).join(", ")}`,
             priorityFilter.length > 0 && `Priority: ${priorityFilter.map(englishOptionLabel).join(", ")}`,
-            hidePurchased && "purchased & standard items hidden",
+            hidePurchased && "bought items hidden",
             hideFinished && "finished parts hidden",
         ].filter((line): line is string => !!line);
 

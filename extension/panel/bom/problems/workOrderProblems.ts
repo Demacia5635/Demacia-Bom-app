@@ -6,7 +6,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import type { CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
 import { workOrderCatalogProblems } from "../../../../shared/util/parts/workOrderCatalog";
 import { catalogProblemText } from "../../../../shared/util/parts/parts.strings";
-import { isLockedRow, STANDARD_PART_ENGINEER } from "../rows/rowRules";
+import { isExemptRow, isExternalRow, STANDARD_PART_ENGINEER } from "../rows/rowRules";
 import { findSameNumberGroups, itemsText } from "../rows/sameParts";
 import { tProblems } from "../../i18n/texts/problems";
 
@@ -18,11 +18,16 @@ export const TOP_ASSEMBLY_ID = "__top__";
  * is in each); the top assembly is TOP_ASSEMBLY_ID. Bought and locked items
  * are exempt. Also NumNum's input (numnum/numNum.ts).
  */
-export function catalogTreeOf(rows: AssemblyBomRow[], top: { name: string; number: string }): CatalogNode {
+export function catalogTreeOf(
+  rows: AssemblyBomRow[],
+  top: { name: string; number: string },
+  /** Which rows the rules skip: bought ones (NumNum also skips the ones it can't number, isLockedRow). */
+  exempt: (row: AssemblyBomRow) => boolean = isExemptRow
+): CatalogNode {
   const root: CatalogNode = { id: TOP_ASSEMBLY_ID, name: top.name, number: top.number, isAssembly: true, exempt: false, children: [] };
   const nodes = new Map<AssemblyBomRow, CatalogNode>();
   for (const r of rows) {
-    nodes.set(r, { id: r.id, name: r.name, number: String(r.catalogNumber ?? ""), isAssembly: r.isAssembly, exempt: isLockedRow(r), children: [] });
+    nodes.set(r, { id: r.id, name: r.name, number: String(r.catalogNumber ?? ""), isAssembly: r.isAssembly, exempt: exempt(r), children: [] });
   }
   const assemblyNode = new Map<string, CatalogNode>();
   for (const [r, node] of nodes) if (r.isAssembly) assemblyNode.set(r.id, node);
@@ -37,8 +42,9 @@ export function catalogTreeOf(rows: AssemblyBomRow[], top: { name: string; numbe
  * What would stop a work order from being created for this tree, by row ID
  * then column key - the checks CreatingWO runs on the website: catalog numbers
  * that follow the numbering rules (shared/util/parts/catalogNumbers.ts) for every made item,
- * and a material and engineer for every made part. Bought items (Standard
- * Content, vendor parts, items marked standard) are skipped. Problems with
+ * and a material and engineer for every made part. Bought items (Part type
+ * Standard or Purchased) are skipped. A vendor part left Regular can't be
+ * fixed in its cells: its problem asks for its Part type instead. Problems with
  * the top assembly's own number are under TOP_ASSEMBLY_ID.
  */
 export function findWorkOrderProblems(
@@ -91,8 +97,13 @@ export function findWorkOrderProblems(
   // Made parts also need a material and an engineer.
   const seen = new Set<string>();
   for (const part of rows) {
-    if (part.isAssembly || isLockedRow(part) || seen.has(part.id)) continue;
+    if (part.isAssembly || isExemptRow(part) || seen.has(part.id)) continue;
     seen.add(part.id);
+    // From a vendor's library (its cells come from outside): bought, most likely.
+    if (isExternalRow(part)) {
+      add(part.id, "partType", tProblems("vendorPartType"));
+      continue;
+    }
     if (!String(part.material ?? "").trim()) add(part.id, "material", tProblems("needMaterial"));
     const engineer = String(part.engineer ?? "").trim();
     // Only a part not in the database yet gets the default engineer on Publish.

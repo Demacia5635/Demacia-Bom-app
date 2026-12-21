@@ -64,7 +64,7 @@ describe("layoutTree", () => {
 
   it("doesn't open bought or missing assemblies, or one that contains itself", () => {
     const loop = bom("L", ["L", "gone", "buy"], []);
-    const buy = bom("buy", [], ["2301-0001"], { vendor: "AndyMark" });
+    const buy = bom("buy", [], ["2301-0001"], { partType: "purchased" });
     const layout = layoutTree(treeOf(loop, [buy], parts));
     expect(layout.boxes.map((b) => [b.bomId, b.bought, b.missing])).toEqual([
       ["L", false, false],

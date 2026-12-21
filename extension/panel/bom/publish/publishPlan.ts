@@ -8,13 +8,14 @@
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { recordIdOf } from "../models/onshapeKeys";
+import { isBoughtRow } from "../rows/partType";
 
 /** Parent key of the top assembly's own children (they have parentId null). */
 export const ROOT_PARENT = "__root__";
 
 /** A sub-assembly marked standard is linked as a part: one bought item (saved as a part record with the same id). */
 function isLinkedAsPart(row: AssemblyBomRow): boolean {
-  return !row.isAssembly || !!row.markedStandard;
+  return !row.isAssembly || isBoughtRow(row);
 }
 
 /** One row per item (its first use): what gets saved, once each. */

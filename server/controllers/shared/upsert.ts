@@ -3,6 +3,7 @@
  */
 import type { Request } from "express";
 import type { Model } from "mongoose";
+import { headerName } from "../../lib/headerName";
 
 /** Keys that could reach an object's prototype (security review L2). */
 const PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -63,17 +64,7 @@ export function updatedByOf(req: Request): { updatedBy?: string } {
     // Signed in on the website: the name from the team list, whatever the header says.
     const user = req.res?.locals.user;
     if (user?.name) return { updatedBy: String(user.name).slice(0, 100) };
-    const raw = req.get("X-Updated-By");
-    if (!raw) return {};
-    let decoded = raw;
-    try {
-        decoded = decodeURIComponent(raw);
-    } catch {
-        // Not URL-encoded: use it as sent.
-    }
-    // Control characters are removed on purpose (a header can carry them).
-    // oxlint-disable-next-line no-control-regex
-    const value = decoded.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 100);
+    const value = headerName(req.get("X-Updated-By"));
     return value ? { updatedBy: value } : {};
 }
 

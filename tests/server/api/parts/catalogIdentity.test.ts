@@ -111,7 +111,7 @@ describe("a new record", () => {
         store[0] = { ...store[0], isStandardContent: true, catalogKey: undefined };
         delete store[0].catalogKey;
         expect((await save(NEW, { name: "Plate", catalogNumber: "2714-1102" })).status).toBe(201);
-        expect((await save(OTHER, { name: "Motor", catalogNumber: "2714-1102", vendor: "WCP" })).status).toBe(201);
+        expect((await save(OTHER, { name: "Motor", catalogNumber: "2714-1102", partType: "purchased" })).status).toBe(201);
         expect(record(OTHER)?.catalogKey).toBeUndefined();
     });
 });

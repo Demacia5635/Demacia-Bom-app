@@ -18,7 +18,7 @@ export interface TutorialMedia {
 }
 
 /** One feature (or a few close ones) of a page: what it does and how to use it. */
-export interface TutorialTopic {
+interface TutorialTopic {
   id: string;
   title: Record<Lang, string>;
   points: Record<Lang, string[]>;

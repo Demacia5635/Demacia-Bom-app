@@ -9,7 +9,7 @@ import { EXT_SECTIONS } from "./extSections";
 import { SITE_SECTIONS } from "./siteSections";
 import type { TutorialSection } from "./tutorialTypes";
 
-export type { TutorialMedia, TutorialSection, TutorialTopic } from "./tutorialTypes";
+export type { TutorialMedia, TutorialSection } from "./tutorialTypes";
 
 export const INTRO: Record<Language, { title: string; text: string }> = {
   en: {

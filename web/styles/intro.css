@@ -1,0 +1,121 @@
+/* The opening animation and slow-load screen (layout/SiteIntro.tsx).
+   Intro, about 2.6 s:
+     0-1.0 s letters appear one by one, each with a little hop;
+     1.05-1.45 s all the letters jump together and settle;
+     1.3-1.85 s the logo rises above them;
+     then (.pim-intro-out) it zooms toward the viewer and fades: the page.
+   Still loading (.pim-intro-wait): the letters hop in a calm wave, with the
+   loading line under them, until the data is there; then the zoom. */
+
+.pim-intro {
+  /* The Demacia purple of the extension's button in Onshape (extension/common/public/content.css). */
+  --pim-purple: #7c3aed;
+  position: fixed; inset: 0; z-index: 2147483000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  padding: 24px;
+  /* The page's own background and text colours (every theme). */
+  background-color: inherit;
+  color: var(--color-zinc-100);
+  cursor: pointer;
+}
+body.light-theme-active .pim-intro { color: var(--color-zinc-900); }
+
+.pim-intro-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+
+.pim-intro-logo {
+  /* The logo is 377 x 299. Phones: a bit smaller. */
+  width: clamp(88px, 26vw, 124px); aspect-ratio: 377 / 299;
+  background-color: var(--pim-purple);
+  mask-size: contain; mask-repeat: no-repeat; mask-position: center;
+  -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center;
+  animation: pim-intro-logo 550ms cubic-bezier(0.2, 0.9, 0.3, 1.25) 1300ms both;
+}
+
+.pim-intro-name {
+  display: flex;
+  font-size: clamp(34px, 11vw, 64px); font-weight: 800; letter-spacing: 0.04em; white-space: pre;
+  animation: pim-intro-jump 400ms cubic-bezier(0.3, 0, 0.3, 1) 1050ms both;
+}
+.pim-intro-letter {
+  display: inline-block;
+  animation: pim-intro-letter 360ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+/* "PIM" in the logo's purple. */
+.pim-intro-letter:nth-child(n + 9) { color: var(--pim-purple); }
+
+/* Dark themes: the purple itself stays; a soft light-purple glow lifts it off
+   the darker backgrounds (Dim is the closest in tone). */
+body.dark-theme-active .pim-intro-logo { filter: drop-shadow(0 0 10px rgba(196, 181, 253, 0.45)); }
+body.dark-theme-active .pim-intro-letter:nth-child(n + 9) { text-shadow: 0 0 14px rgba(196, 181, 253, 0.5); }
+
+/* A slow load on a later visit: no intro, everything in place, a quick fade in. */
+.pim-intro-direct { animation: pim-intro-in 250ms ease-out both; }
+.pim-intro-direct .pim-intro-logo,
+.pim-intro-direct .pim-intro-name,
+.pim-intro-direct .pim-intro-letter { animation: none; }
+
+/* Still loading: a calm wave through the letters. */
+.pim-intro-wait .pim-intro-letter {
+  animation: pim-intro-wave 1600ms ease-in-out infinite;
+  animation-delay: calc(var(--i) * 90ms);
+}
+.pim-intro-status {
+  max-width: min(520px, 100%);
+  text-align: center; font-size: 14px; font-weight: 600; line-height: 1.45; opacity: 0.8;
+  animation: pim-intro-in 300ms ease-out both;
+}
+.pim-intro-hint { margin-top: 4px; font-size: 12px; font-weight: 400; opacity: 0.85; }
+.pim-intro-warn { font-weight: 600; color: #f59e0b; opacity: 1; }
+.pim-intro-button {
+  margin-top: 10px; padding: 8px 16px; border-radius: 8px;
+  background: var(--pim-purple); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+/* Server down: not skippable (nothing to click through to). */
+.pim-intro-down { cursor: default; }
+
+/* Into the page: zoom toward the viewer and fade. */
+.pim-intro-out { animation: pim-intro-out 550ms cubic-bezier(0.55, 0, 0.75, 0.2) both; }
+.pim-intro-out .pim-intro-stage { animation: pim-intro-zoom 550ms cubic-bezier(0.55, 0, 0.75, 0.2) both; }
+.pim-intro-out .pim-intro-status { display: none; }
+.pim-intro-skip { animation: pim-intro-skip 180ms ease-out both; }
+
+@keyframes pim-intro-letter {
+  0% { opacity: 0; transform: translateY(60%) scale(0.6); }
+  60% { opacity: 1; transform: translateY(-18%) scale(1.08); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes pim-intro-jump {
+  0% { transform: none; }
+  40% { transform: translateY(-16px); }
+  70% { transform: translateY(3px); }
+  100% { transform: none; }
+}
+@keyframes pim-intro-logo {
+  0% { opacity: 0; transform: translateY(40px) scale(0.5); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes pim-intro-wave {
+  0%, 40%, 100% { transform: none; }
+  20% { transform: translateY(-14%); }
+}
+@keyframes pim-intro-zoom {
+  0% { transform: none; opacity: 1; }
+  100% { transform: scale(7); opacity: 0; }
+}
+@keyframes pim-intro-in {
+  from { opacity: 0; }
+}
+@keyframes pim-intro-out {
+  0%, 30% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes pim-intro-skip {
+  to { opacity: 0; visibility: hidden; }
+}
+
+/* Reduce motion: no intro (SiteIntro.tsx); a slow load shows the logo and
+   name still, with the loading line. */
+@media (prefers-reduced-motion: reduce) {
+  .pim-intro, .pim-intro * { animation: none !important; }
+}

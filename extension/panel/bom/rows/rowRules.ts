@@ -8,6 +8,7 @@ import { CATALOG_NUMBER_FORMAT } from "../../../../shared/util/parts/catalogNumb
 import { tCommon } from "../../i18n/texts/common";
 import { tRows } from "../../i18n/texts/rows";
 import { subscribeLanguage } from "../../i18n/language";
+import { isBoughtRow, isBoughtPick, partTypeLabel, partTypeOf, partTypeOfRecord } from "./partType";
 
 /** Cells the user may edit (saved to the database on Publish BOM). */
 export const EDITABLE_FIELDS = [
@@ -19,7 +20,7 @@ export const EDITABLE_FIELDS = [
   "comments",
   "wantStl",
   "wantParasolid",
-  "markedStandard",
+  "partType",
 ];
 
 /**
@@ -36,7 +37,7 @@ for (const [field, label] of Object.entries({
   comments: () => tRows("labelComments"),
   wantStl: () => "STL",
   wantParasolid: () => "Parasolid",
-  markedStandard: () => tRows("labelMarkedStandard"),
+  partType: () => tRows("labelPartType"),
 })) {
   Object.defineProperty(FIELD_LABELS, field, { get: label, enumerable: true });
 }
@@ -45,6 +46,7 @@ for (const [field, label] of Object.entries({
 export function describeFieldValue(field: string, value: unknown): string {
   if (BOOLEAN_FIELDS.has(field)) return tCommon(value ? "yes" : "no");
   const text = String(value ?? "").trim();
+  if (field === "partType") return partTypeLabel(text);
   if (field === "engineer") return text === "" ? tCommon("empty") : engineerText(text);
   return text === "" ? tCommon("empty") : text;
 }
@@ -71,10 +73,10 @@ export function materialEditedParts(before: AssemblyBomRow[], after: AssemblyBom
  * Edited cells that are NOT written back to Onshape (they live only in the
  * database). The engineer is set only in the BOM (the user's rule, 2026-12-04).
  */
-export const DATABASE_ONLY_FIELDS = new Set(["material", "engineer", "wantStl", "wantParasolid", "markedStandard"]);
+export const DATABASE_ONLY_FIELDS = new Set(["material", "engineer", "wantStl", "wantParasolid", "partType"]);
 
 /** Checkbox cells: compared as true/false. */
-const BOOLEAN_FIELDS = new Set(["wantStl", "wantParasolid", "markedStandard"]);
+const BOOLEAN_FIELDS = new Set(["wantStl", "wantParasolid"]);
 
 /**
  * Which files a material calls for: 3D-printing plastics -> STL; aluminum and
@@ -119,7 +121,7 @@ export type FieldValues = Record<string, string | number>;
 /** The editable cells of a row. */
 export function editableValues(row: AssemblyBomRow): FieldValues {
   const r = row as unknown as Record<string, unknown>;
-  return Object.fromEntries(EDITABLE_FIELDS.map((k) => [k, (r[k] ?? "") as string | number]));
+  return Object.fromEntries(EDITABLE_FIELDS.map((k) => [k, (k === "partType" ? partTypeOf(row) : r[k] ?? "") as string | number]));
 }
 
 /** Equal for display purposes: trimmed text; for price, 0 and empty are the same. */
@@ -131,10 +133,10 @@ export function sameValue(field: string, a: unknown, b: unknown): boolean {
 
 /**
  * Parts without a revision, the server's rule (server/controllers/parts/partRevision.ts)
- * and the website's: Standard Content, marked standard, or with a vendor.
+ * and the website's: bought ones (Standard or Purchased, partType.ts).
  */
-export function hasNoRevision(part: { isStandardContent?: unknown; markedStandard?: unknown; vendor?: unknown }): boolean {
-  return !!part.isStandardContent || !!part.markedStandard || (typeof part.vendor === "string" && part.vendor.trim() !== "");
+export function hasNoRevision(part: Pick<AssemblyBomRow, "partType" | "isStandardContent">): boolean {
+  return isBoughtRow(part);
 }
 
 /**
@@ -161,9 +163,9 @@ export function revisionLabel(saved: { revision?: unknown } | null | undefined, 
  */
 export function revisionChange(row: AssemblyBomRow, currentShape?: string): { from: string; to: string } | null {
   if (row.isAssembly || row.source !== "db") return null;
-  if (hasNoRevision(row)) return null; // becoming (or staying) standard, or a vendor part
-  const wasStandard = !!(row.baseline as Record<string, unknown> | undefined)?.markedStandard;
-  if (wasStandard) return { from: "—", to: "1" }; // unmarked: starts again at 1
+  if (hasNoRevision(row)) return null; // becoming (or staying) bought
+  const wasBought = isBoughtPick(partTypeOfRecord({ partType: (row.baseline as Record<string, unknown> | undefined)?.partType }));
+  if (wasBought) return { from: "—", to: "1" }; // made again: starts again at 1
   const saved = row.saved?.geometryHash;
   if (!currentShape || !saved || currentShape === saved) return null;
   const current = String(row.revision ?? "");
@@ -171,37 +173,52 @@ export function revisionChange(row: AssemblyBomRow, currentShape?: string): { fr
   return { from: current || "1", to: n !== null ? tRows("revisionShapeChanged", { n: n + 1 }) : tRows("revisionNextShapeChanged") };
 }
 
-/** Engineer written for Onshape Standard Content (screws, nuts, washers...) and parts marked standard. */
+/** Engineer written for bought items (Standard or Purchased): stored as is, shown as "Standard item" (engineerText). */
 export const STANDARD_PART_ENGINEER = "Standard Part";
 
-/** Standard Content and vendor parts come from outside Onshape documents you own: never editable. */
+/**
+ * Standard Content and vendor parts come from outside Onshape documents you
+ * own: their cells are never editable. A vendor part's Part type still is (a
+ * vendor no longer makes it bought: the user's rule, 2026-12-21).
+ */
 export function isExternalRow(row: AssemblyBomRow): boolean {
   return row.vendor !== "" || !!row.isStandardContent;
 }
 
-/** Bought, not made: Onshape Standard Content, or marked as a standard part here. */
+/** Bought, not made: Part type Standard or Purchased (Standard Content always is). */
 export function isStandardRow(row: AssemblyBomRow): boolean {
-  return !!row.isStandardContent || !!row.markedStandard;
+  return isBoughtRow(row);
 }
 
-/**
- * What "Hide standard items" hides (and counts): every bought part the table
- * greys out - Standard Content, vendor parts (e.g. screws or bearings from a
- * vendor library, which aren't Onshape Standard Content) and parts marked
- * standard. Same rule as the greyed-out cells in AssemblyBomColumns.
- * isStandardRow stays narrower: Publish uses it for files and the engineer.
- */
+/** What "Hide bought items" hides (and counts): every bought part (Standard or Purchased). */
 export function isHiddenByStandardToggle(row: AssemblyBomRow): boolean {
-  return isStandardRow(row) || isExternalRow(row);
+  return isBoughtRow(row);
 }
 
 /**
  * Cells locked: everything for Standard Content, vendor parts and the insides
- * of a bought sub-assembly; for parts marked standard, everything except the
- * mark itself (so it can be undone).
+ * of a bought sub-assembly; for bought items, everything except the Part type
+ * (so it can be changed back).
  */
 export function isLockedRow(row: AssemblyBomRow): boolean {
-  return isExternalRow(row) || !!row.markedStandard || !!row.insideBought;
+  return isExternalRow(row) || isBoughtRow(row) || !!row.insideBought;
+}
+
+/**
+ * Exempt from the catalog-number rules and the work-order checks: bought
+ * items (Standard or Purchased) and the insides of a bought sub-assembly.
+ */
+export function isExemptRow(row: AssemblyBomRow): boolean {
+  return isBoughtRow(row) || !!row.insideBought;
+}
+
+/**
+ * Whether the Part type can be picked: not for Standard Content (always
+ * Standard) or the insides of a bought sub-assembly. (The top assembly has
+ * no row, and is always Regular.)
+ */
+export function canPickPartType(row: AssemblyBomRow): boolean {
+  return !row.isStandardContent && !row.insideBought;
 }
 
 /**
@@ -210,8 +227,8 @@ export function isLockedRow(row: AssemblyBomRow): boolean {
  * it, but it is ordered and saved as one item.
  */
 export function rowsInsideBought(rows: AssemblyBomRow[]): Set<AssemblyBomRow> {
-  // Every use of a sub-assembly has its id and its mark; its contents are listed once, under that id.
-  const boughtIds = new Set(rows.filter((r) => r.isAssembly && r.markedStandard).map((r) => r.id));
+  // Every use of a sub-assembly has its id and its type; its contents are listed once, under that id.
+  const boughtIds = new Set(rows.filter((r) => r.isAssembly && isBoughtRow(r)).map((r) => r.id));
   const inside = new Set<AssemblyBomRow>();
   if (boughtIds.size === 0) return inside;
   const parentsOf = new Map<string, (string | null)[]>();
@@ -252,11 +269,10 @@ export function markBoughtInsides(rows: AssemblyBomRow[]): AssemblyBomRow[] {
 
 /**
  * A made item without a catalog number: Publish BOM waits until it has one
- * (the user's rule, 2026-12-02). Bought items (Standard Content, vendor
- * parts, items marked standard) don't need one.
+ * (the user's rule, 2026-12-02). Bought items (Standard or Purchased) don't need one.
  */
 export function needsCatalogNumber(row: AssemblyBomRow): boolean {
-  return !isLockedRow(row) && String(row.catalogNumber ?? "").trim() === "";
+  return !isExemptRow(row) && String(row.catalogNumber ?? "").trim() === "";
 }
 
 /** How many made items (each once, wherever it's used) still need a catalog number: what Publish waits for. */
@@ -273,9 +289,11 @@ export function countMissingCatalogNumbers(rows: AssemblyBomRow[]): number {
 
 /** Editable cells of `row` that differ from `against` (none for Standard Content, which isn't editable). */
 export function changedFields(row: AssemblyBomRow, against: FieldValues | undefined): string[] {
-  if (!against || isExternalRow(row)) return [];
+  if (!against || row.isStandardContent) return [];
   const r = row as unknown as Record<string, unknown>;
-  return EDITABLE_FIELDS.filter((k) => !sameValue(k, r[k], against[k]));
+  // A vendor part: only its Part type can change.
+  const fields = isExternalRow(row) ? ["partType"] : EDITABLE_FIELDS;
+  return fields.filter((k) => !sameValue(k, k === "partType" ? partTypeOf(row) : r[k], against[k]));
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { PartType } from "../../../../shared/util/parts/partType";
 import type { RowData } from "../../../../shared/table/Table";
 
 export default interface WorkOrderTableRow extends RowData {
@@ -24,8 +25,10 @@ export default interface WorkOrderTableRow extends RowData {
     vendor: string;
     /** Onshape Standard Content (screws, nuts...): purchased, so its name and method are fixed. */
     isStandardContent?: boolean;
-    /** Marked standard (bought) in the extension: treated like Standard Content. */
+    /** The older hand tick, still stored: with no stored partType, partTypeOf reads it as Purchased. */
     markedStandard?: boolean;
+    /** Regular / Standard / Purchased (#44): the stored type, or partTypeOf's for older records. */
+    partType?: PartType;
     /** The part's ID (rows are keyed by work order + part). */
     partID?: string;
     /** Set (as shown in the table) when the part is in a CNC group; its links are then the group's (cncGroups.ts). */

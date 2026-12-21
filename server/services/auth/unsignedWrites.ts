@@ -6,6 +6,7 @@
 import type { Request, Response } from "express";
 import UnsignedWrite from "../../models/UnsignedWrite";
 import { isConnected } from "../../db/connection";
+import { headerName } from "../../lib/headerName";
 
 const FLUSH_EVERY_MS = 30_000;
 const SHOWN_DAYS = 7;
@@ -35,14 +36,7 @@ export function routeOf(method: string, path: string): string {
 
 /** The X-Updated-By name as sent (URL-encoded), readable and short. */
 export function whoOf(header: string | undefined): string {
-    if (!header) return "";
-    let name = header;
-    try {
-        name = decodeURIComponent(header);
-    } catch {
-        // not encoded: keep it as is
-    }
-    return name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 100);
+    return headerName(header);
 }
 
 const pending = new Map<string, { day: string; source: string; route: string; who: string; outcome: string; count: number; lastAt: Date }>();

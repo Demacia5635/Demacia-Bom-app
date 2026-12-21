@@ -1,5 +1,5 @@
 import type { RowData } from "../../table/Table";
-import { isPurchasedPart } from "./models";
+import type { PartType } from "../parts/partType";
 
 export default interface BomTableRow extends RowData {
   avatar: string;
@@ -28,17 +28,11 @@ export default interface BomTableRow extends RowData {
   vendor: string;
   /** Onshape Standard Content (screws, nuts...): bought, so its details aren't editable. */
   isStandardContent?: boolean;
-  /** Marked standard (bought) in the extension: locked like Standard Content. */
+  /** The older hand tick, still stored: with no stored partType, partTypeOf reads it as Purchased. */
   markedStandard?: boolean;
+  /** Regular / Standard / Purchased (#44): the stored type, or partTypeOf's for older records. */
+  partType?: PartType;
   isSubAssembly?: boolean;
   subBomId?: string;
 }
 
-/**
- * Cells that can't be edited on the BOM page: bought items (isPurchasedPart:
- * Standard Content, vendor parts, items marked standard, as in the extension)
- * and sub-assemblies, whose details are edited in the BOM extension.
- */
-export function isReadOnlyBomRow(row: BomTableRow): boolean {
-  return !!row.isSubAssembly || isPurchasedPart(row);
-}

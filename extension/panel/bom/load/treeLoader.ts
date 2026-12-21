@@ -20,6 +20,7 @@ import {
   revisionLabel,
   type FieldValues,
 } from "../rows/rowRules";
+import { isBoughtRow, isBoughtPick, isPartType, partTypeOfRecord, type PartType } from "../rows/partType";
 
 /** Requests in flight at once during Refresh BOM (Onshape + our server). */
 export const REFRESH_CONCURRENCY = 6;
@@ -57,6 +58,12 @@ interface ResolvedNode {
   key?: OnshapeKey;
   bomID?: string;
   onshapeBom?: OnshapeBomTable;
+}
+
+/** The Part type saved in a record, if one was (records saved before #44 have none). */
+function storedPartType(record: unknown): PartType | undefined {
+  const value = (record as { partType?: unknown } | null | undefined)?.partType;
+  return isPartType(value) ? value : undefined;
 }
 
 /**
@@ -124,9 +131,13 @@ export async function resolveBomNode(
   const pick = (field: OptionalBomField, dbValue: string | undefined, fallback = "") =>
     field in fromOnshape ? String(fromOnshape[field] ?? "") : dbValue || fallback;
   const vendor = dbBom?.vendor || onshapeBom.bomSource?.element?.vendor || "";
-  // Marked as a standard (bought) part: one item; its insides are shown under
-  // it but not checked or published (withoutBoughtInsides). One from a vendor always is.
-  const markedStandard = (!!dbBom?.markedStandard || vendor !== "") && rootBom !== "root";
+  // Part type (#44): a bought (Standard or Purchased) sub-assembly is one item;
+  // its insides are shown under it but not checked or published
+  // (withoutBoughtInsides). The top assembly is always Regular. The record's
+  // value when saved (the server's rule, partTypeOfRecord), else Regular.
+  const partTypeSaved = rootBom !== "root" ? storedPartType(dbBom) : undefined;
+  const partType: PartType = rootBom === "root" ? "regular" : partTypeOfRecord(dbBom);
+  const bought = isBoughtPick(partType);
 
   const row: AssemblyBomRow = {
     id: rowId,
@@ -143,7 +154,7 @@ export async function resolveBomNode(
     revision: "-",
     description: onshapeBom.description || pick("description", dbBom?.description),
     // The database's, never Onshape's Engineer property (the user's rule, 2026-12-04).
-    engineer: markedStandard ? STANDARD_PART_ENGINEER : dbBom?.engineer || "",
+    engineer: bought ? STANDARD_PART_ENGINEER : dbBom?.engineer || "",
     material: "-",
     mass: 0,
     price: 0,
@@ -161,7 +172,8 @@ export async function resolveBomNode(
     exportParasolid: "",
     vendor,
     ...(configuration ? { configuration } : {}),
-    markedStandard,
+    partType,
+    ...(partTypeSaved ? { partTypeSaved } : {}),
   };
 
   const tracked = withChangeTracking(
@@ -173,7 +185,7 @@ export async function resolveBomNode(
           catalogNumber: dbBom.catalogNumber ?? "",
           engineer: dbBom.engineer ?? "",
           comments: dbBom.comments ?? "",
-          markedStandard,
+          partType,
         } as unknown as FieldValues)
       : null
   );
@@ -212,11 +224,15 @@ export async function resolvePartRow(
   const pickNumber = (field: OptionalBomField, dbValue: number | undefined) =>
     field in fromOnshape ? Number(fromOnshape[field]) || 0 : dbValue || 0;
 
-  // Standard Content (screws, nuts...) and parts marked standard here: bought,
-  // so no engineer, files or Onshape link. Vendor parts are always marked.
+  // Part type (#44): Standard Content (screws, nuts...) is always Standard;
+  // else the record's (the server's rule, partTypeOfRecord), else Regular.
+  // Bought (Standard or Purchased): no engineer, files or Onshape link. A
+  // vendor no longer makes a part bought.
   const vendor = dbPart?.vendor || parsedItem.vendor || "";
-  const markedStandard = !parsedItem.itemSource.isStandardContent && (!!dbPart?.markedStandard || vendor !== "");
-  const standard = !!parsedItem.itemSource.isStandardContent || markedStandard;
+  const isStandardContent = !!parsedItem.itemSource.isStandardContent;
+  const partTypeSaved = storedPartType(dbPart);
+  const partType: PartType = isStandardContent ? "standard" : partTypeOfRecord(dbPart);
+  const standard = isBoughtPick(partType);
 
   // Which files Publish BOM keeps (initialFileChoice).
   const material = pickText("material", dbPart?.material);
@@ -233,7 +249,7 @@ export async function resolvePartRow(
         comments: dbPart.comments ?? "",
         wantStl: files.wantStl,
         wantParasolid: files.wantParasolid,
-        markedStandard,
+        partType,
       } as unknown as FieldValues)
     : null;
 
@@ -256,7 +272,7 @@ export async function resolvePartRow(
     },
     catalogNumber: pickText("partNumber", dbPart?.catalogNumber),
     // Set by the server on each save that changes the part (not Onshape's Revision property).
-    revision: revisionLabel(dbPart, hasNoRevision({ isStandardContent: standard, vendor })),
+    revision: revisionLabel(dbPart, hasNoRevision({ partType, isStandardContent })),
     description: pickText("description", dbPart?.description),
     // The database's, never Onshape's Engineer property (the user's rule, 2026-12-04).
     engineer: standard ? STANDARD_PART_ENGINEER : dbPart?.engineer || "",
@@ -287,8 +303,9 @@ export async function resolvePartRow(
     exportParasolid: standard ? "" : dbPart?.parasolidLink || "",
     vendor,
     configuration: parsedItem.itemSource.configuration || "",
-    isStandardContent: !!parsedItem.itemSource.isStandardContent,
-    markedStandard,
+    isStandardContent,
+    partType,
+    ...(partTypeSaved ? { partTypeSaved } : {}),
   }, savedValues));
 }
 
@@ -351,7 +368,7 @@ export async function loadSubtree(
   const idOf = (r: AssemblyBomRow) => assemblyKeyId(r) + configTag(r.configuration);
   // Sub-assemblies whose contents the tree already lists (not marked standard, or with rows under them).
   const parents = new Set(existing.map((r) => r.parentId));
-  const visited = new Set(existing.filter((r) => r.isAssembly && (!r.markedStandard || parents.has(r.id))).map(idOf));
+  const visited = new Set(existing.filter((r) => r.isAssembly && (!isBoughtRow(r) || parents.has(r.id))).map(idOf));
   visited.add(idOf(row));
   // This row and the assemblies above it (by parentId), for the cycle guard.
   const byId = new Map(existing.map((r) => [r.id, r]));

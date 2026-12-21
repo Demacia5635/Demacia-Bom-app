@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
+import { usePageCodeLoading } from "../util/firstLoad";
 import { Outlet, useLocation } from "react-router-dom";
 import ErrorBoundary from "../components/ErrorBoundary";
 import { loadAdminName } from "../../shared/util/api/friendlyError";
@@ -7,7 +8,6 @@ import { Appbar } from "./Appbar";
 import { Sidebar } from "./Sidebar";
 import Toasts from "../components/Toasts";
 import SharedNamePrompt from "../auth/SharedNamePrompt";
-import ServerUpdatingScreen from "./ServerUpdatingScreen";
 import { strings } from "./layout.strings";
 import DriveFileMenu from "../components/DriveFileMenu";
 import { useUnsavedEditsGuard } from "../hooks/useUnsavedEditsGuard";
@@ -47,18 +47,22 @@ export default function MainLayout() {
                 {/* Pages load on first visit (App.tsx): the bar and sidebar stay meanwhile. */}
                 {/* A page that fails while drawn shows a message, not a blank page; a new page starts fresh. */}
                 <ErrorBoundary key={pathname}>
-                    <Suspense fallback={<div className="p-8 text-center text-sm opacity-60">{t("loading")}</div>}>
+                    <Suspense fallback={<PageCodeLoading text={t("loading")} />}>
                         <Outlet />
                     </Suspense>
                 </ErrorBoundary>
             </main>
             <Toasts />
-            {/* The server is updating / waking up / reconnecting: a notice over the page (util/serverStatus.ts). */}
-            <ServerUpdatingScreen />
             {/* The team's shared Google account: who's using it (web/auth/sharedAccount.ts). */}
             <SharedNamePrompt />
             {/* Right-click on a saved image or file: "Open … in Google Drive". */}
             <DriveFileMenu />
         </div>
     );
+}
+
+/** While a page's code arrives; the loading screen (SiteIntro) waits for it too. */
+function PageCodeLoading({ text }: { text: string }) {
+    usePageCodeLoading();
+    return <div className="p-8 text-center text-sm opacity-60">{text}</div>;
 }

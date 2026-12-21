@@ -67,6 +67,7 @@ const FIELD_LABELS: Record<string, string> = {
   wantParasolid: "keeps Parasolid",
   markedStandard: "marked standard",
   isStandardContent: "Standard Content",
+  partType: "part type",
   cncGroups: "CNC merges",
   subAssemblies: "sub-assemblies",
   // A fingerprint of the part's shape (revisions go up only when it changes).

@@ -48,7 +48,7 @@ export interface MirrorPlace {
 }
 
 /** "[row 26, in "Drum"]" (without the row when it isn't shown in the table). */
-export const mirrorPlaceText = (place: MirrorPlace): string =>
+const mirrorPlaceText = (place: MirrorPlace): string =>
   t("mirrorPlace", {
     place: [place.row ? t("mirrorPlaceRow", { n: place.row }) : "", t("mirrorPlaceIn", { parent: quoted(place.parent) })].filter(Boolean).join(", "),
   });

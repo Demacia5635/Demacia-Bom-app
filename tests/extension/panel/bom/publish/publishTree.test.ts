@@ -140,6 +140,42 @@ describe("publish in two phases", () => {
     expect(api.upsertBomById).toHaveBeenCalledWith("a", expect.objectContaining({ avatarID: "new-asm-img" }));
   });
 
+  it("sends the Part type (#44): the pick, Standard for Standard Content; a bought kit on both its records", async () => {
+    const regular = part();
+    await (await prepareRow(regular, progress, context([regular]))).commit(progress);
+    expect(api.upsertPartById).toHaveBeenLastCalledWith("p", expect.objectContaining({ partType: "regular" }));
+
+    const purchased = retrackRow({ ...part(), partType: "purchased" });
+    await (await prepareRow(purchased, progress, context([purchased]))).commit(progress);
+    expect(api.upsertPartById).toHaveBeenLastCalledWith("p", expect.objectContaining({ partType: "purchased", isStandardContent: true, markedStandard: true, stlLink: "" }));
+
+    const screw = withChangeTracking(testRow({ id: "s", isStandardContent: true, name: "Screw" }), null);
+    await (await prepareRow(screw, progress, context([screw]))).commit(progress);
+    expect(api.upsertPartById).toHaveBeenLastCalledWith("s", expect.objectContaining({ partType: "standard", markedStandard: false }));
+
+    // A "-Mirrored" copy marked on load is saved as Standard (the server read its old tick as Purchased).
+    const mirrored = retrackRow({ ...part(), name: "Bearing-Mirrored", partType: "standard", partTypeFromMirror: true });
+    await (await prepareRow(mirrored, progress, context([mirrored]))).commit(progress);
+    expect(api.upsertPartById).toHaveBeenLastCalledWith("p", expect.objectContaining({ partType: "standard" }));
+
+    api.upsertBomById.mockResolvedValue({ updatedAt: "2026-11-30T10:00:00Z" });
+    const kit = withChangeTracking(testRow({ id: "k", isAssembly: true, source: "db", partType: "purchased", saved: { avatarID: "img", filesModelVersion: "t2" } }), null);
+    await (await prepareRow(kit, progress, context([kit]))).commit(progress);
+    expect(api.upsertBomById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased" }));
+    expect(api.upsertPartById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased" }));
+  });
+
+  it("a sub-assembly saved as bought and Regular now: saved Regular, its part record never deleted (its price and comments stay)", async () => {
+    const { fetchFromApi } = await import("../../../../../shared/util/api/ApiService");
+    vi.mocked(fetchFromApi).mockResolvedValue(undefined as never);
+    api.upsertBomById.mockResolvedValue({ updatedAt: "2026-11-30T10:00:00Z" });
+    const asm = withChangeTracking(testRow({ id: "a", isAssembly: true, source: "db", partType: "regular", saved: { avatarID: "img", filesModelVersion: "t2" } }), null);
+    await (await prepareRow(asm, progress, context([asm]))).commit(progress);
+    expect(api.upsertBomById).toHaveBeenLastCalledWith("a", expect.objectContaining({ partType: "regular" }));
+    expect(fetchFromApi).not.toHaveBeenCalled();
+    expect(api.upsertPartById).not.toHaveBeenCalled();
+  });
+
   it("a part found by catalog number saves to that record, under this copy's Onshape key (2026-12-05)", async () => {
     const row = { ...part(), recordId: "rec-old" };
     const prepared = await prepareRow(row, progress, context([row]));

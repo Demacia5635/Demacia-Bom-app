@@ -4,6 +4,7 @@ import { recordImageSrc } from "../../../shared/util/parts/recordImage";
 import { partDisplayName } from "../../util/partDisplayName";
 import { revisionLabel } from "../../util/partRevision";
 import { kgToGrams } from "../../util/mass";
+import { partTypeOf } from "../../../shared/util/parts/partType";
 
 /**
  * Table rows for parts and sub-assemblies, shared by the BOM page and the
@@ -39,6 +40,7 @@ export function subAssemblyRow(record: BomModel | null, bomId: string, rowId: st
     exportParasolid: "",
     vendor: record?.vendor || "",
     markedStandard: !!record?.markedStandard,
+    partType: partTypeOf(record),
   };
 }
 
@@ -72,5 +74,6 @@ export function partRecordRow(part: PartModel, partId: string, parentId: string 
     vendor: part.vendor || "",
     isStandardContent: !!part.isStandardContent,
     markedStandard: !!part.markedStandard,
+    partType: partTypeOf(part),
   };
 }

@@ -33,11 +33,11 @@ describe("filtersHiding: only what hides the row is turned off (the user's choic
     expect(hiding(undefined, { missingNumbersOnly: true })).toEqual(["missingNumbersOnly"]);
   });
 
-  it("Hide standard items for a bought part; Hide standard assemblies for one inside a bought assembly above", () => {
-    const bought = testRow({ id: "b", name: "Hex collar", vendor: "WCP" });
+  it("Hide bought items for a bought part; Hide bought assemblies for one inside a bought assembly above", () => {
+    const bought = testRow({ id: "b", name: "Hex collar", vendor: "WCP", partType: "purchased" });
     expect(hiding(bought, { hideStandardParts: true })).toEqual(["hideStandardParts"]);
     expect(hiding(undefined, { hideStandardParts: true })).toEqual([]);
-    const kit = testRow({ id: "k", isAssembly: true, markedStandard: true });
+    const kit = testRow({ id: "k", isAssembly: true, partType: "purchased" });
     const inKit = testRow({ id: "i", parentId: "k", insideBought: true });
     expect(hiding(inKit, { hideStandardAssemblies: true }, [kit])).toEqual(["hideStandardAssemblies"]);
     expect(hiding(inKit, { hideStandardParts: true }, [kit])).toEqual([]);

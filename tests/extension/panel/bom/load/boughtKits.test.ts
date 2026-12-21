@@ -65,7 +65,8 @@ function sources() {
       },
       dbBom: (_key: unknown, bomID: string) => {
         dbBomCalls.push(bomID);
-        return notFound();
+        // The kit was saved as Purchased (#44: a vendor alone no longer makes it bought).
+        return bomID.startsWith("kitbom") ? Promise.resolve({ id: bomID, name: "MAXPlanetary (REV)", partType: "purchased" }) : notFound();
       },
       dbPart: notFound,
     },
@@ -87,7 +88,7 @@ describe("a bought sub-assembly (a vendor's kit) shows its insides in its config
     expect(bomCalls.filter((c) => c.elementID === KIT).map((c) => c.configuration)).toEqual([RATIO_3, RATIO_4]);
     const kits = rows.filter((r) => r.isAssembly);
     expect(kits).toHaveLength(2);
-    expect(kits.every((k) => k.markedStandard && k.vendor === "REV Robotics")).toBe(true);
+    expect(kits.every((k) => k.partType === "purchased" && k.vendor === "REV Robotics")).toBe(true);
     expect(kits[0].id).not.toBe(kits[1].id);
     expect(kits.map((k) => k.configuration)).toEqual([RATIO_3, RATIO_4]);
     const inside = (kit: AssemblyBomRow) => rows.filter((r) => r.parentId === kit.id).map((r) => r.name);
@@ -119,7 +120,7 @@ describe("a bought sub-assembly (a vendor's kit) shows its insides in its config
     const insideIds = new Set(rows.filter((r) => !made.includes(r)).map((r) => r.id));
     // With them, the slices and bolts (no number, material or engineer) would be problems.
     const flagged = (list: AssemblyBomRow[]) => [...findWorkOrderProblems(list, { name: "Robot", number: "2714-0000" }, "Dana").keys()].filter((id) => insideIds.has(id));
-    expect(flagged(rows.map((r) => (r.isAssembly ? { ...r, markedStandard: false } : r))).length).toBeGreaterThan(0);
+    expect(flagged(rows.map((r) => (r.isAssembly ? { ...r, partType: "regular" as const } : r))).length).toBeGreaterThan(0);
     expect(flagged(made)).toEqual([]);
     const shown = markBoughtInsides(rows);
     expect(shown.filter((r) => r.insideBought).map((r) => r.name)).toEqual(["MAXPlanetary 3:1 Slice", "#10-32 bolt", "MAXPlanetary 4:1 Slice", "#10-32 bolt"]);
@@ -127,7 +128,7 @@ describe("a bought sub-assembly (a vendor's kit) shows its insides in its config
 
   it("unmarked, a kit's insides are checked again", async () => {
     const { rows } = await load();
-    const unmarked = rows.map((r) => (r.isAssembly ? { ...r, markedStandard: false } : r));
+    const unmarked = rows.map((r) => (r.isAssembly ? { ...r, partType: "regular" as const } : r));
     expect(withoutBoughtInsides(unmarked)).toHaveLength(rows.length);
     expect(markBoughtInsides(unmarked).some((r) => r.insideBought)).toBe(false);
   });

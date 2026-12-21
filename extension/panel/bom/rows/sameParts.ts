@@ -18,6 +18,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import { otherItemsText } from "../../../../shared/util/parts/catalogNumbers";
 import { getLanguage, isRtl } from "../../i18n/language";
 import { tRows } from "../../i18n/texts/rows";
+import { isBoughtRow } from "./partType";
 
 /** "A" in quotes (in Hebrew, kept left to right: a name may be English). */
 export const quoted = (name: unknown): string => (isRtl() ? `"\u2068${String(name ?? "")}\u2069"` : `"${String(name ?? "")}"`);
@@ -73,7 +74,7 @@ export const catalogKey = (row: AssemblyBomRow): string => normalizeCatalogNumbe
 const nameKey = (row: AssemblyBomRow): string =>
   String(row.name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
-const isBought = (row: AssemblyBomRow) => row.vendor !== "" || !!row.isStandardContent || !!row.markedStandard;
+const isBought = (row: AssemblyBomRow) => isBoughtRow(row);
 
 /** Whether an item takes part in catalog-number grouping at all. */
 export function isGrouped(row: AssemblyBomRow): boolean {

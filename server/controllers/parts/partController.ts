@@ -11,6 +11,7 @@ import { makeGetByIds } from "../shared/getByIds";
 import { makeListAll } from "../shared/listAll";
 import { catalogKeyOf, catalogKeyQuery, preferredOf } from "../../lib/catalogNumbers";
 import { isWebsiteSave, websitePartProblem } from "./websitePartFields";
+import { recordTypeChange, resolvePartType } from "./partTypeSave";
 import { imageFieldError } from "../../lib/imageFields";
 import { measureChangeError } from "../../lib/onshapeMeasures";
 
@@ -49,7 +50,7 @@ function keyOf(onshapeID: Partial<OnshapeID> | null | undefined): string {
 /** The other made part that holds this catalogKey, if any (several only before the merge). */
 async function catalogHolder(catalogKey: string, exceptId: string): Promise<Record<string, any> | null> {
   const found = await Part.find(catalogKeyQuery([catalogKey]), {
-    id: 1, name: 1, catalogNumber: 1, isStandardContent: 1, markedStandard: 1, vendor: 1, updatedAt: 1,
+    id: 1, name: 1, catalogNumber: 1, isStandardContent: 1, markedStandard: 1, partType: 1, vendor: 1, updatedAt: 1,
   }).lean<Record<string, any>[]>();
   return preferredOf(found.filter((part) => part.id !== exceptId && catalogKeyOf(part) === catalogKey));
 }
@@ -133,7 +134,13 @@ export async function upsertPartByID(
         return res.status(status).json(reply);
       }
     }
-    const updateData: any = { ...body, id: id };
+    // The part type: checked, and always stored (partTypeSave.ts).
+    const type = resolvePartType(body, existing, !!res.locals.user);
+    if ("problem" in type) {
+      const { status, ...reply } = type.problem;
+      return res.status(status).json(reply);
+    }
+    const updateData: any = { ...body, partType: type.partType, id: id };
     // Image fields: a Drive file ID, a data: image or empty (security review L9).
     const imageProblem = imageFieldError(updateData, existing);
     if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
@@ -206,6 +213,7 @@ export async function upsertPartByID(
         details: { from: fromKey, to: toKey },
       });
     }
+    if (type.from) recordTypeChange("part", id, name, who, type.from, type.partType);
     if (created) {
       recordEvent({ kind: "part.create", who, record: { kind: "part", id, name }, message: `${whoOf(who)} added part ${name}` });
     } else if (existing && !isStandardPart(existing) && Number.isInteger(saved?.revision)) {

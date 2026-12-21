@@ -10,7 +10,7 @@
 import type { BomModel } from "../../../../shared/util/misc/models";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { membersOf } from "../rows/copyRows";
-import { isLockedRow, needsCatalogNumber, revisionChange } from "../rows/rowRules";
+import { needsCatalogNumber, revisionChange } from "../rows/rowRules";
 import { catalogKey, type SameNumberGroup } from "../rows/sameParts";
 import { distinctRows } from "./publishPlan";
 import { numbersUsedOutside, type SavedRecords } from "./publishSummary";
@@ -27,7 +27,7 @@ export interface ReadyParts {
  * shape), split into ready and held. Held: no catalog number, one in a
  * Publish check (shared in this tree, or used in the database outside it),
  * a work-order problem, a failed lookup, or copies to combine. Assemblies,
- * Standard Content and vendor parts are left to Publish BOM.
+ * Standard Content and a bought kit's insides are left to Publish BOM.
  */
 export function readyParts(
   rows: AssemblyBomRow[],
@@ -42,7 +42,7 @@ export function readyParts(
   const checked = new Set([...inputs.groups.map((g) => g.key), ...numbersUsedOutside(inputs.savedRecords, rows, inputs.rootBomDB).keys()]);
   const out: ReadyParts = { ready: [], held: [] };
   for (const row of distinctRows(rows)) {
-    if (row.isAssembly || (isLockedRow(row) && !row.markedStandard)) continue;
+    if (row.isAssembly || row.isStandardContent || row.insideBought) continue;
     const toPublish = row.source !== "db" || (row.modified?.length ?? 0) > 0 || revisionChange(row, inputs.shapes?.get(row.id) ?? undefined) !== null;
     if (!toPublish) continue;
     const held =
