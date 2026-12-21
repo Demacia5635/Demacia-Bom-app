@@ -52,8 +52,8 @@ const partSchema = new mongoose.Schema(
     // Onshape Standard Content (screws, nuts, washers...): bought, not made.
     isStandardContent: { type: Boolean, default: false },
     // The older hand tick ("standard", e.g. a bearing or motor modelled in a
-    // team document), saved with isStandardContent true too. Still stored, no
-    // longer counts: partType replaced it (#44).
+    // team document), saved with isStandardContent true too. Still stored,
+    // replaced by partType (#44); read as Purchased when partType is missing.
     markedStandard: { type: Boolean, default: false },
     // Regular / Standard / Purchased (shared/util/parts/partType.ts), set on
     // every save (controllers/parts/partTypeSave.ts); absent on records not

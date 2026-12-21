@@ -32,7 +32,7 @@ export function driveFilesOf(record: Rec): string[] {
 /**
  * The part IDs in use, from all the BOMs: every ID a BOM lists in its parts,
  * plus the ID of every bought BOM (part type Standard or Purchased, or the
- * older hand tick, kept here so nothing is deleted for #44's change): a bought
+ * older hand tick, which reads as Purchased anyway): a bought
  * sub-assembly is also saved as a part record with its own ID, which it needs
  * while it's bought. Once it's Regular again (and unticked), that part record
  * is a leftover: not in use.

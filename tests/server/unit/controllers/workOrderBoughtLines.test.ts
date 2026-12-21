@@ -1,7 +1,7 @@
 /**
  * #44: work orders list Standard and Purchased items (parts, and
- * sub-assemblies bought whole) as bought lines; the old hand tick and a vendor
- * no longer make anything bought.
+ * sub-assemblies bought whole) as bought lines; older records: the old hand
+ * tick is Purchased, a vendor alone doesn't count.
  */
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -38,10 +38,10 @@ describe("bought lines in work orders", () => {
         const purchased = Object.fromEntries(lines.map((l) => [l.partID, l.purchased]));
         expect(purchased).toEqual({
             kit: true, // a Purchased sub-assembly: one line, its insides not listed
-            gear: false, // inside a hand-ticked kit with a vendor: Regular now, so it's opened
+            oldKit: true, // a hand-ticked kit: Purchased, one line
             screw: true, // older Onshape Standard Content: Standard
             motor: true,
-            ticked: false,
+            ticked: true, // the old hand tick: Purchased
             vendor: false,
             plate: false,
         });

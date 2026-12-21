@@ -32,9 +32,10 @@ describe("catalogKeyOf", () => {
         expect(catalogKeyOf({ catalogNumber: "WCP-0941", partType: "purchased" })).toBe("");
         expect(catalogKeyOf({ catalogNumber: "WCP-0941", partType: "standard" })).toBe("");
     });
-    it("counts the old hand tick and a vendor as made now (#44)", () => {
-        expect(catalogKeyOf({ catalogNumber: "WCP-0941", isStandardContent: true, markedStandard: true })).toBe("WCP-0941");
-        expect(catalogKeyOf({ catalogNumber: "WCP-0941", markedStandard: true })).toBe("WCP-0941");
+    it("the old hand tick is Purchased (no key); a vendor alone counts as made (#44)", () => {
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", isStandardContent: true, markedStandard: true })).toBe("");
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", markedStandard: true })).toBe("");
+        expect(catalogKeyOf({ catalogNumber: "WCP-0941", markedStandard: true, partType: "regular" })).toBe("WCP-0941");
         expect(catalogKeyOf({ catalogNumber: "WCP-0941", vendor: "WCP" })).toBe("WCP-0941");
         expect(catalogKeyOf({ catalogNumber: "WCP-0941", isStandardContent: true, partType: "regular" })).toBe("WCP-0941");
     });
