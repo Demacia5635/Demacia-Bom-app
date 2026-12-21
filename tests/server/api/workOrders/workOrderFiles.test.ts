@@ -391,6 +391,22 @@ describe("states: pending, then Publish BOM decides", () => {
         expect(ok.status).toBe(200);
         expect(files[0].state).toBe("old");
     });
+    it("bomID scopes the pending list and the decision to that BOM's work orders", async () => {
+        boms.push({ id: "bom-2", name: "Shooter", catalogNumber: "2714-2000", parts: [{ partID: PART, quantity: 1 }], subAssemblies: [], createdAt: new Date("2026-02-01") });
+        orders.push({ id: "wo-2", name: "Shooter build", bomID: "bom-2", parts: [{ partID: PART }] });
+        const mine = await (await upload({}, GCODE)).json();
+        const theirs = await (await upload({}, GCODE, "website", "application/octet-stream", "wo-2")).json();
+        parts[0].revision = 4;
+        const all = await (await post("/db/part/files/pending", { partIDs: [PART] })).json();
+        expect(all[0].files.map((f: Rec) => f.id).sort()).toEqual([mine.id, theirs.id].sort());
+        const scoped = await (await post("/db/part/files/pending", { partIDs: [PART], bomID: "bom-1" })).json();
+        expect(scoped[0].files.map((f: Rec) => f.id)).toEqual([mine.id]);
+        expect(await (await post("/db/part/files/pending", { partIDs: [PART], bomID: "bom-none" })).json()).toEqual([]);
+        expect((await post("/db/part/files/pending", { partIDs: [PART], bomID: ["x"] })).status).toBe(400);
+        await post("/db/part/files/states", { states: { [PART]: "old" }, bomID: "bom-1" });
+        expect(files.find((f) => f._id === mine.id)?.state).toBe("old");
+        expect(files.find((f) => f._id === theirs.id)?.state).toBe("pending");
+    });
     it("deciding 'current' takes the part as it is now, so it isn't flagged again", async () => {
         await upload({}, GCODE);
         parts[0].revision = 4;

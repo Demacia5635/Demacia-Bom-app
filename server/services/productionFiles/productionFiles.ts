@@ -302,8 +302,8 @@ export function refreshPendingLater(partIDs: string[]): void {
  * the part as it is now (so it isn't flagged again for the same change),
  * "old" / "obsolete" archive them. Returns the files changed.
  */
-export async function decidePending(partID: string, state: DecidedState, who: string | undefined): Promise<Rec[]> {
-    const files = await ProductionFile.find({ partID, state: "pending", trashedAt: { $exists: false } }).lean<Rec[]>();
+export async function decidePending(partID: string, state: DecidedState, who: string | undefined, only: (file: Rec) => boolean = () => true): Promise<Rec[]> {
+    const files = (await ProductionFile.find({ partID, state: "pending" }).lean<Rec[]>()).filter(only);
     if (!files.length) return [];
     const part = await Part.findOne({ id: partID }, { revision: 1, geometryHash: 1, catalogNumber: 1 }).lean<Rec>();
     const inBom = await bomPresence(files);
