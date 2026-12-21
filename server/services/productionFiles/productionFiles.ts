@@ -9,9 +9,9 @@
  * that folder's "archive". An obsolete one goes to Drive's trash
  * (recoverable; never deleted for good), only because someone chose
  * Obsolete; its record stays, listed as removed. Every name is built here,
- * never from the client: `<Catalog No.> v<revision> <Up to date | Old>`,
+ * never from the client: `<Catalog No.> v<revision> <Up to date | Needs a decision | Old>`,
  * " (n)" when a line has several, and the extension of the sniffed type. A
- * pending file keeps its place and name until someone decides.
+ * pending file keeps its place, renamed "Needs a decision", until someone decides.
  *
  * States: only the server sets them (refreshPending), the decision route
  * (decide, Publish BOM) and a replace. Follow-up (not done): files stay in the
@@ -35,7 +35,7 @@ export const DECIDED_STATES = ["current", "old", "obsolete"] as const;
 export type DecidedState = (typeof DECIDED_STATES)[number];
 
 /** Drive's word for each state, in the file's name. */
-const STATE_NAMES: Record<Exclude<FileState, "pending">, string> = { current: "Up to date", old: "Old", obsolete: "OBSOLETE!" };
+const STATE_NAMES: Record<FileState, string> = { current: "Up to date", pending: "Needs a decision", old: "Old", obsolete: "OBSOLETE!" };
 const ARCHIVE_FOLDER = "archive";
 /** Parts no assembly reaches (shouldn't happen for a work-order line). */
 const UNSORTED_FOLDER = "Unsorted";
@@ -50,8 +50,8 @@ export const productionConfigured = () => !!googleConfig.productionFolderId;
 /** Text safe in a Drive name: the label's cleaning (fileSniff.ts cleanText), slashes as "-", at most 80 characters. */
 const nameSafe = (value: unknown) => cleanText(typeof value === "string" ? value : value == null ? "" : String(value), 80).replace(/[/\\]/g, "-");
 
-/** The file's Drive name for a state (a decided one). */
-export function driveNameOf(file: Rec, state: Exclude<FileState, "pending">): string {
+/** The file's Drive name (and download name) for a state. */
+export function driveNameOf(file: Rec, state: FileState): string {
     const number = nameSafe(file.catalogNumber) || "part";
     const revision = Number.isInteger(file.revision) ? file.revision : 1;
     const seq = Number.isInteger(file.seq) && file.seq > 1 ? ` (${file.seq})` : "";
@@ -145,8 +145,8 @@ export function queueDriveSync(fileId: string): Promise<void> {
 
 async function syncDrive(fileId: string): Promise<void> {
     const file = await ProductionFile.findById(fileId).lean<Rec>();
-    if (!file || file.state === "pending") return;
-    const state = file.state as Exclude<FileState, "pending">;
+    if (!file) return;
+    const state = file.state as FileState;
     if (state === "obsolete" || file.trashedAt) {
         // The archive keeps only old files: an obsolete one goes to Drive's trash (never deleted for good).
         if (file.trashPending) await trashInDrive(file);
@@ -154,7 +154,8 @@ async function syncDrive(fileId: string): Promise<void> {
     }
     const home = await homeFolderOf(file);
     let target = home;
-    if (state !== "current") {
+    // A pending file stays where it is (renamed "Needs a decision") until someone decides.
+    if (state === "old") {
         target = await archiveOf(home);
         if (file.archiveFolderId !== target) await ProductionFile.updateOne({ _id: fileId }, { $set: { archiveFolderId: target } });
     }
@@ -280,6 +281,7 @@ export async function refreshPending(partIDs: string[]): Promise<number> {
         if (!reason) continue;
         const r = await ProductionFile.updateOne({ _id: file._id, state: "current" }, { $set: { state: "pending", pendingReason: reason, pendingSince: new Date() } });
         changed += r.modifiedCount ?? 0;
+        if (r.modifiedCount) void queueDriveSync(file._id);
     }
     return changed;
 }
@@ -287,7 +289,8 @@ export async function refreshPending(partIDs: string[]): Promise<number> {
 /** Puts these files (current ones only) into "pending" for this reason, e.g. a newer drawing was saved. */
 export async function markPendingFor(files: Rec[], reason: string): Promise<void> {
     for (const file of files) {
-        await ProductionFile.updateOne({ _id: file._id, state: "current" }, { $set: { state: "pending", pendingReason: reason, pendingSince: new Date() } });
+        const r = await ProductionFile.updateOne({ _id: file._id, state: "current" }, { $set: { state: "pending", pendingReason: reason, pendingSince: new Date() } });
+        if (r.modifiedCount) void queueDriveSync(file._id);
     }
 }
 
@@ -335,7 +338,8 @@ export function publicFile(file: Rec) {
         partID: file.partID,
         ...(file.workOrderID ? { workOrderID: file.workOrderID } : {}),
         label: file.label ?? "",
-        name: file.driveName ?? "",
+        // From the state now (Drive is renamed a moment later).
+        name: file.driveName ? driveNameOf(file, file.state) : "",
         mimeType: file.mimeType,
         size: file.size,
         catalogNumber: file.catalogNumber ?? "",

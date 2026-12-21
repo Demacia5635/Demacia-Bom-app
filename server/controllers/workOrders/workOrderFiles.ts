@@ -25,7 +25,7 @@ import { isBoughtType } from "../../../shared/util/parts/partType";
 import { displayLabel, sniffFile } from "../../lib/fileSniff";
 import { hiddenOrderReply } from "./workOrderDeletes";
 import { bomLineIDs } from "./workOrderSummary";
-import { MAX_FILES_PER_LINE, PRODUCTION_MAX_BYTES, productionConfigured, publicFile, refreshPending, retryPendingTrash } from "../../services/productionFiles/productionFiles";
+import { driveNameOf, MAX_FILES_PER_LINE, PRODUCTION_MAX_BYTES, productionConfigured, publicFile, refreshPending, retryPendingTrash } from "../../services/productionFiles/productionFiles";
 import { markReplaced, storeFile } from "../../services/productionFiles/storeFile";
 import { chargeUploadBody, uploadGateFor } from "../../services/limits/uploadLimiter";
 import { takeUserUpload, uploaderKey } from "../../services/limits/userUploadLimiter";
@@ -251,7 +251,7 @@ export async function getProductionFileContent(req: Request<{ fileId: string }>,
         res.setHeader("Content-Type", file.kind === "gcode" ? "text/plain; charset=utf-8" : file.mimeType);
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
-        res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; ${dispositionName(file.driveName || `file.${file.ext}`)}`);
+        res.setHeader("Content-Disposition", `${inline ? "inline" : "attachment"}; ${dispositionName(driveNameOf(file, file.state))}`);
         // Checked again on every open (the ETag saves the download), so a file just made obsolete can't come from the cache.
         res.setHeader("Cache-Control", "private, no-cache");
         return res.status(200).send(content.data);
