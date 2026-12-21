@@ -1,5 +1,5 @@
 import { defineStrings } from "../../shared/i18n/language";
-import { partTypeOf, type PartType, type PartTypeFields } from "../../shared/util/parts/partType";
+import type { PartType } from "../../shared/util/parts/partType";
 
 /** The part types' names (#44), as the extension's picklist shows them. */
 export const strings = defineStrings(
@@ -20,7 +20,3 @@ export function partTypeLabel(type: PartType, t: (key: PartType) => string = str
   return t(type);
 }
 
-/** The record's type (stored, or derived for older records), by name. */
-export function recordPartTypeLabel(record: PartTypeFields | null | undefined): string {
-  return partTypeLabel(partTypeOf(record));
-}

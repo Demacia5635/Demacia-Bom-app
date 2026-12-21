@@ -35,7 +35,7 @@ export interface TableApi {
 }
 
 /** A row's mark (rowMark): a tint by `kind` ("copy", "original") and a small `tag` before its name. */
-export interface RowMark {
+interface RowMark {
     kind: string;
     tag: string;
 }

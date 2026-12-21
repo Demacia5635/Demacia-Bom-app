@@ -9,8 +9,8 @@ export interface ChartEvent {
   ok: boolean;
 }
 
-export interface DayStats { day: string; events: number; requests: number; failed: number; failedEvents: number; byKind: Record<string, number> }
-export interface UserStats { user: string; events: number; requests: number; failed: number }
+interface DayStats { day: string; events: number; requests: number; failed: number; failedEvents: number; byKind: Record<string, number> }
+interface UserStats { user: string; events: number; requests: number; failed: number }
 /** The server's /telemetry/stats reply (server/API.md). */
 export interface Stats { days: DayStats[]; users: UserStats[] }
 

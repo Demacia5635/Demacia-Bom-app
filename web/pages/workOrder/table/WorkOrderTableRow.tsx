@@ -25,7 +25,7 @@ export default interface WorkOrderTableRow extends RowData {
     vendor: string;
     /** Onshape Standard Content (screws, nuts...): purchased, so its name and method are fixed. */
     isStandardContent?: boolean;
-    /** The older hand tick (still stored; no longer counts: partType). */
+    /** The older hand tick, still stored: with no stored partType, partTypeOf reads it as Purchased. */
     markedStandard?: boolean;
     /** Regular / Standard / Purchased (#44): the stored type, or partTypeOf's for older records. */
     partType?: PartType;

@@ -4,7 +4,7 @@
  * sign-in"). An older server has neither: the section doesn't show.
  */
 
-export interface UnsignedWrites {
+interface UnsignedWrites {
   days: number;
   total: number;
   refused?: number;
