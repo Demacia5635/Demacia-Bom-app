@@ -63,9 +63,9 @@ const bomSchema = new mongoose.Schema(
     // under `parts` (a part record with the same id) instead of `subAssemblies`.
     markedStandard: { type: Boolean, default: false },
     // Regular / Standard / Purchased (#44, shared/util/parts/partType.ts),
-    // replacing markedStandard (still stored, no longer counts). Standard or
-    // Purchased: bought whole, as described above. Absent on records not saved
-    // since (partTypeOf derives Regular).
+    // replacing markedStandard (still stored; read as Purchased when partType
+    // is missing). Standard or Purchased: bought whole, as described above.
+    // Absent on records not saved since (partTypeOf derives it).
     partType: { type: String, enum: PART_TYPES },
   },
   // No _id: false here: a top-level document needs its _id for .save()/create().
