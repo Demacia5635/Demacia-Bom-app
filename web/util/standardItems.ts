@@ -1,24 +1,22 @@
 /**
- * Which saved records are standard (bought, not made), so the website can
- * keep them out of the made-items lists (Search Parts, BOMs) and show them on
- * their own page (Standard Parts).
+ * Which saved records are bought (part type Standard or Purchased, #44), so
+ * the website can keep them out of the made-items lists (Item Master, BOMs)
+ * and show them on their own page (Standard items).
  *
- * The BOM extension saves:
- * - Onshape Standard Content, vendor parts and parts marked standard as parts
- *   with isStandardContent / markedStandard and engineer "Standard Part";
- * - a sub-assembly marked standard (a motor, a vendor gearbox...) as a BOM
- *   record with markedStandard, plus a part record with the same id.
- * Records published before a mark existed may only have some of these, so
- * any one of them counts.
+ * The BOM extension saves a bought sub-assembly (a motor, a gearbox...) as a
+ * BOM record with its part type, plus a part record with the same id. Records
+ * saved before part types existed are typed by partTypeOf (a vendor or the old
+ * hand tick no longer count).
  */
-import { isPurchasedPart, type BomModel, type PartModel } from "../../shared/util/misc/models";
+import type { BomModel, PartModel } from "../../shared/util/misc/models";
+import { isBoughtType } from "../../shared/util/parts/partType";
 
 /** Engineer the extension writes for standard items (a stored value: show it with standardItemEngineer). */
 export const STANDARD_PART_ENGINEER = "Standard Part";
 
 
 function isStandardPart(part: PartModel): boolean {
-    return isPurchasedPart(part) || !!part.markedStandard || part.engineer === STANDARD_PART_ENGINEER;
+    return isBoughtType(part);
 }
 
 interface StandardSplit {
@@ -40,10 +38,8 @@ export function splitStandard(boms: BomModel[], parts: PartModel[]): StandardSpl
         boms
             .filter(
                 (b) =>
-                    // Marked standard or with a vendor (BOMs have no isStandardContent).
-                    isPurchasedPart(b) ||
-                    b.engineer === STANDARD_PART_ENGINEER ||
-                    standardPartIds.has(b.id)
+                    // Its own type, or the part record saved with its id.
+                    isBoughtType(b) || standardPartIds.has(b.id)
             )
             .map((b) => b.id)
     );

@@ -1,3 +1,4 @@
+import { isBoughtType } from "../../../../shared/util/parts/partType";
 import type { ColumnConfig } from "../../../../shared/table/Table";
 import { cadLinkColumn, fileDownloadColumns } from "../../shared/partColumns";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
@@ -9,12 +10,10 @@ import { isPurchasedRow } from "../filters/useWorkOrderFilters";
 import { onshapeLinkFor } from "../../../util/onshapeLink";
 
 /**
- * Onshape Standard Content and parts marked standard in the extension: the
- * method is fixed ("Purchased"); the status can be set like any part's.
- * Narrower than isPurchasedPart on purpose: a vendor part's method can still
- * be set here.
+ * Bought items (part type Standard or Purchased, #44): the method is fixed
+ * ("Purchased"); the status can be set like any part's.
  */
-const isStandardRow = (row: WorkOrderTableRow) => !!row.isStandardContent || !!row.markedStandard;
+const isStandardRow = (row: WorkOrderTableRow) => isBoughtType(row);
 
 type Translate = typeof strings.t;
 

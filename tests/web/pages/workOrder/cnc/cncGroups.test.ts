@@ -39,9 +39,11 @@ describe("partThickness", () => {
 describe("isCncCandidate", () => {
   it("leaves out bought parts and lathed / printed ones", () => {
     expect(isCncCandidate(row("a"))).toBe(true);
-    expect(isCncCandidate(row("a", { vendor: "ACME" }))).toBe(false);
+    expect(isCncCandidate(row("a", { partType: "purchased" }))).toBe(false);
+    expect(isCncCandidate(row("a", { partType: "standard" }))).toBe(false);
     expect(isCncCandidate(row("a", { manufacturingMethod: "Printed" }))).toBe(false);
-    expect(isCncCandidate(row("a", { markedStandard: true }))).toBe(false);
+    // A vendor alone no longer makes it bought (#44).
+    expect(isCncCandidate(row("a", { vendor: "ACME" }))).toBe(true);
   });
 });
 

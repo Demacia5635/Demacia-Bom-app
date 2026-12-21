@@ -1,3 +1,4 @@
+import { isBoughtType } from "../../../shared/util/parts/partType";
 import { errorNote, showErrorToast } from "../../util/errorToast";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useParams } from "react-router-dom";
@@ -587,8 +588,8 @@ export default function WorkOrderDetailsPage() {
                         stickyHeader
                         frozenColumns={2}
                         rowFilter={rowFilter}
-                        // Standard parts (Standard Content or marked standard): a faint row tint.
-                        rowTone={(row) => (row.isStandardContent || row.markedStandard ? "standard" : undefined)}
+                        // Bought items (part type Standard or Purchased): a faint row tint.
+                        rowTone={(row) => (isBoughtType(row) ? "standard" : undefined)}
                         onSelectionChange={(sel) => setSelectedRowIds(sel.map((r) => r.id).join(","))}
                         apiRef={tableApiRef}
                     />

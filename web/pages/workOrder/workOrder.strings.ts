@@ -47,7 +47,7 @@ export const strings = defineStrings(
     // Filters (WorkOrderFilters)
     filterMethod: "Production method",
     filterPriority: "Priority",
-    hidePurchased: "Hide purchased & standard items ({n})",
+    hidePurchased: "Hide bought items ({n})",
     hideFinished: "Hide finished parts ({n})",
     showingOf: "Showing {shown} of {total} parts",
     clearFilters: "Clear filters",
@@ -160,7 +160,7 @@ export const strings = defineStrings(
 
     filterMethod: "שיטת ייצור",
     filterPriority: "עדיפות",
-    hidePurchased: "הסתרת חלקים נקנים ופריטים סטנדרטיים ({n})",
+    hidePurchased: "הסתרת פריטים קנויים ({n})",
     hideFinished: "הסתרת חלקים שהסתיימו ({n})",
     showingOf: "מוצגים {shown} מתוך {total} חלקים",
     clearFilters: "ניקוי המסננים",

@@ -4,7 +4,7 @@ import { revisionLabel, revisionTag } from "../../../web/util/partRevision";
 describe("revisionLabel", () => {
   it("shows the server's number", () => {
     expect(revisionLabel({ revision: 3 })).toBe("3");
-    expect(revisionLabel({ revision: 1, markedStandard: false, vendor: "" })).toBe("1");
+    expect(revisionLabel({ revision: 1, partType: "regular" })).toBe("1");
   });
 
   it("shows an old manual text as it is", () => {
@@ -17,11 +17,11 @@ describe("revisionLabel", () => {
     expect(revisionLabel({ revision: null })).toBe("1");
   });
 
-  it("is a dash for standard parts: Standard Content, marked standard or a vendor part", () => {
+  it("is a dash for bought items: part type Standard or Purchased (older records: Standard Content)", () => {
+    expect(revisionLabel({ partType: "standard" })).toBe("—");
+    expect(revisionLabel({ partType: "purchased", revision: 2 })).toBe("—");
     expect(revisionLabel({ isStandardContent: true })).toBe("—");
-    expect(revisionLabel({ markedStandard: true, revision: 2 })).toBe("—");
-    expect(revisionLabel({ vendor: "McMaster" })).toBe("—");
-    expect(revisionLabel({ vendor: "  " })).toBe("1");
+    expect(revisionLabel({ partType: "regular", isStandardContent: true, revision: 2 })).toBe("2");
   });
 
   it("is blank with no record", () => {
@@ -30,9 +30,9 @@ describe("revisionLabel", () => {
 });
 
 describe("revisionTag", () => {
-  it("is 'Rev N', or nothing for standard parts", () => {
+  it("is 'Rev N', or nothing for bought items", () => {
     expect(revisionTag({ revision: 3 })).toBe("Rev 3");
     expect(revisionTag({})).toBe("Rev 1");
-    expect(revisionTag({ vendor: "McMaster" })).toBe("");
+    expect(revisionTag({ partType: "purchased" })).toBe("");
   });
 });
