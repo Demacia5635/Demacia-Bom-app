@@ -4,10 +4,10 @@ import { defineStrings } from "../../../shared/i18n/language";
 export const strings = defineStrings(
   {
     title: "Work Orders",
-    intro: "Manage and search work orders by name, Catalog No., assembly, or owner.",
+    intro: "Manage and search work orders by number, Catalog No., assembly, or owner.",
     results: "Results:",
     searchAria: "Search work orders",
-    searchPlaceholder: "Search by work order name, Catalog No., assembly name, or owner…   ( / )",
+    searchPlaceholder: "Search by work order number, Catalog No., assembly name, or owner…   ( / )",
     clear: "Clear",
     owner: "Owner",
     allOwners: "All owners",
@@ -15,7 +15,6 @@ export const strings = defineStrings(
     sort: "Sort",
     oldestFirst: "Oldest first",
     newestFirst: "Newest first",
-    nameAZ: "Name (A–Z)",
     loadFailed: "Couldn't load the work orders",
     loading: "Loading work orders…",
     noMatch: "No work orders match the search and filters.",
@@ -24,14 +23,12 @@ export const strings = defineStrings(
 
     // Table
     colImage: "Image",
-    colName: "Work Order Name",
+    colName: "Work Order",
     colCatalog: "Catalog No.",
     colBomName: "Assembly Name",
     colOwner: "Owner",
     clickToEnlarge: "Click to enlarge image",
-    workOrderAlt: "Work Order",
     noImg: "NO IMG",
-    unnamed: "Unnamed Work Order",
     notAvailable: "N/A",
 
     // Progress
@@ -48,10 +45,10 @@ export const strings = defineStrings(
   },
   {
     title: "פקודות עבודה",
-    intro: "ניהול וחיפוש פקודות עבודה לפי שם, מק״ט, מכלול או אחראי.",
+    intro: "ניהול וחיפוש פקודות עבודה לפי מספר, מק״ט, מכלול או אחראי.",
     results: "תוצאות:",
     searchAria: "חיפוש פקודות עבודה",
-    searchPlaceholder: "חיפוש לפי שם פקודת העבודה, מק״ט, שם המכלול או אחראי…   ( / )",
+    searchPlaceholder: "חיפוש לפי מספר פקודת העבודה, מק״ט, שם המכלול או אחראי…   ( / )",
     clear: "ניקוי",
     owner: "אחראי",
     allOwners: "כל האחראים",
@@ -59,7 +56,6 @@ export const strings = defineStrings(
     sort: "מיון",
     oldestFirst: "הישנות קודם",
     newestFirst: "החדשות קודם",
-    nameAZ: "שם (A–Z)",
     loadFailed: "לא הצלחנו לטעון את פקודות העבודה",
     loading: "טוען פקודות עבודה…",
     noMatch: "אין פקודות עבודה שמתאימות לחיפוש ולסינון.",
@@ -67,14 +63,12 @@ export const strings = defineStrings(
     tryAgain: "נסו לחפש מילה אחרת או לנקות את הסינון.",
 
     colImage: "תמונה",
-    colName: "שם פקודת העבודה",
+    colName: "פקודת עבודה",
     colCatalog: "מק״ט",
     colBomName: "שם המכלול",
     colOwner: "אחראי",
     clickToEnlarge: "לחצו להגדלת התמונה",
-    workOrderAlt: "פקודת עבודה",
     noImg: "אין תמונה",
-    unnamed: "פקודת עבודה ללא שם",
     notAvailable: "אין",
 
     progressUnavailable: "⚠ ההתקדמות לא זמינה: {error}",

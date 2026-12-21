@@ -4,7 +4,6 @@ import { defineStrings } from "../../../shared/i18n/language";
 export const strings = defineStrings(
   {
     // Header (WorkOrderDataUI)
-    docTitleKind: "Work Order",
     thumbnailAlt: "Work Order Thumbnail",
     unnamedAssembly: "Unnamed Assembly",
     factCatalogNumber: "Catalog No.",
@@ -60,6 +59,8 @@ export const strings = defineStrings(
     showSizeTitle:
       "Each made part's size in Onshape (bounding box, longest side first), saved by Publish BOM. Empty for bought items and parts published before sizes were saved.",
     errorLoading: "Couldn't load this work order",
+    notFoundTitle: "Work order not found",
+    notFoundSerial: "There's no work order number {n}. Check the number, or find it in the Work Orders list.",
     loadingParts: "Loading the work order's parts…",
     noAssembly: "This work order isn't linked to an assembly, so it has no parts to show.",
     noParts: "This work order has no parts.",
@@ -120,7 +121,6 @@ export const strings = defineStrings(
     restore: "Restore",
   },
   {
-    docTitleKind: "פקודת עבודה",
     thumbnailAlt: "תמונת פקודת העבודה",
     unnamedAssembly: "מכלול ללא שם",
     factCatalogNumber: "מק״ט",
@@ -172,6 +172,8 @@ export const strings = defineStrings(
     showSizeTitle:
       "המידות של כל חלק מיוצר ב־Onshape (התיבה החוסמת, הצלע הארוכה קודם), נשמרות בפרסום הבום. ריק לפריטים קנויים ולחלקים שפורסמו לפני שהתחלנו לשמור מידות.",
     errorLoading: "לא הצלחנו לטעון את פקודת העבודה הזו",
+    notFoundTitle: "פקודת העבודה לא נמצאה",
+    notFoundSerial: "אין פקודת עבודה מספר {n}. בדקו את המספר, או חפשו אותה ברשימת פקודות העבודה.",
     loadingParts: "טוענים את החלקים של פקודת העבודה…",
     noAssembly: "פקודת העבודה הזו לא מקושרת למכלול, אז אין בה חלקים להצגה.",
     noParts: "בפקודת העבודה הזו אין חלקים.",

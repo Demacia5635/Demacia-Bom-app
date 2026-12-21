@@ -352,13 +352,13 @@ export const SITE_SECTIONS: TutorialSection[] = [
         points: {
           en: [
             "Signed in, Create Work Order first checks whether this assembly already has a work order. If it does: Open work order, Create another anyway, or Cancel. (A work order follows its BOM: publishing the BOM again updates it.)",
-            "The form: Name and Work Order Owner (both required) and Comments; then Submit Work Order.",
+            "The form: Work Order Owner (required) and Comments; then Submit Work Order. There's no name: the new work order gets the next number (Work order 1000, 1001, …).",
             "Before creating it checks every catalog number in the tree and that every made part has a material and a designer, and lists what to fix (fix it in the extension and publish again).",
             "It makes one line per different part. Bought items start as Purchased; a made part gets Printed if only STL is ticked, CNC if only Parasolid, otherwise Manual. Then the new work order opens.",
           ],
           he: [
             "אחרי התחברות, [[יצירת פקודת עבודה]] בודק קודם אם כבר יש למכלול פקודת עבודה. אם יש: [[פתיחת פקודת העבודה]], [[ליצור עוד אחת בכל זאת]] או [[ביטול]]. (פקודת עבודה עוקבת אחרי הבום שלה: פרסום מחדש מעדכן אותה.)",
-            "הטופס: [[שם]] ו[[אחראי פקודת העבודה]] (שניהם חובה) ו[[הערות]]; ואז [[יצירת פקודת העבודה]].",
+            "הטופס: [[אחראי פקודת העבודה]] (חובה) ו[[הערות]]; ואז [[יצירת פקודת העבודה]]. אין שם: פקודת העבודה החדשה מקבלת את המספר הבא ([[פקודת עבודה 1000]], 1001, …).",
             "לפני היצירה נבדקים כל המק״טים בעץ, ושלכל חלק מיוצר יש חומר ומתכנן, ומוצגת רשימה של מה לתקן (מתקנים בתוסף ומפרסמים שוב).",
             "נוצרת שורה לכל חלק שונה. פריטים קנויים מתחילים כ[[נקנה]]; חלק מיוצר מקבל [[הדפסה]] אם סומן רק [[STL]], ‏[[CNC]] אם רק [[Parasolid]], ואחרת [[ידני]]. אחר כך נפתחת פקודת העבודה החדשה.",
           ],
@@ -434,15 +434,15 @@ export const SITE_SECTIONS: TutorialSection[] = [
         title: { en: "The list", he: "הרשימה" },
         points: {
           en: [
-            "Search by work order name, catalog number, assembly name or owner (/ jumps to the box). Results: N counts what's shown.",
-            "Owner picks one owner; Only with unfinished parts hides finished orders; Sort: Oldest first, Newest first or Name (A–Z), remembered.",
-            "Under each name: a progress bar (\"14/30 finished (47%)\", green at 100%; untracked parts aren't counted) and a line like \"2 in production · 7 finished · 7 to buy\".",
+            "Each work order is known by its number (Work order 1042). Search by number, catalog number, assembly name or owner (/ jumps to the box). Results: N counts what's shown.",
+            "Owner picks one owner; Only with unfinished parts hides finished orders; Sort: Oldest first (number order) or Newest first, remembered.",
+            "Under each work order: a progress bar (\"14/30 finished (47%)\", green at 100%; untracked parts aren't counted) and a line like \"2 in production · 7 finished · 7 to buy\".",
             "Each row shows the assembly's picture (click to enlarge), catalog number (copy button on hover), assembly and owner. Click a row to open the work order.",
           ],
           he: [
-            "מחפשים לפי שם הפקודה, מק״ט, שם המכלול או אחראי ([[/]] קופץ לתיבה). [[תוצאות: 5]] סופר את מה שמוצג.",
-            "[[אחראי]] בוחר אחראי אחד; [[רק עם חלקים שלא הסתיימו]] מסתיר פקודות שהסתיימו; [[מיון]]: [[הישנות קודם]], [[החדשות קודם]] או [[שם (A–Z)]], והבחירה נשמרת.",
-            "מתחת לכל שם: פס התקדמות ([[14/30 הסתיימו (47%)]], ירוק ב-100%; חלקים שלא עוקבים אחריהם לא נספרים) ושורה כמו [[בייצור: 2 · הושלם: 7 · לקנייה: 7]].",
+            "כל פקודת עבודה נקראת לפי המספר שלה ([[פקודת עבודה 1042]]). מחפשים לפי מספר הפקודה, מק״ט, שם המכלול או אחראי ([[/]] קופץ לתיבה). [[תוצאות: 5]] סופר את מה שמוצג.",
+            "[[אחראי]] בוחר אחראי אחד; [[רק עם חלקים שלא הסתיימו]] מסתיר פקודות שהסתיימו; [[מיון]]: [[הישנות קודם]] (לפי המספר) או [[החדשות קודם]], והבחירה נשמרת.",
+            "מתחת לכל פקודה: פס התקדמות ([[14/30 הסתיימו (47%)]], ירוק ב-100%; חלקים שלא עוקבים אחריהם לא נספרים) ושורה כמו [[בייצור: 2 · הושלם: 7 · לקנייה: 7]].",
             "בכל שורה: תמונת המכלול (לחיצה מגדילה), מק״ט (כפתור העתקה במעבר עכבר), המכלול והאחראי. לחיצה על שורה פותחת את פקודת העבודה.",
           ],
         },
@@ -465,12 +465,12 @@ export const SITE_SECTIONS: TutorialSection[] = [
         title: { en: "Header and filters", he: "כותרת ומסננים" },
         points: {
           en: [
-            "The header: catalog number, owner, N parts, N pieces and \"x/y (z%) finished\" (made parts and bought items; untracked ones left out). Open assembly goes to its assembly; pointing at the buttons shows the comments.",
+            "The header: \"Work order 1042\" (its address, #/workOrder/1042, is the link to share), catalog number, owner, N parts, N pieces and \"x/y (z%) finished\" (made parts and bought items; untracked ones left out). Open assembly goes to its assembly; pointing at the buttons shows the comments.",
             "Production method and Priority chips (with counts) filter the table; pick several. Hide bought items and Hide finished parts hide those. \"Showing X of Y parts\"; Clear filters undoes them. Filters are remembered for all work orders.",
             "Show size adds the Size column (remembered in this browser). The save status shows Saving… / Saved ✓ / Not saved.",
           ],
           he: [
-            "בכותרת: מק״ט, אחראי, [[12 חלקים]], [[40 יחידות]] ו[[14/30 הסתיימו (47%)]] (חלקים מיוצרים ופריטים קנויים; כאלה שלא עוקבים אחריהם לא נספרים). [[פתיחת המכלול]] פותח את המכלול; הצבעה על הכפתורים מציגה את ההערות.",
+            "בכותרת: [[פקודת עבודה 1042]] (הכתובת של העמוד היא הקישור לשיתוף), מק״ט, אחראי, [[12 חלקים]], [[40 יחידות]] ו[[14/30 הסתיימו (47%)]] (חלקים מיוצרים ופריטים קנויים; כאלה שלא עוקבים אחריהם לא נספרים). [[פתיחת המכלול]] פותח את המכלול; הצבעה על הכפתורים מציגה את ההערות.",
             "התוויות [[שיטת ייצור]] ו[[עדיפות]] (עם ספירה) מסננות את הטבלה; אפשר לבחור כמה. [[הסתרת פריטים קנויים]] ו[[הסתרת חלקים שהסתיימו]] מסתירים אותם. [[מוצגים X מתוך Y חלקים]]; [[ניקוי המסננים]] מבטל. המסננים נשמרים לכל פקודות העבודה.",
             "[[הצגת מידות]] מוסיף את העמודה [[מידות]] (הבחירה נשמרת בדפדפן הזה). מצב השמירה מציג [[שומר…]] / [[נשמר ✓]] / [[לא נשמר]].",
           ],
@@ -567,12 +567,12 @@ export const SITE_SECTIONS: TutorialSection[] = [
           en: [
             "Export CSV saves the parts shown, with their columns in order, for Excel.",
             "Export PDF prepares a sheet of the parts shown (picture, name, catalogue number, size, quantity and an empty Done box to tick by hand) and opens the print window: choose Save as PDF.",
-            "Copy list copies the parts shown as text (\"9901-1101 – Wheel fork ×1\" per line, with the work order's name and date) to paste in a message to a supplier or WhatsApp. It keeps the right order in Hebrew messages too.",
+            "Copy list copies the parts shown as text (\"9901-1101 – Wheel fork ×1\" per line, with the work order's number and date) to paste in a message to a supplier or WhatsApp. It keeps the right order in Hebrew messages too.",
           ],
           he: [
             "[[ייצוא CSV]] שומר את החלקים שמוצגים, עם העמודות לפי הסדר, לאקסל.",
             "[[ייצוא PDF]] מכין דף של החלקים שמוצגים (תמונה, שם, מק״ט, גודל, כמות ותיבת [[בוצע]] ריקה לסימון ביד) ופותח את חלון ההדפסה: בוחרים לשמור כ-PDF.",
-            "[[העתקת הרשימה]] מעתיק את החלקים שמוצגים כטקסט (מק״ט, שם וכמות בכל שורה, עם שם הפקודה והתאריך) כדי להדביק בהודעה לספק או בוואטסאפ. הסדר נשמר נכון גם בהודעה בעברית.",
+            "[[העתקת הרשימה]] מעתיק את החלקים שמוצגים כטקסט (מק״ט, שם וכמות בכל שורה, עם מספר הפקודה והתאריך) כדי להדביק בהודעה לספק או בוואטסאפ. הסדר נשמר נכון גם בהודעה בעברית.",
           ],
         },
       },

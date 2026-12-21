@@ -22,6 +22,7 @@ import {
   deniedToast,
   type WorkOrderDeletion,
 } from "../../../util/workOrders/workOrderDeletion";
+import { workOrderTitle } from "../../../util/workOrders/workOrderAddress";
 
 /**
  * The red "Delete" button and its question. A member's Delete asks the admin;
@@ -35,7 +36,7 @@ export function DeleteWorkOrderButton({ workOrder }: { workOrder: WorkOrderModel
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const texts = asAdmin ? DELETE_TEXTS.admin : DELETE_TEXTS.member;
-  const name = workOrder.name || workOrder.id;
+  const name = workOrderTitle(workOrder);
 
   const confirm = async () => {
     setBusy(true);
@@ -87,7 +88,7 @@ export function DeletionBanner({
   const { allowed: admin } = useAdminAccess();
   const { isLight } = useThemeSync();
   const [busy, setBusy] = useState(false);
-  const name = workOrder.name || workOrder.id;
+  const name = workOrderTitle(workOrder);
 
   const run = async (action: "accept" | "restore") => {
     setBusy(true);

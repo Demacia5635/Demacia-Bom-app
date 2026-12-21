@@ -34,6 +34,7 @@ export const KIND_LABELS: Record<string, string> = {
   "workOrder.save": "Work order edits",
   "workOrder.part": "Work order part edits",
   "workOrder.cncGroup": "CNC merges",
+  "workOrders.serials": "Work-order numbering",
   "drive.organize": "Drive sorts",
   "parts.cleanup": "Cleanups",
   "drive.fileDelete": "Drive file deletes",

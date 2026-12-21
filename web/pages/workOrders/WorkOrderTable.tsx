@@ -9,6 +9,7 @@ import { CatalogNumber } from "../../components/CopyButton";
 import WorkOrderProgress from "./WorkOrderProgress";
 import type { WorkOrderSummary } from "./workOrderSummary";
 import { strings } from "./workOrders.strings";
+import { workOrderPath, workOrderTitle } from "../../util/workOrders/workOrderAddress";
 
 /** `summaries`: each work order's progress by id (QW14); left out when the server has none. */
 const WorkOrderTable: React.FC<{ workOrders: WorkOrderRow[]; summaries?: Map<string, WorkOrderSummary> | null }> = ({ workOrders, summaries }) => {
@@ -38,7 +39,7 @@ const WorkOrderTable: React.FC<{ workOrders: WorkOrderRow[]; summaries?: Map<str
                         return (
                             <tr
                                 key={wo.id}
-                                onClick={() => navigate(`/workOrder/${wo.id}`)}
+                                onClick={() => navigate(workOrderPath(wo))}
                                 className={`${theme.rowHover} cursor-pointer transition-colors`}
                             >
                                 <td 
@@ -55,7 +56,7 @@ const WorkOrderTable: React.FC<{ workOrders: WorkOrderRow[]; summaries?: Map<str
                                         {imageSrc ? (
                                             <AuthenticatedImage
                                                 src={imageSrc}
-                                                alt={wo.name || t("workOrderAlt")}
+                                                alt={workOrderTitle(wo)}
                                                 className="w-full h-full object-cover"
                                             />
                                         ) : (
@@ -64,7 +65,7 @@ const WorkOrderTable: React.FC<{ workOrders: WorkOrderRow[]; summaries?: Map<str
                                     </div>
                                 </td>
                                 <td className="py-3 px-2 sm:px-4 text-sm">
-                                    <span className="font-medium break-words">{wo.name ? <bdi>{wo.name}</bdi> : t("unnamed")}</span>
+                                    <span className="font-medium break-words">{workOrderTitle(wo)}</span>
                                     <span className={`md:hidden flex flex-wrap items-center gap-x-2 text-xs ${theme.textMuted}`}>
                                         {wo.catalogNumber && <CatalogNumber value={wo.catalogNumber} />}
                                         {wo.bomName && <bdi>{wo.bomName}</bdi>}

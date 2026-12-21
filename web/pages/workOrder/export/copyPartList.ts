@@ -1,6 +1,6 @@
 /**
  * The work order's parts as plain text for a message (WhatsApp, a supplier):
- * a header line (work order name and date), then one line per part:
+ * a header line ("Work order 1042" and the date), then one line per part:
  * "5635-25-100 – Bracket ×4".
  *
  * Names can be Hebrew: invisible left-to-right marks (U+200E) around the

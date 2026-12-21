@@ -1,7 +1,7 @@
 import { isBoughtType } from "../../../shared/util/parts/partType";
 import { errorNote, showErrorToast } from "../../util/errorToast";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import Table, { type TableApi } from "../../../shared/table/Table";
 import { englishT, workOrderColumns } from "./table/WorkOrderColumns";
@@ -48,6 +48,7 @@ import { useWorkOrderDeletion } from "./deletion/useWorkOrderDeletion";
 import { isWorkOrderDeletedError, saveRefusedDeleted } from "../../util/workOrders/workOrderDeletion";
 import { isolate, useLanguage } from "../../../shared/i18n/language";
 import { strings } from "./workOrder.strings";
+import { rememberSerial, workOrderPath, workOrderTitle } from "../../util/workOrders/workOrderAddress";
 
 /** The table columns without Size, for when "Show size" is off. */
 const withoutSize = <C extends { key: string }>(columns: C[]): C[] => columns.filter((c) => c.key !== "size");
@@ -64,10 +65,12 @@ const SAVED_PART_FIELDS = [
 ] as const satisfies readonly (keyof WorkOrderTableRow)[];
 
 
-export default function WorkOrderDetailsPage() {
+/** `workOrderID`: the work order's id (WorkOrderAddress.tsx finds it from the number in the address). */
+export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: string }) {
     const t = strings.useT();
     const language = useLanguage();
-    const { workOrderID } = useParams<{ workOrderID: string }>();
+    const navigate = useNavigate();
+    const location = useLocation();
     const theme = useThemeClasses();
     // The columns in the language picked (labels and shown values; keys and stored values never change).
     const columns = useMemo(() => {
@@ -79,9 +82,13 @@ export default function WorkOrderDetailsPage() {
     // The work order and its rows from the live BOM (useWorkOrderRows.ts). Its
     // CNC groups go to useCncGroups (below, as it needs the rows) once loaded.
     const loadGroupsRef = useRef<(workOrder: WorkOrderModel) => void>(() => undefined);
-    const { workOrderData, rows, setRows, loading, error, bomName, rowPartMapRef } = useWorkOrderRows(workOrderID, (wo) =>
-        loadGroupsRef.current(wo)
-    );
+    const { workOrderData, rows, setRows, loading, error, bomName, rowPartMapRef } = useWorkOrderRows(workOrderID, (wo) => {
+        loadGroupsRef.current(wo);
+        // Opened by its id (an old link) and it has a number now: the address moves to the number (#50).
+        rememberSerial(wo);
+        const path = workOrderPath(wo);
+        if (location.pathname !== path) navigate(path + location.search, { replace: true });
+    });
 
     // Waiting for deletion or deleted (M4): read-only, with a banner (WorkOrderDeletionUI).
     const { deletion, hidden, setDeletion, refresh: refreshDeletion } = useWorkOrderDeletion(workOrderData);
@@ -99,10 +106,10 @@ export default function WorkOrderDetailsPage() {
     usePartInAddress(selectedPart, setSelectedPart);
     // A bought sub-assembly's line without a part record: its summary, as on the BOM page.
     const [selectedSubBom, setSelectedSubBom] = useState<BomModel | null>(null);
-    // Browser tab: "<assembly's name> - Work Order" (else its catalog number;
-    // "Demacia PIM" until the assembly has loaded, or with neither).
+    // Browser tab: "<assembly's name> - Work order 1042" (else its catalog number;
+    // "Demacia PIM" until the work order has loaded).
     const assembly = bomName?.workOrderID === workOrderID ? bomName : null;
-    useDocumentTitle(assembly ? recordTitle(t("docTitleKind"), assembly.name, assembly.catalogNumber) : null);
+    useDocumentTitle(workOrderData ? recordTitle(workOrderTitle(workOrderData), assembly?.name, assembly?.catalogNumber) ?? workOrderTitle(workOrderData) : null);
     const { menu: contextMenu, openFor: openContextMenu, close: closeContextMenu } = useRowContextMenu<WorkOrderTableRow>();
     const [enlargedImageSrc, setEnlargedImageSrc] = useState<string | null>(null);
     const [lightboxImages, setLightboxImages] = useState<string[]>([]);
@@ -272,7 +279,7 @@ export default function WorkOrderDetailsPage() {
     // ---- Export the shown parts (image, name, quantity) to PDF ----
     const { tableAreaRef, pdfProgress, exportPdf: handleExportPdf } = useWorkOrderPdfExport({
         rowFromElement,
-        title: workOrderData?.name || "Work order",
+        title: workOrderTitle(workOrderData, true),
         assemblyName: bomName?.workOrderID === workOrderID ? bomName?.name || undefined : undefined,
         filterLines: filters.describe(),
     });
@@ -294,7 +301,7 @@ export default function WorkOrderDetailsPage() {
             return;
         }
         const text = partListText(
-            workOrderData?.name || "Work order",
+            workOrderTitle(workOrderData, true),
             shownRows.map((r) => ({ catalogNumber: r.catalogNumber, name: r.name, quantity: r.quantityTotal }))
         );
         try {

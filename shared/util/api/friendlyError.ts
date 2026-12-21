@@ -258,6 +258,10 @@ function serverWords(err: ApiRequestError): string | null {
       return t("partNotFound");
     case "LINES_NOT_IN_BOM":
       return t("bomChanged");
+    case "SERIALS_NOT_READY":
+      return t("serialsNotReady");
+    case "BAD_SERIAL":
+      return t("badSerial");
     default:
       return null;
   }

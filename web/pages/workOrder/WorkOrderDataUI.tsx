@@ -8,6 +8,7 @@ import HeaderTotals from "../../components/HeaderTotals";
 import { Link } from "react-router-dom";
 import type { Progress } from "../../util/workOrders/workOrderProgress";
 import { strings } from "./workOrder.strings";
+import { workOrderTitle } from "../../util/workOrders/workOrderAddress";
 
 interface WorkOrderDataUIProps {
     workOrder: WorkOrderModel;
@@ -42,8 +43,8 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, de
             className="mb-3"
             // The parent BOM's image; the work order's own until the BOM has loaded.
             imageSrc={recordImageSrc(bomData) || recordImageSrc(workOrder)}
-            imageAlt={workOrder.name || t("thumbnailAlt")}
-            title={workOrder.name || t("unnamedAssembly")}
+            imageAlt={workOrderTitle(workOrder) || t("thumbnailAlt")}
+            title={workOrderTitle(workOrder)}
             facts={[
                 // Not stored on the work order: the assembly's.
                 { label: t("factCatalogNumber"), value: <CatalogNumber value={bomData?.catalogNumber} onHover={false} /> },

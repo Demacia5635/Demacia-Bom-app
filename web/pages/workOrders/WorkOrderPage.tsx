@@ -10,13 +10,15 @@ import { useSearchShortcut } from "../../hooks/useSearchShortcut";
 import { SkeletonList } from "../../components/Skeleton";
 import { hasUnfinishedParts, loadWorkOrderSummaries, type WorkOrderSummary } from "./workOrderSummary";
 import { strings } from "./workOrders.strings";
+import { serialOf } from "../../util/workOrders/workOrderAddress";
 
-type SortOrder = "oldest" | "newest" | "name";
+// Oldest first is number order (numbers are given as work orders are made, #50).
+type SortOrder = "oldest" | "newest";
 const SORT_KEY = "workOrders:sort";
 function readSort(): SortOrder {
     try {
         const saved = localStorage.getItem(SORT_KEY);
-        return saved === "newest" || saved === "name" ? saved : "oldest";
+        return saved === "newest" ? saved : "oldest";
     } catch {
         return "oldest";
     }
@@ -49,11 +51,18 @@ function WorkOrdersPage() {
             setLoading(true);
             try {
                 const response = await fetchFromApi<WorkOrderRow[]>(`/db/workOrder/all`);
-                // Oldest first, by when each was made. The server sorts by id, which was
-                // the creation time until new ids became random (crypto.randomUUID).
+                // Oldest first: by number (#50; numbers are given oldest first), any not
+                // numbered yet (older) before them by when each was made. The server sorts
+                // by id, which was the creation time until new ids became random.
                 const createdTime = (wo: WorkOrderRow) =>
                     Date.parse(String(wo.createdAt ?? "")) || Number(wo.id) || 0;
-                const list = [...(response || [])].sort((a, b) => createdTime(a) - createdTime(b));
+                const order = (a: WorkOrderRow, b: WorkOrderRow) => {
+                    const na = serialOf(a), nb = serialOf(b);
+                    if (na !== undefined && nb !== undefined) return na - nb;
+                    if (na !== undefined || nb !== undefined) return na === undefined ? -1 : 1;
+                    return createdTime(a) - createdTime(b);
+                };
+                const list = [...(response || [])].sort(order);
                 setWorkOrders(list);
 
                 // Each work order is made from an assembly: show that assembly's
@@ -88,7 +97,10 @@ function WorkOrdersPage() {
             if (ownerFilter && wo.workOrderOwner?.trim() !== ownerFilter) return false;
             if (unfinishedOnly && summaries && !hasUnfinishedParts(summaries.get(wo.id))) return false;
             if (!query) return true;
-            const nameMatch = wo.name?.toLowerCase().includes(query);
+            // The number ("1042", "#1042"), or the old name of one not numbered yet.
+            const serial = serialOf(wo);
+            const numberQuery = query.replace(/^#/, "");
+            const nameMatch = serial !== undefined ? !!numberQuery && String(serial).includes(numberQuery) : wo.name?.toLowerCase().includes(query);
             const catalogMatch = wo.catalogNumber?.toLowerCase().includes(query);
             const bomMatch = wo.bomName?.toLowerCase().includes(query);
             const ownerMatch = wo.workOrderOwner?.toLowerCase().includes(query);
@@ -96,7 +108,6 @@ function WorkOrdersPage() {
         });
         // The list arrives oldest first.
         if (sortOrder === "newest") return [...shown].reverse();
-        if (sortOrder === "name") return [...shown].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
         return shown;
     }, [searchQuery, workOrders, ownerFilter, unfinishedOnly, summaries, sortOrder]);
 
@@ -166,7 +177,6 @@ function WorkOrdersPage() {
                         <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as SortOrder)} className={`border rounded-lg px-2 py-1 ${theme.input}`}>
                             <option value="oldest">{t("oldestFirst")}</option>
                             <option value="newest">{t("newestFirst")}</option>
-                            <option value="name">{t("nameAZ")}</option>
                         </select>
                     </label>
                 </div>

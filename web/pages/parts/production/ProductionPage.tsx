@@ -16,6 +16,7 @@ import { adminFetch } from "../../../auth/adminUnlock";
 import { valueColour } from "../../workOrder/table/workOrderOptions";
 import { blockedCount, sortedCounts, splitOrders, type ProductionOrder, type ProductionReply } from "./productionData";
 import { progressOfSummary } from "../../../util/workOrders/workOrderProgress";
+import { workOrderPath, workOrderTitle } from "../../../util/workOrders/workOrderAddress";
 
 /** Status chips in the work-order table's colours. */
 const TONES: Record<string, [light: string, dark: string]> = {
@@ -136,8 +137,8 @@ export default function ProductionPage() {
                 <ul className="px-4 pb-3 divide-y divide-zinc-500/20 text-sm">
                   {done.map((o) => (
                     <li key={o.id} className="py-2 flex flex-wrap gap-x-3">
-                      <Link to={`/workOrder/${encodeURIComponent(o.id)}`} className="font-medium text-blue-500 hover:underline">
-                        {o.name || o.id}
+                      <Link to={workOrderPath(o)} className="font-medium text-blue-500 hover:underline">
+                        {workOrderTitle(o)}
                       </Link>
                       {o.owner && <span className={theme.textMuted}>{o.owner}</span>}
                       <span className={`ms-auto ${theme.textMuted}`}>{o.madeParts ?? 0} made · {o.purchased?.lines ?? 0} bought</span>
@@ -162,11 +163,11 @@ function OrderCard({ order: o }: { order: ProductionOrder }) {
   const blocked = blockedCount(o) > 0;
   return (
     <Link
-      to={`/workOrder/${encodeURIComponent(o.id)}`}
+      to={workOrderPath(o)}
       className={`block border rounded-xl p-4 space-y-2 hover:border-blue-500 transition-colors ${theme.cardWithText} ${blocked ? "border-red-500/50" : ""}`}
     >
       <div className="flex items-baseline gap-2">
-        <span className="font-semibold break-words min-w-0">{o.name || o.id}</span>
+        <span className="font-semibold break-words min-w-0">{workOrderTitle(o)}</span>
         {o.owner && <span className={`text-xs ${theme.textMuted}`}>{o.owner}</span>}
         {!o.error && <span className="ms-auto text-sm font-bold tabular-nums">{percent}%</span>}
       </div>
