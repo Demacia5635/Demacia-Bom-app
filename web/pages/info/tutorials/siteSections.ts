@@ -92,7 +92,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
             "Right-click a picture (or a part's STL / Parasolid button) for Open … in Google Drive; it's greyed out when no file is saved.",
             "In every search box, / jumps to it and Esc clears it; capitals and extra spaces don't matter.",
             "Small messages appear at the bottom right; a click closes them. Error messages start with ⚠.",
-            "\"The server is being updated\" or \"Waking up the server\" covers the page for a minute or so: don't make changes until it's gone. A slow request shows a timer at the bottom.",
+            "When a page is slow to load, the Demacia PIM screen stays up and shows what is loading and for how long; the page appears once all of it has arrived. If the server is down (\"The server is being updated\", \"Waking up the server\"), the same screen covers the page until it's back, usually within a minute. Edits you haven't saved yet are kept. A slow request after that shows a timer at the bottom.",
             "On a phone (narrower than 640 px) tables become cards; Table view brings the table back.",
           ],
           he: [
@@ -100,7 +100,7 @@ export const SITE_SECTIONS: TutorialSection[] = [
             "קליק ימני על תמונה (או על כפתור [[STL]] / [[Parasolid]] של חלק) נותן [[פתיחת … ב־Google Drive]]; הוא אפור כשאין קובץ שמור.",
             "בכל תיבת חיפוש, [[/]] קופץ אליה ו-[[Esc]] מנקה אותה; אותיות גדולות ורווחים מיותרים לא משנים.",
             "הודעות קטנות מופיעות בפינה הימנית למטה; לחיצה סוגרת אותן. הודעות שגיאה מתחילות ב-⚠.",
-            "[[השרת מתעדכן]] או [[מעירים את השרת]] מכסים את העמוד לדקה בערך: לא משנים כלום עד שהם נעלמים. בקשה איטית מציגה שעון למטה.",
+            "כשעמוד נטען לאט, מסך Demacia PIM נשאר ומראה מה נטען וכמה זמן; העמוד מופיע כשכל הנתונים שלו הגיעו. אם השרת לא זמין ([[השרת מתעדכן]], [[מעירים את השרת]]), אותו מסך מכסה את העמוד עד שהשרת חוזר, בדרך כלל תוך דקה. שינויים שעוד לא נשמרו לא הולכים לאיבוד. בקשה איטית אחר כך מציגה שעון למטה.",
             "בטלפון (צר מ-640 פיקסלים) טבלאות הופכות לכרטיסים; [[תצוגת טבלה]] מחזיר את הטבלה.",
           ],
         },
