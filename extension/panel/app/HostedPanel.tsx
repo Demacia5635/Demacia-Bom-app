@@ -14,7 +14,7 @@ import { tApp } from "../i18n/texts/app";
 function Message({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100 p-4">
-      <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
+      <h1 className="text-base font-bold mb-3">Demacia PIM</h1>
       {children}
     </main>
   );

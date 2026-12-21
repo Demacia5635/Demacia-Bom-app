@@ -22,11 +22,17 @@ describe("publishing and checks in Hebrew", () => {
     expect(rowRules.FIELD_LABELS.wantStl).toBe("STL");
     expect(rowRules.describeFieldValue("wantStl", true)).toBe("כן");
     expect(rowRules.describeFieldValue("name", "")).toBe("(ריק)");
+    // The stored engineer "Standard Part" is shown, never stored, as "Standard item".
+    expect(rowRules.FIELD_LABELS.engineer).toBe("מתכנן");
+    expect(rowRules.describeFieldValue("engineer", rowRules.STANDARD_PART_ENGINEER)).toBe("פריט סטנדרטי");
+    expect(rowRules.engineerText("Dana")).toBe("Dana");
     expect(describeAge(0, 5 * 60000)).toBe("לפני ⁨5⁩ דק׳");
     expect(quotedList(["A", "B"])).toBe('"⁨A⁩" ו-"⁨B⁩"');
     setLanguage("en");
     expect(rowRules.FIELD_LABELS.material).toBe("Material");
     expect(quotedList(["A", "B"])).toBe('"A" and "B"');
+    expect(rowRules.engineerText(rowRules.STANDARD_PART_ENGINEER)).toBe("Standard item");
+    expect(rowRules.STANDARD_PART_ENGINEER).toBe("Standard Part");
   });
 
   it("the notes read as values switch too", () => {

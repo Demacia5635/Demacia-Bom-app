@@ -103,8 +103,8 @@ export const tBom = texts(
     keyRefresh: ["Refresh BOM (asks first when there are unpublished edits)", "רענון בום (שואל קודם כשיש שינויים שלא פורסמו)"],
     keyPublish: ["Publish BOM (in the dialog: publish)", "פרסום בום (בחלון: פרסום)"],
     keySelect: [
-      "Select cells (several rows: a bar to set Material, Engineer, STL, Parasolid on all)",
-      "בחירת תאים (כמה שורות: סרגל לקביעת חומר, מהנדס, STL ו-Parasolid לכולן)",
+      "Select cells (several rows: a bar to set Material, Designer, STL, Parasolid on all)",
+      "בחירת תאים (כמה שורות: סרגל לקביעת חומר, מתכנן, STL ו-Parasolid לכולן)",
     ],
     keyCopyPaste: ["Copy / paste selected cells (to and from Excel)", "העתקה / הדבקה של התאים הנבחרים (אל Excel וממנו)"],
     keyFillDown: ["Fill down from the selection's top row", "מילוי כלפי מטה מהשורה העליונה של הבחירה"],

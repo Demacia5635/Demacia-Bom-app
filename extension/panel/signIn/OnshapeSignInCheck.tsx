@@ -76,7 +76,7 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
   if (state === "notMember" || state === "teamError") {
     return (
       <div className="p-4">
-        <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
+        <h1 className="text-base font-bold mb-3">Demacia PIM</h1>
         {state === "notMember" ? (
           <>
             <p className="text-sm font-semibold mb-2">{tApp("notMemberTitle")}</p>
@@ -105,7 +105,7 @@ export default function OnshapeSignInCheck({ children }: { children: ReactNode }
 
   return (
     <div className="p-4">
-      <h1 className="text-base font-bold mb-3">Demacia BOM</h1>
+      <h1 className="text-base font-bold mb-3">Demacia PIM</h1>
       {state === "error" ? (
         <>
           <p className="text-sm text-red-500 mb-2">{tApp("notSignedIn")}</p>

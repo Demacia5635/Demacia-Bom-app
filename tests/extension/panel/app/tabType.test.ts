@@ -13,7 +13,7 @@ describe("the panel's tab-type check", () => {
 
   it("says plainly what to do on other tabs (approved wording)", () => {
     expect(TAB_KIND_MESSAGES.partstudio).toBe(
-      "This is a Part Studio. Demacia BOM works with assemblies: open an assembly tab to see its bill of materials."
+      "This is a Part Studio. Demacia PIM works with assemblies: open an assembly tab to see its bill of materials."
     );
     expect(TAB_KIND_MESSAGES.other).toBe("This tab isn't an assembly. Open an assembly tab to see its bill of materials.");
   });

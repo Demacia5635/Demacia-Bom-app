@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import { AuthenticatedImage } from "../../../shared/components/AuthenticatedImage";
 import type { UsedInBom } from "../bom/api/bomApi";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
-import { isLockedRow, isStandardRow, STANDARD_PART_ENGINEER } from "../bom/rows/rowRules";
+import { engineerText, isLockedRow, isStandardRow, STANDARD_PART_ENGINEER } from "../bom/rows/rowRules";
 import { cardChanges, cardStatus, formatMass, revisionNote, type CardFacts, type CardStatus } from "./partCards";
 import { useLanguage } from "../i18n/language";
 import { counted } from "../i18n/texts";
@@ -132,7 +132,7 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
         {field("material", t("material"), { list: materials })}
         <EditableField
           label={t("engineer")}
-          value={standard ? STANDARD_PART_ENGINEER : String(row.engineer ?? "")}
+          value={standard ? engineerText(STANDARD_PART_ENGINEER) : String(row.engineer ?? "")}
           list={engineers}
           // Only a part not saved yet gets the default engineer on Publish (as the table).
           placeholder={row.source === "db" ? undefined : defaultEngineer || undefined}
