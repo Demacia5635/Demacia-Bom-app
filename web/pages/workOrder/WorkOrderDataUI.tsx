@@ -44,7 +44,6 @@ const WorkOrderDataUI: React.FC<WorkOrderDataUIProps> = ({ workOrder, totals, de
             imageSrc={recordImageSrc(bomData) || recordImageSrc(workOrder)}
             imageAlt={workOrder.name || t("thumbnailAlt")}
             title={workOrder.name || t("unnamedAssembly")}
-            description={workOrder.description}
             facts={[
                 // Not stored on the work order: the assembly's.
                 { label: t("factCatalogNumber"), value: <CatalogNumber value={bomData?.catalogNumber} onHover={false} /> },

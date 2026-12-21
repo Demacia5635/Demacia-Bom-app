@@ -14,12 +14,11 @@ import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 import type { ServerStatus } from "../../hooks/useServerStatus";
 
 /**
- * The top of the panel: the assembly's name, description and status notes,
+ * The top of the panel: the assembly's name and status notes,
  * the theme picker, and the Refresh BOM / Publish BOM buttons.
  */
 export default function BomHeader({
   displayName,
-  description,
   rootIsPublished,
   websiteUrl,
   loadedAt,
@@ -40,7 +39,6 @@ export default function BomHeader({
   onShowShortcuts,
 }: {
   displayName: string;
-  description: string | undefined;
   rootIsPublished: boolean;
   /** The assembly's page on the website, once it is saved there. */
   websiteUrl: string | null;
@@ -92,11 +90,6 @@ export default function BomHeader({
             </a>
           )}
         </h1>
-        {description && (
-          <p className="assembly-bom-subtitle text-zinc-500 text-sm mt-1">
-            <bdi>{description}</bdi>
-          </p>
-        )}
         {versionLine() && <p className="assembly-bom-version text-xs text-zinc-500 mt-1">{versionLine()}</p>}
         {loadedAt !== null && (
           <p className="assembly-bom-loaded-at text-xs text-zinc-500 mt-1" title={new Date(loadedAt).toLocaleString(localeOf())}>

@@ -21,10 +21,10 @@ export interface TableFilters {
 
 export type HidingFilter = "search" | "problemsOnly" | "missingNumbersOnly" | "hideStandardParts" | "hideStandardAssemblies";
 
-/** Whether the search box's text is in the row's name, catalog number or description (BomPage's search). */
+/** Whether the search box's text is in the row's name or catalog number (BomPage's search). */
 export const matchesSearch = (row: AssemblyBomRow, search: string): boolean => {
   const q = search.trim().toLowerCase();
-  return !q || [row.name, row.catalogNumber, row.description].some((v) => String(v ?? "").toLowerCase().includes(q));
+  return !q || [row.name, row.catalogNumber].some((v) => String(v ?? "").toLowerCase().includes(q));
 };
 
 /** The filters that hide `row`; `above`: the assemblies above it, nearest first. */

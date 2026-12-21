@@ -405,7 +405,7 @@ export default function PartStudioPage() {
     }
     if (filter === "problems" ? !problems.has(r.id) : filter !== "all" && cardStatus(r, factsOf(r)) !== filter) return false;
     const q = query.trim().toLowerCase();
-    return !q || [r.name, r.catalogNumber, r.material, r.engineer, r.description].some((s) => String(s ?? "").toLowerCase().includes(q));
+    return !q || [r.name, r.catalogNumber, r.material, r.engineer].some((s) => String(s ?? "").toLowerCase().includes(q));
   });
   const materials = useMemo(() => [...new Set(rows.map((r) => String(r.material ?? "").trim()).filter(Boolean))].sort(), [rows]);
   const engineers = useMemo(

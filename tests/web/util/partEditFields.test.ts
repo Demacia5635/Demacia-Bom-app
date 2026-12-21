@@ -13,14 +13,14 @@ describe("mass and size come only from Onshape", () => {
     }
   });
 
-  it("are read-only columns in the BOM table, on every row (so paste, fill and Delete skip them too)", () => {
+  it("are read-only (or absent) in the BOM table, on every row (so paste, fill and Delete skip them too)", () => {
     const made = { isSubAssembly: false, isStandardPart: false } as unknown as BomTableRow;
     const sub = { isSubAssembly: true } as unknown as BomTableRow;
     for (const key of onshapeOnly) {
       const col = BomColumns.find((c) => c.key === key);
-      expect(col, key).toBeDefined();
-      expect(col!.isDisabled?.(made), key).toBe(true);
-      expect(col!.isDisabled?.(sub), key).toBe(true);
+      if (!col) continue;
+      expect(col.isDisabled?.(made), key).toBe(true);
+      expect(col.isDisabled?.(sub), key).toBe(true);
     }
   });
 
@@ -29,5 +29,23 @@ describe("mass and size come only from Onshape", () => {
       const col = (WorkOrderColumns as { key: string; isDisabled?: (row: never) => boolean }[]).find((c) => c.key === key);
       if (col) expect(col.isDisabled?.({} as never), key).toBe(true);
     }
+  });
+});
+
+describe("the website edits only comments and price (#42)", () => {
+  it("saves only those fields", () => {
+    expect([...BOM_SAVED_PART_FIELDS].sort()).toEqual(["comments", "price"]);
+    expect([...PART_PORTAL_FIELDS].sort()).toEqual(["comments", "price"]);
+  });
+
+  it("the BOM table: only Comments is editable, on part and bought-item rows, never on a sub-assembly row", () => {
+    const part = { isSubAssembly: false } as unknown as BomTableRow;
+    const bought = { isSubAssembly: false, isStandardContent: true } as unknown as BomTableRow;
+    const sub = { isSubAssembly: true } as unknown as BomTableRow;
+    const editable = BomColumns.filter((c) => c.type !== "button" && !c.isDisabled?.(part)).map((c) => c.key);
+    expect(editable).toEqual(["comments"]);
+    const comments = BomColumns.find((c) => c.key === "comments")!;
+    expect(comments.isDisabled?.(bought)).toBe(false);
+    expect(comments.isDisabled?.(sub)).toBe(true);
   });
 });

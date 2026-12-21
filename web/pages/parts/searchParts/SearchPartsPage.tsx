@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, type MouseEvent } from "react";
 import { fetchFromApi, type ApiError } from "../../../../shared/util/api/ApiService";
 import { AuthenticatedImage } from "../../../../shared/components/AuthenticatedImage";
 import { useThemeSync } from "../../../hooks/useThemeSync";
@@ -20,6 +20,13 @@ import { SkeletonCards } from "../../../components/Skeleton";
 import { strings } from "./searchParts.strings";
 import { isolate } from "../../../../shared/i18n/language";
 import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
+import Table from "../../../../shared/table/Table";
+import type BomTableRow from "../../../../shared/util/misc/bomTableRow";
+import { buildBomColumns } from "../../bom/BomColumns";
+import { partRecordRow, subAssemblyRow } from "../../bom/bomRows";
+import { readOnlyColumns } from "../../../auth/auth";
+import { CardViewToggle } from "../../../components/RecordCardList";
+import { useLanguage } from "../../../../shared/i18n/language";
 
 /** A search result: a part, or a sub-assembly (an assembly some other assembly uses). */
 type SearchItem =
@@ -40,6 +47,19 @@ function subAssembliesOf(boms: BomModel[], parts: PartModel[]): BomModel[] {
     }
     const partIds = new Set(parts.map((p) => p.id));
     return boms.filter((bom) => usedAsSub.has(bom.id) && !partIds.has(bom.id));
+}
+
+/** Cards or table (#49), remembered in this browser. */
+const TABLE_KEY = "itemMasterTable";
+function savedTableView(): boolean {
+    try { return localStorage.getItem(TABLE_KEY) === "1"; } catch { return false; }
+}
+
+/** A search result as a table row (the BOM table's columns, without quantity). */
+function itemRow(item: SearchItem): BomTableRow {
+    return item.kind === "part"
+        ? partRecordRow(item.record, item.record.id, null, 1)
+        : subAssemblyRow(item.record, item.record.id, `sub-${item.record.id}`, null, 1, false);
 }
 
 /**
@@ -107,16 +127,37 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
         return () => { cancelled = true; };
     }, [standard]);
 
-    // Name, catalog #, description, material, engineer and vendor; case and
+    // Name, catalog #, material, engineer and vendor; case and
     // extra spaces don't matter (util/search.ts). The matches are highlighted.
     const pattern = useMemo(() => searchPattern(searchQuery), [searchQuery]);
     const filteredItems = useMemo(() => {
         if (!pattern) return items;
         return items.filter(({ record }) => {
             const part = record as PartModel & BomModel;
-            return matchesSearch(pattern, [part.name, part.catalogNumber, part.description, part.material, part.engineer, part.vendor]);
+            return matchesSearch(pattern, [part.name, part.catalogNumber, part.material, part.engineer, part.vendor]);
         });
     }, [pattern, items]);
+    const [tableView, setTableView] = useState(savedTableView);
+    const changeTableView = (next: boolean) => {
+        setTableView(next);
+        try { localStorage.setItem(TABLE_KEY, next ? "1" : "0"); } catch { /* not remembered */ }
+    };
+    const language = useLanguage();
+    // Shown only: edits are made in the part's card (a click on its row).
+    const tableColumns = useMemo(() => {
+        void language; // rebuilt (labels) when the language changes
+        return readOnlyColumns(buildBomColumns(undefined, { quantity: false }));
+    }, [language]);
+    const tableRows = useMemo(() => filteredItems.map(itemRow), [filteredItems]);
+    const openItem = (item: SearchItem) => (item.kind === "part" ? setOpenPart(item.record) : navigate(`/bom/${item.record.id}`));
+    /** A click on a table row (not on its link or download buttons) opens it like its card. */
+    const onTableClick = (e: MouseEvent<HTMLDivElement>) => {
+        const target = e.target as HTMLElement;
+        if (target.closest("button, a, input, textarea")) return;
+        const rowId = target.closest("[data-row-id]")?.getAttribute("data-row-id");
+        const item = rowId == null ? undefined : filteredItems.find((it) => itemRow(it).id === rowId);
+        if (item) openItem(item);
+    };
     // "/" jumps to the search box, Esc clears it.
     const { inputRef: searchInputRef, onKeyDown: onSearchKeyDown } = useSearchShortcut(() => setSearchQuery(""));
 
@@ -140,7 +181,7 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                         <div className={`text-xs ${theme.textMuted} font-mono`}>
                             {t("results")} <span className={`${theme.textValue} font-bold`}>{filteredItems.length}</span>
                         </div>
-                        
+                        <CardViewToggle tableView={tableView} onChange={changeTableView} />
                     </div>
                 </div>
 
@@ -187,6 +228,19 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                             {standard ? t("noStandard") : t("noParts")}
                         </p>
                     </div>
+                ) : filteredItems.length > 0 && tableView ? (
+                    <div onClick={onTableClick} className="cursor-pointer">
+                        <Table
+                            data={tableRows}
+                            columnsData={tableColumns}
+                            setData={() => {}}
+                            newRowFunction={undefined}
+                            storageKey={standard ? "standard-items-table" : "item-master-table"}
+                            initialSort={{ key: "catalogNumber", direction: "asc" }}
+                            stickyHeader
+                            frozenColumns={2}
+                        />
+                    </div>
                 ) : filteredItems.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {filteredItems.map((item) => {
@@ -197,7 +251,7 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                             return (
                                 <div
                                     key={`${item.kind}:${part.id}`}
-                                    onClick={() => (item.kind === "part" ? setOpenPart(item.record) : navigate(`/bom/${part.id}`))}
+                                    onClick={() => openItem(item)}
                                     className={`${cardBg} border rounded-xl p-4 shadow-md transition-all cursor-pointer flex gap-4 items-start group`}
                                 >
                                     {/* Thumbnail */}
@@ -231,11 +285,6 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                                             {part.catalogNumber && <CopyButton text={part.catalogNumber} what={t("catalogNumberWhat")} />}
                                         </p>
 
-                                        {part.description && (
-                                            <p title={part.description} className={`text-xs ${theme.textMuted} line-clamp-2 italic`}>
-                                                {part.description}
-                                            </p>
-                                        )}
                                     </div>
                                 </div>
                             );

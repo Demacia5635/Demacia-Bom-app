@@ -102,7 +102,7 @@ export default function PublishPartModal({
           </p>
           <ul className="ps-summary">
             {fresh
-              ? (["name", "catalogNumber", "description", "material", "engineer"] as const)
+              ? (["name", "catalogNumber", "material", "engineer"] as const)
                   .filter((f) => String(row[f] ?? "").trim())
                   .map((f) => (
                     <li key={f}>

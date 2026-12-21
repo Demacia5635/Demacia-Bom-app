@@ -126,7 +126,6 @@ export function useWorkOrderRows(workOrderID: string | undefined, onLoaded: (wor
                     id: partID,
                     name: boughtBom.name,
                     catalogNumber: boughtBom.catalogNumber || "",
-                    description: boughtBom.description,
                     avatarID: boughtBom.avatarID,
                     onshapeURL: boughtBom.onshapeURL || "",
                     vendor: boughtBom.vendor,

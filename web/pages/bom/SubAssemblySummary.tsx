@@ -22,9 +22,8 @@ export default function SubAssemblySummary({ bom }: { bom: BomModel }) {
     const labelColor = isLight ? "text-zinc-600" : "text-zinc-500";
 
     // [strings key, value]; the key also picks the layout below.
-    const fields: ["catalogHash" | "description" | "engineer" | "comments", string | undefined][] = [
+    const fields: ["catalogHash" | "engineer" | "comments", string | undefined][] = [
         ["catalogHash", bom.catalogNumber],
-        ["description", bom.description],
         ["engineer", bom.engineer],
         ["comments", bom.comments],
     ];
@@ -49,7 +48,7 @@ export default function SubAssemblySummary({ bom }: { bom: BomModel }) {
 
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {fields.map(([label, value]) => (
-                    <div key={label} className={label === "description" || label === "comments" ? "sm:col-span-2" : ""}>
+                    <div key={label} className={label === "comments" ? "sm:col-span-2" : ""}>
                         <dt className={`text-xs font-semibold uppercase tracking-wide ${labelColor}`}>{t(label)}</dt>
                         <dd className={`mt-1 text-sm whitespace-pre-wrap break-words ${theme.textValue}`}>
                             {label === "catalogHash" && value?.trim() ? <bdi dir="ltr">{value.trim()}</bdi> : value?.trim() || "—"}

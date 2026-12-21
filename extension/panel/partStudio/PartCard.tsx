@@ -17,7 +17,7 @@ import { tPs as t } from "../i18n/texts/partStudio";
 const STATUS_KEY = { new: "statusNew", changed: "statusChanged", current: "statusCurrent" } as const satisfies Record<CardStatus, string>;
 
 /** The text fields a card edits (as the table's columns). */
-export type CardField = "name" | "catalogNumber" | "description" | "material" | "engineer";
+export type CardField = "name" | "catalogNumber" | "material" | "engineer";
 
 export interface PartCardProps {
   row: AssemblyBomRow;
@@ -148,7 +148,6 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
         />
         <ReadOnlyField label={t("mass")} value={row.massUnknown ? "—" : formatMass(row.mass)} title={row.massUnknown ? t("massUnknownTitle") : t("fromOnshape")} />
         <ReadOnlyField label={t("size")} value={row.size === undefined ? "…" : row.size || "—"} title={t("fromOnshape")} />
-        {field("description", t("description"), { wide: true })}
         <div className={`ps-field ps-wide${edited.has("wantStl") || edited.has("wantParasolid") || edited.has("markedStandard") ? " ps-edited" : ""}`}>
           <span className="ps-label">{t("files")}</span>
           <span className="ps-ticks">
