@@ -429,7 +429,6 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       const savedRoot = await upsertBomById(rootID, {
         id: rootID,
         name: values.name,
-        description: values.description,
         comments: values.comments,
         catalogNumber: values.catalogNumber,
         // Saved: keep its engineer. New: the dialog's Default engineer.

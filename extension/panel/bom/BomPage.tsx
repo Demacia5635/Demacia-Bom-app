@@ -654,7 +654,7 @@ export default function BomPage() {
     [rows, loading, publishing, subtreeLoads, client, saveRows, recordEdit]
   );
 
-  /** Search box: rows whose name, catalog number or description contain the text. */
+  /** Search box: rows whose name or catalog number contain the text. */
   const [search, setSearch] = useState("");
   /** "N problems" button: show only parts that would stop a work order. */
   const [problemsOnly, setProblemsOnly] = useState(false);
@@ -1249,7 +1249,6 @@ export default function BomPage() {
       <div className="flex-1">
         <BomHeader
           displayName={displayName}
-          description={rootOnshapeBom?.description || rootBomDB?.description}
           rootIsPublished={rootIsPublished}
           websiteUrl={rootBomDB?.id ? bomPageUrl(rootBomDB.id) : null}
           loadedAt={loading ? null : loadedAt}
@@ -1541,7 +1540,6 @@ export default function BomPage() {
               // Onshape first; the database for what Onshape doesn't have.
               name: displayName,
               catalogNumber: topAssembly.number,
-              description: rootOnshapeBom?.description || rootBomDB?.description || "",
               comments: rootBomDB?.comments || "",
               defaultEngineer: onshapeUserName,
             }}

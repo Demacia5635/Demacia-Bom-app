@@ -12,7 +12,6 @@ import { subscribeLanguage } from "../../i18n/language";
 /** Cells the user may edit (saved to the database on Publish BOM). */
 export const EDITABLE_FIELDS = [
   "name",
-  "description",
   "catalogNumber",
   "engineer",
   "material",
@@ -30,7 +29,6 @@ export const EDITABLE_FIELDS = [
 export const FIELD_LABELS: Record<string, string> = {};
 for (const [field, label] of Object.entries({
   name: () => tRows("labelName"),
-  description: () => tRows("labelDescription"),
   catalogNumber: () => tRows("labelCatalogNumber"),
   engineer: () => tRows("labelEngineer"),
   material: () => tRows("labelMaterial"),

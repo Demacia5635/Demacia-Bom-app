@@ -23,13 +23,6 @@
   letter-spacing: -0.01em;
 }
 
-.assembly-bom-subtitle {
-  margin-top: 4px;
-  color: var(--color-zinc-400, #a1a1aa);
-  font-size: 0.925rem;
-  max-width: 60ch;
-}
-
 .assembly-bom-unpublished-hint {
   margin-top: 8px;
   color: #fbbf24;

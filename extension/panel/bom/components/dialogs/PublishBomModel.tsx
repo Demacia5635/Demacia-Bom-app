@@ -15,7 +15,6 @@ import { tCommon } from "../../../i18n/texts/common";
 
 export interface PublishBomFormValues {
   name: string;
-  description: string;
   comments: string;
   catalogNumber: string;
   /** Applied to every part/sub-assembly being published that doesn't already have an engineer set. */
@@ -145,7 +144,6 @@ export default function PublishBomModal({
   useReturnFocus();
   useLanguage();
   const [name, setName] = useState(initialValues.name ?? "");
-  const [description, setDescription] = useState(initialValues.description ?? "");
   const [comments, setComments] = useState(initialValues.comments ?? "");
   const [catalogNumber, setCatalogNumber] = useState(initialValues.catalogNumber ?? "");
   const [defaultEngineer, setDefaultEngineer] = useState(initialValues.defaultEngineer ?? "");
@@ -180,7 +178,7 @@ export default function PublishBomModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit || submitting) return;
-    onSubmit({ name: name.trim(), description, comments, catalogNumber: catalogNumber.trim(), defaultEngineer });
+    onSubmit({ name: name.trim(), comments, catalogNumber: catalogNumber.trim(), defaultEngineer });
   };
 
   return createPortal(
@@ -217,17 +215,6 @@ export default function PublishBomModal({
               disabled={submitting}
             />
             {!catalogNumber.trim() && <small className="publish-field-required">{t("pbCatalogRequired")}</small>}
-          </label>
-
-          <label className="publish-field">
-            <span>{t("colDescription")}</span>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t("pbDescriptionPlaceholder")}
-              rows={3}
-              disabled={submitting}
-            />
           </label>
 
           <label className="publish-field">
