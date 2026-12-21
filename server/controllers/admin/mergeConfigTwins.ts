@@ -41,6 +41,7 @@ import { driveFilesOf } from "../parts/orphanParts";
 import { plainRecord, recordAudit } from "../../services/records/audit";
 import { recordEvent, whoOf } from "../../services/records/events";
 import { updatedByOf } from "../shared/upsert";
+import { workOrderLabel } from "../../lib/workOrderLabel";
 
 type Rec = Record<string, any>;
 type Collection = "bom" | "part";
@@ -138,7 +139,7 @@ export function planConfigTwins(input: { boms: Rec[]; parts: Rec[]; workOrders: 
             let conflict = "";
             for (const order of input.workOrders) {
                 const set = workOrderRewrite(collection, order, oldId, newId);
-                if (set === null) conflict = `work order ${order.name || order.id} lists both`;
+                if (set === null) conflict = `work order ${workOrderLabel(order)} lists both`;
                 else if (Object.keys(set).length) workOrders.push({ id: order.id, name: order.name, deleted: !!order.deletion, fields: Object.keys(set) });
             }
             if (conflict) {
@@ -209,7 +210,7 @@ export async function mergeConfigTwins(req: Request, res: Response, next: NextFu
             const sets = orders.map((order) => ({ order, set: workOrderRewrite(collection, order, oldId, newId) }));
             const both = sets.find((s) => s.set === null);
             if (reason || both) {
-                refused.push({ collection, oldId, reason: reason ?? `work order ${both!.order.name || both!.order.id} lists both` });
+                refused.push({ collection, oldId, reason: reason ?? `work order ${workOrderLabel(both!.order)} lists both` });
                 continue;
             }
             // Fresh records: the fills as they are now.
@@ -228,7 +229,7 @@ export async function mergeConfigTwins(req: Request, res: Response, next: NextFu
             for (const { order, set } of sets) {
                 if (!set || !Object.keys(set).length) continue;
                 await WorkOrder.updateOne({ id: order.id }, { $set: set });
-                recordAudit(req, res, { action: "update", collection: "workOrder", recordId: order.id, recordName: order.name, changes: [{ field: Object.keys(set).join(", "), before: oldId, after: newId }] });
+                recordAudit(req, res, { action: "update", collection: "workOrder", recordId: order.id, recordName: workOrderLabel(order), changes: [{ field: Object.keys(set).join(", "), before: oldId, after: newId }] });
                 rewritten.push(order.id);
             }
             const deleted: Rec | null = await Model.findOneAndDelete({ id: oldId }).lean();
