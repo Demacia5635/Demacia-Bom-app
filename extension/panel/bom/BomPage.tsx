@@ -54,6 +54,8 @@ import { useRowContextMenu } from "../../../shared/table/hooks/useRowContextMenu
 import RowMenu from "./components/table/RowMenu";
 import PublishedElsewhereCover from "./components/dialogs/PublishedElsewhereCover";
 import SelectionEditBar, { type BulkField } from "./components/table/SelectionEditBar";
+import { drawingsApi, drawingSources, woFilesApi } from "./api/woFilesApi";
+import type { PendingPartFiles } from "./publish/woFiles";
 import { suggestFix } from "./problems/problemFixes";
 import { openExternal } from "../../../shared/util/misc/openExternal";
 import { useServerStatus } from "./hooks/useServerStatus";
@@ -928,10 +930,16 @@ export default function BomPage() {
           setRows,
           setRootBomDB,
           setRootIsPublished,
+          // #40: switched on once Serv's routes (and, for drawings, an extension that can export) are there.
+          woFiles: woFilesApi,
+          askFileStates: (pending) => new Promise<void>((resolve) => setFileStatesAsk({ pending, resolve })),
+          drawings: drawingsApi ? { api: drawingsApi, sources: drawingSources(context.server) } : null,
         })
       ),
     [rootKey, client, context.server, restartChangeWatch, clearHistory]
   );
+  /** The required last step of Publish (#40): its parts, and what finishes the publish once their answers are saved. */
+  const [fileStatesAsk, setFileStatesAsk] = useState<{ pending: PendingPartFiles[]; resolve: () => void } | null>(null);
 
   /**
    * Every saved part and assembly, read once each time the Publish dialog
@@ -1567,6 +1575,19 @@ export default function BomPage() {
             changes={publishChanges}
             checkingShapes={publishShapes === null}
             phase={publishPhase}
+            fileStates={
+              fileStatesAsk
+                ? {
+                    pending: fileStatesAsk.pending,
+                    onSave: async (choices) => {
+                      // Serv's route (woFiles); the step stays open with the error if it fails.
+                      await woFilesApi?.saveFileStates(choices);
+                      fileStatesAsk.resolve();
+                      setFileStatesAsk(null);
+                    },
+                  }
+                : null
+            }
             onStop={() => setConfirmStop(true)}
             // A saved copy (or Onshape changed): the dialog reloads first (openPublish).
             preparing={null}

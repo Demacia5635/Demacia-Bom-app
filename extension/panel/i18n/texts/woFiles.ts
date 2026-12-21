@@ -1,0 +1,50 @@
+/**
+ * Work-order files on Publish BOM (#40, local/WO_FILES.md): the required
+ * "file states" step (the user's rule, 2026-12-21: no automatic states) and
+ * the drawing export steps.
+ */
+import { texts } from "../texts";
+
+/** A placeholder kept left to right inside Hebrew (a name, number or value). */
+const v = (name: string) => `⁨{${name}}⁩`;
+
+export const tWoFiles = texts(
+  {
+    // The step (after the saves): one row per changed part that has files.
+    statesTitle: ["Work-order files of the parts you changed", "קבצים בפקודות עבודה של החלקים ששיניתם"],
+    statesLead: [
+      "These parts changed, and work orders have files for them (G-code, pictures, drawings). Say what each part's files are now. The publish finishes when every part has an answer.",
+      "החלקים האלה השתנו, ויש להם קבצים בפקודות עבודה (G-code, תמונות, שרטוטים). קבעו מה מצב הקבצים של כל חלק. הפרסום יסתיים כשלכל חלק תהיה תשובה.",
+    ],
+    stateUpToDate: ["Up to date", "מעודכן"],
+    stateOld: ["Old", "ישן"],
+    stateObsolete: ["Obsolete", "מיושן"],
+    stateUpToDateTitle: ["The files still fit the part as it is now", "הקבצים עדיין מתאימים לחלק כמו שהוא עכשיו"],
+    stateOldTitle: ["Can still be made with them, but there's a newer version", "עדיין אפשר לייצר איתם, אבל יש גרסה עדכנית יותר"],
+    stateObsoleteTitle: ["Nothing should be made with them", "אסור לייצר איתם שום דבר"],
+    applyToAll: ["Apply to all", "החלה על כולם"],
+    applyToAllTitle: ["Give every part below this answer (each can still be changed)", "מתן התשובה הזו לכל החלקים למטה (אפשר עדיין לשנות כל אחד)"],
+    filesOne: ["1 file: {names}", `קובץ אחד: ${v("names")}`],
+    filesMany: ["{n} files: {names}", `${v("n")} קבצים: ${v("names")}`],
+    leftOne: ["1 part still needs an answer", "לחלק אחד עדיין חסרה תשובה"],
+    leftMany: ["{n} parts still need an answer", `ל-${v("n")} חלקים עדיין חסרה תשובה`],
+    saveStates: ["Save and finish", "שמירה וסיום"],
+    savingStates: ["Saving…", "שומרים…"],
+    statesFailed: ["Couldn't save the answers: {error}", `לא ניתן היה לשמור את התשובות: {error}`],
+    statesCheckFailed: [
+      "Couldn't check which changed parts have work-order files: {error}. Set their files' states on the website.",
+      `לא ניתן היה לבדוק לאילו חלקים ששונו יש קבצים בפקודות עבודה: {error}. קבעו את מצב הקבצים שלהם באתר.`,
+    ],
+    stepFiles: ["Checking work-order files", "בדיקת קבצים בפקודות עבודה"],
+    stepAskStates: ["Waiting for the files' states", "ממתין למצב הקבצים"],
+
+    // Drawings: found by the Catalog No. in a Drawing tab's name (fallback: the part's name).
+    stepDrawing: ["Exporting its drawing", "ייצוא השרטוט"],
+    drawingFailed: ['Couldn\'t export the drawing of "{name}": {error}', `לא ניתן היה לייצא את השרטוט של "${v("name")}": {error}`],
+    drawingsNeedUpdate: [
+      "Drawings weren't exported: this version of the extension can't export them yet.",
+      "השרטוטים לא יוצאו: הגרסה הזו של התוסף עדיין לא יכולה לייצא אותם.",
+    ],
+  },
+  "woFiles"
+);

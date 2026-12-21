@@ -49,6 +49,9 @@ import {
 import { tPublish } from "../../i18n/texts/publish";
 import { counted } from "../../i18n/texts";
 import { isBoughtRow } from "../rows/partType";
+import { exportChangedDrawings, type DrawingsApi, type DrawingSources } from "./drawings";
+import type { PendingPartFiles, WoFilesApi } from "./woFiles";
+import { tWoFiles } from "../../i18n/texts/woFiles";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
@@ -75,6 +78,15 @@ interface PublishRun {
   setRows: Setter<AssemblyBomRow[]>;
   setRootBomDB: Setter<BomModel | null>;
   setRootIsPublished: Setter<boolean>;
+  /**
+   * Work-order files (#40): Serv's routes, or null while there are none
+   * (then the step is skipped). `askFileStates` shows the required step and
+   * resolves once the user's answers are saved.
+   */
+  woFiles?: WoFilesApi | null;
+  askFileStates?: (pending: PendingPartFiles[]) => Promise<void>;
+  /** Drawings (#40): Serv's routes and Onshape's export, or null while either is missing. */
+  drawings?: { api: DrawingsApi; sources: DrawingSources } | null;
 }
 
 /** true = published; null = stopped or failed (the operation is marked failed); undefined = nothing to publish. */
@@ -448,6 +460,34 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       // The new files move to their folders; the files they replaced go.
       rootTrack.step(tPublish("stepTidy"));
       await settleStaging(rootToDelete);
+
+      // Work-order files (#40): the made parts saved in this publish.
+      const madeParts = rowsToPublish.filter((r) => !r.isAssembly && !isBoughtRow(r));
+      if (run.drawings && madeParts.length > 0) {
+        const drawings = await exportChangedDrawings(madeParts, {
+          ...run.drawings,
+          recordIdOf,
+          onStep: () => rootTrack.step(tWoFiles("stepDrawing")),
+          failed: (name, error) => tWoFiles("drawingFailed", { name, error }),
+        });
+        problems.push(...drawings.problems);
+        if (drawings.unavailable) console.info("[publish]", tWoFiles("drawingsNeedUpdate"));
+      }
+      // No automatic file states (the user's rule): the publish finishes once
+      // every changed part's files have the user's answer.
+      if (run.woFiles && run.askFileStates && madeParts.length > 0) {
+        rootTrack.step(tWoFiles("stepFiles"));
+        let pending: PendingPartFiles[] = [];
+        try {
+          pending = await run.woFiles.pendingFiles([...new Set(madeParts.map(recordIdOf))]);
+        } catch (err) {
+          problems.push(tWoFiles("statesCheckFailed", { error: describePublishError(err, "Check work-order files") }));
+        }
+        if (pending.length > 0) {
+          rootTrack.step(tWoFiles("stepAskStates"));
+          await run.askFileStates(pending);
+        }
+      }
       rootTrack.finish(true);
 
       setRootBomDB(savedRoot);
