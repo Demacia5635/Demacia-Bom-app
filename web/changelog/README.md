@@ -38,6 +38,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 | [4.6.0](v4.6.0.md) | 2026-12-21 | Demacia PIM; BOMs, Designer and the new work-order words; extension panel 6.5.0 |
 | [4.7.0](v4.7.0.md) | 2026-12-21 | New table layouts; only comments and price editable; no descriptions; panel 6.6.0, server 6.13.0 |
 | [4.7.1](v4.7.1.md) | 2026-12-22 | Part type: Regular / Standard / Purchased; opening animation and loading screen; panel 6.6.1, server 6.13.1 |
+| [4.7.2](v4.7.2.md) | 2026-12-22 | Work-order numbers; one-page work-order PDF; server 6.13.2 |
 | [3.7.2](v3.7.2.md) | 2026-12-06 | One extension version in the top bar, plain-language extension notes |
 | [3.7.1](v3.7.1.md) | 2026-12-06 | Extension 6.0.0 shown in the top bar |
 | [3.7.0](v3.7.0.md) | 2026-12-05 | Six colour themes |
