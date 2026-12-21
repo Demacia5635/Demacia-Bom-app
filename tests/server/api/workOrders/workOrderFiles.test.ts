@@ -344,7 +344,13 @@ describe("states: pending, then Publish BOM decides", () => {
         const r = await post("/db/part/files/pending", { partIDs: [PART, OTHER_PART] });
         expect(r.status).toBe(200);
         expect(await r.json()).toEqual([expect.objectContaining({ partID: PART, name: "Plate", catalogNumber: "2714-1102", files: [expect.objectContaining({ id: g.id, state: "pending", pendingReason: "geometry" })] })]);
-        expect(driveFiles.get(files[0].driveFileId)!.name).toBe("2714-1102 v3 Up to date.nc");
+        // Renamed in Drive (it stays in its folder), and the list and download say so at once.
+        await settle();
+        expect(driveFiles.get(files[0].driveFileId)).toMatchObject({ name: "2714-1102 v3 Needs a decision.nc", parents: ["fold_prodRoot0000001_2714_1000"] });
+        const list = await (await get("/db/workOrder/id/wo-1/files")).json();
+        expect(list.files[0].name).toBe("2714-1102 v3 Needs a decision.nc");
+        const download = await get(`/db/workOrder/files/${g.id}/content`);
+        expect(download.headers.get("content-disposition")).toMatch(/filename="2714-1102 v3 Needs a decision\.nc"/);
     });
     it("leaving the work order's BOM makes them pending too", async () => {
         await upload({}, GCODE);
