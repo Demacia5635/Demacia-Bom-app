@@ -28,7 +28,7 @@ import { useLanguage } from "../i18n/language";
 import { tApp } from "../i18n/texts/app";
 import { recordPage, setDebugVersion, startTrail } from "../../../shared/util/debug/trail";
 import { setCopyText } from "../../../shared/util/misc/copyText";
-import { bridgeRequest, isHostedPanel } from "../../common/bridge/client";
+import { bridgeRequest, isHostedPanel, shellWelcome } from "../../common/bridge/client";
 import { extensionVersion, PANEL_RELEASE, PANEL_VERSION } from "./panelUpdate";
 
 // Table images load straight from Onshape; count them for the footprint page (/tele).
@@ -38,9 +38,15 @@ setOnshapeImageCache({ get: getCachedImage, put: putCachedImage });
 // The steps before an unexpected error, for its Details (Web's shared/util/debug/trail.ts; kept in memory only).
 startTrail();
 setDebugVersion("panel", PANEL_RELEASE || PANEL_VERSION);
-// "Copy details" in the hosted panel (a frame that may not have the clipboard): through the shell.
+// "Copy details" in the hosted panel (a frame that may not have the clipboard):
+// through the shell, or (Firefox's shell, 6.1.0 F, has no "copy") on the click
+// itself, which the shell's iframe allows (allow="clipboard-write").
 if (isHostedPanel()) {
   setCopyText(async (text) => {
+    if (shellWelcome()?.features?.includes("copy") === false) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
     await bridgeRequest("copy", { text });
     return true;
   });

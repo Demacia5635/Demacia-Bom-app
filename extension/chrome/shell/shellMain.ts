@@ -12,6 +12,14 @@
  *   panel's own tab's Onshape server, at most 300 a minute, and nothing at all
  *   before the user signed in with Google (the user's rule).
  * - Shown here: "website unreachable" (with Retry) and "didn't answer".
+ *
+ * Firefox (6.1.0 F) builds this same page as its sidebar (one per tab,
+ * background.firefox.ts). Its differences are checks on __BROWSER__, which
+ * the Chrome build folds away (its output stays byte-identical to 6.0.0):
+ * no "copy" request (clipboardWrite would show an install warning and hold
+ * back the automatic update; the panel copies on the click itself, the
+ * iframe has allow="clipboard-write"), the welcome says "firefox", and the
+ * version shown is "6.1.0 F" (a manifest version may only hold numbers).
  */
 import { isAllowedTabUrl } from "../../common/bridge/allowList";
 import { FEATURES, HELLO, PROTOCOL, WELCOME, type Hello, type Welcome } from "../../common/bridge/protocol";
@@ -176,6 +184,7 @@ async function handle(message: Record<string, unknown>): Promise<{ reply: Reply;
       return { reply: { ok: true } };
     }
     case "copy": {
+      if (__BROWSER__ === "firefox") return { reply: fail("BAD_REQUEST", "Unknown request: copy") };
       const text = typeof message.text === "string" ? message.text : "";
       if (text.length === 0 || text.length > 100_000) return { reply: fail("BAD_REQUEST", "Nothing (or too much) to copy") };
       if (!copyLimit.take()) return { reply: fail("RATE_LIMITED", "Too many copies at once") };
@@ -234,9 +243,9 @@ window.addEventListener("message", (event: MessageEvent) => {
   const welcome: Welcome = {
     type: WELCOME,
     protocol: PROTOCOL,
-    features: [...FEATURES],
-    shellVersion: chrome.runtime.getManifest().version,
-    browser: "chrome",
+    features: __BROWSER__ === "firefox" ? FEATURES.filter((f) => f !== "copy") : [...FEATURES],
+    shellVersion: __BROWSER__ === "firefox" ? `${chrome.runtime.getManifest().version} F` : chrome.runtime.getManifest().version,
+    browser: __BROWSER__,
     tabId,
   };
   frame.contentWindow?.postMessage(welcome, PANEL_ORIGIN, [channel.port2]);
