@@ -41,6 +41,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 | [4.7.2](v4.7.2.md) | 2026-12-22 | Work-order numbers; one-page work-order PDF; server 6.13.2 |
 | [4.7.3](v4.7.3.md) | 2026-12-22 | G-code, pictures and drawings on work orders; panel 6.6.2, server 6.13.3 |
 | [4.7.4](v4.7.4.md) | 2026-12-22 | Drag and drop, G-code beside its picture, drawing previews, Designer column; panel 6.6.4, server 6.13.5 |
+| [4.7.5](v4.7.5.md) | 2026-12-22 | AABB-000x parts fit in any assembly; panel 6.6.6, server 6.13.7 |
 | [3.7.2](v3.7.2.md) | 2026-12-06 | One extension version in the top bar, plain-language extension notes |
 | [3.7.1](v3.7.1.md) | 2026-12-06 | Extension 6.0.0 shown in the top bar |
 | [3.7.0](v3.7.0.md) | 2026-12-05 | Six colour themes |

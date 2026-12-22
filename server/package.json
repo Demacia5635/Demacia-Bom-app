@@ -1,6 +1,6 @@
 {
   "name": "bom-app-server",
-  "version": "6.13.6",
+  "version": "6.13.7",
   "private": true,
   "type": "module"
 }
