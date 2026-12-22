@@ -49,6 +49,8 @@ export interface ProductionFile {
   decidedAt?: string;
   /** Drawings exported by the extension: the Onshape drawing tab. */
   onshapeURL?: string;
+  /** A drawing's first page as a PNG, drawn by the server (shown like a picture); missing until drawn, or if it couldn't be. */
+  previewId?: string;
 }
 
 export interface WorkOrderFiles {

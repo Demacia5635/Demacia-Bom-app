@@ -478,7 +478,9 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
 
   return (
     <div className={`p-2.5 sm:p-3 space-y-1.5 text-sm ${file.state === "pending" && !removed ? "bg-amber-500/10" : ""} ${className}`}>
-      {canDownload && file.kind === "picture" && <PicturePreview file={file} />}
+      {canDownload && file.kind === "picture" && <PicturePreview id={file.id} mimeType={file.mimeType} alt={downloadName(file)} />}
+      {/* A drawing's first page, drawn by the server as a PNG (previewId); the PDF itself is never shown in the page. */}
+      {canDownload && file.kind === "drawing" && file.previewId && <PicturePreview id={file.previewId} mimeType="image/png" alt={downloadName(file)} />}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className={`font-medium break-all ${removed || file.state === "obsolete" ? "line-through opacity-70" : ""}`}>
           <bdi dir="ltr">{downloadName(file)}</bdi>
@@ -565,17 +567,17 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
 }
 
 /**
- * A picture's small preview, loaded with the session into a blob URL (revoked
- * on unmount). Shown only when the server's type and the record's agree on a
- * picture type; otherwise nothing shows (Download still works). Clicking it
- * opens it full size over the dialog; Escape or a click closes it.
+ * A small preview: a picture, or a drawing's server-made first page (PNG).
+ * Loaded with the session into a blob URL (revoked on unmount), once per id.
+ * Shown only when the type the server sent is a picture type and equals the
+ * expected one (the record's, or image/png for a drawing's preview); otherwise
+ * nothing shows (Download still works). Clicking it opens it full size over
+ * the dialog; Escape or a click closes it.
  */
-function PicturePreview({ file }: { file: ProductionFile }) {
+function PicturePreview({ id, mimeType, alt }: { id: string; mimeType?: string; alt: string }) {
   const t = strings.useT();
   const [url, setUrl] = useState<string | null>(null);
   const [full, setFull] = useState(false);
-  // Loaded once per file (not again each time the list reloads).
-  const { id, mimeType } = file;
   useEffect(() => {
     let made: string | null = null;
     let cancelled = false;
@@ -603,7 +605,6 @@ function PicturePreview({ file }: { file: ProductionFile }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [full]);
   if (!url) return null;
-  const alt = downloadName(file);
   return (
     <>
       <button type="button" onClick={() => setFull(true)} title={t("openFull")} className="block rounded border border-zinc-500/30 bg-white hover:ring-2 hover:ring-blue-500">
