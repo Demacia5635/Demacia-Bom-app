@@ -8,6 +8,7 @@ import {
   isShownPicture,
   kindOfDropped,
   lineTitle,
+  pairFiles,
   type ProductionFile,
   type WorkOrderFiles,
 } from "../../../../web/util/workOrders/productionFiles";
@@ -130,5 +131,40 @@ describe("lineTitle", () => {
   it("shows whichever one exists", () => {
     expect(lineTitle(undefined, "Wheel fork")).toBe("Wheel fork");
     expect(lineTitle("9901-1101", "")).toBe("9901-1101");
+  });
+});
+
+describe("pairFiles", () => {
+  const g = (id: string, over: Partial<ProductionFile> = {}) => f({ id, kind: "gcode", revision: 2, ...over });
+  const p = (id: string, over: Partial<ProductionFile> = {}) => f({ id, kind: "picture", mimeType: "image/png", revision: 2, ...over });
+  const ids = (pairs: ReturnType<typeof pairFiles>) => pairs.map((x) => `${x.gcode?.id ?? "-"}+${x.picture?.id ?? "-"}`);
+
+  it("pairs by revision and seq, as in the folder", () => {
+    const pairs = pairFiles(
+      [g("g1", { seq: 1, createdAt: "2026-12-20T10:00:00Z" }), g("g2", { seq: 2, createdAt: "2026-12-20T11:00:00Z" })],
+      [p("p2", { seq: 2, createdAt: "2026-12-20T09:00:00Z" }), p("p1", { seq: 1, createdAt: "2026-12-20T12:00:00Z" })],
+    );
+    expect(ids(pairs).sort()).toEqual(["g1+p1", "g2+p2"]);
+  });
+
+  it("without seq, pairs the n-th upload of a revision with the n-th of the other kind", () => {
+    const pairs = pairFiles(
+      [g("g1", { createdAt: "2026-12-20T10:00:00Z" }), g("g2", { createdAt: "2026-12-20T11:00:00Z" })],
+      [p("p1", { createdAt: "2026-12-20T10:05:00Z" }), p("p2", { createdAt: "2026-12-20T11:05:00Z" })],
+    );
+    expect(ids(pairs)).toEqual(["g2+p2", "g1+p1"]);
+  });
+
+  it("shows unmatched files on their own", () => {
+    const pairs = pairFiles([g("g1"), g("g3", { revision: 3 })], [p("p1"), p("p4", { revision: 4 })]);
+    expect(ids(pairs).sort()).toEqual(["-+p4", "g1+p1", "g3+-"]);
+  });
+
+  it("doesn't pair an old file with one in use, and lists in-use pairs first", () => {
+    const pairs = pairFiles(
+      [g("gOld", { state: "old", createdAt: "2026-12-21T10:00:00Z" }), g("gNow", { state: "pending" })],
+      [p("pNow", { state: "current" }), p("pGone", { state: "obsolete", trashedAt: "2026-12-21T10:00:00Z" })],
+    );
+    expect(ids(pairs)).toEqual(["gNow+pNow", "gOld+-", "-+pGone"]);
   });
 });

@@ -7,7 +7,10 @@
  * downloads go through productionFiles.ts (with the session, saved with
  * a.download, never opened); only PNG / JPEG / WebP pictures are shown, from
  * blob URLs revoked on hide and on close; obsolete and removed files have no
- * download control at all.
+ * download control at all. G-code and its picture show side by side, as in
+ * the CNC folder; pictures show as small previews that open full size.
+ * Drawings are never shown in the page (download only) and are never made
+ * obsolete: a newer one replaces them as Old.
  *
  * Files can also be dropped anywhere on the dialog: each is sorted by its type
  * (kindOfDropped) and goes through the same upload() as the buttons. Where a
@@ -31,6 +34,7 @@ import {
   isOpen,
   isShownPicture,
   kindOfDropped,
+  pairFiles,
   MAX_FILE_BYTES,
   restoreFile,
   saveBlob,
@@ -93,11 +97,7 @@ export default function LineFilesDialog({ workOrderID, partID, title, files, rea
   const t = strings.useT();
   const theme = useThemeClasses();
   const mine = filesOfPart(files, partID);
-  const sections: { kind: FileKind; heading: Key; add: Key; note?: Key }[] = [
-    { kind: "gcode", heading: "sectionGcode", add: "addGcode" },
-    { kind: "picture", heading: "sectionPictures", add: "addPicture" },
-    { kind: "drawing", heading: "sectionDrawings", add: "addDrawing", note: "drawingsNote" },
-  ];
+  const pairs = pairFiles(mine.gcode, mine.picture);
   const anyRemoved = [...mine.gcode, ...mine.picture, ...mine.drawing].some((f) => f.trashedAt);
   const canAdd = !readOnly && !!files;
 
@@ -195,27 +195,61 @@ export default function LineFilesDialog({ workOrderID, partID, title, files, rea
             onCancel={() => setDropped(null)}
           />
         )}
-        {files &&
-          sections.map((s) => (
-            <section key={s.kind} className="space-y-2">
+        {files && (
+          <>
+            <section className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className={`text-xs font-semibold uppercase tracking-wide ${theme.textLabel}`}>{t(s.heading)}</h3>
+                <h3 className={`text-xs font-semibold uppercase tracking-wide ${theme.textLabel}`}>{t("sectionGcodePictures")}</h3>
                 {!readOnly && (
-                  <UploadButton label={t(s.add)} kind={s.kind} onFile={(file) => upload(workOrderID, partID, s.kind, file, undefined, t, onChanged)} />
+                  <>
+                    <UploadButton label={t("addGcode")} kind="gcode" onFile={(file) => upload(workOrderID, partID, "gcode", file, undefined, t, onChanged)} />
+                    <UploadButton label={t("addPicture")} kind="picture" onFile={(file) => upload(workOrderID, partID, "picture", file, undefined, t, onChanged)} />
+                  </>
                 )}
               </div>
-              {s.note && <p className={`text-xs ${theme.textMuted}`}>{t(s.note)}</p>}
-              {mine[s.kind].length === 0 ? (
+              {pairs.length === 0 ? (
                 <p className={`text-sm ${theme.textMuted}`}>{t("none")}</p>
               ) : (
                 <ul className={`divide-y divide-zinc-500/25 rounded-lg border ${theme.border}`}>
-                  {sorted(mine[s.kind]).map((f) => (
-                    <FileItem key={f.id} file={f} workOrderID={workOrderID} readOnly={readOnly} onChanged={onChanged} />
+                  {pairs.map((pair) => (
+                    <li key={pair.key} className="flex flex-col sm:flex-row">
+                      {pair.gcode && <FileItem file={pair.gcode} workOrderID={workOrderID} readOnly={readOnly} onChanged={onChanged} className="flex-1 min-w-0" />}
+                      {pair.picture && (
+                        <FileItem
+                          file={pair.picture}
+                          workOrderID={workOrderID}
+                          readOnly={readOnly}
+                          onChanged={onChanged}
+                          className={pair.gcode ? `sm:w-64 shrink-0 border-t sm:border-t-0 sm:border-s border-zinc-500/25` : "flex-1 min-w-0"}
+                        />
+                      )}
+                    </li>
                   ))}
                 </ul>
               )}
             </section>
-          ))}
+            <section className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className={`text-xs font-semibold uppercase tracking-wide ${theme.textLabel}`}>{t("sectionDrawings")}</h3>
+                {!readOnly && (
+                  <UploadButton label={t("addDrawing")} kind="drawing" onFile={(file) => upload(workOrderID, partID, "drawing", file, undefined, t, onChanged)} />
+                )}
+              </div>
+              <p className={`text-xs ${theme.textMuted}`}>{t("drawingsNote")}</p>
+              {mine.drawing.length === 0 ? (
+                <p className={`text-sm ${theme.textMuted}`}>{t("none")}</p>
+              ) : (
+                <ul className={`divide-y divide-zinc-500/25 rounded-lg border ${theme.border}`}>
+                  {sorted(mine.drawing).map((f) => (
+                    <li key={f.id}>
+                      <FileItem file={f} workOrderID={workOrderID} readOnly={readOnly} onChanged={onChanged} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
         {anyRemoved && <p className={`text-xs ${theme.textMuted}`}>{t("restoreNote")}</p>}
       </div>
     </RecordDialog>
@@ -245,6 +279,9 @@ async function upload(
     onChanged();
   }
 }
+
+/** How a file can be replaced: drawings only as Old (they're never obsolete: a newer one is coming). */
+const replaceChoices = (kind: FileKind): ("old" | "obsolete")[] => (kind === "drawing" ? ["old"] : ["old", "obsolete"]);
 
 /** Whether a drag carries files (not text or a link dragged inside the page). */
 const carriesFiles = (data: DataTransfer | null) => !!data && Array.from(data.types).includes("Files");
@@ -308,9 +345,13 @@ function DropPanel({
                       <option key={`old:${f.id}`} value={`old:${f.id}`}>
                         {t("dropReplaceOld", { name: f.label || f.name })}
                       </option>,
-                      <option key={`obsolete:${f.id}`} value={`obsolete:${f.id}`}>
-                        {t("dropReplaceObsolete", { name: f.label || f.name })}
-                      </option>,
+                      ...(replaceChoices(f.kind).includes("obsolete")
+                        ? [
+                            <option key={`obsolete:${f.id}`} value={`obsolete:${f.id}`}>
+                              {t("dropReplaceObsolete", { name: f.label || f.name })}
+                            </option>,
+                          ]
+                        : []),
                     ])}
                   </select>
                 </>
@@ -367,7 +408,7 @@ function UploadButton({ label, kind, onFile, className }: { label: string; kind:
   );
 }
 
-function FileItem({ file, workOrderID, readOnly, onChanged }: { file: ProductionFile; workOrderID: string; readOnly: boolean; onChanged: () => void }) {
+function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { file: ProductionFile; workOrderID: string; readOnly: boolean; onChanged: () => void; className?: string }) {
   const t = strings.useT();
   const theme = useThemeClasses();
   const { allowed: admin } = useAdminAccess();
@@ -376,11 +417,6 @@ function FileItem({ file, workOrderID, readOnly, onChanged }: { file: Production
   const [confirmTrash, setConfirmTrash] = useState(false);
   /** When the dialog showed this file: whether it can still be restored (the server checks again). */
   const [openedAt] = useState(() => Date.now());
-  /** A shown picture's blob URL; revoked when hidden or when the dialog closes. */
-  const [picture, setPicture] = useState<string | null>(null);
-  useEffect(() => () => {
-    if (picture) URL.revokeObjectURL(picture);
-  }, [picture]);
 
   const state = stateText(file, t);
   const removed = !!file.trashedAt;
@@ -406,23 +442,6 @@ function FileItem({ file, workOrderID, readOnly, onChanged }: { file: Production
         onChanged(); // e.g. it became obsolete meanwhile
       }
     });
-
-  const togglePicture = () => {
-    if (picture) {
-      setPicture(null);
-      return;
-    }
-    void run(async () => {
-      try {
-        const blob = await fetchFileBlob(file.id);
-        // Shown only when the server's type and the record's agree on a picture type; anything else is saved.
-        if (isShownPicture(blob, file)) setPicture(URL.createObjectURL(blob));
-        else saveBlob(blob, downloadName(file));
-      } catch (err) {
-        showErrorToast(t("couldntDownload"), err, "Showing a work-order picture");
-      }
-    });
-  };
 
   const restore = (as: "old" | "current") =>
     run(async () => {
@@ -455,19 +474,14 @@ function FileItem({ file, workOrderID, readOnly, onChanged }: { file: Production
   const restorable = removed && admin && !readOnly && (!file.restoreUntil || Date.parse(file.restoreUntil) > openedAt);
 
   return (
-    <li className={`p-2.5 sm:p-3 space-y-1.5 text-sm ${file.state === "pending" && !removed ? "bg-amber-500/10" : ""}`}>
+    <div className={`p-2.5 sm:p-3 space-y-1.5 text-sm ${file.state === "pending" && !removed ? "bg-amber-500/10" : ""} ${className}`}>
+      {canDownload && file.kind === "picture" && <PicturePreview file={file} />}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className={`font-medium break-all ${removed || file.state === "obsolete" ? "line-through opacity-70" : ""}`}>
           <bdi>{file.label || file.name}</bdi>
         </span>
         <span className={`text-xs ${TONES[state.tone]}`}>{state.text}</span>
       </div>
-      {/* Its Drive name; not while pending (that name still says how it was saved, e.g. "Up to date"). */}
-      {file.name && file.label && file.name !== file.label && file.state !== "pending" && (
-        <div className={`text-xs font-mono break-all ${theme.textMuted}`}>
-          <bdi dir="ltr">{file.name}</bdi>
-        </div>
-      )}
       <div className={`text-xs ${theme.textMuted}`}>{meta}</div>
       {pendingWhy && (
         <div className="text-xs text-amber-700 dark:text-amber-300">
@@ -487,11 +501,6 @@ function FileItem({ file, workOrderID, readOnly, onChanged }: { file: Production
             {t("download")}
           </button>
         )}
-        {canDownload && file.kind === "picture" && (
-          <button type="button" disabled={busy} onClick={togglePicture} className={button}>
-            {picture ? t("hide") : t("show")}
-          </button>
-        )}
         {tab && (
           <a href={tab} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-500 hover:underline">
             {t("openDrawingTab")}
@@ -504,7 +513,7 @@ function FileItem({ file, workOrderID, readOnly, onChanged }: { file: Production
         )}
         {replacing && (
           <>
-            {(["old", "obsolete"] as const).map((as) => (
+            {replaceChoices(file.kind).map((as) => (
               <UploadButton
                 key={as}
                 kind={file.kind}
@@ -521,7 +530,7 @@ function FileItem({ file, workOrderID, readOnly, onChanged }: { file: Production
             </button>
           </>
         )}
-        {admin && !readOnly && !removed && file.state !== "obsolete" && !confirmTrash && (
+        {admin && !readOnly && !removed && file.state !== "obsolete" && file.kind !== "drawing" && !confirmTrash && (
           <button type="button" disabled={busy} onClick={() => setConfirmTrash(true)} className={`${button} text-red-600 dark:text-red-400`}>
             {t("makeObsolete")}
           </button>
@@ -548,8 +557,64 @@ function FileItem({ file, workOrderID, readOnly, onChanged }: { file: Production
           </>
         )}
       </Row>
-      {picture && <img src={picture} alt={file.label || file.name} className="max-h-64 max-w-full rounded border border-zinc-500/30 bg-white object-contain" />}
-    </li>
+    </div>
+  );
+}
+
+/**
+ * A picture's small preview, loaded with the session into a blob URL (revoked
+ * on unmount). Shown only when the server's type and the record's agree on a
+ * picture type; otherwise nothing shows (Download still works). Clicking it
+ * opens it full size over the dialog; Escape or a click closes it.
+ */
+function PicturePreview({ file }: { file: ProductionFile }) {
+  const t = strings.useT();
+  const [url, setUrl] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
+  // Loaded once per file (not again each time the list reloads).
+  const { id, mimeType } = file;
+  useEffect(() => {
+    let made: string | null = null;
+    let cancelled = false;
+    fetchFileBlob(id)
+      .then((blob) => {
+        if (cancelled || !isShownPicture(blob, { mimeType })) return;
+        made = URL.createObjectURL(blob);
+        setUrl(made);
+      })
+      .catch(() => {}); // no preview; Download shows the reason
+    return () => {
+      cancelled = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [id, mimeType]);
+  // Escape closes only the full-size view, not the dialog under it.
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      setFull(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [full]);
+  if (!url) return null;
+  const alt = file.label || file.name;
+  return (
+    <>
+      <button type="button" onClick={() => setFull(true)} title={t("openFull")} className="block rounded border border-zinc-500/30 bg-white hover:ring-2 hover:ring-blue-500">
+        <img src={url} alt={alt} className="h-28 w-full max-w-56 rounded object-contain" />
+      </button>
+      {full && (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 p-4" onClick={() => setFull(false)}>
+          <img src={url} alt={alt} className="max-h-full max-w-full rounded bg-white object-contain" />
+          <button type="button" onClick={() => setFull(false)} className="absolute top-3 end-3 px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 rounded-lg text-xs font-semibold">
+            <span aria-hidden="true">✕</span> {t("closeFull")}
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

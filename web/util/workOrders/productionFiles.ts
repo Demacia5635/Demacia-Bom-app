@@ -33,6 +33,8 @@ export interface ProductionFile {
   size: number;
   catalogNumber: string;
   revision?: number;
+  /** The number in its folder name ("(2)" is 2), when the server sends it: pairs G-code with its picture. */
+  seq?: number;
   state: FileState;
   /** Why it waits for a decision: "geometry", "revision", "leftBom" or "partGone". */
   pendingReason?: string;
@@ -145,7 +147,7 @@ export async function fetchFileBlob(fileId: string): Promise<Blob> {
  * WebP, by the type the server sent, which must also be the type the file's
  * record says (never by its name or extension).
  */
-export const isShownPicture = (blob: Blob, file: ProductionFile) =>
+export const isShownPicture = (blob: Blob, file: Pick<ProductionFile, "mimeType">) =>
   SHOWN_PICTURE_TYPES.has(blob.type) && blob.type === String(file.mimeType ?? "").toLowerCase();
 
 /** Saves a blob as a download, never opening it; its URL is revoked afterwards. */
@@ -187,6 +189,51 @@ export function filesOfPart(all: WorkOrderFiles | null, partID: string | undefin
     picture: files.filter((f) => f.kind === "picture"),
     drawing: mine(all?.drawings),
   };
+}
+
+/** A G-code file and its picture, side by side as in the CNC folder; either may be missing. */
+export interface FilePair {
+  key: string;
+  gcode?: ProductionFile;
+  picture?: ProductionFile;
+}
+
+/** In use (current / pending), old, or gone (obsolete or removed): files pair only within one of these. */
+const pairGroup = (f: ProductionFile) => (f.trashedAt || f.state === "obsolete" ? 2 : f.state === "old" ? 1 : 0);
+
+/**
+ * Pairs a line's G-code with its pictures the way the CNC folder does: same
+ * revision and same number in the name (seq, "(2)"). Without seq from the
+ * server, the n-th file of a revision (by upload time) pairs with the n-th of
+ * the other kind. Files pair only within in use / old / gone. In use first,
+ * then old, then gone; newest first in each.
+ */
+export function pairFiles(gcode: ProductionFile[], pictures: ProductionFile[]): FilePair[] {
+  const keyed = (list: ProductionFile[]) => {
+    const counts = new Map<string, number>();
+    return [...list]
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      .map((f) => {
+        const base = `${pairGroup(f)}|${Number.isInteger(f.revision) ? f.revision : "?"}`;
+        const n = (counts.get(base) ?? 0) + 1;
+        counts.set(base, n);
+        return { f, key: `${base}|${Number.isInteger(f.seq) ? f.seq : n}` };
+      });
+  };
+  const pairs = new Map<string, FilePair>();
+  for (const { f, key } of keyed(gcode)) {
+    // Two G-code files with one key (shouldn't happen with seq): the second stands alone.
+    if (pairs.has(key)) pairs.set(`${key}|${f.id}`, { key: f.id, gcode: f });
+    else pairs.set(key, { key: f.id, gcode: f });
+  }
+  for (const { f, key } of keyed(pictures)) {
+    const pair = pairs.get(key);
+    if (pair && !pair.picture) pair.picture = f;
+    else pairs.set(`${key}|${f.id}`, { key: f.id, picture: f });
+  }
+  const rank = (p: FilePair) => Math.min(...[p.gcode, p.picture].filter((f): f is ProductionFile => !!f).map(pairGroup));
+  const newest = (p: FilePair) => [p.gcode?.createdAt, p.picture?.createdAt].map((d) => String(d ?? "")).sort().pop() ?? "";
+  return [...pairs.values()].sort((a, b) => rank(a) - rank(b) || newest(b).localeCompare(newest(a)));
 }
 
 /** A line's counts for its Files button: open files, and how many wait for a decision. */
