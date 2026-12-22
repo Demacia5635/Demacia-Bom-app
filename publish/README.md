@@ -15,6 +15,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
+| [6.6.5](6.6.5/v6.6.5.md) | 2026-12-22 (hosted panel) | A mirrored copy and its original share their part type |
 | [6.6.4](6.6.4/v6.6.4.md) | 2026-12-22 (hosted panel) | AutoCATNUM (DEMO) for everyone; STLs in millimetres |
 | [6.6.3](6.6.3/v6.6.3.md) | 2026-12-22 (hosted panel) | Drawings switch off quietly when the file folders aren't set up |
 | [6.6.2](6.6.2/v6.6.2.md) | 2026-12-22 (hosted panel) | Publish BOM asks about work-order files |
