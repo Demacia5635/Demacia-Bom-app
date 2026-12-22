@@ -42,7 +42,7 @@ export default function AdminPage() {
   };
 
   return (
-    <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
       <div className={`max-w-md mx-auto border rounded-xl p-5 sm:p-6 space-y-4 ${theme.cardWithText}`}>
         <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-blue-500" aria-hidden="true" />

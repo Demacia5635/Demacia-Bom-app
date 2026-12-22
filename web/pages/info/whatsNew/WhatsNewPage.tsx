@@ -27,7 +27,7 @@ export default function WhatsNewPage() {
   const theme = useThemeClasses();
   const extensionLabel = extensionVersionLabel(useExtensionVersions());
   return (
-    <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
       <div className="max-w-3xl mx-auto space-y-4">
         <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>{t("title")}</h1>
         <WhatsNewTabs />

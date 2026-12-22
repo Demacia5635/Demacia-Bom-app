@@ -54,7 +54,7 @@ export default function StalePage() {
   const finished = all.filter((o) => !o.open).length;
 
   return (
-    <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
       <div className="max-w-5xl mx-auto space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>

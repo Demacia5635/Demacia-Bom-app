@@ -54,7 +54,7 @@ function AdminGateBody({ children, needsSecret = false }: { children: ReactNode;
 function GateCard({ children }: { children: ReactNode }) {
   const theme = useThemeClasses();
   return (
-    <div className={`min-h-screen p-4 sm:p-6 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 ${theme.page}`}>
       <div className={`max-w-md mx-auto mt-8 border rounded-xl p-5 sm:p-6 space-y-3 ${theme.cardWithText}`}>
         <h1 className="text-lg font-bold flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-blue-500" aria-hidden="true" />
