@@ -1,6 +1,6 @@
 /**
  * The STL units marker (stlUnitsSave.ts): STLs made before the millimetre fix
- * were in inches; the panel sends stlUnits "mm" with a millimetre STL, and
+ * were in metres (units=meter); the panel sends stlUnits "mm" with a millimetre STL, and
  * parts without the marker get their STL exported again.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -87,7 +87,7 @@ describe("stlUnits on part saves", () => {
         expect(stored!.stlLink).toBe(NEW_STL);
         expect(stored!.stlUnits).toBeUndefined();
     });
-    it("\"mm\" can't relabel an inch STL (link unchanged or not sent); a stored \"mm\" is kept", async () => {
+    it("\"mm\" can't relabel a metre STL (link unchanged or not sent); a stored \"mm\" is kept", async () => {
         expect((await save({ stlLink: OLD_STL, stlUnits: "mm" }, "extension")).status).toBe(200);
         expect((await save({ name: "Plate", stlUnits: "mm" }, "extension")).status).toBe(200);
         expect(stored!.stlUnits).toBeUndefined();

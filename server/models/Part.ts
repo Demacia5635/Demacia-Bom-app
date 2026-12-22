@@ -44,7 +44,7 @@ const partSchema = new mongoose.Schema(
 
     stlLink: { type: String },
     // "mm" when the STL was exported in millimetres; absent = made before the
-    // fix (inches), so the panel exports it again (controllers/parts/stlUnitsSave.ts).
+    // fix (metres), so the panel exports it again (controllers/parts/stlUnitsSave.ts).
     stlUnits: { type: String, enum: ["mm"] },
     parasolidLink: { type: String },
     links: { type: String },

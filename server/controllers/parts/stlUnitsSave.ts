@@ -1,6 +1,6 @@
 /**
  * The STL units marker (stlUnits, the user's request): STLs were exported in
- * inches before the panel asked Onshape for millimetres, and each one made
+ * metres (units=meter) before the panel asked Onshape for millimetres, and each one made
  * before the fix is redone on its assembly's next publish. The panel sends
  * stlUnits "mm" with an STL in millimetres (exported now, or carried over with
  * a stored "mm") and "" when there's no STL or a failed export left the old
@@ -9,7 +9,7 @@
  * - "" removes the marker; anything else but "mm" is 400 BAD_STL_UNITS.
  * - "mm" with a new, non-empty stlLink stores it.
  * - "mm" with stlLink unchanged or not sent keeps a stored "mm" and adds
- *   nothing, so an inch STL can't be relabelled.
+ *   nothing, so a metre STL can't be relabelled.
  * - A new or cleared stlLink without stlUnits (an older panel) removes it, so
  *   its STL stays unmarked.
  */
