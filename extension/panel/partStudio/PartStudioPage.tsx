@@ -17,7 +17,9 @@ import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { buildOnshapeElementURL } from "../bom/models/onshapeKeys";
 import { publishPart, PublishPartError, type PublishPartResult } from "../bom/publish/publishPart";
 import { mergeEdits } from "../bom/rows/mergeEdits";
-import { isLockedRow } from "../bom/rows/rowRules";
+import { changedFields, isLockedRow } from "../bom/rows/rowRules";
+import { updateOnshapePartMetadata } from "../bom/api/bomApi";
+import { canWriteNumbers, isPartOf, numberChanges, onshapeNumberOf, withOnshapeNumber, writeNumber } from "./onshapeNumbers";
 import { applyTableEdit } from "../bom/rows/tableEdit";
 import { partPageUrl } from "../bom/rows/websiteLinks";
 import { usePanelThemeSetting } from "../app/theme";
@@ -139,6 +141,48 @@ export default function PartStudioPage() {
   useLayoutEffect(() => {
     rowsRef.current = rows;
   }, [rows]);
+  /** The Part Studio shown now (a write checks it just before it's sent). */
+  const keyRef = useRef(key);
+  useLayoutEffect(() => {
+    keyRef.current = key;
+  }, [key]);
+  /** Each part's number in Onshape when the page loaded it (what Undo edits writes back), by row ID. */
+  const numberAtLoad = useRef(new Map<string, string>());
+  useEffect(() => {
+    numberAtLoad.current = new Map();
+  }, [key]);
+  /** Why a part's number isn't in Onshape (its last write failed), by row ID. */
+  const [numberErrors, setNumberErrors] = useState<ReadonlyMap<string, string>>(new Map());
+  /** Number writes, one at a time, in order. */
+  const writeQueue = useRef<Promise<void>>(Promise.resolve());
+  /** Writes these numbers (by row ID) to Onshape (onshapeNumbers.ts). */
+  const writeNumbers = useCallback((numbers: ReadonlyMap<string, string>) => {
+    if (!canWriteNumbers(keyRef.current)) return;
+    for (const [rowId, number] of numbers) {
+      writeQueue.current = writeQueue.current.then(async () => {
+        const row = rowsRef.current.find((r) => r.id === rowId);
+        if (!row) return;
+        const forget = () =>
+          setNumberErrors((m) => {
+            if (!m.has(rowId)) return m;
+            const n = new Map(m);
+            n.delete(rowId);
+            return n;
+          });
+        try {
+          const done = await writeNumber(row, number, (r) => isPartOf(r, keyRef.current), updateOnshapePartMetadata);
+          if (done === "written") setRows((rs) => rs.map((r) => (r.id === rowId ? withOnshapeNumber(r, number) : r)));
+          forget();
+        } catch (err) {
+          const why = describePanelError(err, "Writing the number to Onshape", number);
+          console.warn("[part studio] number not written:", err);
+          setNumberErrors((m) => new Map(m).set(rowId, errorLine(t("numberNotWritten"), why)));
+          showToast(errorLine(t("numberNotWrittenToast", { name: row.name }), why));
+        }
+      });
+    }
+  }, []);
+
   /** Bumped by every load: answers from an older one are dropped. */
   const loadRun = useRef(0);
 
@@ -184,6 +228,7 @@ export default function PartStudioPage() {
       const before = rowsRef.current;
       const nextRows = before.length ? mergeEdits(before, loaded.rows).rows : loaded.rows;
       setRows(nextRows);
+      for (const r of loaded.rows) if (!numberAtLoad.current.has(r.id)) numberAtLoad.current.set(r.id, onshapeNumberOf(r));
       setSaved(loaded.saved);
       setShapeChanged(new Set());
       setModelChanged(new Set());
@@ -273,7 +318,10 @@ export default function PartStudioPage() {
     if (numbers.size === 0) return;
     const { nextRows, blocked } = applyTableEdit(rowsRef.current, withCatalogNumbers(rowsRef.current, numbers), busy);
     if (blocked) showToast(t("cantChangeNow"));
+    const changes = numberChanges(rowsRef.current, nextRows);
     setRows(nextRows);
+    rowsRef.current = nextRows;
+    writeNumbers(changes);
     showToast(numbers.size === 1 ? tNumNum("appliedStudioOne") : tNumNum("appliedStudioMany", { n: numbers.size }));
   };
   const edit = (rowId: string, field: keyof AssemblyBomRow, value: string | boolean) => {
@@ -283,16 +331,25 @@ export default function PartStudioPage() {
       busy
     );
     if (blocked) showToast(t("cantChangeNow"));
+    const changes = field === "catalogNumber" ? numberChanges(rowsRef.current, nextRows) : new Map<string, string>();
     setRows(nextRows);
+    rowsRef.current = nextRows;
+    writeNumbers(changes);
   };
-  const revert = (rowId: string) =>
-    setRows((rs) =>
-      rs.map((r) => {
-        if (r.id !== rowId || !r.baseline) return r;
-        const back = { ...r, ...(r.source === "db" ? r.baseline : r.loaded) } as AssemblyBomRow;
-        return { ...back, modified: [] };
-      })
-    );
+  const revert = (rowId: string) => {
+    const row = rowsRef.current.find((r) => r.id === rowId);
+    if (!row || !row.baseline) return;
+    let back = { ...row, ...(row.source === "db" ? row.baseline : row.loaded) } as AssemblyBomRow;
+    // The number goes back to what Onshape had at load (written back if it was changed there since).
+    const atLoad = numberAtLoad.current.get(rowId);
+    const writeBack = atLoad !== undefined && canWriteNumbers(keyRef.current) && !isLockedRow(row);
+    if (writeBack) back = { ...back, catalogNumber: atLoad };
+    back = { ...back, modified: writeBack ? changedFields(back, back.baseline ?? back.loaded) : [] };
+    const nextRows = rowsRef.current.map((r) => (r.id === rowId ? back : r));
+    setRows(nextRows);
+    rowsRef.current = nextRows;
+    if (writeBack && atLoad !== onshapeNumberOf(row)) writeNumbers(new Map([[rowId, atLoad]]));
+  };
 
   const openPublish = (rowId: string) => {
     const row = rowsRef.current.find((r) => r.id === rowId);
@@ -537,6 +594,14 @@ export default function PartStudioPage() {
               facts={factsOf(row)}
               problems={problems.get(row.id)}
               suggestion={suggestions.get(row.id)}
+              numberNote={
+                !canWriteNumbers(key) && !isLockedRow(row)
+                  ? t("numbersNeedWorkspace")
+                  : numberErrors.has(row.id)
+                    ? numberErrors.get(row.id)
+                    : undefined
+              }
+              numberLocked={!canWriteNumbers(key)}
               onUseSuggestion={() => {
                 const number = suggestions.get(row.id);
                 if (number) edit(row.id, "catalogNumber", number);

@@ -34,6 +34,10 @@ export interface PartCardProps {
   /** AutoCATNUM (DEMO)'s number for a catalog-number problem (numberSuggestions.ts), shown in the red box. */
   suggestion?: string;
   onUseSuggestion?: () => void;
+  /** Under the number: it can't be edited on this tab, or its write to Onshape failed (onshapeNumbers.ts). */
+  numberNote?: string;
+  /** Not a workspace: numbers go to Onshape right away, so they can't be edited here. */
+  numberLocked?: boolean;
   /** Why Publish can't run now (shown on the button), else null. */
   blocked: string | null;
   /** A helper part, marked out with an X (no problems, no Publish). */
@@ -51,7 +55,7 @@ export interface PartCardProps {
   onMenu: (x: number, y: number) => void;
 }
 
-export default function PartCard({ row, facts, problems, suggestion, onUseSuggestion, blocked, suppressed = false, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
+export default function PartCard({ row, facts, problems, suggestion, onUseSuggestion, numberNote, numberLocked = false, blocked, suppressed = false, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
   useLanguage(); // redraws on ENG / עבר
   const status = cardStatus(row, facts);
   const changes = cardChanges(row, facts);
@@ -115,11 +119,12 @@ export default function PartCard({ row, facts, problems, suggestion, onUseSugges
             value={String(row.catalogNumber ?? "")}
             mono
             placeholder={standard ? "—" : t("noCatalogNumber")}
-            locked={locked}
+            locked={locked || numberLocked}
             edited={edited.has("catalogNumber")}
             problem={problems?.get("catalogNumber")}
             onChange={(v) => onEdit("catalogNumber", v)}
           />
+          {numberNote && <span className="ps-number-note">{numberNote}</span>}
         </div>
         <div className="ps-badges">
           {suppressed ? (
@@ -196,7 +201,7 @@ export default function PartCard({ row, facts, problems, suggestion, onUseSugges
                 <span className="ps-suggestion" title={tNumNum("demoHint")}>
                   {" "}
                   {tNumNum("suggests", { number: suggestion })}{" "}
-                  <button type="button" className="ps-suggestion-use" disabled={locked} onClick={onUseSuggestion}>
+                  <button type="button" className="ps-suggestion-use" disabled={locked || numberLocked} onClick={onUseSuggestion}>
                     {tNumNum("useIt")}
                   </button>
                 </span>

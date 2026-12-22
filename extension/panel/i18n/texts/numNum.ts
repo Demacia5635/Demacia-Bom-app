@@ -34,8 +34,8 @@ export const tNumNum = texts(
     ],
     // The Part Studio page's AutoCATNUM (the user's request, 2026-12-22).
     introStudio: [
-      "Catalog numbers for this Part Studio's parts without one, in Onshape's order, in the assembly its numbered parts are in. Nothing changes until you press Apply. Publish saves them.",
-      "מק״טים לחלקים בסטודיו הזה שאין להם, לפי הסדר ב-Onshape, במכלול שהחלקים הממוספרים בו שייכים אליו. שום דבר לא משתנה עד שלוחצים על החלה. פרסום ישמור אותם.",
+      "Catalog numbers for this Part Studio's parts without one, in Onshape's order, in the assembly its numbered parts are in. Nothing changes until you press Apply. Then they're written to Onshape at once (a workspace only); Publish saves them.",
+      "מק״טים לחלקים בסטודיו הזה שאין להם, לפי הסדר ב-Onshape, במכלול שהחלקים הממוספרים בו שייכים אליו. שום דבר לא משתנה עד שלוחצים על החלה. אז הם נכתבים מיד ל-Onshape (רק בסביבת עבודה), ופרסום ישמור אותם.",
     ],
     startLabel: ["Start of the catalog numbers", "תחילת המק״טים"],
     startHint: [
@@ -86,8 +86,8 @@ export const tNumNum = texts(
     applyMany: ["Apply {n} numbers", "החלת ⁨{n}⁩ מק״טים"],
     appliedOne: ["1 catalog number added. Publish BOM saves it.", "נוסף מק״ט אחד. פרסום בום ישמור אותו."],
     appliedMany: ["{n} catalog numbers added. Publish BOM saves them.", "נוספו ⁨{n}⁩ מק״טים. פרסום בום ישמור אותם."],
-    appliedStudioOne: ["1 catalog number added. Publish saves it.", "נוסף מק״ט אחד. פרסום ישמור אותו."],
-    appliedStudioMany: ["{n} catalog numbers added. Publish saves them.", "נוספו ⁨{n}⁩ מק״טים. פרסום ישמור אותם."],
+    appliedStudioOne: ["1 catalog number added and sent to Onshape. Publish saves it.", "נוסף מק״ט אחד ונשלח ל-Onshape. פרסום ישמור אותו."],
+    appliedStudioMany: ["{n} catalog numbers added and sent to Onshape. Publish saves them.", "נוספו ⁨{n}⁩ מק״טים ונשלחו ל-Onshape. פרסום ישמור אותם."],
   },
   "numNum"
 );

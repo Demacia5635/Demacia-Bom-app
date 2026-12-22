@@ -176,3 +176,5 @@ html[lang="he"] .ps-field.ps-edited > .ps-label::after { content: " · נערך"
 .ps-suggestion { color: inherit; font-weight: 600; }
 .ps-suggestion-use { margin-inline-start: 4px; padding: 0 8px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .ps-suggestion-use:disabled { opacity: 0.5; cursor: default; }
+/* Under a card's number: a version tab (open the workspace), or a failed write to Onshape (onshapeNumbers.ts). */
+.ps-number-note { display: block; font-size: 11px; color: var(--ps-orange); }
