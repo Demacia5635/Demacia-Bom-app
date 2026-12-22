@@ -1,0 +1,1 @@
+import{et as e}from"./index-CM19EJX9.js";var t=e({regular:`Regular part`,standard:`Standard`,purchased:`Purchased`},{regular:`חלק רגיל`,standard:`פריט סטנדרטי`,purchased:`פריט קנוי`});function n(e,n=t.t){return n(e)}export{t as n,n as t};
