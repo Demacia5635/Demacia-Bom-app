@@ -8,8 +8,14 @@
  * a.download, never opened); only PNG / JPEG / WebP pictures are shown, from
  * blob URLs revoked on hide and on close; obsolete and removed files have no
  * download control at all.
+ *
+ * Files can also be dropped anywhere on the dialog: each is sorted by its type
+ * (kindOfDropped) and goes through the same upload() as the buttons. Where a
+ * file of that kind is already in use, a short panel asks whether to add it
+ * next to it or replace it (Old / Obsolete), as the Replace buttons do.
+ * While the dialog is open, a file dropped outside it is never opened.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type ReactNode } from "react";
 import { isolate } from "../../../../shared/i18n/language";
 import RecordDialog from "../../../components/RecordDialog";
 import { useThemeClasses } from "../../../hooks/useThemeClasses";
@@ -24,6 +30,7 @@ import {
   filesOfPart,
   isOpen,
   isShownPicture,
+  kindOfDropped,
   MAX_FILE_BYTES,
   restoreFile,
   saveBlob,
@@ -92,12 +99,102 @@ export default function LineFilesDialog({ workOrderID, partID, title, files, rea
     { kind: "drawing", heading: "sectionDrawings", add: "addDrawing", note: "drawingsNote" },
   ];
   const anyRemoved = [...mine.gcode, ...mine.picture, ...mine.drawing].some((f) => f.trashedAt);
+  const canAdd = !readOnly && !!files;
+
+  const card = useRef<HTMLDivElement>(null);
+  /** Nested dragenter/dragleave pairs; the highlight shows while > 0. */
+  const dragDepth = useRef(0);
+  const [dragging, setDragging] = useState(false);
+  /** Dropped files waiting for a choice (a file of their kind is already in use). */
+  const [dropped, setDropped] = useState<DroppedFile[] | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  // While the dialog is open, a file dropped anywhere outside it is not opened by the browser.
+  useEffect(() => {
+    const block = (e: DragEvent) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      if (e.type === "dragover" && e.dataTransfer && !card.current?.contains(e.target as Node)) e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", block);
+    window.addEventListener("drop", block);
+    return () => {
+      window.removeEventListener("dragover", block);
+      window.removeEventListener("drop", block);
+    };
+  }, []);
+
+  /** Uploads each file in turn through the same upload() as the buttons, then loads the list once. */
+  const addAll = async (items: DroppedFile[]) => {
+    setAdding(true);
+    try {
+      for (const item of items) {
+        const replace = item.choice === "new" ? undefined : { id: item.choice.slice(item.choice.indexOf(":") + 1), as: item.choice.startsWith("old:") ? ("old" as const) : ("obsolete" as const) };
+        await upload(workOrderID, partID, item.kind, item.file, replace, t, () => {});
+      }
+    } finally {
+      setAdding(false);
+      onChanged();
+    }
+  };
+
+  const onDropFiles = (list: FileList) => {
+    if (!canAdd || adding || list.length === 0) return;
+    const items: DroppedFile[] = Array.from(list).map((file, i) => ({ key: `${i}-${file.name}`, file, kind: kindOfDropped(file), choice: "new" }));
+    if (items.some((item) => mine[item.kind].some(isOpen))) setDropped(items);
+    else void addAll(items);
+  };
+
+  const dragProps = {
+    onDragEnter: (e: ReactDragEvent) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      dragDepth.current += 1;
+      if (canAdd) setDragging(true);
+    },
+    onDragOver: (e: ReactDragEvent) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = canAdd && !adding ? "copy" : "none";
+    },
+    onDragLeave: (e: ReactDragEvent) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setDragging(false);
+    },
+    onDrop: (e: ReactDragEvent) => {
+      if (!carriesFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      dragDepth.current = 0;
+      setDragging(false);
+      onDropFiles(e.dataTransfer.files);
+    },
+  };
 
   return (
     <RecordDialog onClose={onClose}>
-      <div className={`border rounded-2xl p-4 sm:p-6 space-y-5 ${theme.cardWithText}`}>
+      <div ref={card} {...dragProps} className={`relative border rounded-2xl p-4 sm:p-6 space-y-5 ${theme.cardWithText}`}>
+        {dragging && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center rounded-2xl border-2 border-dashed border-blue-500 bg-blue-500/15">
+            <div className="sticky top-1/3 mt-16 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg">{t("dropHint")}</div>
+          </div>
+        )}
         <h2 className={`text-lg font-bold pe-24 break-words ${theme.textHeading}`}>{t("dialogTitle", { name: isolate(title) })}</h2>
         {!files && <p className={`text-sm ${theme.textMuted}`}>{t("filesLoading")}</p>}
+        {dropped && (
+          <DropPanel
+            items={dropped}
+            open={(kind) => mine[kind].filter(isOpen)}
+            busy={adding}
+            onChange={setDropped}
+            onAdd={() => {
+              const items = dropped;
+              setDropped(null);
+              void addAll(items);
+            }}
+            onCancel={() => setDropped(null)}
+          />
+        )}
         {files &&
           sections.map((s) => (
             <section key={s.kind} className="space-y-2">
@@ -147,6 +244,92 @@ async function upload(
   } finally {
     onChanged();
   }
+}
+
+/** Whether a drag carries files (not text or a link dragged inside the page). */
+const carriesFiles = (data: DataTransfer | null) => !!data && Array.from(data.types).includes("Files");
+
+/** A dropped file, its section, and what happens to the file of that kind in use: "new", "old:<id>" or "obsolete:<id>". */
+interface DroppedFile {
+  key: string;
+  file: File;
+  kind: FileKind;
+  choice: string;
+}
+
+const SECTION_KEYS: Record<FileKind, Key> = { gcode: "sectionGcode", picture: "sectionPictures", drawing: "sectionDrawings" };
+
+/** Where each dropped file goes, and for a kind already in use: add next to it, or replace it as Old / Obsolete. */
+function DropPanel({
+  items,
+  open,
+  busy,
+  onChange,
+  onAdd,
+  onCancel,
+}: {
+  items: DroppedFile[];
+  open: (kind: FileKind) => ProductionFile[];
+  busy: boolean;
+  onChange: (items: DroppedFile[]) => void;
+  onAdd: () => void;
+  onCancel: () => void;
+}) {
+  const t = strings.useT();
+  const theme = useThemeClasses();
+  const targets = items.map((item) => item.choice.slice(item.choice.indexOf(":") + 1)).filter((_, i) => items[i].choice !== "new");
+  const clash = new Set(targets).size !== targets.length;
+  const button = `px-2.5 py-1 rounded-lg border text-xs hover:bg-zinc-500/10 ${theme.border}`;
+  return (
+    <section className="space-y-3 rounded-lg border-2 border-blue-500/60 p-3">
+      <h3 className={`text-sm font-semibold ${theme.textHeading}`}>{t("dropTitle")}</h3>
+      <ul className="space-y-2.5">
+        {items.map((item, i) => {
+          const inUse = open(item.kind);
+          return (
+            <li key={item.key} className="space-y-1 text-sm">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="font-medium break-all">
+                  <bdi>{item.file.name}</bdi>
+                </span>
+                <span className="rounded bg-blue-600 px-1.5 py-0.5 text-xs font-semibold text-white">{t(SECTION_KEYS[item.kind])}</span>
+              </div>
+              {inUse.length > 0 && (
+                <>
+                  <p className={`text-xs ${theme.textMuted}`}>{t("dropChooseNote")}</p>
+                  <select
+                    value={item.choice}
+                    disabled={busy}
+                    onChange={(e) => onChange(items.map((x, j) => (j === i ? { ...x, choice: e.target.value } : x)))}
+                    className={`max-w-full rounded border px-2 py-1 text-xs ${theme.input}`}
+                  >
+                    <option value="new">{t("dropAddNew")}</option>
+                    {inUse.flatMap((f) => [
+                      <option key={`old:${f.id}`} value={`old:${f.id}`}>
+                        {t("dropReplaceOld", { name: f.label || f.name })}
+                      </option>,
+                      <option key={`obsolete:${f.id}`} value={`obsolete:${f.id}`}>
+                        {t("dropReplaceObsolete", { name: f.label || f.name })}
+                      </option>,
+                    ])}
+                  </select>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {clash && <p className="text-xs text-red-600 dark:text-red-400">{t("dropSameTarget")}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={busy || clash} onClick={onAdd} className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold">
+          {t("dropAdd")}
+        </button>
+        <button type="button" onClick={onCancel} className={button}>
+          {t("cancel")}
+        </button>
+      </div>
+    </section>
+  );
 }
 
 /** A button that picks one file of the kind (the server checks the bytes). */

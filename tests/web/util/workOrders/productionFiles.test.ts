@@ -6,6 +6,8 @@ import {
   filesOfPart,
   isOpen,
   isShownPicture,
+  kindOfDropped,
+  lineTitle,
   type ProductionFile,
   type WorkOrderFiles,
 } from "../../../../web/util/workOrders/productionFiles";
@@ -90,5 +92,43 @@ describe("work-order files (#40)", () => {
     const text = filesText(all, "p1", t);
     expect(text).toBe("plate.gcode (Up to date); plate.gcode (⚠ Needs a decision); plate.gcode (Obsolete); plate.gcode (Old); plate.gcode (⚠ Needs a decision)");
     expect(text).not.toMatch(/https?:|drive|\/api\//i);
+  });
+});
+
+describe("kindOfDropped", () => {
+  const k = (name: string, type = "") => kindOfDropped({ name, type });
+  it("sends PDFs to drawings", () => {
+    expect(k("fork.pdf", "application/pdf")).toBe("drawing");
+    expect(k("FORK.PDF")).toBe("drawing");
+  });
+  it("sends PNG, JPEG and WebP to pictures", () => {
+    expect(k("a.png", "image/png")).toBe("picture");
+    expect(k("a.jpg", "image/jpeg")).toBe("picture");
+    expect(k("a.webp", "image/webp")).toBe("picture");
+    expect(k("a.JPEG")).toBe("picture");
+  });
+  it("sends everything else to G-code (the server checks the bytes)", () => {
+    expect(k("op1.nc")).toBe("gcode");
+    expect(k("op1.gcode", "text/plain")).toBe("gcode");
+    expect(k("a.gif", "image/gif")).toBe("gcode");
+    expect(k("a.svg", "image/svg+xml")).toBe("gcode");
+    expect(k("noext")).toBe("gcode");
+  });
+  it("goes by the browser's type when it has one", () => {
+    expect(k("a.png", "text/plain")).toBe("gcode");
+  });
+});
+
+describe("lineTitle", () => {
+  it("shows the number and the name", () => {
+    expect(lineTitle("9901-1101", "Wheel fork")).toBe("9901-1101 Wheel fork");
+  });
+  it("shows the number once when the name repeats it", () => {
+    expect(lineTitle("2714-1203", "2714-1203")).toBe("2714-1203");
+    expect(lineTitle("2714-1203", " 2714-1203 ")).toBe("2714-1203");
+  });
+  it("shows whichever one exists", () => {
+    expect(lineTitle(undefined, "Wheel fork")).toBe("Wheel fork");
+    expect(lineTitle("9901-1101", "")).toBe("9901-1101");
   });
 });

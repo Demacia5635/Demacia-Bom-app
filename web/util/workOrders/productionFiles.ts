@@ -65,6 +65,26 @@ export const ACCEPT: Record<FileKind, string> = {
 /** The only types ever shown in the page. */
 const SHOWN_PICTURE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
+/**
+ * Where a file dropped on the files dialog goes: a PDF to Drawings, a PNG / JPEG / WebP to Pictures,
+ * anything else to G-code. Only sorts the upload; the server still checks the bytes (BAD_FILE_TYPE).
+ */
+export function kindOfDropped(file: { name: string; type: string }): FileKind {
+  const type = file.type.toLowerCase();
+  const ext = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase() ?? "";
+  if (type === "application/pdf" || (!type && ext === "pdf")) return "drawing";
+  if (SHOWN_PICTURE_TYPES.has(type) || (!type && ["png", "jpg", "jpeg", "webp"].includes(ext))) return "picture";
+  return "gcode";
+}
+
+/** A line's title: "<Catalog No.> <name>", the name left out when it only repeats the number. */
+export function lineTitle(catalogNumber?: string, name?: string): string {
+  const number = (catalogNumber ?? "").trim();
+  const label = (name ?? "").trim();
+  if (!label || label.toLowerCase() === number.toLowerCase()) return number;
+  return number ? `${number} ${label}` : label;
+}
+
 /** Has a download: not obsolete and not in the trash. */
 export const downloadable = (file: ProductionFile) => file.state !== "obsolete" && !file.trashedAt;
 /** Still in use on the line (counted, replaceable): not old, obsolete or trashed. */
