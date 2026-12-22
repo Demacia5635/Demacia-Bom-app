@@ -1,5 +1,5 @@
 /**
- * NumNum: automatic catalog numbers (admin only in the panel; numNumPlan.ts, NumNumDialog.tsx).
+ * NumNum (shown as "AutoCATNUM (DEMO)"): automatic catalog numbers (every signed-in member in the panel; numNumPlan.ts, NumNumDialog.tsx).
  * Defaults chosen 2026-12-14 (local/NUMNUM.md); the user can change any of them.
  *
  * Pure logic only: not wired into the panel, no UI, no texts. Design notes:
@@ -425,6 +425,5 @@ export function validateManualNumber(root: CatalogNode, id: string, typed: strin
 // TODO(open questions, local/NUMNUM.md):
 // - Apply: the numbers become normal unsaved edits (Undo works) and are saved on
 //   Publish; written to Onshape at once, or only on Publish?
-// - Admin-only: the panel hides the button for non-admins; the server can't tell
-//   generated numbers from typed ones (a UI gate unless a server flag is added).
-// - Turning it on for everyone needs the boss's sign-off (local/BOSSQ.md).
+// - For everyone since 2026-12-22 (the user's rule), as a demo; the server
+//   checks its numbers like typed ones on Publish BOM.

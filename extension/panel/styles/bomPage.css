@@ -737,4 +737,6 @@ body.light-theme-active .bom-problems-group.bom-problems-btn-active .bom-problem
 .file-states-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 4px 0; border-top: 1px solid rgba(127, 127, 127, 0.25); }
 .file-states-choices { display: flex; gap: 10px; align-items: center; }
 .file-states-notice { color: #fbbf24; }
+/* AutoCATNUM (DEMO): the demo hint under the dialog's intro. */
+.numnum-demo-hint { color: #fbbf24; font-weight: 600; }
 .file-state { display: inline-flex; gap: 3px; align-items: center; cursor: pointer; }

@@ -29,7 +29,7 @@ describe("the panel's dictionaries", () => {
           expect(heVars.filter((v) => !enVars.includes(v)), `${name}.${key} Hebrew-only placeholders`).toEqual([]);
           expect(enVars.filter((v) => !heVars.includes(v) && v !== "n"), `${name}.${key} missing placeholders`).toEqual([]);
           // Hebrew words, unless the text is only names kept as they are (BOM, Onshape...).
-          const words = en.replace(/\{\w+\}/g, "").replace(/\b(BOM|Onshape|Part Studio|Drive|Google|ENG|STL|Parasolid|NumNum)\b/g, "");
+          const words = en.replace(/\{\w+\}/g, "").replace(/\b(BOM|Onshape|Part Studio|Drive|Google|ENG|STL|Parasolid|NumNum|AutoCATNUM|DEMO)\b/g, "");
           if (/[A-Za-z]{3}/.test(words)) expect(he, `${name}.${key} is Hebrew`).toMatch(HEBREW);
         });
       }
