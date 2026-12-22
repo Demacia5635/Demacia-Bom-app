@@ -168,7 +168,7 @@ export async function lastDrawingExports(req: Request, res: Response, next: Next
 export async function checkDrawingUpload(req: Request, res: Response, next: NextFunction) {
     try {
         if (!extensionOnly(res)) return;
-        if (needsProductionFolder(res)) return;
+        if (needsProductionFolder(res, "drawing")) return;
         const q = req.query;
         const partID = typeof q.partID === "string" ? q.partID : "";
         if (!PART_ID.test(partID)) return fail(res, 400, "BAD_PART_ID", "partID must be a part ID", ["partID"]);

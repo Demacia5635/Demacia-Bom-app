@@ -10,7 +10,8 @@ const DRIVE_UPLOAD_TIMEOUT_MS = 120_000;
 const IMAGE_FOLDER_ID = googleConfig.imageFolderId;
 const STL_FOLDER_ID = googleConfig.stlFolderId;
 const PARASOLID_FOLDER_ID = googleConfig.parasolidFolderId;
-const PRODUCTION_FOLDER_ID = googleConfig.productionFolderId;
+const CNC_FOLDER_ID = googleConfig.cncFolderId;
+const DRAWINGS_FOLDER_ID = googleConfig.drawingsFolderId;
 
 for (const [name, value] of [
   ["GOOGLE_DRIVE_IMAGE_FOLDER_ID", IMAGE_FOLDER_ID],
@@ -52,9 +53,9 @@ interface UploadFileParams {
   folderId?: string;
 }
 
-/** The team's Drive folders (images, STL, Parasolid, production files) that the API may touch. */
+/** The team's Drive folders (images, STL, Parasolid, CNC files, drawings) that the API may touch. */
 export function isTeamFolder(folderId: string): boolean {
-  return !!folderId && [IMAGE_FOLDER_ID, STL_FOLDER_ID, PARASOLID_FOLDER_ID, PRODUCTION_FOLDER_ID].filter(Boolean).includes(folderId);
+  return !!folderId && [IMAGE_FOLDER_ID, STL_FOLDER_ID, PARASOLID_FOLDER_ID, CNC_FOLDER_ID, DRAWINGS_FOLDER_ID].filter(Boolean).includes(folderId);
 }
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";

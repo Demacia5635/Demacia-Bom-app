@@ -22,7 +22,7 @@ import Part from "../../models/Part";
 import Bom from "../../models/Bom";
 import ProductionFile from "../../models/ProductionFile";
 import { isBoughtType } from "../../../shared/util/parts/partType";
-import { displayLabel, sniffFile } from "../../lib/fileSniff";
+import { displayLabel, sniffFile, type ProductionKind } from "../../lib/fileSniff";
 import { hiddenOrderReply } from "./workOrderDeletes";
 import { bomLineIDs } from "./workOrderSummary";
 import { driveNameOf, MAX_FILES_PER_LINE, PRODUCTION_MAX_BYTES, productionConfigured, publicFile, refreshPending, retryPendingTrash } from "../../services/productionFiles/productionFiles";
@@ -55,10 +55,12 @@ let activeUploads = 0;
 /** A query value as one string (express may give arrays), or undefined. */
 const one = (value: unknown) => (typeof value === "string" ? value : undefined);
 
-/** Not configured: 503. Shared by both upload routes. */
-export function needsProductionFolder(res: Response): boolean {
-    if (productionConfigured()) return false;
-    fail(res, 503, "FILES_NOT_CONFIGURED", "Work-order files aren't set up yet (the production Drive folder).");
+/** This kind's Drive root not set: 503. Shared by both upload routes. */
+export function needsProductionFolder(res: Response, kind: ProductionKind): boolean {
+    if (productionConfigured(kind)) return false;
+    fail(res, 503, "FILES_NOT_CONFIGURED", kind === "drawing"
+        ? "Drawings aren't set up yet (the Drawings Drive folder)."
+        : "Work-order files aren't set up yet (the CNC files Drive folder).");
     return true;
 }
 
@@ -102,10 +104,10 @@ async function isLineOf(order: Rec, partID: string): Promise<boolean> {
 /** Before the body is read: everything but the bytes. Leaves res.locals.upload for the handler. */
 export async function checkWorkOrderUpload(req: Request<{ id: string }>, res: Response, next: NextFunction) {
     try {
-        if (needsProductionFolder(res)) return;
         const kindRaw = one(req.query.kind);
         if (!isUploadKind(kindRaw)) return fail(res, 400, "BAD_KIND", "kind must be gcode, picture or drawing", ["kind"]);
         const kind = kindRaw;
+        if (needsProductionFolder(res, kind)) return;
         const partID = one(req.query.partID);
         if (!partID || !PART_ID.test(partID)) return fail(res, 400, "BAD_PART_ID", "partID must be a part ID", ["partID"]);
         const replaces = one(req.query.replaces);

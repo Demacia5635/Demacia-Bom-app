@@ -3,7 +3,8 @@ import mongoose from "mongoose";
 /**
  * A work order's G-code or picture, or a part's drawing (#40; collection
  * `productionFiles`, services/productionFiles). The file itself is in Drive
- * (GOOGLE_DRIVE_PRODUCTION_FOLDER_ID); clients only ever see `_id`.
+ * (G-code and pictures under GOOGLE_DRIVE_CNC_FOLDER_ID, drawings under
+ * GOOGLE_DRIVE_DRAWINGS_FOLDER_ID); clients only ever see `_id`.
  *
  * States, set only by the server (the user's rule, 2026-12-21: no automatic
  * old / obsolete):

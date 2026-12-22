@@ -49,7 +49,7 @@ export async function storeFile(input: NewFile): Promise<Rec> {
         actedVia: input.actedVia,
         ...(input.onshape ? { onshape: input.onshape } : {}),
     };
-    const folderId = await partFolder(part.id);
+    const folderId = await partFolder(part.id, kind);
     const driveName = driveNameOf(record, "current");
     const uploaded = await drive.uploadFile({ buffer: data, fileName: driveName, mimeType: sniffed.mimeType, folderId });
     try {

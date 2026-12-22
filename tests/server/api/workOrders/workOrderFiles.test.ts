@@ -70,7 +70,8 @@ beforeAll(async () => {
     process.env.ADMIN_EMAIL = "admin@example.com";
     process.env.ADMIN_SECRET = "a".repeat(32);
     process.env.TEAM_SHARED_EMAIL = "team@example.com";
-    process.env.GOOGLE_DRIVE_PRODUCTION_FOLDER_ID = "prodRoot0000001";
+    process.env.GOOGLE_DRIVE_CNC_FOLDER_ID = "cncRoot00000001";
+    process.env.GOOGLE_DRIVE_DRAWINGS_FOLDER_ID = "drawRoot0000001";
     const emails = join(mkdtempSync(join(tmpdir(), "emails-")), "allowed.csv");
     writeFileSync(emails, ["email,name", "member@example.com,Dana Bar", "team@example.com,Team", ""].join("\n"));
     process.env.ALLOWED_EMAILS_FILE = emails;
@@ -212,15 +213,19 @@ describe("uploading G-code and pictures", () => {
         const r = await upload({ revision: "99", geometryHash: "evil", state: "obsolete", name: "../../x.exe" } as Rec, GCODE);
         expect(r.status).toBe(201);
         const body = await r.json();
-        expect(body).toMatchObject({ kind: "gcode", partID: PART, workOrderID: "wo-1", label: "plate op1.nc", name: "2714-1102 v3 Up to date.nc", mimeType: "text/plain", revision: 3, state: "current", uploadedBy: "Dana Bar" });
+        expect(body).toMatchObject({ kind: "gcode", partID: PART, workOrderID: "wo-1", label: "plate op1.nc", name: "2714-1102-gcode v3 Up to date.nc", mimeType: "text/plain", revision: 3, state: "current", uploadedBy: "Dana Bar" });
         expect(body.driveFileId).toBeUndefined();
         expect(files[0]).toMatchObject({ revision: 3, geometryHash: "hash-3", state: "current" });
-        expect(driveCalls).toContain("folder prodRoot0000001/2714-1000");
-        expect([...driveFiles.values()][0]).toMatchObject({ name: "2714-1102 v3 Up to date.nc", mimeType: "text/plain" });
+        expect(driveCalls).toContain("folder cncRoot00000001/2714-1000");
+        expect([...driveFiles.values()][0]).toMatchObject({ name: "2714-1102-gcode v3 Up to date.nc", mimeType: "text/plain" });
         await vi.waitFor(() => expect(events.some((e) => e.kind === "workOrder.file")).toBe(true));
         await vi.waitFor(() => expect(audits.some((a) => a.collection === "productionFile")).toBe(true));
         const second = await (await upload({ kind: "picture", label: "photo.png" }, PNG)).json();
-        expect(second).toMatchObject({ kind: "picture", mimeType: "image/png", name: "2714-1102 v3 Up to date.png" });
+        expect(second).toMatchObject({ kind: "picture", mimeType: "image/png", name: "2714-1102-picture v3 Up to date.png" });
+        // The part's picture sits next to its G-code, in the CNC root's assembly folder.
+        const [gcodeFile, pictureFile] = [...driveFiles.values()];
+        expect(pictureFile.parents).toEqual(gcodeFile.parents);
+        expect(pictureFile.parents).toEqual(["fold_cncRoot00000001_2714_1000"]);
     });
     it("refuses a wrong type by its bytes, with nothing in Drive", async () => {
         const fake = await upload({ kind: "picture", label: "x.png" }, Buffer.from("not really a png"));
@@ -273,11 +278,11 @@ describe("uploading G-code and pictures", () => {
         const missing = await upload({ replaces: "00000000-0000-4000-8000-000000000000" }, GCODE);
         expect(missing.status).toBe(404);
         const b = await (await upload({ replaces: a.id }, GCODE)).json();
-        expect(b.name).toBe("2714-1102 v3 Up to date (2).nc");
+        expect(b.name).toBe("2714-1102-gcode v3 Up to date (2).nc");
         await settle();
         expect(files.find((f) => f._id === a.id)).toMatchObject({ state: "old", replacedBy: b.id, decidedBy: "Dana Bar" });
         const moved = driveFiles.get(files.find((f) => f._id === a.id)!.driveFileId)!;
-        expect(moved).toMatchObject({ name: "2714-1102 v3 Old.nc", parents: ["fold_fold_prodRoot0000001_2714_1000_archive"] });
+        expect(moved).toMatchObject({ name: "2714-1102-gcode v3 Old.nc", parents: ["fold_fold_cncRoot00000001_2714_1000_archive"] });
         const c = await (await upload({ replaces: b.id, replacedAs: "obsolete" }, GCODE)).json();
         await settle();
         const gone = files.find((f) => f._id === b.id)!;
@@ -322,7 +327,7 @@ describe("listing and downloading", () => {
         expect(r.headers.get("content-security-policy")).toBe("sandbox; default-src 'none'");
         expect(r.headers.get("cache-control")).toBe("private, no-cache");
         expect(r.headers.get("etag")).toBeTruthy();
-        expect(r.headers.get("content-disposition")).toMatch(/^attachment; filename="2714-1102 v3 Up to date\.nc"/);
+        expect(r.headers.get("content-disposition")).toMatch(/^attachment; filename="2714-1102-gcode v3 Up to date\.nc"/);
         expect(Buffer.from(await r.arrayBuffer()).equals(GCODE)).toBe(true);
         const p = await (await upload({ kind: "picture" }, PNG)).json();
         const pic = await get(`/db/workOrder/files/${p.id}/content`);
@@ -346,11 +351,11 @@ describe("states: pending, then Publish BOM decides", () => {
         expect(await r.json()).toEqual([expect.objectContaining({ partID: PART, name: "Plate", catalogNumber: "2714-1102", files: [expect.objectContaining({ id: g.id, state: "pending", pendingReason: "geometry" })] })]);
         // Renamed in Drive (it stays in its folder), and the list and download say so at once.
         await settle();
-        expect(driveFiles.get(files[0].driveFileId)).toMatchObject({ name: "2714-1102 v3 Needs a decision.nc", parents: ["fold_prodRoot0000001_2714_1000"] });
+        expect(driveFiles.get(files[0].driveFileId)).toMatchObject({ name: "2714-1102-gcode v3 Needs a decision.nc", parents: ["fold_cncRoot00000001_2714_1000"] });
         const list = await (await get("/db/workOrder/id/wo-1/files")).json();
-        expect(list.files[0].name).toBe("2714-1102 v3 Needs a decision.nc");
+        expect(list.files[0].name).toBe("2714-1102-gcode v3 Needs a decision.nc");
         const download = await get(`/db/workOrder/files/${g.id}/content`);
-        expect(download.headers.get("content-disposition")).toMatch(/filename="2714-1102 v3 Needs a decision\.nc"/);
+        expect(download.headers.get("content-disposition")).toMatch(/filename="2714-1102-gcode v3 Needs a decision\.nc"/);
     });
     it("leaving the work order's BOM makes them pending too", async () => {
         await upload({}, GCODE);
@@ -428,7 +433,7 @@ describe("states: pending, then Publish BOM decides", () => {
         expect(files[0]).toMatchObject({ state: "current", revision: 4, geometryHash: "hash-4" });
         expect(await (await post("/db/part/files/pending", { partIDs: [PART] })).json()).toEqual([]);
         await settle();
-        expect(driveFiles.get(files[0].driveFileId)!.name).toBe("2714-1102 v4 Up to date.nc");
+        expect(driveFiles.get(files[0].driveFileId)!.name).toBe("2714-1102-gcode v4 Up to date.nc");
     });
 });
 
@@ -440,9 +445,12 @@ describe("drawings", () => {
         const r = await drawing({});
         expect(r.status).toBe(201);
         expect(await r.json()).toMatchObject({
-            kind: "drawing", partID: PART, label: "Plate drawing", name: "2714-1102 v3 Up to date.pdf", mimeType: "application/pdf",
+            kind: "drawing", partID: PART, label: "Plate drawing", name: "2714-1102-drawing v3 Up to date.pdf", mimeType: "application/pdf",
             onshapeURL: `https://cad.onshape.com/documents/${H("a")}/w/${H("b")}/e/${H("d")}`,
         });
+        // The Drawings root, with the same assembly tree; nothing under the CNC root.
+        expect(driveCalls).toContain("folder drawRoot0000001/2714-1000");
+        expect([...driveFiles.values()].at(-1)!.parents).toEqual(["fold_drawRoot0000001_2714_1000"]);
         expect(await (await post("/db/part/drawings/exports", { partIDs: [PART, OTHER_PART] })).json()).toEqual({ [PART]: H("e") });
         const same = await drawing({});
         expect(await same.json()).toEqual({ unchanged: true });
@@ -471,7 +479,7 @@ describe("drawings uploaded by hand (until the extension saves them)", () => {
         const r = await upload({ kind: "drawing", label: "plate.pdf", eid: H("d"), mv: H("e") } as Rec, PDF);
         expect(r.status).toBe(201);
         const body = await r.json();
-        expect(body).toMatchObject({ kind: "drawing", partID: PART, name: "2714-1102 v3 Up to date.pdf", mimeType: "application/pdf", revision: 3, uploadedBy: "Dana Bar" });
+        expect(body).toMatchObject({ kind: "drawing", partID: PART, name: "2714-1102-drawing v3 Up to date.pdf", mimeType: "application/pdf", revision: 3, uploadedBy: "Dana Bar" });
         expect(body.workOrderID).toBeUndefined();
         expect(body.onshapeURL).toBeUndefined();
         expect(files[0].onshape).toBeUndefined();
@@ -511,15 +519,15 @@ describe("drawings uploaded by hand (until the extension saves them)", () => {
 describe("Drive folders", () => {
     it("a cached folder that was trashed in Drive is found or made again", async () => {
         await upload({}, GCODE);
-        trashedFolders.add("fold_prodRoot0000001_2714_1000");
+        trashedFolders.add("fold_cncRoot00000001_2714_1000");
         ageFolderCache();
         await upload({ kind: "picture" }, PNG);
-        expect([...driveFiles.values()][1].parents).toEqual(["fold_prodRoot0000001_2714_1000_new"]);
+        expect([...driveFiles.values()][1].parents).toEqual(["fold_cncRoot00000001_2714_1000_new"]);
         // An old file whose stored folder is gone goes to the archive of the new one.
         const first = files[0];
         await upload({ replaces: first._id }, GCODE);
         await settle();
-        expect(driveFiles.get(first.driveFileId)!.parents).toEqual(["fold_fold_prodRoot0000001_2714_1000_new_archive"]);
+        expect(driveFiles.get(first.driveFileId)!.parents).toEqual(["fold_fold_cncRoot00000001_2714_1000_new_archive"]);
     });
 });
 
@@ -556,7 +564,7 @@ describe("the trash", () => {
         expect(await r.json()).toMatchObject({ id: g.id, state: "old", decidedBy: "Admin" });
         await settle();
         expect(files[0].trashedAt).toBeUndefined();
-        expect(driveFiles.get(files[0].driveFileId)).toMatchObject({ trashed: false, name: "2714-1102 v3 Old.nc", parents: ["fold_fold_prodRoot0000001_2714_1000_archive"] });
+        expect(driveFiles.get(files[0].driveFileId)).toMatchObject({ trashed: false, name: "2714-1102-gcode v3 Old.nc", parents: ["fold_fold_cncRoot00000001_2714_1000_archive"] });
         await vi.waitFor(() => expect(events.some((e) => e.kind === "productionFile.restore")).toBe(true));
         expect((await post(`/admin/production-files/${g.id}/restore`, { state: "old" }, "admin")).status).toBe(404);
         await post(`/admin/production-files/${g.id}/trash`, {}, "admin");
@@ -566,7 +574,8 @@ describe("the trash", () => {
 });
 
 describe("not configured", () => {
-    it("is covered by productionConfigured (env read at start): see the 503 in workOrderFiles.ts", () => {
-        expect(process.env.GOOGLE_DRIVE_PRODUCTION_FOLDER_ID).toBeTruthy();
+    it("is covered by productionRoots.test.ts (env read at start): one root unset, only that kind answers 503", () => {
+        expect(process.env.GOOGLE_DRIVE_CNC_FOLDER_ID).toBeTruthy();
+        expect(process.env.GOOGLE_DRIVE_DRAWINGS_FOLDER_ID).toBeTruthy();
     });
 });
