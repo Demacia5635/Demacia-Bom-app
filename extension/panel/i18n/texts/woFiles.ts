@@ -28,9 +28,16 @@ export const tWoFiles = texts(
     filesMany: ["{n} files: {names}", `${v("n")} קבצים: ${v("names")}`],
     leftOne: ["1 part still needs an answer", "לחלק אחד עדיין חסרה תשובה"],
     leftMany: ["{n} parts still need an answer", `ל-${v("n")} חלקים עדיין חסרה תשובה`],
-    // Before Save, when some part's files are Obsolete (Sec): they go to Drive's trash.
-    trashOne: ["1 file will move to the trash (the admin can restore it for 30 days).", "קובץ אחד יועבר לאשפה (מנהל יכול לשחזר אותו במשך 30 יום)."],
-    trashMany: ["{n} files will move to the trash (the admin can restore them for 30 days).", `${v("n")} קבצים יועברו לאשפה (מנהל יכול לשחזר אותם במשך 30 יום).`],
+    // Before Save, when some part's files are Obsolete (Sec): they go to the Google Drive trash
+    // (the app no longer lists or restores them; the user's rule, 2026-12-22).
+    trashOne: [
+      "1 file will move to the Google Drive trash, where it can be recovered for 30 days.",
+      "קובץ אחד יועבר לאשפה של Google Drive, ואפשר לשחזר אותו משם במשך 30 יום.",
+    ],
+    trashMany: [
+      "{n} files will move to the Google Drive trash, where they can be recovered for 30 days.",
+      `${v("n")} קבצים יועברו לאשפה של Google Drive, ואפשר לשחזר אותם משם במשך 30 יום.`,
+    ],
     saveStates: ["Save and finish", "שמירה וסיום"],
     savingStates: ["Saving…", "שומרים…"],
     statesFailed: ["Couldn't save the answers: {error}", `לא ניתן היה לשמור את התשובות: {error}`],
