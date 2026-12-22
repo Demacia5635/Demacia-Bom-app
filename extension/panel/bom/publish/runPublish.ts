@@ -444,18 +444,6 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       rootTrack.step(tPublish(isUpdate ? "stepReplaceAssembly" : "stepSaveAssembly"));
       const rootLinks = buildLinkArrays(rootRowId);
       const rootToDelete: string[] = [];
-      // The top assembly's own number goes to Onshape too, as its rows' do (topNumber.ts).
-      let rootBomNow = rootOnshapeBom;
-      const topNumber = topNumberToWrite(values.catalogNumber, rootKey, rootOnshapeBom.partNumber);
-      if (topNumber) {
-        rootTrack.step(tPublish("stepWriteOnshape"));
-        try {
-          await updateOnshapeBomMetadata(rootKey, { "part number": topNumber });
-          rootBomNow = { ...rootOnshapeBom, partNumber: topNumber };
-        } catch (err) {
-          problems.push(tPublish("writeEditsFailed", { name: values.name, error: describePublishError(err, "Writing edits to Onshape", topNumber) }));
-        }
-      }
       const savedRoot = await upsertBomById(rootID, {
         id: rootID,
         name: values.name,
@@ -474,6 +462,19 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
         },
         onshapeURL: onshapeUrlOf(rootKey),
       });
+      // The top assembly's own number goes to Onshape too, as its rows' do (topNumber.ts):
+      // once the database has saved it, so a refused save never leaves Onshape ahead of it.
+      let rootBomNow = rootOnshapeBom;
+      const topNumber = topNumberToWrite(values.catalogNumber, rootKey, rootOnshapeBom.partNumber);
+      if (topNumber) {
+        rootTrack.step(tPublish("stepWriteOnshape"));
+        try {
+          await updateOnshapeBomMetadata(rootKey, { "part number": topNumber });
+          rootBomNow = { ...rootOnshapeBom, partNumber: topNumber };
+        } catch (err) {
+          problems.push(tPublish("writeEditsFailed", { name: values.name, error: describePublishError(err, "Writing edits to Onshape", topNumber) }));
+        }
+      }
       // The new files move to their folders; the files they replaced go.
       rootTrack.step(tPublish("stepTidy"));
       await settleStaging(rootToDelete);
