@@ -615,14 +615,14 @@ describe("drawing previews (#40): the first page as a PNG, following its drawing
         driveFiles.get(p.driveFileId)!.data = Buffer.from("%PDF-1.7");
         expect((await get(`/db/workOrder/files/${p._id}/content`)).status).toBe(404);
     });
-    it("a made preview logs one line: the drawing id, time and size only", async () => {
+    it("a made preview logs one line: the drawing id, total and render times and size only", async () => {
         const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
         previews.setPreviewRendererForTests(withPreview);
         const d = await (await upload({ kind: "drawing", label: "secret plate.pdf" }, PDF)).json();
         await previews.previewsSettled();
         const lines = log.mock.calls.map((c) => c.join(" ")).filter((l) => l.startsWith("[drawing preview]"));
         expect(lines).toHaveLength(1);
-        expect(lines[0]).toMatch(new RegExp(`^\\[drawing preview\\] made for ${d.id} in \\d+ ms \\(${PREVIEW_PNG.length} B\\)$`));
+        expect(lines[0]).toMatch(new RegExp(`^\\[drawing preview\\] made for ${d.id} in \\d+ ms \\(render \\d+ ms, ${PREVIEW_PNG.length} B\\)$`));
         expect(lines[0]).not.toMatch(/secret|plate|2714/i);
         log.mockRestore();
     });

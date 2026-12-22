@@ -80,7 +80,9 @@ async function makePreview(drawingId: string): Promise<void> {
     if (!drawing || (await previewOf(drawingId))) return;
     const started = Date.now();
     const { data } = await drive.getFileContent(drawing.driveFileId);
+    const renderStarted = Date.now();
     const result = await renderer(data);
+    const renderMs = Date.now() - renderStarted;
     if (!result.ok) return logFailure(drawingId, result.reason);
     // Checked again here, whoever rendered it: a PNG, at most MAX_PREVIEW_BYTES.
     if (!isPreviewPng(result.png)) return logFailure(drawingId, "not an accepted PNG");
@@ -107,8 +109,8 @@ async function makePreview(drawingId: string): Promise<void> {
         await drive.trashNow(uploaded.id).catch(() => undefined);
         throw err;
     }
-    // The drawing id, time and size only: no file, part or catalog names in the log.
-    console.log(`[drawing preview] made for ${drawingId} in ${Date.now() - started} ms (${result.png.length} B)`);
+    // The drawing id, times (all of it, and the render the 12 s limit counts) and size only: no file, part or catalog names in the log.
+    console.log(`[drawing preview] made for ${drawingId} in ${Date.now() - started} ms (render ${renderMs} ms, ${result.png.length} B)`);
     // The drawing's sync brings its preview along with the drawing's state now (into the archive when Old, renamed).
     await queueDriveSync(drawing._id);
 }
