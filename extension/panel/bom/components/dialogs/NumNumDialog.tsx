@@ -27,13 +27,16 @@ export default function NumNumDialog({
   top,
   onApply,
   onCancel,
+  topWritable = false,
 }: {
   /** The made rows (withoutBoughtInsides). */
   rows: AssemblyBomRow[];
   top: { name: string; number: string };
-  /** The new numbers by row id (the top's, which has no row, left out). */
-  onApply: (numbers: Map<string, string>) => void;
+  /** The new numbers by row id (the top's, which has no row, separate: `topNumber`). */
+  onApply: (numbers: Map<string, string>, topNumber?: string) => void;
   onCancel: () => void;
+  /** The top assembly is in a workspace: Publish BOM writes its number to Onshape (a version can't be changed). */
+  topWritable?: boolean;
 }) {
   useLanguage();
   const [start, setStart] = useState(seasonYear());
@@ -126,7 +129,7 @@ export default function NumNumDialog({
             </label>
           ) : null}
 
-          {plan.topNumber && <p className="publish-check publish-check-note">{t("topNumber", { number: plan.topNumber })}</p>}
+          {plan.topNumber && <p className="publish-check publish-check-note">{t(topWritable ? "topNumberOnPublish" : "topNumber", { number: plan.topNumber })}</p>}
 
           {conflicts.length > 0 && (
             <section className="publish-checks numnum-conflicts">
@@ -208,7 +211,7 @@ export default function NumNumDialog({
           <button type="button" className="publish-btn-secondary" onClick={onCancel}>
             {tCommon("cancel")}
           </button>
-          <button type="button" className="publish-btn-primary" disabled={count === 0 || waiting} onClick={() => onApply(checks.numbers)}>
+          <button type="button" className="publish-btn-primary" disabled={(count === 0 && !plan.topNumber) || waiting} onClick={() => onApply(checks.numbers, plan.topNumber)}>
             {count === 1 ? t("applyOne") : t("applyMany", { n: count })}
           </button>
         </div>

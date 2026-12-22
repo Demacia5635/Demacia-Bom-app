@@ -37,7 +37,12 @@ export const tNumNum = texts(
     proposedTitle: ["New numbers ({n})", "מק״טים חדשים (⁨{n}⁩)"],
     nothing: ["Every item already has a catalog number.", "לכל המרכיבים כבר יש מק״ט."],
     proposedLine: ["{name}: — → {number}", `${v("name")}: — ← ${v("number")}`],
-    // The top assembly has no row: only Onshape can change its number (the user approved this text, 2026-12-14).
+    // The top assembly has no row: Apply puts its number in the Publish form, and Publish BOM writes it to Onshape (2026-12-22).
+    topNumberOnPublish: [
+      "The top assembly gets {number}: Publish BOM writes it to Onshape.",
+      `המכלול העליון מקבל ${v("number")}: פרסום בום כותב אותו ל-Onshape.`,
+    ],
+    // A version tab: the panel can't change the top assembly's number there (the user approved this text, 2026-12-14).
     topNumber: [
       "The top assembly gets {number}: set it in Onshape, the panel can't change it.",
       `המכלול העליון מקבל ${v("number")}: הגדירו אותו ב-Onshape, הפאנל לא יכול לשנות אותו.`,

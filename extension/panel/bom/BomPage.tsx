@@ -331,12 +331,15 @@ export default function BomPage() {
   /** The top assembly's name and catalog number (Onshape first; a name that is a number fills an empty one). */
   /** Tree mode: the assembly tree diagram instead of the table (remembered in this browser). */
   const [treeMode, setTreeMode] = usePersistentToggle("treeMode");
+  /** AutoCATNUM's number for a top assembly without one (Apply): used until Publish writes it to Onshape, or the next load. */
+  const [topNumberDraft, setTopNumberDraft] = useState("");
+  useEffect(() => setTopNumberDraft(""), [rootOnshapeBom]);
   const topAssembly = useMemo(() => {
     const name = assemblyNameOf(rootOnshapeBom) || rootBomDB?.name || t("assembly");
-    const number = rootOnshapeBom?.partNumber || rootBomDB?.catalogNumber || catalogNumberInName(name) || "";
+    const number = rootOnshapeBom?.partNumber || rootBomDB?.catalogNumber || topNumberDraft || catalogNumberInName(name) || "";
     return { name, number };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-  }, [rootOnshapeBom, rootBomDB, lang]);
+  }, [rootOnshapeBom, rootBomDB, topNumberDraft, lang]);
 
   /**
    * The rows checked and published: a bought sub-assembly's insides are shown
@@ -744,8 +747,9 @@ export default function BomPage() {
   const numNumAllowed = canUseNumNum(useGoogleUser());
   const [numNumOpen, setNumNumOpen] = useState(false);
   const applyNumNum = useCallback(
-    (numbers: Map<string, string>) => {
+    (numbers: Map<string, string>, topNumber?: string) => {
       setNumNumOpen(false);
+      if (topNumber) setTopNumberDraft(topNumber);
       if (numbers.size === 0) return;
       handleTableEdit(withCatalogNumbers(rows, numbers));
       showToast(numbers.size === 1 ? tNumNum("appliedOne") : tNumNum("appliedMany", { n: numbers.size }));
@@ -935,6 +939,7 @@ export default function BomPage() {
           setRows,
           setRootBomDB,
           setRootIsPublished,
+          setRootOnshapeBom,
           // #40: Serv's routes. Drawings stop for the session when the extension can't export them (drawings.ts).
           woFiles: woFilesApi,
           askFileStates: (pending, bomID) => new Promise<void>((resolve) => setFileStatesAsk({ pending, bomID, resolve, notice: null })),
@@ -1551,7 +1556,7 @@ export default function BomPage() {
           />
         )}
         {numNumOpen && numNumAllowed && (
-          <NumNumDialog rows={madeRows} top={topAssembly} onApply={applyNumNum} onCancel={() => setNumNumOpen(false)} />
+          <NumNumDialog rows={madeRows} top={topAssembly} topWritable={rootKey?.wvmType === "w"} onApply={applyNumNum} onCancel={() => setNumNumOpen(false)} />
         )}
         {publishOpen && publishStage === "dialog" && (
           <PublishBomModal

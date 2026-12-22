@@ -22,7 +22,8 @@ function onshapeReply(url: URL): unknown {
   if (p.endsWith("/elements")) return [{ id: E, elementType: "ASSEMBLY", microversionId: MV }];
   if (p.endsWith("/shadedviews")) return { images: ["iVBORw0KGgo="] };
   if (p.startsWith("/api/teams")) return { items: [{ id: "6673e44f1b37244a3a110249" }] };
-  if (p.includes("/metadata/") && !p.includes("/p/")) return { properties: [{ propertyId: "57f3fb8efa3416c06701d60d", name: "Name" }] };
+  if (p.includes("/metadata/") && !p.includes("/p/"))
+    return { properties: [{ propertyId: "57f3fb8efa3416c06701d60d", name: "Name" }, { propertyId: "57f3fb8efa3416c06701d60f", name: "Part number" }] };
   if (p.endsWith("/bom")) return { bomTable: { id: "t", items: [] } };
   return {};
 }
@@ -97,6 +98,8 @@ const calls: [string, () => Promise<unknown>][] = [
   ["a sub-assembly's BOM (configured, ( ) ! ' \" in it)", () => onshape.getBom(key, false, ODD_CONFIG)],
   ["element metadata", () => onshape.getElementMetadata(key)],
   ["write element metadata (Publish)", () => onshape.updateElementMetadata(key, { Name: "Robot" })],
+  // Publish BOM writes the top assembly's own number (2026-12-22): one element write, no /p/.
+  ["write the top assembly's number (Publish)", () => onshape.updateElementMetadata(key, { "part number": "9901-1000" })],
   ["document elements (microversions)", () => onshape.getElementMicroversions(D, W)],
   ["current microversion", () => onshape.getCurrentMicroversion(D, W)],
   ["assembly picture (Publish)", () => onshape.getElementThumbnail(key)],
@@ -140,7 +143,10 @@ describe("every Onshape request the hosted panel makes passes the 6.0.0 shell's 
   it("really went through the shell, writes included", () => {
     expect(forwarded.length).toBeGreaterThanOrEqual(calls.length);
     const writes = forwarded.filter((r) => r.method === "POST");
-    expect(writes.length).toBe(1 + PARTS.length * 3);
+    expect(writes.length).toBe(2 + PARTS.length * 3);
+    // The top assembly's number: the element route (no /p/), Part number only.
+    const top = writes.filter((w) => !w.path.includes("/p/") && JSON.stringify(w.body).includes("9901-1000"));
+    expect(top).toEqual([{ method: "POST", path: `/api/metadata/d/${D}/w/${W}/e/${E}`, body: { properties: [{ propertyId: "57f3fb8efa3416c06701d60f", value: "9901-1000" }] } }]);
     // The real part write body (not a hand-written one) is what passed.
     expect(writes.some((w) => (w.body as { jsonType?: string }).jsonType === "metadata-part")).toBe(true);
   });
