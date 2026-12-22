@@ -29,6 +29,8 @@ export function workOrderColumns(t: Translate = strings.t): ColumnConfig<WorkOrd
         { key: "avatar", label: t("colAvatar"), type: "image", isDisabled: isPurchasedPart },
         // Name, catalogue number and quantity come from the BOM: not changed here.
         { key: "name", label: t("colName"), type: "string", isDisabled: () => true },
+        // The part's designer, from the part record: shown only (it's changed in Onshape / Publish BOM).
+        { key: "designer", label: t("colDesigner"), type: "string", isDisabled: () => true },
         // Shown by the "Show size" checkbox (WorkOrderDetailsPage); saved by Publish BOM.
         { key: "size", label: t("colSize"), type: "string", isDisabled: () => true },
         { key: "lastUpadte", label: t("colLastUpdated"), type: "string", isDisabled: () => true },

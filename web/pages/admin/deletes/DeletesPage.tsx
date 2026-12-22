@@ -84,7 +84,7 @@ export default function DeletesPage() {
   const button = "rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50";
 
   return (
-    <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
       <div className="max-w-5xl mx-auto space-y-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Deletes</h1>

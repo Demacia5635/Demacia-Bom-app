@@ -40,7 +40,7 @@ export default function ErrorTextsPage() {
   const button = (on: boolean) => `px-3 py-1 text-sm font-semibold ${on ? "bg-blue-600 text-white" : theme.textValue}`;
 
   return (
-    <div dir="ltr" className={`min-h-screen p-4 sm:p-6 ${theme.page}`}>
+    <div dir="ltr" className={`flex-1 p-4 sm:p-6 ${theme.page}`}>
       <div className="max-w-6xl mx-auto space-y-6">
         <header className="space-y-2">
           <h1 className={`text-2xl font-bold ${theme.textHeading}`}>Error texts (development preview)</h1>

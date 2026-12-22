@@ -43,7 +43,7 @@ export default function AssemblyTreePage() {
   const name = tree?.root.name && tree.root.name !== number ? tree.root.name : "";
 
   return (
-    <div className={`min-h-screen p-4 sm:p-6 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 ${theme.page}`}>
       <div className="space-y-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{tree ? <bdi>{number || name || bomId}</bdi> : t("assemblyTree")}</h1>

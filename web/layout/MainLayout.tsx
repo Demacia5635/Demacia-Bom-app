@@ -43,7 +43,8 @@ export default function MainLayout() {
             {isSidebar && (
                 <Sidebar isOpen={isDrawerOpen} onClose={() => setDrawerOpen(false)} />
             )}
-            <main className="flex-1 p-0 sm:p-6 items-center justify-center w-full min-w-0">
+            {/* A column: the page (flex-1) fills what the bar leaves, so a short page never scrolls. */}
+            <main className="flex-1 flex flex-col p-0 sm:p-6 w-full min-w-0">
                 {/* Pages load on first visit (App.tsx): the bar and sidebar stay meanwhile. */}
                 {/* A page that fails while drawn shows a message, not a blank page; a new page starts fresh. */}
                 <ErrorBoundary key={pathname}>

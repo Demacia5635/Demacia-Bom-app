@@ -9,6 +9,8 @@ export default interface WorkOrderTableRow extends RowData {
     /** As shown (revisionLabel): the part's revision, "—" for standard parts. */
     revision?: string;
     name: string;
+    /** The part's designer (its engineer field), read from the part record; shown only. */
+    designer: string;
     /** Bounding box from Onshape, e.g. "25 × 8 × 8 mm" (shared/util/parts/partSize); "" when unknown. */
     size?: string;
     quantityTotal: number;

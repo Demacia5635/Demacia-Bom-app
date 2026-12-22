@@ -34,6 +34,7 @@ import { DriveMenuItem } from "../../components/DriveFileMenu";
 import { driveFileOfCell } from "../shared/partColumns";
 import { isPurchasedPart } from "../../../shared/util/misc/models";
 import RecordCardList, { CardViewToggle } from "../../components/RecordCardList";
+import ViewSwitch from "../../components/ViewSwitch";
 import { usePhoneCards } from "../../hooks/usePhoneCards";
 import { revisionLabel } from "../../util/partRevision";
 import { readOnlyColumns, useSession } from "../../auth/auth";
@@ -378,25 +379,13 @@ export default function BomDetailsPage() {
       )}
 
       <div className="print:hidden flex flex-wrap items-center gap-x-3 gap-y-2 mb-3">
-        <span className={`text-sm ${theme.textMuted}`}>{t("view")}</span>
-        <div className={`inline-flex rounded-lg border overflow-hidden ${isLight ? "border-zinc-300" : "border-zinc-700"}`} role="group" aria-label={t("bomView")}>
-          {BOM_VIEWS.map((v) => (
-            <button
-              key={v.key}
-              type="button"
-              title={t(v.title)}
-              aria-pressed={view === v.key}
-              onClick={() => changeView(v.key)}
-              className={`px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
-                view === v.key
-                  ? "bg-blue-600 text-white"
-                  : isLight ? "bg-white text-zinc-700 hover:bg-zinc-100" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
-              }`}
-            >
-              {t(v.label)}
-            </button>
-          ))}
-        </div>
+        <ViewSwitch
+          label={t("view")}
+          groupLabel={t("bomView")}
+          options={BOM_VIEWS.map((v) => ({ key: v.key, label: t(v.label), title: t(v.title) }))}
+          value={view}
+          onChange={changeView}
+        />
         {/* The same BOM as an assembly tree diagram (#/bom/:id/tree, read-only; its page links back here). */}
         {bomId && (
           <Link
