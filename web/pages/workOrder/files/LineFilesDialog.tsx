@@ -3,6 +3,9 @@
  * drawings, with their states. Signed-in members add and replace files; the
  * admin can make one obsolete or restore a removed one (30 days).
  *
+ * Each file is named as it is in Drive (the server's name, also the download
+ * name); the name it was uploaded with is never shown.
+ *
  * Security review (phase 5): names, labels and people are React text only;
  * downloads go through productionFiles.ts (with the session, saved with
  * a.download, never opened); only PNG / JPEG / WebP pictures are shown, from
@@ -343,12 +346,12 @@ function DropPanel({
                     <option value="new">{t("dropAddNew")}</option>
                     {inUse.flatMap((f) => [
                       <option key={`old:${f.id}`} value={`old:${f.id}`}>
-                        {t("dropReplaceOld", { name: f.label || f.name })}
+                        {t("dropReplaceOld", { name: downloadName(f) })}
                       </option>,
                       ...(replaceChoices(f.kind).includes("obsolete")
                         ? [
                             <option key={`obsolete:${f.id}`} value={`obsolete:${f.id}`}>
-                              {t("dropReplaceObsolete", { name: f.label || f.name })}
+                              {t("dropReplaceObsolete", { name: downloadName(f) })}
                             </option>,
                           ]
                         : []),
@@ -447,7 +450,7 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
     run(async () => {
       try {
         await restoreFile(file.id, as);
-        showToast(t("restored", { name: file.label || file.name }), "success");
+        showToast(t("restored", { name: downloadName(file) }), "success");
       } catch (err) {
         showErrorToast(t("couldntRestore"), err, "Restoring a work-order file");
       } finally {
@@ -459,7 +462,7 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
     run(async () => {
       try {
         await trashFile(file.id);
-        showToast(t("madeObsolete", { name: file.label || file.name }), "success");
+        showToast(t("madeObsolete", { name: downloadName(file) }), "success");
       } catch (err) {
         showErrorToast(t("couldntTrash"), err, "Making a work-order file obsolete");
       } finally {
@@ -478,7 +481,7 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
       {canDownload && file.kind === "picture" && <PicturePreview file={file} />}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className={`font-medium break-all ${removed || file.state === "obsolete" ? "line-through opacity-70" : ""}`}>
-          <bdi>{file.label || file.name}</bdi>
+          <bdi dir="ltr">{downloadName(file)}</bdi>
         </span>
         <span className={`text-xs ${TONES[state.tone]}`}>{state.text}</span>
       </div>
@@ -600,7 +603,7 @@ function PicturePreview({ file }: { file: ProductionFile }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [full]);
   if (!url) return null;
-  const alt = file.label || file.name;
+  const alt = downloadName(file);
   return (
     <>
       <button type="button" onClick={() => setFull(true)} title={t("openFull")} className="block rounded border border-zinc-500/30 bg-white hover:ring-2 hover:ring-blue-500">

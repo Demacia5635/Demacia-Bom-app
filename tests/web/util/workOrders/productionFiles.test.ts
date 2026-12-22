@@ -91,7 +91,9 @@ describe("work-order files (#40)", () => {
 
   it("lists files in the PDF by name and state only", () => {
     const text = filesText(all, "p1", t);
-    expect(text).toBe("plate.gcode (Up to date); plate.gcode (⚠ Needs a decision); plate.gcode (Obsolete); plate.gcode (Old); plate.gcode (⚠ Needs a decision)");
+    // The Drive name, never the uploaded name ("plate.gcode").
+    expect(text).toBe("9901-1101 v3 Up to date.gcode (Up to date); 9901-1101 v3 Up to date.gcode (⚠ Needs a decision); 9901-1101 v3 Up to date.gcode (Obsolete); 9901-1101 v3 Up to date.gcode (Old); 9901-1101 v3 Up to date.gcode (⚠ Needs a decision)");
+    expect(text).not.toContain("plate.gcode");
     expect(text).not.toMatch(/https?:|drive|\/api\//i);
   });
 });
