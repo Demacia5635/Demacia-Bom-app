@@ -15,6 +15,7 @@ import { recordTypeChange, resolvePartType } from "./partTypeSave";
 import { refreshPendingLater } from "../../services/productionFiles/productionFiles";
 import { imageFieldError } from "../../lib/imageFields";
 import { measureChangeError } from "../../lib/onshapeMeasures";
+import { STL_UNITS_MM, stlUnitsChange } from "./stlUnitsSave";
 
 interface OnshapeID {
   documentID: string;
@@ -141,7 +142,15 @@ export async function upsertPartByID(
       const { status, ...reply } = type.problem;
       return res.status(status).json(reply);
     }
-    const updateData: any = { ...body, partType: type.partType, id: id };
+    // The STL units marker is the server's to set (stlUnitsSave.ts).
+    const stlUnits = stlUnitsChange(body, existing);
+    if ("problem" in stlUnits) {
+      const { status, ...reply } = stlUnits.problem;
+      return res.status(status).json(reply);
+    }
+    const fields = { ...body };
+    delete fields.stlUnits;
+    const updateData: any = { ...fields, partType: type.partType, id: id, ...("set" in stlUnits ? { stlUnits: STL_UNITS_MM } : {}) };
     // Image fields: a Drive file ID, a data: image or empty (security review L9).
     const imageProblem = imageFieldError(updateData, existing);
     if (imageProblem) return res.status(400).json({ message: imageProblem.message, fields: [imageProblem.field] });
@@ -176,7 +185,7 @@ export async function upsertPartByID(
 
     // The revision is the server's: bumped only when the geometry changes (partRevision.ts).
     const revision = revisionUpdate(existing, updateData);
-    const unset = { ...(revision.$unset ?? {}), ...(catalogKey ? {} : { catalogKey: "" }) };
+    const unset = { ...(revision.$unset ?? {}), ...(catalogKey ? {} : { catalogKey: "" }), ...("unset" in stlUnits ? { stlUnits: "" } : {}) };
     let result;
     try {
       result = await upsertByID(Part, id, {
