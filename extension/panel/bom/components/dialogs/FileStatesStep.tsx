@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useLanguage } from "../../../i18n/language";
 import { counted } from "../../../i18n/texts";
 import { tWoFiles as t } from "../../../i18n/texts/woFiles";
-import { applyToAll, choicesToSend, FILE_STATES, filesToTrash, fileText, partsLeft, type FileState, type FileStateChoices, type PendingPartFiles } from "../../publish/woFiles";
+import { applyToAll, choicesToSend, FILE_STATES, filesToTrash, fileText, isDrawing, onlyDrawings, partsLeft, statesFor, type FileState, type FileStateChoices, type PendingPartFiles } from "../../publish/woFiles";
 
 const LABEL: Record<FileState, "stateUpToDate" | "stateOld" | "stateObsolete"> = {
   current: "stateUpToDate",
@@ -18,7 +18,8 @@ const TITLE: Record<FileState, "stateUpToDateTitle" | "stateOldTitle" | "stateOb
 /**
  * The required step at the end of Publish BOM (#40, the user's rule: no
  * automatic file states): one row per changed part with work-order files,
- * three choices each, and "Apply to all". The publish finishes only once
+ * three choices each (two for a part with only drawings: drawings can't be
+ * Obsolete), and "Apply to all". The publish finishes only once
  * every part has an answer and the answers are saved (`onSave` throws if
  * they weren't: the step stays, with the error, to try again). When the
  * server had nothing pending for some part, the parent passes the list read
@@ -83,9 +84,10 @@ export default function FileStatesStep({
               <div className="text-xs opacity-70">
                 <bdi>{counted(t, p.files.length, "filesOne", "filesMany", { names: p.files.map(fileText).join(", ") })}</bdi>
               </div>
+              {p.files.some(isDrawing) && <div className="text-xs opacity-70">{t(onlyDrawings(p) ? "drawingsNoObsolete" : "drawingsBecomeOld")}</div>}
             </div>
             <div className="file-states-choices" role="radiogroup" aria-label={p.name}>
-              {FILE_STATES.map((s) => (
+              {statesFor(p).map((s) => (
                 <label key={s} title={t(TITLE[s])} className={`file-state file-state-${s}`}>
                   <input
                     type="radio"

@@ -27,7 +27,7 @@ import {
 import { mirrorItemName, type MirrorPlace } from "./rows/mirrorLabels";
 import { filtersHiding, matchesSearch } from "./rows/hidingFilters";
 import NumNumDialog from "./components/dialogs/NumNumDialog";
-import { withCatalogNumbers } from "./numnum/numNumPlan";
+import { canUseNumNum, withCatalogNumbers } from "./numnum/numNumPlan";
 import { tNumNum } from "../i18n/texts/numNum";
 import { useGoogleUser } from "../signIn/googleUser";
 import { usePanelThemeSetting } from "../app/theme";
@@ -736,11 +736,11 @@ export default function BomPage() {
   const [pendingReveal, setPendingReveal] = useState<string[] | null>(null);
 
   /**
-   * NumNum (automatic catalog numbers; numnum/): for an admin session only (a
-   * UI gate; the server can't tell its numbers from typed ones). Apply makes
-   * the numbers normal edits (Undo, Revert), saved on Publish BOM.
+   * AutoCATNUM (DEMO), the code's NumNum (automatic catalog numbers; numnum/):
+   * every signed-in team member (canUseNumNum, the user's rule, 2026-12-22).
+   * Apply makes the numbers normal edits (Undo, Revert), saved on Publish BOM.
    */
-  const isAdmin = useGoogleUser()?.user.role === "admin";
+  const numNumAllowed = canUseNumNum(useGoogleUser());
   const [numNumOpen, setNumNumOpen] = useState(false);
   const applyNumNum = useCallback(
     (numbers: Map<string, string>) => {
@@ -1464,7 +1464,7 @@ export default function BomPage() {
             onRedo={history.redo}
             editedItemCount={busy ? 0 : editedItemCount}
             onRevertAll={onRevertAll}
-            onNumNum={isAdmin ? () => setNumNumOpen(true) : undefined}
+            onNumNum={numNumAllowed ? () => setNumNumOpen(true) : undefined}
             numNumDisabled={busy}
           />
           {selectedRows.length > 1 && (
@@ -1546,7 +1546,7 @@ export default function BomPage() {
             onCancel={cancelPublishChecks}
           />
         )}
-        {numNumOpen && isAdmin && (
+        {numNumOpen && numNumAllowed && (
           <NumNumDialog rows={madeRows} top={topAssembly} onApply={applyNumNum} onCancel={() => setNumNumOpen(false)} />
         )}
         {publishOpen && publishStage === "dialog" && (
@@ -1588,7 +1588,7 @@ export default function BomPage() {
                       // with nothing pending any more: the list is read again, to check and save again.
                       const result = await decideFiles(woFilesApi, fileStatesAsk.pending, choices, fileStatesAsk.bomID);
                       if ("pending" in result) {
-                        setFileStatesAsk({ ...fileStatesAsk, pending: result.pending, notice: tWoFiles("statesNothingPending") });
+                        setFileStatesAsk({ ...fileStatesAsk, pending: result.pending, notice: tWoFiles(result.reason === "drawingsOnly" ? "statesDrawingsOnly" : "statesNothingPending") });
                       } else {
                         fileStatesAsk.resolve();
                         setFileStatesAsk(null);

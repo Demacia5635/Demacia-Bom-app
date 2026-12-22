@@ -68,7 +68,7 @@ export default function BomToolbar({
   /** Items with unpublished edits (0 while busy: the button is off). */
   editedItemCount: number;
   onRevertAll: () => void;
-  /** NumNum (automatic catalog numbers): only for an admin session; undefined hides the button. */
+  /** AutoCATNUM (DEMO), the code's NumNum (automatic catalog numbers): every signed-in member; undefined hides the button. */
   onNumNum?: () => void;
   /** Busy (loading, publishing): NumNum waits. */
   numNumDisabled?: boolean;

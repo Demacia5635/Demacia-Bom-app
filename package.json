@@ -2,8 +2,12 @@
   "name": "bom-app",
   "private": true,
   "version": "6.0.0",
-  "panelVersion": "6.6.3",
+  "panelVersion": "6.6.4",
+  "firefoxVersion": "6.1.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "predeploy": "npm run build",
     "deploy": "gh-pages -d dist",
@@ -26,6 +30,7 @@
   },
   "dependencies": {
     "@googleapis/drive": "^27.1.0",
+    "@napi-rs/canvas": "1.2.1",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "esbuild": "~0.28.2",
@@ -33,6 +38,7 @@
     "google-auth-library": "11.3.0",
     "mongoose": "^9.9.4",
     "morgan": "^1.12.1",
+    "pdfjs-dist": "6.5.438",
     "tsx": "^4.23.13"
   },
   "devDependencies": {

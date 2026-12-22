@@ -20,6 +20,7 @@ import {
   revisionLabel,
   type FieldValues,
 } from "../rows/rowRules";
+import { savedStlUnits } from "../publish/stlUnits";
 import { isBoughtRow, isBoughtPick, isPartType, partTypeOfRecord, type PartType } from "../rows/partType";
 
 /** Requests in flight at once during Refresh BOM (Onshape + our server). */
@@ -286,6 +287,7 @@ export async function resolvePartRow(
     saved: {
       avatarID: dbPart?.avatarID || undefined,
       stlLink: dbPart?.stlLink || undefined,
+      stlUnits: savedStlUnits(dbPart),
       parasolidLink: dbPart?.parasolidLink || undefined,
       filesModelVersion: dbPart?.filesModelVersion || undefined,
       geometryHash: dbPart?.geometryHash || undefined,

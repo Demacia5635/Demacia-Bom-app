@@ -97,6 +97,9 @@ export default function NumNumDialog({
         <div className="publish-modal-header">
           <h2>{t("title")}</h2>
           <p>{t("intro")}</p>
+          <p className="numnum-demo-hint" role="note">
+            {t("demoHint")}
+          </p>
         </div>
 
         <div className="publish-modal-form">

@@ -64,7 +64,8 @@ export async function storeFile(input: NewFile): Promise<Rec> {
 /** A replaced file: old (moved to the archive) or obsolete (to Drive's trash), the uploader's pick; points at its replacement. */
 export async function markReplaced(fileId: string, byFileId: string, state: Exclude<DecidedState, "current">, who: string): Promise<Rec | null> {
     const replaced = await ProductionFile.findOneAndUpdate(
-        { _id: fileId, state: { $in: ["current", "pending"] } },
+        // Drawings are never obsolete (the route refuses it first).
+        { _id: fileId, state: { $in: ["current", "pending"] }, ...(state === "obsolete" ? { kind: { $ne: "drawing" } } : {}) },
         { $set: { state, replacedBy: byFileId, decidedBy: who, decidedAt: new Date(), ...(state === "obsolete" ? obsoleteSet(who) : {}) }, $unset: { pendingReason: "", pendingSince: "" } },
         { returnDocument: "after" },
     ).lean<Rec>();

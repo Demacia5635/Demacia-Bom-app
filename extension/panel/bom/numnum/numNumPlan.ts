@@ -1,5 +1,5 @@
 /**
- * NumNum in the panel (admin only): from the panel's rows to numNum's tree,
+ * NumNum in the panel (shown as "AutoCATNUM (DEMO)", for every signed-in team member: canUseNumNum): from the panel's rows to numNum's tree,
  * the proposals in Onshape's order, and the rows with the chosen numbers.
  * Defaults (local/NUMNUM.md, 2026-12-14): only empty numbers are filled;
  * Onshape's order, assemblies first; a part used in several places gets one
@@ -10,6 +10,14 @@ import type { CatalogNode } from "../../../../shared/util/parts/catalogNumbers";
 import { catalogTreeOf, TOP_ASSEMBLY_ID } from "../problems/workOrderProblems";
 import { numNum, type NumNumResult } from "./numNum";
 import { isLockedRow } from "../rows/rowRules";
+
+/**
+ * Who sees AutoCATNUM (DEMO): every signed-in team member, not just the admin
+ * (the user's rule, 2026-12-22). It only suggests numbers: nothing changes
+ * until Apply, the numbers are then normal edits (Undo, Revert), and only
+ * Publish BOM saves them, with the same checks as typed numbers.
+ */
+export const canUseNumNum = (session: { user: unknown } | null | undefined): boolean => !!session?.user;
 
 /** One new number, as the dialog lists it. */
 export interface NumNumProposal {

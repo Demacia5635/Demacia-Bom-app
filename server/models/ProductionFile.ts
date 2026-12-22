@@ -19,7 +19,10 @@ import mongoose from "mongoose";
 const productionFileSchema = new mongoose.Schema(
   {
     _id: { type: String, required: true },
-    kind: { type: String, enum: ["gcode", "picture", "drawing"], required: true },
+    /** "preview": a drawing's first page as a PNG, made by the server only (drawingPreviews.ts); never a client's kind. */
+    kind: { type: String, enum: ["gcode", "picture", "drawing", "preview"], required: true },
+    /** A preview's drawing (_id), set by the server only; the preview follows it (state, folder, trash). */
+    previewOf: { type: String },
     partID: { type: String, required: true },
     /** G-code and pictures: the work order; drawings belong to the part. */
     workOrderID: { type: String },
@@ -62,10 +65,11 @@ const productionFileSchema = new mongoose.Schema(
     archiveFolderId: { type: String },
     driveName: { type: String },
     /**
-     * Obsolete, so moved to Drive's trash (Drive keeps it 30 days; the admin
-     * can restore it until then). Only because a person chose it: Obsolete
-     * for a pending file in Publish BOM, a replace on the same line, or the
-     * admin. The record stays listed; its content can't be downloaded.
+     * Obsolete, so moved to Drive's trash (Drive keeps it 30 days; no restore
+     * in the app: the user's rule, obsolete means gone). Only because a person
+     * chose it: Obsolete for a pending file in Publish BOM, a replace on the
+     * same line, or the admin. The record and its audit stay, but it's never
+     * listed again and its content can't be downloaded.
      */
     trashedAt: { type: Date },
     trashedBy: { type: String },
@@ -77,6 +81,7 @@ const productionFileSchema = new mongoose.Schema(
 
 productionFileSchema.index({ workOrderID: 1, partID: 1 });
 productionFileSchema.index({ partID: 1, state: 1 });
+productionFileSchema.index({ previewOf: 1 }, { sparse: true });
 
 const ProductionFile = mongoose.model("ProductionFile", productionFileSchema, "productionFiles");
 

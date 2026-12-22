@@ -1,4 +1,9 @@
-/** NumNum: automatic catalog numbers (admin only; bom/numnum/). The user's wording, 2026-12-14. */
+/**
+ * AutoCATNUM (DEMO), the code's "NumNum": automatic catalog numbers (bom/numnum/),
+ * for every signed-in team member (the user's rule, 2026-12-22; nothing changes
+ * until Apply, and Publish BOM saves). The user's wording, 2026-12-14 and 2026-12-22.
+ * The name stays "AutoCATNUM (DEMO)" in Hebrew too.
+ */
 import { texts } from "../texts";
 
 /** A placeholder kept left to right inside Hebrew (a name, number or value). */
@@ -7,11 +12,16 @@ const v = (name: string) => `⁨{${name}}⁩`;
 export const tNumNum = texts(
   {
     // The toolbar button.
-    button: ["NumNum", "NumNum"],
-    buttonTitle: ["Give catalog numbers to the items without one (admin only)", "מתן מק״טים למרכיבים בלי מק״ט (למנהל בלבד)"],
+    button: ["AutoCATNUM (DEMO)", "AutoCATNUM (DEMO)"],
+    buttonTitle: ["Suggest catalog numbers for the items without one (a demo)", "הצעת מק״טים למרכיבים בלי מק״ט (גרסת הדגמה)"],
 
     // The dialog.
-    title: ["NumNum: automatic catalog numbers", "NumNum: מק״טים אוטומטיים"],
+    title: ["AutoCATNUM (DEMO): automatic catalog numbers", "AutoCATNUM (DEMO): מק״טים אוטומטיים"],
+    // Shown under the intro (the user's wording, 2026-12-22).
+    demoHint: [
+      "This is a demo: the numbers it suggests might not be 100% accurate. Check them before you apply.",
+      "זו גרסת הדגמה: המספרים שהיא מציעה עלולים לא להיות מדויקים ב-100%. בדקו אותם לפני שמחילים.",
+    ],
     intro: [
       "Catalog numbers for the items without one, in Onshape's order. Nothing changes until you press Apply. Then they're edits like any other (Undo works), saved on Publish BOM and written to Onshape.",
       "מק״טים למרכיבים שאין להם, לפי הסדר ב-Onshape. שום דבר לא משתנה עד שלוחצים על החלה. אחר כך הם שינויים כמו כל שינוי אחר (אפשר לבטל), ונשמרים בפרסום בום ונכתבים ל-Onshape.",

@@ -11,7 +11,11 @@
  *   Every key must be a part with pending files (with bomID: on that BOM's
  *   work orders, or a drawing of a part in it), else 400 NOTHING_PENDING
  *   with the bad keys, and nothing changes. With bomID only those files are
- *   decided. One audit entry and event per part.
+ *   decided. One audit entry and event per part. Drawings are never obsolete
+ *   (the user's rule: they're updated later): "obsolete" makes a part's
+ *   drawings Old and its G-code and pictures Obsolete; for a part whose
+ *   pending files (in scope) are all drawings it's 400 DRAWING_CANT_BE_OBSOLETE
+ *   with partIDs, and nothing changes.
  * POST /db/part/drawings/exports { partIDs } -> { [partID]: microversion }
  *   The drawing tab version each part's drawing was last saved from.
  * POST /db/part/drawing?partID=&eid=&mv=&tabName=
@@ -29,6 +33,7 @@ import { isBoughtType } from "../../../shared/util/parts/partType";
 import { displayLabel, sniffFile } from "../../lib/fileSniff";
 import { DECIDED_STATES, decidePending, markPendingFor, publicFile, refreshPending, type DecidedState } from "../../services/productionFiles/productionFiles";
 import { storeFile } from "../../services/productionFiles/storeFile";
+import { queuePreview } from "../../services/productionFiles/preview/drawingPreviews";
 import { PART_ID, needsProductionFolder, takeUploadSlot, takeUploaderTurn } from "../workOrders/workOrderFiles";
 import { recordAudit, viaOf } from "../../services/records/audit";
 import { recordEvent, whoOf } from "../../services/records/events";
@@ -83,7 +88,7 @@ export async function listPendingFiles(req: Request, res: Response, next: NextFu
         if (!scope) return;
         await refreshPending(partIDs);
         const files = partIDs.length
-            ? (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false } }).sort({ createdAt: 1 }).lean<Rec[]>()).filter(scope.inScope)
+            ? (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false }, kind: { $ne: "preview" } }).sort({ createdAt: 1 }).lean<Rec[]>()).filter(scope.inScope)
             : [];
         const ids = [...new Set(files.map((f) => f.partID as string))];
         const parts = new Map((await Part.find({ id: { $in: ids } }, { id: 1, name: 1, catalogNumber: 1 }).lean<Rec[]>()).map((p) => [p.id, p]));
@@ -91,7 +96,7 @@ export async function listPendingFiles(req: Request, res: Response, next: NextFu
             partID,
             name: parts.get(partID)?.name ?? "",
             catalogNumber: parts.get(partID)?.catalogNumber ?? "",
-            files: files.filter((f) => f.partID === partID).map(publicFile),
+            files: files.filter((f) => f.partID === partID).map((f) => publicFile(f)),
         })));
     } catch (err) {
         return next(err);
@@ -112,12 +117,20 @@ export async function setFileStates(req: Request, res: Response, next: NextFunct
         const { bomID, inScope } = scope;
         // Everything is checked before anything changes: each part must have pending files (in the BOM's scope, when given).
         const partIDs = entries.map(([id]) => id);
-        const pending = await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false } }, { partID: 1, workOrderID: 1 }).lean<Rec[]>();
-        const decidable = new Set(pending.filter(inScope).map((f) => f.partID));
+        const pending = (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false }, kind: { $ne: "preview" } }, { partID: 1, workOrderID: 1, kind: 1 }).lean<Rec[]>()).filter(inScope);
+        const decidable = new Set(pending.map((f) => f.partID));
         const badKeys = partIDs.filter((id) => !decidable.has(id));
         if (badKeys.length) {
             return res.status(400).json({
                 code: "NOTHING_PENDING", message: "Some parts have no files waiting for a decision here: nothing was changed", fields: ["states"], partIDs: badKeys,
+            });
+        }
+        // Drawings are Up to date or Old only (the user's rule): Obsolete for a part with nothing but drawings is refused.
+        const notDrawing = new Set(pending.filter((f) => f.kind !== "drawing").map((f) => f.partID));
+        const drawingKeys = entries.filter(([id, state]) => state === "obsolete" && !notDrawing.has(id)).map(([id]) => id);
+        if (drawingKeys.length) {
+            return res.status(400).json({
+                code: "DRAWING_CANT_BE_OBSOLETE", message: "A drawing can be Up to date or Old, not Obsolete: nothing was changed", fields: ["states"], partIDs: drawingKeys,
             });
         }
         const who = updatedByOf(req).updatedBy || "";
@@ -125,7 +138,7 @@ export async function setFileStates(req: Request, res: Response, next: NextFunct
         for (const [partID, state] of entries as [string, DecidedState][]) {
             // With a bomID, only that BOM's files change; another BOM's wait for its own Publish BOM.
             const changed = await decidePending(partID, state, who, inScope);
-            result[partID] = changed.map(publicFile);
+            result[partID] = changed.map((f) => publicFile(f));
             if (!changed.length) continue;
             const name = changed[0].catalogNumber || partID;
             const labels = changed.map((f) => f.label || f.driveName || f._id);
@@ -133,7 +146,7 @@ export async function setFileStates(req: Request, res: Response, next: NextFunct
             // One audit entry and one event per part, so the Activity page shows each choice.
             recordAudit(req, res, {
                 action: "update", collection: "productionFile", recordId: partID, recordName: name,
-                changes: changed.map((f) => ({ field: `${f.label || f._id} (${f._id}).state`, before: "pending", after: state })),
+                changes: changed.map((f) => ({ field: `${f.label || f._id} (${f._id}).state`, before: "pending", after: f.state })),
             });
             for (const f of changed) if (f.state === "obsolete") recordTrash(req, res, f, who, "Obsolete chosen in Publish BOM");
             recordEvent({
@@ -209,6 +222,8 @@ export async function uploadDrawing(req: Request, res: Response, next: NextFunct
         const saved = await storeFile({ kind: "drawing", data, sniffed, part, label, inBom, uploadedBy: who, actedVia: viaOf(req, res), onshape });
         // Never old/obsolete by itself: the earlier drawings wait for Publish BOM.
         await markPendingFor(previous as Rec[], "newDrawing");
+        // Its preview is drawn after this reply, in the background (never fails the save).
+        queuePreview(saved._id);
         recordAudit(req, res, {
             action: "create", collection: "productionFile", recordId: saved._id, recordName: saved.driveName,
             changes: [{ field: "drawing", before: previous.length ? (previous as Rec[]).map((d) => d._id).join(", ") : null, after: `${part.name || part.id}: drawing tab ${onshape.elementID} @ ${onshape.microversion}` }],

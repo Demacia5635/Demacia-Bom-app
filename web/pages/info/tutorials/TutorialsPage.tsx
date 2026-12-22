@@ -82,7 +82,7 @@ export default function TutorialsPage() {
   const card = `rounded-xl border px-5 py-4 shadow-sm space-y-4 ${theme.cardWithText}`;
 
   return (
-    <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
       <div className="max-w-3xl mx-auto space-y-4">
         <h1 className={`text-2xl font-bold tracking-tight ${theme.textHeading}`}>{INTRO[lang].title}</h1>
         <p className={`text-sm ${theme.textValue}`}>

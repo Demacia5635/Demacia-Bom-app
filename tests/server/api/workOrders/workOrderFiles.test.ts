@@ -44,6 +44,10 @@ let trashedFolders = new Set<string>();
 let driveCalls: string[] = [];
 let events: Rec[] = [];
 let audits: Rec[] = [];
+let previews: typeof import("../../../../server/services/productionFiles/preview/drawingPreviews");
+const noPreview = async () => ({ ok: false as const, reason: "test: no renderer" });
+const PREVIEW_PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 7)]);
+const withPreview = async () => ({ ok: true as const, png: PREVIEW_PNG });
 let resetTrashRetries: () => void = () => {};
 let ageFolderCache: () => void = () => {};
 
@@ -53,6 +57,8 @@ function matches(doc: Rec, filter: Rec): boolean {
         const have = k.includes(".") ? k.split(".").reduce<any>((v, p) => (Array.isArray(v) ? v.map((x) => x?.[p]) : v?.[p]), doc) : doc[k];
         if (want && typeof want === "object" && !Array.isArray(want)) {
             if ("$exists" in want) return (have !== undefined) === want.$exists;
+            if ("$ne" in want) return have !== want.$ne;
+            if ("$nin" in want) return !want.$nin.includes(have);
             if ("$in" in want) return Array.isArray(have) ? have.some((h) => want.$in.includes(h)) : want.$in.includes(have);
         }
         return Array.isArray(have) ? have.includes(want) : have === want;
@@ -101,6 +107,7 @@ beforeAll(async () => {
     ProductionFile.findOne = (f: Rec) => query(() => first(files, f));
     ProductionFile.findById = (id: string) => query(() => first(files, { _id: id }));
     ProductionFile.countDocuments = async (f: Rec) => files.filter((d) => matches(d, f)).length;
+    ProductionFile.exists = async (f: Rec) => (first(files, f) ? { _id: first(files, f)!._id } : null);
     ProductionFile.create = async (doc: Rec) => {
         const saved = { ...clone(doc), createdAt: new Date(), updatedAt: new Date() };
         files.push(saved);
@@ -148,18 +155,13 @@ beforeAll(async () => {
             if (f) f.trashed = true;
             driveCalls.push(`trash ${id}`);
         },
-        untrashNow: async (id: string) => {
-            const f = driveFiles.get(id);
-            if (!f || f.expired) throw Object.assign(new Error("File not found"), { code: 404 });
-            f.trashed = false;
-            driveCalls.push(`untrash ${id}`);
-        },
         getFileContent: async (id: string) => ({ data: driveFiles.get(id)!.data, mimeType: "application/octet-stream" }),
     });
     ((await import("../../../../server/models/Event")).default as any).create = async (e: Rec) => { events.push(e); return e; };
     ((await import("../../../../server/models/AuditEntry")).default as any).create = async (a: Rec) => { audits.push(a); return a; };
     ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
     ({ resetTrashRetries, ageFolderCache } = await import("../../../../server/services/productionFiles/productionFiles"));
+    previews = await import("../../../../server/services/productionFiles/preview/drawingPreviews");
     const mongoose = await serverMongoose();
     const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
@@ -187,6 +189,8 @@ beforeEach(() => {
     driveCalls = [];
     events = [];
     audits = [];
+    // No real renderer here (previewRender.test.ts runs it): previews fail quietly unless a test says otherwise.
+    previews.setPreviewRendererForTests(noPreview);
 });
 
 const headersFor = (as: string, extra: Rec = {}) => ({
@@ -213,7 +217,7 @@ describe("uploading G-code and pictures", () => {
         const r = await upload({ revision: "99", geometryHash: "evil", state: "obsolete", name: "../../x.exe" } as Rec, GCODE);
         expect(r.status).toBe(201);
         const body = await r.json();
-        expect(body).toMatchObject({ kind: "gcode", partID: PART, workOrderID: "wo-1", label: "plate op1.nc", name: "2714-1102-gcode v3 Up to date.nc", mimeType: "text/plain", revision: 3, state: "current", uploadedBy: "Dana Bar" });
+        expect(body).toMatchObject({ kind: "gcode", partID: PART, workOrderID: "wo-1", label: "plate op1.nc", name: "2714-1102-gcode v3 Up to date.nc", mimeType: "text/plain", revision: 3, seq: 1, state: "current", uploadedBy: "Dana Bar" });
         expect(body.driveFileId).toBeUndefined();
         expect(files[0]).toMatchObject({ revision: 3, geometryHash: "hash-3", state: "current" });
         expect(driveCalls).toContain("folder cncRoot00000001/2714-1000");
@@ -221,7 +225,7 @@ describe("uploading G-code and pictures", () => {
         await vi.waitFor(() => expect(events.some((e) => e.kind === "workOrder.file")).toBe(true));
         await vi.waitFor(() => expect(audits.some((a) => a.collection === "productionFile")).toBe(true));
         const second = await (await upload({ kind: "picture", label: "photo.png" }, PNG)).json();
-        expect(second).toMatchObject({ kind: "picture", mimeType: "image/png", name: "2714-1102-picture v3 Up to date.png" });
+        expect(second).toMatchObject({ kind: "picture", mimeType: "image/png", name: "2714-1102-picture v3 Up to date.png", seq: 1 });
         // The part's picture sits next to its G-code, in the CNC root's assembly folder.
         const [gcodeFile, pictureFile] = [...driveFiles.values()];
         expect(pictureFile.parents).toEqual(gcodeFile.parents);
@@ -279,6 +283,7 @@ describe("uploading G-code and pictures", () => {
         expect(missing.status).toBe(404);
         const b = await (await upload({ replaces: a.id }, GCODE)).json();
         expect(b.name).toBe("2714-1102-gcode v3 Up to date (2).nc");
+        expect(b.seq).toBe(2);
         await settle();
         expect(files.find((f) => f._id === a.id)).toMatchObject({ state: "old", replacedBy: b.id, decidedBy: "Dana Bar" });
         const moved = driveFiles.get(files.find((f) => f._id === a.id)!.driveFileId)!;
@@ -295,10 +300,12 @@ describe("uploading G-code and pictures", () => {
         // An old file can't be replaced (so not trashed that way).
         expect((await upload({ replaces: a.id, replacedAs: "obsolete" }, GCODE)).status).toBe(404);
         expect(c.state).toBe("current");
+        // Obsolete means gone (the user's rule): not listed; the record stays.
         const listed = (await (await get("/db/workOrder/id/wo-1/files")).json()).files;
-        const shown = listed.find((f: Rec) => f.id === b.id);
-        expect(shown).toMatchObject({ state: "obsolete", trashedBy: "Dana Bar", decidedBy: "Dana Bar" });
-        expect(new Date(shown.restoreUntil).getTime() - new Date(shown.trashedAt).getTime()).toBe(30 * 24 * 3600 * 1000);
+        expect(listed.map((f: Rec) => f.id)).toEqual([a.id, c.id]);
+        // seq keeps counting the obsolete one, so its Drive name is never taken again.
+        expect(c.seq).toBe(3);
+        expect(c.name).toBe("2714-1102-gcode v3 Up to date (3).nc");
         const download = await get(`/db/workOrder/files/${b.id}/content`);
         expect(download.status).toBe(404);
         expect(await download.json()).toMatchObject({ code: "FILE_REMOVED" });
@@ -516,6 +523,174 @@ describe("drawings uploaded by hand (until the extension saves them)", () => {
     });
 });
 
+describe("drawings are never obsolete (they're updated later)", () => {
+    it("a replaced drawing can only become Old", async () => {
+        const a = await (await upload({ kind: "drawing" }, PDF)).json();
+        const r = await upload({ kind: "drawing", replaces: a.id, replacedAs: "obsolete" }, PDF);
+        expect(r.status).toBe(400);
+        expect(await r.json()).toMatchObject({ code: "DRAWING_CANT_BE_OBSOLETE", fields: ["replacedAs"] });
+        expect(files).toHaveLength(1);
+        expect(files[0]).toMatchObject({ state: "current" });
+        expect(driveFiles.size).toBe(1);
+    });
+    it("the admin can't make a drawing obsolete; G-code still can", async () => {
+        const d = await (await upload({ kind: "drawing" }, PDF)).json();
+        const r = await post(`/admin/production-files/${d.id}/trash`, {}, "admin");
+        expect(r.status).toBe(400);
+        expect(await r.json()).toMatchObject({ code: "DRAWING_CANT_BE_OBSOLETE" });
+        expect(files[0].state).toBe("current");
+        expect(files[0].trashedAt).toBeUndefined();
+        const g = await (await upload({}, GCODE)).json();
+        expect((await post(`/admin/production-files/${g.id}/trash`, {}, "admin")).status).toBe(204);
+    });
+    it("Publish BOM: a part with only a pending drawing is Up to date or Old, never Obsolete; nothing changes on refusal", async () => {
+        await drawing({});
+        await drawing({ mv: H("f") });
+        await settle();
+        expect(files[0]).toMatchObject({ state: "pending", kind: "drawing" });
+        const refused = await post("/db/part/files/states", { states: { [PART]: "obsolete" } });
+        expect(refused.status).toBe(400);
+        expect(await refused.json()).toMatchObject({ code: "DRAWING_CANT_BE_OBSOLETE", partIDs: [PART] });
+        expect(files[0]).toMatchObject({ state: "pending" });
+        expect(files[0].trashedAt).toBeUndefined();
+        expect((await post("/db/part/files/states", { states: { [PART]: "old" } })).status).toBe(200);
+        expect(files[0]).toMatchObject({ state: "old" });
+    });
+    it("Publish BOM: Obsolete for a part with G-code and a drawing pending trashes the G-code and makes the drawing Old", async () => {
+        const g = await (await upload({}, GCODE)).json();
+        await drawing({});
+        await drawing({ mv: H("f") });
+        parts[0].geometryHash = "hash-4";
+        await post("/db/part/files/pending", { partIDs: [PART] });
+        await settle();
+        const d = files.find((f) => f.kind === "drawing" && f.state === "pending")!;
+        expect(files.find((f) => f._id === g.id)).toMatchObject({ state: "pending" });
+        const r = await post("/db/part/files/states", { states: { [PART]: "obsolete" } });
+        expect(r.status).toBe(200);
+        await settle();
+        expect(files.find((f) => f._id === g.id)).toMatchObject({ state: "obsolete" });
+        await vi.waitFor(() => expect(driveFiles.get(files.find((f) => f._id === g.id)!.driveFileId)!.trashed).toBe(true));
+        expect(files.find((f) => f._id === g.id)!.trashedAt).toBeTruthy();
+        expect(files.find((f) => f._id === d._id)).toMatchObject({ state: "old" });
+        expect(files.find((f) => f._id === d._id)!.trashedAt).toBeUndefined();
+        const trashes = events.filter((e) => e.kind === "productionFile.trash");
+        expect(trashes.map((e) => e.details.fileId)).toEqual([g.id]);
+    });
+});
+
+describe("drawing previews (#40): the first page as a PNG, following its drawing", () => {
+    const previewOf = (drawingId: string) => files.find((f) => f.kind === "preview" && f.previewOf === drawingId);
+    it("a saved drawing gets a preview next to it, named after it; lists show it only as previewId", async () => {
+        previews.setPreviewRendererForTests(withPreview);
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        await settle();
+        const p = previewOf(d.id)!;
+        expect(p).toMatchObject({ kind: "preview", partID: PART, mimeType: "image/png", state: "current", uploadedBy: "server" });
+        expect(p.workOrderID).toBeUndefined();
+        expect(driveFiles.get(p.driveFileId)).toMatchObject({ name: "2714-1102-drawing v3 Up to date (preview).png", parents: ["fold_drawRoot0000001_2714_1000"] });
+        const list = await (await get("/db/workOrder/id/wo-1/files")).json();
+        expect(list.files).toEqual([]);
+        expect(list.drawings).toHaveLength(1);
+        expect(list.drawings[0]).toMatchObject({ id: d.id, previewId: p._id });
+    });
+    it("served like a picture, only while its drawing is there", async () => {
+        previews.setPreviewRendererForTests(withPreview);
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        const p = previewOf(d.id)!;
+        const r = await get(`/db/workOrder/files/${p._id}/content`);
+        expect(r.status).toBe(200);
+        expect(r.headers.get("content-type")).toBe("image/png");
+        expect(r.headers.get("content-disposition")).toMatch(/^inline;/);
+        expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+        expect(r.headers.get("content-security-policy")).toBe("sandbox; default-src 'none'");
+        expect(r.headers.get("cache-control")).toBe("private, no-cache");
+        expect(Buffer.from(await r.arrayBuffer()).equals(PREVIEW_PNG)).toBe(true);
+        // A drawing trashed before drawings stopped being obsolete: its preview isn't served.
+        files.find((f) => f._id === d.id)!.trashedAt = new Date();
+        expect((await get(`/db/workOrder/files/${p._id}/content`)).status).toBe(404);
+        delete files.find((f) => f._id === d.id)!.trashedAt;
+        // Not a PNG in Drive (whatever happened): not served.
+        driveFiles.get(p.driveFileId)!.data = Buffer.from("%PDF-1.7");
+        expect((await get(`/db/workOrder/files/${p._id}/content`)).status).toBe(404);
+    });
+    it("a failed render: the drawing is saved, no preview, the log says the drawing id and a reason only", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        previews.setPreviewRendererForTests(async () => ({ ok: false, reason: "pdfjs: InvalidPDFException" }));
+        const r = await upload({ kind: "drawing", label: "secret plate.pdf" }, PDF);
+        expect(r.status).toBe(201);
+        const d = await r.json();
+        await previews.previewsSettled();
+        expect(previewOf(d.id)).toBeUndefined();
+        const logged = warn.mock.calls.map((c) => c.join(" ")).join("\n");
+        expect(logged).toContain(d.id);
+        expect(logged).toContain("InvalidPDFException");
+        expect(logged).not.toMatch(/secret|Plate|2714/);
+        warn.mockRestore();
+    });
+    it("the renderer's output is checked again: not a PNG means no preview", async () => {
+        previews.setPreviewRendererForTests(async () => ({ ok: true, png: Buffer.from("<svg onload=alert(1)>") }));
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        expect(previewOf(d.id)).toBeUndefined();
+    });
+    it("follows its drawing: Old moves both into the archive, renamed", async () => {
+        previews.setPreviewRendererForTests(withPreview);
+        const first = await (await drawing({})).json();
+        await previews.previewsSettled();
+        await drawing({ mv: H("f") });
+        await previews.previewsSettled();
+        await settle();
+        expect(previewOf(first.id)).toMatchObject({ state: "pending" });
+        expect((await post("/db/part/files/states", { states: { [PART]: "old" } })).status).toBe(200);
+        await settle();
+        const p = previewOf(first.id)!;
+        expect(p).toMatchObject({ state: "old" });
+        expect(driveFiles.get(p.driveFileId)).toMatchObject({ name: "2714-1102-drawing v3 Old (preview).png", parents: ["fold_fold_drawRoot0000001_2714_1000_archive"] });
+        expect(driveFiles.get(files.find((f) => f._id === first.id)!.driveFileId)!.parents).toEqual(["fold_fold_drawRoot0000001_2714_1000_archive"]);
+    });
+    it("can't be acted on directly: upload kind, replace, trash, pending and states ignore it", async () => {
+        previews.setPreviewRendererForTests(withPreview);
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        const p = previewOf(d.id)!;
+        expect((await upload({ kind: "preview" }, PNG)).status).toBe(400);
+        expect((await upload({ kind: "drawing", replaces: p._id }, PDF)).status).toBe(404);
+        const trash = await post(`/admin/production-files/${p._id}/trash`, {}, "admin");
+        expect(trash.status).toBe(400);
+        expect(await trash.json()).toMatchObject({ code: "PREVIEW_FOLLOWS_DRAWING" });
+        expect(p.trashedAt).toBeUndefined();
+        // The part changes: the drawing waits for a decision; its preview is never listed or decided by itself.
+        parts[0].geometryHash = "hash-4";
+        const pending = await (await post("/db/part/files/pending", { partIDs: [PART] })).json();
+        expect(pending[0].files.map((f: Rec) => f.id)).toEqual([d.id]);
+        const decided = await (await post("/db/part/files/states", { states: { [PART]: "current" } })).json();
+        expect(decided.files[PART].map((f: Rec) => f.id)).toEqual([d.id]);
+        await settle();
+        expect(previewOf(d.id)).toMatchObject({ state: "current" });
+        // Not counted with the part's drawings (the cap) or numbered among them (seq).
+        const next = await (await upload({ kind: "drawing" }, PDF)).json();
+        expect(next.seq).toBe(2);
+    });
+    it("admin backfill: queues drawings without a preview, answers at once with counts, skips those with one", async () => {
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        expect(previewOf(d.id)).toBeUndefined();
+        previews.setPreviewRendererForTests(withPreview);
+        expect((await post("/admin/production-files/previews", {}, "website")).status).toBe(403);
+        const r = await post("/admin/production-files/previews", {}, "admin");
+        expect(r.status).toBe(202);
+        expect(await r.json()).toEqual({ drawings: 1, withPreview: 0, queued: 1, skipped: 0 });
+        await previews.previewsSettled();
+        expect(previewOf(d.id)).toBeTruthy();
+        expect(await (await post("/admin/production-files/previews", {}, "admin")).json()).toEqual({ drawings: 1, withPreview: 1, queued: 0, skipped: 0 });
+        const runs = audits.filter((a) => a.recordName === "Drawing previews");
+        expect(runs).toHaveLength(2);
+        expect(runs[0].changes).toEqual([{ field: "previews", before: null, after: "1 queued, 0 already had one, 0 skipped (queue full), of 1 drawings" }]);
+    });
+});
+
 describe("Drive folders", () => {
     it("a cached folder that was trashed in Drive is found or made again", async () => {
         await upload({}, GCODE);
@@ -546,30 +721,21 @@ describe("the trash", () => {
         await vi.waitFor(() => expect(files[0].trashPending).toBeUndefined());
         expect(driveFiles.get(files[0].driveFileId)!.trashed).toBe(true);
     });
-    it("admin trash: admin only; the file stays listed as obsolete", async () => {
+    it("admin trash: admin only; the file disappears from the list", async () => {
         const g = await (await upload({}, GCODE)).json();
         expect((await post(`/admin/production-files/${g.id}/trash`, {}, "website")).status).toBe(403);
         expect((await post(`/admin/production-files/${g.id}/trash`, {}, "admin")).status).toBe(204);
         expect(driveFiles.get(files[0].driveFileId)!.trashed).toBe(true);
-        expect((await (await get("/db/workOrder/id/wo-1/files")).json()).files).toEqual([expect.objectContaining({ id: g.id, state: "obsolete", trashedBy: "Admin" })]);
+        expect((await (await get("/db/workOrder/id/wo-1/files")).json()).files).toEqual([]);
+        expect(files[0]).toMatchObject({ state: "obsolete", trashedBy: "Admin" });
         expect((await post(`/admin/production-files/${g.id}/trash`, {}, "admin")).status).toBe(404);
     });
-    it("admin restore: out of Drive's trash as old or current; 410 once Drive emptied it", async () => {
+    it("no restore in the app: the route is gone", async () => {
         const g = await (await upload({}, GCODE)).json();
         await post(`/admin/production-files/${g.id}/trash`, {}, "admin");
-        expect((await post(`/admin/production-files/${g.id}/restore`, { state: "old" }, "website")).status).toBe(403);
-        expect((await post(`/admin/production-files/${g.id}/restore`, { state: "obsolete" }, "admin")).status).toBe(400);
-        const r = await post(`/admin/production-files/${g.id}/restore`, { state: "old" }, "admin");
-        expect(r.status).toBe(200);
-        expect(await r.json()).toMatchObject({ id: g.id, state: "old", decidedBy: "Admin" });
-        await settle();
-        expect(files[0].trashedAt).toBeUndefined();
-        expect(driveFiles.get(files[0].driveFileId)).toMatchObject({ trashed: false, name: "2714-1102-gcode v3 Old.nc", parents: ["fold_fold_cncRoot00000001_2714_1000_archive"] });
-        await vi.waitFor(() => expect(events.some((e) => e.kind === "productionFile.restore")).toBe(true));
         expect((await post(`/admin/production-files/${g.id}/restore`, { state: "old" }, "admin")).status).toBe(404);
-        await post(`/admin/production-files/${g.id}/trash`, {}, "admin");
-        driveFiles.get(files[0].driveFileId)!.expired = true;
-        expect((await post(`/admin/production-files/${g.id}/restore`, { state: "current" }, "admin")).status).toBe(410);
+        expect(files[0]).toMatchObject({ state: "obsolete" });
+        expect(driveFiles.get(files[0].driveFileId)!.trashed).toBe(true);
     });
 });
 

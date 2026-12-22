@@ -138,7 +138,8 @@ if (positional[0] === "extension-announce") {
  * public/firefox/demacia-bom-<version>.xpi and adds it to
  * public/firefox/updates.json (with its sha256 update_hash), where installed
  * copies look for updates (the manifest's update_url). The version is
- * package.json's. Sets only `firefox` in extension-version.json (not `version`:
+ * package.json's firefoxVersion (the manifest's, numbers only); extension-version.json
+ * shows it as "6.1.0 F". Sets only `firefox` there (not `version`:
  * that would show Chrome panels an update with no new Chrome build). Doesn't
  * commit; deploy the website (push MASTER) to publish it.
  */
@@ -150,7 +151,9 @@ if (positional[0] === "firefox-update") {
   }
   const ADDON_ID = "demacia-bom@demacia5635";
   const SITE = "https://demacia5635.github.io/Demacia-Bom-app/firefox/";
-  const version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
+  const version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).firefoxVersion;
+  // As people see it (firefoxManifest.ts's firefoxShownVersion): "6.1.0 F".
+  const shown = `${version} F`;
   const name = `demacia-bom-${version}.xpi`;
   const target = join(ROOT, "public", "firefox", name);
   const hash = "sha256:" + createHash("sha256").update(readFileSync(xpi)).digest("hex");
@@ -164,14 +167,14 @@ if (positional[0] === "firefox-update") {
   if (dryRun) {
     console.log(`Would copy ${xpi} to public/firefox/${name}, and updates.json would list:`);
     console.log(JSON.stringify(entry, null, 2));
-    setExtensionVersions({ firefox: version });
+    setExtensionVersions({ firefox: shown });
     console.log("(dry run: nothing was changed)");
     process.exit(0);
   }
   copyFileSync(xpi, target);
   writeFileSync(updatesPath, JSON.stringify(updates, null, 2) + "\n");
-  setExtensionVersions({ firefox: version });
-  console.log(`Firefox ${version}: copied to public/firefox/${name}, updates.json now lists:`);
+  setExtensionVersions({ firefox: shown });
+  console.log(`Firefox ${shown}: copied to public/firefox/${name}, updates.json now lists:`);
   console.log(JSON.stringify(entry, null, 2));
   console.log("\nLeft to do: put the builds in the team's Drive folder, commit public/firefox/ and");
   console.log("public/extension-version.json, then push MASTER (the website deploy publishes them).");

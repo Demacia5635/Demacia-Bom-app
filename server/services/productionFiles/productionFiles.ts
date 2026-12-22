@@ -46,14 +46,17 @@ export const PRODUCTION_MAX_BYTES = 20 * 1024 * 1024;
 /** Files per work-order line (current and pending ones count). */
 export const MAX_FILES_PER_LINE = 20;
 
-/** The Drive root a kind of file goes under: drawings apart, G-code and pictures together. */
-const rootOf = (kind: ProductionKind): string | undefined => (kind === "drawing" ? googleConfig.drawingsFolderId : googleConfig.cncFolderId) || undefined;
+/** A stored file's kind: an upload's, or a drawing's preview (made by the server only, drawingPreviews.ts). */
+export type StoredKind = ProductionKind | "preview";
+
+/** The Drive root a kind of file goes under: drawings (and their previews) apart, G-code and pictures together. */
+const rootOf = (kind: StoredKind): string | undefined => (kind === "drawing" || kind === "preview" ? googleConfig.drawingsFolderId : googleConfig.cncFolderId) || undefined;
 
 /** Whether this kind's root is set (else its uploads answer 503 FILES_NOT_CONFIGURED); no kind: either root. */
 export const productionConfigured = (kind?: ProductionKind) => (kind ? !!rootOf(kind) : !!(googleConfig.cncFolderId || googleConfig.drawingsFolderId));
 
 /** Each kind's word in its file names: a part's G-code and picture sit next to each other. */
-const KIND_NAMES: Record<ProductionKind, string> = { gcode: "gcode", picture: "picture", drawing: "drawing" };
+const KIND_NAMES: Record<StoredKind, string> = { gcode: "gcode", picture: "picture", drawing: "drawing", preview: "drawing" };
 
 /** Text safe in a Drive name: the label's cleaning (fileSniff.ts cleanText), slashes as "-", at most 80 characters. */
 const nameSafe = (value: unknown) => cleanText(typeof value === "string" ? value : value == null ? "" : String(value), 80).replace(/[/\\]/g, "-");
@@ -63,8 +66,10 @@ export function driveNameOf(file: Rec, state: FileState): string {
     const number = nameSafe(file.catalogNumber) || "part";
     const revision = Number.isInteger(file.revision) ? file.revision : 1;
     const seq = Number.isInteger(file.seq) && file.seq > 1 ? ` (${file.seq})` : "";
-    const kind = KIND_NAMES[file.kind as ProductionKind];
-    return `${number}${kind ? `-${kind}` : ""} v${revision} ${STATE_NAMES[state]}${seq}.${file.ext}`;
+    const kind = KIND_NAMES[file.kind as StoredKind];
+    // A preview is named after its drawing, so the two sit together.
+    const preview = file.kind === "preview" ? " (preview)" : "";
+    return `${number}${kind ? `-${kind}` : ""} v${revision} ${STATE_NAMES[state]}${seq}${preview}.${file.ext}`;
 }
 
 // ---- Folders ----
@@ -113,7 +118,7 @@ async function folderFor(root: string, path: string[]): Promise<string> {
 }
 
 /** The part's assembly folder under this kind's root (made when missing). */
-export async function partFolder(partID: string, kind: ProductionKind): Promise<string> {
+export async function partFolder(partID: string, kind: StoredKind): Promise<string> {
     const root = rootOf(kind);
     if (!root) throw new Error(`No Drive folder is set for ${kind} files`);
     const [boms, part] = await Promise.all([
@@ -158,6 +163,33 @@ export function queueDriveSync(fileId: string): Promise<void> {
 async function syncDrive(fileId: string): Promise<void> {
     const file = await ProductionFile.findById(fileId).lean<Rec>();
     if (!file) return;
+    await syncOne(file);
+    if (file.kind === "drawing") await syncPreviewsOf(fileId);
+}
+
+/**
+ * A drawing's previews follow it: the same state, revision, name parts and
+ * folder (so the archive too), and the trash only together with it.
+ */
+async function syncPreviewsOf(drawingId: string): Promise<void> {
+    const drawing = await ProductionFile.findById(drawingId).lean<Rec>();
+    if (!drawing) return;
+    const previews = await ProductionFile.find({ kind: "preview", previewOf: drawingId, trashedAt: { $exists: false } }).lean<Rec[]>();
+    for (const preview of previews) {
+        const set: Rec = {
+            state: drawing.state, seq: drawing.seq, catalogNumber: drawing.catalogNumber ?? "", folderId: drawing.folderId,
+            ...(Number.isInteger(drawing.revision) ? { revision: drawing.revision } : {}),
+            ...(drawing.archiveFolderId ? { archiveFolderId: drawing.archiveFolderId } : {}),
+            ...(drawing.trashedAt ? obsoleteSet(drawing.trashedBy, drawing.trashedAt) : {}),
+        };
+        await ProductionFile.updateOne({ _id: preview._id }, { $set: set });
+        const fresh = await ProductionFile.findById(preview._id).lean<Rec>();
+        if (fresh) await syncOne(fresh);
+    }
+}
+
+async function syncOne(file: Rec): Promise<void> {
+    const fileId = file._id as string;
     const state = file.state as FileState;
     if (state === "obsolete" || file.trashedAt) {
         // The archive keeps only old files: an obsolete one goes to Drive's trash (never deleted for good).
@@ -185,8 +217,6 @@ async function syncDrive(fileId: string): Promise<void> {
 
 // ---- Trash (obsolete files) ----
 
-/** Drive empties its trash after this long; the admin can restore until then. */
-export const TRASH_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const RETRY_MS = [60_000, 5 * 60_000, 30 * 60_000];
 const retries = new Map<string, number>();
 
@@ -282,7 +312,8 @@ async function bomPresence(files: Rec[]) {
  */
 export async function refreshPending(partIDs: string[]): Promise<number> {
     if (!partIDs.length) return 0;
-    const files = await ProductionFile.find({ partID: { $in: partIDs }, state: "current", trashedAt: { $exists: false } }).lean<Rec[]>();
+    // Previews follow their drawing; they never become pending by themselves.
+    const files = await ProductionFile.find({ partID: { $in: partIDs }, state: "current", trashedAt: { $exists: false }, kind: { $ne: "preview" } }).lean<Rec[]>();
     if (!files.length) return 0;
     const parts = new Map((await Part.find({ id: { $in: [...new Set(files.map((f) => f.partID))] } }, { id: 1, revision: 1, geometryHash: 1 }).lean<Rec[]>())
         .map((p) => [p.id, p]));
@@ -318,14 +349,16 @@ export function refreshPendingLater(partIDs: string[]): void {
  * "old" / "obsolete" archive them. Returns the files changed.
  */
 export async function decidePending(partID: string, state: DecidedState, who: string | undefined, only: (file: Rec) => boolean = () => true): Promise<Rec[]> {
-    const files = (await ProductionFile.find({ partID, state: "pending", trashedAt: { $exists: false } }).lean<Rec[]>()).filter(only);
+    const files = (await ProductionFile.find({ partID, state: "pending", trashedAt: { $exists: false }, kind: { $ne: "preview" } }).lean<Rec[]>()).filter(only);
     if (!files.length) return [];
     const part = await Part.findOne({ id: partID }, { revision: 1, geometryHash: 1, catalogNumber: 1 }).lean<Rec>();
     const inBom = await bomPresence(files);
     const now = new Date();
     const changed: Rec[] = [];
     for (const file of files) {
-        const set: Rec = { state, decidedBy: who ?? "", decidedAt: now, ...(state === "obsolete" ? obsoleteSet(who, now) : {}) };
+        // Drawings are never obsolete (the user's rule: they're updated later): Obsolete makes a drawing Old.
+        const fileState: DecidedState = state === "obsolete" && file.kind === "drawing" ? "old" : state;
+        const set: Rec = { state: fileState, decidedBy: who ?? "", decidedAt: now, ...(fileState === "obsolete" ? obsoleteSet(who, now) : {}) };
         if (state === "current") {
             Object.assign(set, {
                 inBom: inBom(file),
@@ -341,8 +374,8 @@ export async function decidePending(partID: string, state: DecidedState, who: st
     return changed;
 }
 
-/** What clients see of a file: no Drive ids or folders. */
-export function publicFile(file: Rec) {
+/** What clients see of a file: no Drive ids or folders. A drawing's preview shows only as its previewId. */
+export function publicFile(file: Rec, previewId?: string) {
     const o = file.onshape;
     return {
         id: file._id,
@@ -352,6 +385,8 @@ export function publicFile(file: Rec) {
         label: file.label ?? "",
         // From the state now (Drive is renamed a moment later).
         name: file.driveName ? driveNameOf(file, file.state) : "",
+        /** The number in its Drive name (" (n)" from 2): a line's G-code and picture with the same seq pair up. */
+        seq: Number.isInteger(file.seq) && file.seq > 0 ? file.seq : 1,
         mimeType: file.mimeType,
         size: file.size,
         catalogNumber: file.catalogNumber ?? "",
@@ -359,12 +394,7 @@ export function publicFile(file: Rec) {
         state: file.state,
         ...(file.pendingReason ? { pendingReason: file.pendingReason } : {}),
         ...(file.replacedBy ? { replacedBy: file.replacedBy } : {}),
-        ...(file.trashedAt ? {
-            trashedAt: file.trashedAt,
-            trashedBy: file.trashedBy ?? "",
-            /** Drive empties its trash then; the admin can restore until this date. */
-            restoreUntil: new Date(new Date(file.trashedAt).getTime() + TRASH_KEEP_MS),
-        } : {}),
+        ...(previewId ? { previewId } : {}),
         uploadedBy: file.uploadedBy ?? "",
         createdAt: file.createdAt,
         ...(file.decidedBy !== undefined && file.decidedAt ? { decidedBy: file.decidedBy, decidedAt: file.decidedAt } : {}),

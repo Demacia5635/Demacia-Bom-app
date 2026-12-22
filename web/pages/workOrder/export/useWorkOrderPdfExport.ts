@@ -10,7 +10,7 @@ import { partTypeLabel } from "../../../util/partTypeLabel";
 import { partTypeOf } from "../../../../shared/util/parts/partType";
 import { workOrderTitle } from "../../../util/workOrders/workOrderAddress";
 import { strings } from "../workOrder.strings";
-import { filesOfPart, type WorkOrderFiles } from "../../../util/workOrders/productionFiles";
+import { downloadName, filesOfPart, type WorkOrderFiles } from "../../../util/workOrders/productionFiles";
 import { stateText } from "../files/fileState";
 import { strings as fileStrings } from "../files/files.strings";
 
@@ -42,13 +42,13 @@ const day = (value?: string | Date) => {
  * element around the table; `pdfProgress` is null when idle.
  */
 /**
- * A line's files as text for the PDF: "name (state)" each, G-code, pictures,
- * then drawings; removed ones say so. Never their content or a link (#57, #40).
+ * A line's files as text for the PDF: "Drive name (state)" each (never the uploaded name), G-code, pictures,
+ * then drawings; obsolete ones are left out (filesOfPart). Never their content or a link (#57, #40).
  */
 export function filesText(files: WorkOrderFiles | null, partID: string | undefined, t: typeof fileStrings.t = fileStrings.t): string {
   const { gcode, picture, drawing } = filesOfPart(files, partID);
   return [...gcode, ...picture, ...drawing]
-    .map((f) => `${f.label || f.name} (${f.trashedAt ? t("stateObsolete") : stateText(f, t).text})`)
+    .map((f) => `${downloadName(f)} (${stateText(f, t).text})`)
     .join("; ");
 }
 
@@ -71,6 +71,7 @@ export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, tot
     const columns: PdfColumn[] = [
       { label: t("colCatalogNumber"), kind: "code" },
       { label: t("colName"), kind: "name" },
+      { label: t("colDesigner"), kind: "text" },
       { label: t("colRevision"), kind: "num" },
       { label: t("pdfPartType"), kind: "num" },
       { label: t("pdfQty"), kind: "qty" },
@@ -107,6 +108,7 @@ export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, tot
           cells: [
             r.catalogNumber,
             r.name,
+            r.designer,
             r.revision ?? "",
             partTypeLabel(r.partType ?? partTypeOf(r)),
             String(r.quantityTotal ?? ""),

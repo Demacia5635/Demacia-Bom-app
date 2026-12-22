@@ -13,6 +13,8 @@ interface RecordCardItem {
   quantity?: number;
   /** A small note after the name ("Sub-assembly", "Bought"). */
   tag?: string;
+  /** One more line under the catalog number, e.g. "Designer: Dana". */
+  detail?: string;
 }
 
 /**
@@ -54,6 +56,7 @@ export default function RecordCardList<Row>({ rows, item, onOpen, extra, empty }
                     .filter(Boolean)
                     .flatMap((part, i) => (i > 0 ? [" · ", part] : [part]))}
                 </span>
+                {it.detail && <span className={`block text-xs ${theme.textMuted}`}>{it.detail}</span>}
               </span>
               {it.quantity != null && (
                 <span className="shrink-0 text-end">

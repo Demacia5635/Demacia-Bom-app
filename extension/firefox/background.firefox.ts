@@ -3,8 +3,9 @@
  *
  * Firefox has no chrome.sidePanel; it has one sidebar per window
  * (sidebarAction). To keep the panel tied to one Onshape tab like in Chrome,
- * each tab it's opened for gets its own panel document, panel.html?tab=<id>
- * (onshapeTab.ts reads that ID). Firefox shows a tab's panel while that tab is
+ * each tab it's opened for gets its own shell page, shell/panel.html?tab=<id>
+ * (onshapeTab.ts reads that ID; from 6.1.0 F the shell iframes the hosted
+ * panel, as in Chrome). Firefox shows a tab's panel while that tab is
  * active and the manifest's default panel on other tabs.
  *
  * Differences from Chrome:
@@ -16,9 +17,33 @@
  *    the sidebar menu.
  */
 
+import { refreshIfNeeded } from "../common/googleSession";
 import { isOnshapeUrl, OPEN_PANEL_MESSAGE } from "../common/messages";
+import { parseShellOptions, SHELL_OPTIONS_KEY } from "../chrome/shell/shellOptions";
+import { FIREFOX_PANEL_PATH as PANEL_PATH } from "../common/build/firefoxManifest";
 
-const PANEL_PATH = "panel.html";
+// ---- What the website sets for the shell, and the quiet Google session renewal ----
+// The same as Chrome's background.ts (kept there as it is: Chrome's build stays 6.0.0's).
+
+/** Read hourly: e.g. which Onshape tabs get the in-page "BOM" button. */
+const SHELL_CONFIG_URL = `${__WEBSITE_URL__}panel/shell-config.json`;
+
+async function readShellConfig(): Promise<void> {
+  try {
+    const res = await fetch(SHELL_CONFIG_URL, { cache: "no-store" });
+    if (res.ok) await chrome.storage.local.set({ [SHELL_OPTIONS_KEY]: parseShellOptions(await res.json()) });
+  } catch {
+    // Unreachable: the last copy (or assemblies only) stays.
+  }
+}
+
+chrome.alarms.create("shell-config", { periodInMinutes: 60 }).catch(console.error);
+chrome.alarms.create("session-refresh", { periodInMinutes: 24 * 60 }).catch(console.error);
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "shell-config") void readShellConfig();
+  if (alarm.name === "session-refresh") void refreshIfNeeded();
+});
+void readShellConfig();
 
 /** The part of Firefox's sidebarAction API used here (not in @types/chrome). */
 interface SidebarAction {

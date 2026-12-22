@@ -25,7 +25,7 @@ import type BomTableRow from "../../../../shared/util/misc/bomTableRow";
 import { buildBomColumns } from "../../bom/BomColumns";
 import { partRecordRow, subAssemblyRow } from "../../bom/bomRows";
 import { readOnlyColumns } from "../../../auth/auth";
-import { CardViewToggle } from "../../../components/RecordCardList";
+import ViewSwitch from "../../../components/ViewSwitch";
 import { useLanguage } from "../../../../shared/i18n/language";
 
 /** A search result: a part, or a sub-assembly (an assembly some other assembly uses). */
@@ -167,7 +167,7 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
     const textSubdued = "text-zinc-600"; // the same in both themes
 
     return (
-        <div className={`min-h-screen p-4 sm:p-6 space-y-6 transition-colors duration-200 ${theme.page}`}>
+        <div className={`flex-1 p-4 sm:p-6 space-y-6 transition-colors duration-200 ${theme.page}`}>
             {/* Header & Search Bar */}
             <div className="max-w-6xl mx-auto space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -177,11 +177,8 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                             {standard ? t("standardIntro") : t("catalogIntro")}
                         </p>
                     </div>
-                    <div className="flex items-center gap-4">
-                        <div className={`text-xs ${theme.textMuted} font-mono`}>
-                            {t("results")} <span className={`${theme.textValue} font-bold`}>{filteredItems.length}</span>
-                        </div>
-                        <CardViewToggle tableView={tableView} onChange={changeTableView} />
+                    <div className={`text-xs ${theme.textMuted} font-mono`}>
+                        {t("results")} <span className={`${theme.textValue} font-bold`}>{filteredItems.length}</span>
                     </div>
                 </div>
 
@@ -214,8 +211,20 @@ function PartsSearchPage({ standard = false }: { standard?: boolean }) {
                 </div>
             </div>
 
-            {/* Results Grid */}
+            {/* Results: "View: Cards | Table" at the start of the row (as on the BOM page), then the cards or the table. */}
             <div className="max-w-6xl mx-auto">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3">
+                    <ViewSwitch
+                        label={t("view")}
+                        groupLabel={t(standard ? "itemsView" : "partsView")}
+                        options={[
+                            { key: "cards", label: t("viewCards") },
+                            { key: "table", label: t("viewTable") },
+                        ]}
+                        value={tableView ? "table" : "cards"}
+                        onChange={(key) => changeTableView(key === "table")}
+                    />
+                </div>
                 {loading ? (
                     <SkeletonCards label={standard ? t("loadingStandard") : t("loadingParts")} />
                 ) : error ? (

@@ -28,6 +28,7 @@ One file per version: `v<version>.md`, listing what changed in the server (`serv
 | [6.13.2](v6.13.2.md) | 2026-12-22 | Work-order numbers |
 | [6.13.3](v6.13.3.md) | 2026-12-22 | Files on work-order parts |
 | [6.13.4](v6.13.4.md) | 2026-12-22 | Two Drive folders for work-order files: CNC files and Drawings |
+| [6.13.5](v6.13.5.md) | 2026-12-22 | Drawing previews; obsolete files no longer listed; STL millimetre marker |
 | [6.5.5](v6.5.5.md) | 2026-12-06 | A new work order's lines keep only the editable fields (Sec N4) |
 | [6.5.4](v6.5.4.md) | 2026-12-05 | A new work order's lines checked, its text capped (Sec L15) |
 | [6.5.3](v6.5.3.md) | 2026-12-05 | Work-order line edits and CNC merges checked on the server (Sec L14) |

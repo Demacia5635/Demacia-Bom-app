@@ -74,6 +74,8 @@ export default interface AssemblyBomRow extends BomTableRow {
   saved?: {
     avatarID?: string;
     stlLink?: string;
+    /** "mm": the saved STL was exported in millimetres (stlUnits.ts); absent: before the fix (metres), re-exported on Publish. */
+    stlUnits?: string;
     parasolidLink?: string;
     filesModelVersion?: string;
     /** The part's shape fingerprint as saved (geometryHash.ts); read again when its model changed. */

@@ -4,6 +4,7 @@
  * review D2).
  *
  * POST /db/workOrder/id/:id/files?partID=&kind=gcode|picture|drawing&label=[&replaces=&replacedAs=old|obsolete]
+ *   A drawing's replacedAs is old only (drawings are never obsolete: 400 DRAWING_CANT_BE_OBSOLETE).
  *   kind=drawing (a PDF) belongs to the part, not the work order: it shows on
  *   every work order with the part, and replaces / the 20-file cap count the
  *   part's drawings. Nothing Onshape comes with it (no link): until the
@@ -23,6 +24,8 @@ import Bom from "../../models/Bom";
 import ProductionFile from "../../models/ProductionFile";
 import { isBoughtType } from "../../../shared/util/parts/partType";
 import { displayLabel, sniffFile, type ProductionKind } from "../../lib/fileSniff";
+import { queuePreview } from "../../services/productionFiles/preview/drawingPreviews";
+import { isPreviewPng } from "../../services/productionFiles/preview/previewRender";
 import { hiddenOrderReply } from "./workOrderDeletes";
 import { bomLineIDs } from "./workOrderSummary";
 import { driveNameOf, MAX_FILES_PER_LINE, PRODUCTION_MAX_BYTES, productionConfigured, publicFile, refreshPending, retryPendingTrash } from "../../services/productionFiles/productionFiles";
@@ -114,6 +117,7 @@ export async function checkWorkOrderUpload(req: Request<{ id: string }>, res: Re
         if (req.query.replaces !== undefined && (!replaces || !FILE_ID.test(replaces))) return fail(res, 400, "BAD_REPLACES", "replaces must be a file id", ["replaces"]);
         const replacedAs = one(req.query.replacedAs) ?? "old";
         if (!(REPLACED_AS as readonly string[]).includes(replacedAs)) return fail(res, 400, "BAD_REPLACED_AS", "replacedAs must be old or obsolete", ["replacedAs"]);
+        if (kind === "drawing" && replacedAs === "obsolete") return fail(res, 400, "DRAWING_CANT_BE_OBSOLETE", "A replaced drawing becomes Old; drawings are never obsolete", ["replacedAs"]);
         if (req.query.label !== undefined && typeof req.query.label !== "string") return fail(res, 400, "BAD_LABEL", "label must be text", ["label"]);
 
         const order = await WorkOrder.findOne({ id: req.params.id }, { id: 1, serialNumber: 1, name: 1, bomID: 1, "parts.partID": 1, deletion: 1 }).lean<Rec>();
@@ -187,6 +191,8 @@ export async function uploadWorkOrderFile(req: Request<{ id: string }>, res: Res
                 message: `${whoOf(who)} ${replaced ? "replaced" : "added"} ${what} for ${part.name || part.id} in work order ${workOrderLabel(order)}`,
                 details: { fileId: saved._id, partID: part.id, kind, ...(replaced ? { replaced: replaced._id, replacedAs } : {}) },
             });
+        // Its preview is drawn after this reply, in the background (never fails the upload).
+        if (drawing) queuePreview(saved._id);
         return res.status(201).json(publicFile(saved));
     } catch (err) {
         return next(err);
@@ -203,12 +209,18 @@ export async function listWorkOrderFiles(req: Request<{ id: string }>, res: Resp
         retryPendingTrash();
         const ownFiles = await ProductionFile.find({ workOrderID: order.id, state: { $in: ["current", "pending"] } }, { partID: 1 }).lean<Rec[]>();
         await refreshPending([...new Set([...lineIDs, ...ownFiles.map((f) => f.partID)])]);
+        // Obsolete files aren't listed at all (the user's rule: obsolete means gone); their records and audit stay, the file in Drive's trash.
+        const shown: Rec = { state: { $ne: "obsolete" }, trashedAt: { $exists: false } };
         const [files, drawings] = await Promise.all([
-            // Trashed (obsolete) files stay listed, without a download.
-            ProductionFile.find({ workOrderID: order.id }).sort({ createdAt: 1 }).lean<Rec[]>(),
-            lineIDs.size ? ProductionFile.find({ kind: "drawing", partID: { $in: [...lineIDs] } }).sort({ createdAt: 1 }).lean<Rec[]>() : [],
+            ProductionFile.find({ workOrderID: order.id, ...shown }).sort({ createdAt: 1 }).lean<Rec[]>(),
+            lineIDs.size ? ProductionFile.find({ kind: "drawing", partID: { $in: [...lineIDs] }, ...shown }).sort({ createdAt: 1 }).lean<Rec[]>() : [],
         ]);
-        return res.status(200).json({ files: files.map(publicFile), drawings: drawings.map(publicFile) });
+        // A drawing's preview shows only as its previewId (never as a file of its own).
+        const previews = drawings.length
+            ? await ProductionFile.find({ kind: "preview", previewOf: { $in: drawings.map((d) => d._id) }, trashedAt: { $exists: false } }, { _id: 1, previewOf: 1 }).lean<Rec[]>()
+            : [];
+        const previewIdOf = new Map(previews.map((p) => [p.previewOf as string, p._id as string]));
+        return res.status(200).json({ files: files.map((f) => publicFile(f)), drawings: drawings.map((d) => publicFile(d, previewIdOf.get(d._id))) });
     } catch (err) {
         return next(err);
     }
@@ -231,6 +243,11 @@ export async function getProductionFileContent(req: Request<{ fileId: string }>,
         if (!file) return fail(res, 404, "FILE_NOT_FOUND", "File not found");
         // Refused as soon as it's obsolete, whatever happened in Drive yet.
         if (file.state === "obsolete" || file.trashedAt) return fail(res, 404, "FILE_REMOVED", "This file is obsolete and was moved to the trash");
+        // A drawing's preview: only while its drawing is there (the same check as the drawing's own download), and only as a PNG.
+        if (file.kind === "preview") {
+            const drawing = typeof file.previewOf === "string" ? await ProductionFile.findOne({ _id: file.previewOf, kind: "drawing" }).lean<Rec>() : null;
+            if (!drawing || drawing.trashedAt || drawing.state === "obsolete" || file.mimeType !== "image/png") return fail(res, 404, "FILE_NOT_FOUND", "File not found");
+        }
         if (file.workOrderID) {
             const order = await WorkOrder.findOne({ id: file.workOrderID }, { deletion: 1 }).lean<Rec>();
             if (!order || order.deletion?.state === "deleted") return fail(res, 404, "FILE_NOT_FOUND", "File not found");
@@ -250,6 +267,7 @@ export async function getProductionFileContent(req: Request<{ fileId: string }>,
             return fail(res, 502, "DRIVE_FAILED", "Couldn't read the file from Google Drive");
         }
         const inline = INLINE_TYPES.has(file.mimeType);
+        if (file.kind === "preview" && !isPreviewPng(content.data)) return fail(res, 404, "FILE_NOT_FOUND", "File not found");
         res.setHeader("Content-Type", file.kind === "gcode" ? "text/plain; charset=utf-8" : file.mimeType);
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");

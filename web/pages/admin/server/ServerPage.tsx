@@ -16,6 +16,7 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import { extensionSignInView, type ExtensionSignInStatus } from "./extensionSignIn";
 import { timeAgo } from "../activity/activityData";
 import WorkOrderSerialsSection from "./WorkOrderSerialsSection";
+import DrawingPreviewsSection from "./DrawingPreviewsSection";
 
 interface OrganizeJob {
   id: string;
@@ -99,7 +100,7 @@ export default function ServerPage() {
   const routes = status?.requests?.routes ?? [];
 
   return (
-    <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
       <div className="max-w-6xl mx-auto space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
@@ -152,6 +153,7 @@ export default function ServerPage() {
             </div>
 
             <WorkOrderSerialsSection className={tile} />
+            <DrawingPreviewsSection className={tile} />
 
             <section className={`${tile} space-y-2`}>
               <h2 className={head}>Drive sort and cleanup runs</h2>

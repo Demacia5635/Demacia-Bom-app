@@ -51,6 +51,7 @@ import { strings } from "./workOrder.strings";
 import { rememberSerial, workOrderPath, workOrderTitle } from "../../util/workOrders/workOrderAddress";
 import { filesColumn, useWorkOrderFiles } from "./files/useWorkOrderFiles";
 import LineFilesDialog from "./files/LineFilesDialog";
+import { lineTitle } from "../../util/workOrders/productionFiles";
 import CardFilesButton from "./files/CardFilesButton";
 
 /** The table columns without Size, for when "Show size" is off. */
@@ -590,6 +591,7 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                                 revision: row.revision,
                                 quantity: row.quantityTotal,
                                 tag: isPurchasedRow(row) ? t("bought") : undefined,
+                                detail: row.designer ? t("cardDesigner", { name: isolate(row.designer) }) : undefined,
                             })}
                             onOpen={(row) => void handleShowPartData(row)}
                             extra={(row) => (
@@ -709,7 +711,7 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
               <LineFilesDialog
                 workOrderID={workOrderID}
                 partID={filesFor.partID}
-                title={[filesFor.catalogNumber, filesFor.name].filter(Boolean).join(" ")}
+                title={lineTitle(filesFor.catalogNumber, filesFor.name)}
                 files={woFiles}
                 readOnly={hidden}
                 onChanged={reloadFiles}

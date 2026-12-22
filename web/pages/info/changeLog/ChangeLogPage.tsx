@@ -134,7 +134,7 @@ export default function ChangeLogPage() {
 
   const select = `border rounded-lg px-3 py-2 text-sm ${theme.input}`;
   return (
-    <div className={`min-h-screen p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
+    <div className={`flex-1 p-4 sm:p-6 transition-colors duration-200 ${theme.page}`}>
       <div className="max-w-5xl mx-auto space-y-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Change Log</h1>
