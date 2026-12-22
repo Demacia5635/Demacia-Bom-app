@@ -481,11 +481,6 @@ export class GoogleDriveService {
     this.notTeamFileCache.delete(fileId);
   }
 
-  /** Takes a file out of Drive's trash (the admin's restore of an obsolete production file). */
-  async untrashNow(fileId: string): Promise<void> {
-    await this.stagingCall(() => this.drive.files.update({ fileId, requestBody: { trashed: false } }));
-  }
-
   private assertImageFolderConfigured() {
     if (!IMAGE_FOLDER_ID) {
       throw new Error(

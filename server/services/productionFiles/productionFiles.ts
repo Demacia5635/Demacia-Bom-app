@@ -217,8 +217,6 @@ async function syncOne(file: Rec): Promise<void> {
 
 // ---- Trash (obsolete files) ----
 
-/** Drive empties its trash after this long; the admin can restore until then. */
-export const TRASH_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const RETRY_MS = [60_000, 5 * 60_000, 30 * 60_000];
 const retries = new Map<string, number>();
 
@@ -397,12 +395,6 @@ export function publicFile(file: Rec, previewId?: string) {
         ...(file.pendingReason ? { pendingReason: file.pendingReason } : {}),
         ...(file.replacedBy ? { replacedBy: file.replacedBy } : {}),
         ...(previewId ? { previewId } : {}),
-        ...(file.trashedAt ? {
-            trashedAt: file.trashedAt,
-            trashedBy: file.trashedBy ?? "",
-            /** Drive empties its trash then; the admin can restore until this date. */
-            restoreUntil: new Date(new Date(file.trashedAt).getTime() + TRASH_KEEP_MS),
-        } : {}),
         uploadedBy: file.uploadedBy ?? "",
         createdAt: file.createdAt,
         ...(file.decidedBy !== undefined && file.decidedAt ? { decidedBy: file.decidedBy, decidedAt: file.decidedAt } : {}),

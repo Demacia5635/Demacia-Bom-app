@@ -65,10 +65,11 @@ const productionFileSchema = new mongoose.Schema(
     archiveFolderId: { type: String },
     driveName: { type: String },
     /**
-     * Obsolete, so moved to Drive's trash (Drive keeps it 30 days; the admin
-     * can restore it until then). Only because a person chose it: Obsolete
-     * for a pending file in Publish BOM, a replace on the same line, or the
-     * admin. The record stays listed; its content can't be downloaded.
+     * Obsolete, so moved to Drive's trash (Drive keeps it 30 days; no restore
+     * in the app: the user's rule, obsolete means gone). Only because a person
+     * chose it: Obsolete for a pending file in Publish BOM, a replace on the
+     * same line, or the admin. The record and its audit stay, but it's never
+     * listed again and its content can't be downloaded.
      */
     trashedAt: { type: Date },
     trashedBy: { type: String },

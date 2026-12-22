@@ -209,10 +209,11 @@ export async function listWorkOrderFiles(req: Request<{ id: string }>, res: Resp
         retryPendingTrash();
         const ownFiles = await ProductionFile.find({ workOrderID: order.id, state: { $in: ["current", "pending"] } }, { partID: 1 }).lean<Rec[]>();
         await refreshPending([...new Set([...lineIDs, ...ownFiles.map((f) => f.partID)])]);
+        // Obsolete files aren't listed at all (the user's rule: obsolete means gone); their records and audit stay, the file in Drive's trash.
+        const shown: Rec = { state: { $ne: "obsolete" }, trashedAt: { $exists: false } };
         const [files, drawings] = await Promise.all([
-            // Trashed (obsolete) files stay listed, without a download.
-            ProductionFile.find({ workOrderID: order.id }).sort({ createdAt: 1 }).lean<Rec[]>(),
-            lineIDs.size ? ProductionFile.find({ kind: "drawing", partID: { $in: [...lineIDs] } }).sort({ createdAt: 1 }).lean<Rec[]>() : [],
+            ProductionFile.find({ workOrderID: order.id, ...shown }).sort({ createdAt: 1 }).lean<Rec[]>(),
+            lineIDs.size ? ProductionFile.find({ kind: "drawing", partID: { $in: [...lineIDs] }, ...shown }).sort({ createdAt: 1 }).lean<Rec[]>() : [],
         ]);
         // A drawing's preview shows only as its previewId (never as a file of its own).
         const previews = drawings.length

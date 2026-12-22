@@ -155,12 +155,6 @@ beforeAll(async () => {
             if (f) f.trashed = true;
             driveCalls.push(`trash ${id}`);
         },
-        untrashNow: async (id: string) => {
-            const f = driveFiles.get(id);
-            if (!f || f.expired) throw Object.assign(new Error("File not found"), { code: 404 });
-            f.trashed = false;
-            driveCalls.push(`untrash ${id}`);
-        },
         getFileContent: async (id: string) => ({ data: driveFiles.get(id)!.data, mimeType: "application/octet-stream" }),
     });
     ((await import("../../../../server/models/Event")).default as any).create = async (e: Rec) => { events.push(e); return e; };
@@ -306,10 +300,12 @@ describe("uploading G-code and pictures", () => {
         // An old file can't be replaced (so not trashed that way).
         expect((await upload({ replaces: a.id, replacedAs: "obsolete" }, GCODE)).status).toBe(404);
         expect(c.state).toBe("current");
+        // Obsolete means gone (the user's rule): not listed; the record stays.
         const listed = (await (await get("/db/workOrder/id/wo-1/files")).json()).files;
-        const shown = listed.find((f: Rec) => f.id === b.id);
-        expect(shown).toMatchObject({ state: "obsolete", trashedBy: "Dana Bar", decidedBy: "Dana Bar" });
-        expect(new Date(shown.restoreUntil).getTime() - new Date(shown.trashedAt).getTime()).toBe(30 * 24 * 3600 * 1000);
+        expect(listed.map((f: Rec) => f.id)).toEqual([a.id, c.id]);
+        // seq keeps counting the obsolete one, so its Drive name is never taken again.
+        expect(c.seq).toBe(3);
+        expect(c.name).toBe("2714-1102-gcode v3 Up to date (3).nc");
         const download = await get(`/db/workOrder/files/${b.id}/content`);
         expect(download.status).toBe(404);
         expect(await download.json()).toMatchObject({ code: "FILE_REMOVED" });
@@ -654,7 +650,7 @@ describe("drawing previews (#40): the first page as a PNG, following its drawing
         expect(driveFiles.get(p.driveFileId)).toMatchObject({ name: "2714-1102-drawing v3 Old (preview).png", parents: ["fold_fold_drawRoot0000001_2714_1000_archive"] });
         expect(driveFiles.get(files.find((f) => f._id === first.id)!.driveFileId)!.parents).toEqual(["fold_fold_drawRoot0000001_2714_1000_archive"]);
     });
-    it("can't be acted on directly: upload kind, replace, trash, restore, pending and states ignore it", async () => {
+    it("can't be acted on directly: upload kind, replace, trash, pending and states ignore it", async () => {
         previews.setPreviewRendererForTests(withPreview);
         const d = await (await drawing({})).json();
         await previews.previewsSettled();
@@ -664,9 +660,6 @@ describe("drawing previews (#40): the first page as a PNG, following its drawing
         const trash = await post(`/admin/production-files/${p._id}/trash`, {}, "admin");
         expect(trash.status).toBe(400);
         expect(await trash.json()).toMatchObject({ code: "PREVIEW_FOLLOWS_DRAWING" });
-        const restore = await post(`/admin/production-files/${p._id}/restore`, { state: "current" }, "admin");
-        expect(restore.status).toBe(400);
-        expect(await restore.json()).toMatchObject({ code: "PREVIEW_FOLLOWS_DRAWING" });
         expect(p.trashedAt).toBeUndefined();
         // The part changes: the drawing waits for a decision; its preview is never listed or decided by itself.
         parts[0].geometryHash = "hash-4";
@@ -728,30 +721,21 @@ describe("the trash", () => {
         await vi.waitFor(() => expect(files[0].trashPending).toBeUndefined());
         expect(driveFiles.get(files[0].driveFileId)!.trashed).toBe(true);
     });
-    it("admin trash: admin only; the file stays listed as obsolete", async () => {
+    it("admin trash: admin only; the file disappears from the list", async () => {
         const g = await (await upload({}, GCODE)).json();
         expect((await post(`/admin/production-files/${g.id}/trash`, {}, "website")).status).toBe(403);
         expect((await post(`/admin/production-files/${g.id}/trash`, {}, "admin")).status).toBe(204);
         expect(driveFiles.get(files[0].driveFileId)!.trashed).toBe(true);
-        expect((await (await get("/db/workOrder/id/wo-1/files")).json()).files).toEqual([expect.objectContaining({ id: g.id, state: "obsolete", trashedBy: "Admin" })]);
+        expect((await (await get("/db/workOrder/id/wo-1/files")).json()).files).toEqual([]);
+        expect(files[0]).toMatchObject({ state: "obsolete", trashedBy: "Admin" });
         expect((await post(`/admin/production-files/${g.id}/trash`, {}, "admin")).status).toBe(404);
     });
-    it("admin restore: out of Drive's trash as old or current; 410 once Drive emptied it", async () => {
+    it("no restore in the app: the route is gone", async () => {
         const g = await (await upload({}, GCODE)).json();
         await post(`/admin/production-files/${g.id}/trash`, {}, "admin");
-        expect((await post(`/admin/production-files/${g.id}/restore`, { state: "old" }, "website")).status).toBe(403);
-        expect((await post(`/admin/production-files/${g.id}/restore`, { state: "obsolete" }, "admin")).status).toBe(400);
-        const r = await post(`/admin/production-files/${g.id}/restore`, { state: "old" }, "admin");
-        expect(r.status).toBe(200);
-        expect(await r.json()).toMatchObject({ id: g.id, state: "old", decidedBy: "Admin" });
-        await settle();
-        expect(files[0].trashedAt).toBeUndefined();
-        expect(driveFiles.get(files[0].driveFileId)).toMatchObject({ trashed: false, name: "2714-1102-gcode v3 Old.nc", parents: ["fold_fold_cncRoot00000001_2714_1000_archive"] });
-        await vi.waitFor(() => expect(events.some((e) => e.kind === "productionFile.restore")).toBe(true));
         expect((await post(`/admin/production-files/${g.id}/restore`, { state: "old" }, "admin")).status).toBe(404);
-        await post(`/admin/production-files/${g.id}/trash`, {}, "admin");
-        driveFiles.get(files[0].driveFileId)!.expired = true;
-        expect((await post(`/admin/production-files/${g.id}/restore`, { state: "current" }, "admin")).status).toBe(410);
+        expect(files[0]).toMatchObject({ state: "obsolete" });
+        expect(driveFiles.get(files[0].driveFileId)!.trashed).toBe(true);
     });
 });
 
