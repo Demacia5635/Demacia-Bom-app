@@ -58,23 +58,34 @@ export function findDrawingTab(elements: DocumentElement[], part: Pick<AssemblyB
   return /^part \d+$/i.test(name) ? null : pick(norm(name));
 }
 
-/** The shell refused the export: this extension can't export drawings (yet). */
-const isRefused = (err: unknown) => (err as { code?: unknown })?.code === "NOT_ALLOWED";
+/**
+ * Why drawings can't be done at all this session, from an error (null: just
+ * this part failed): the shell refused the export (this extension can't
+ * export, NOT_ALLOWED), or the server has no production files folder set
+ * (503 FILES_NOT_CONFIGURED, Sec). Either would fail every drawing on every
+ * publish, so drawings stop for the session with one console note.
+ */
+export type DrawingsOff = "extension" | "server";
+const offReason = (err: unknown): DrawingsOff | null => {
+  const code = (err as { code?: unknown })?.code;
+  return code === "NOT_ALLOWED" ? "extension" : code === "FILES_NOT_CONFIGURED" ? "server" : null;
+};
 
-/** Switched off for the session once the shell refuses an export. */
-let unavailable = false;
-export const drawingExportsUnavailable = () => unavailable;
+/** Switched off for the session (and why) once an export or upload can't work at all. */
+let off: DrawingsOff | null = null;
+export const drawingExportsUnavailable = () => off !== null;
 /** For tests. */
 export function resetDrawingExports(): void {
-  unavailable = false;
+  off = null;
 }
 
 export interface DrawingRunResult {
   exported: number;
   /** One line per failed part ("Couldn't export the drawing of ..."). */
   problems: string[];
-  /** The shell can't export: said once. */
+  /** Drawings can't be done this session: said once, with why (`off`). */
   unavailable: boolean;
+  off?: DrawingsOff;
 }
 
 /**
@@ -86,8 +97,8 @@ export async function exportChangedDrawings(
   parts: AssemblyBomRow[],
   deps: { api: DrawingsApi; sources: DrawingSources; recordIdOf: (row: AssemblyBomRow) => string; onStep?: (row: AssemblyBomRow) => void; failed: (name: string, error: string) => string }
 ): Promise<DrawingRunResult> {
-  const result: DrawingRunResult = { exported: 0, problems: [], unavailable };
-  if (unavailable) return result;
+  const result: DrawingRunResult = { exported: 0, problems: [], unavailable: off !== null };
+  if (off) return result;
   const made = parts.filter((p) => !p.isAssembly && !isBoughtRow(p) && !p.insideBought && p.wvmType === "w" && p.documentID && p.wvmID);
   if (made.length === 0) return result;
 
@@ -95,6 +106,11 @@ export async function exportChangedDrawings(
   try {
     last = await deps.api.lastExports(made.map(deps.recordIdOf));
   } catch (err) {
+    const reason = offReason(err);
+    if (reason) {
+      off = reason;
+      return { ...result, unavailable: true, off: reason };
+    }
     result.problems.push(deps.failed("", String((err as Error)?.message || err)));
     return result;
   }
@@ -121,9 +137,11 @@ export async function exportChangedDrawings(
       await deps.api.saveDrawing(id, pdf, { elementId: tab.id, microversion, tabName: tab.name });
       result.exported++;
     } catch (err) {
-      if (isRefused(err)) {
-        unavailable = true;
+      const reason = offReason(err);
+      if (reason) {
+        off = reason;
         result.unavailable = true;
+        result.off = reason;
         return result;
       }
       result.problems.push(deps.failed(name, String((err as Error)?.message || err)));
