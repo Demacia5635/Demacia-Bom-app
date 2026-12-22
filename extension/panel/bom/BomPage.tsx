@@ -1588,7 +1588,7 @@ export default function BomPage() {
                       // with nothing pending any more: the list is read again, to check and save again.
                       const result = await decideFiles(woFilesApi, fileStatesAsk.pending, choices, fileStatesAsk.bomID);
                       if ("pending" in result) {
-                        setFileStatesAsk({ ...fileStatesAsk, pending: result.pending, notice: tWoFiles("statesNothingPending") });
+                        setFileStatesAsk({ ...fileStatesAsk, pending: result.pending, notice: tWoFiles(result.reason === "drawingsOnly" ? "statesDrawingsOnly" : "statesNothingPending") });
                       } else {
                         fileStatesAsk.resolve();
                         setFileStatesAsk(null);

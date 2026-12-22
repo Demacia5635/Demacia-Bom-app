@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-const { applyToAll, choicesToSend, decideFiles, filesToTrash, fileText, partsLeft } = await import("../../../../../extension/panel/bom/publish/woFiles");
+const { applyToAll, choicesToSend, decideFiles, filesToTrash, fileText, partsLeft, statesFor } = await import("../../../../../extension/panel/bom/publish/woFiles");
 const { exportChangedDrawings, findDrawingTab, resetDrawingExports } = await import("../../../../../extension/panel/bom/publish/drawings");
 const { testRow } = await import("../rows/testRows");
 import type AssemblyBomRow from "../../../../../extension/panel/bom/models/assemblyBomRow";
@@ -47,7 +47,7 @@ describe("work-order file states (#40: no automatic states)", () => {
     expect(ok.pendingFiles).not.toHaveBeenCalled();
 
     const refused = api({ code: "NOTHING_PENDING", partIDs: ["a"] });
-    expect(await decideFiles(refused, pending, { a: "old", b: "current" }, "bom-1")).toEqual({ done: false, pending: [pending[1]] });
+    expect(await decideFiles(refused, pending, { a: "old", b: "current" }, "bom-1")).toEqual({ done: false, pending: [pending[1]], reason: "nothingPending" });
     expect(refused.pendingFiles).toHaveBeenCalledWith(["a", "b"], "bom-1");
 
     const allGone = api({ code: "NOTHING_PENDING", partIDs: ["a", "b"] });
@@ -55,6 +55,39 @@ describe("work-order file states (#40: no automatic states)", () => {
 
     const down = api(Object.assign(new Error("HTTP 500"), { statusCode: 500 }));
     await expect(decideFiles(down, pending, { a: "old", b: "current" }, "bom-1")).rejects.toThrow("HTTP 500");
+  });
+});
+
+describe("drawings can't be Obsolete (the user's rule, 2026-12-22)", () => {
+  const drawingsOnly = { partID: "d", name: "Bracket", catalogNumber: "2714-1003", files: [{ id: "g1", kind: "drawing" }] };
+  const mixed = { partID: "m", name: "Gear", catalogNumber: "2714-1004", files: [{ id: "g2", kind: "drawing" }, { id: "g3", kind: "gcode" }, { id: "g4", kind: "picture" }] };
+  const list = [drawingsOnly, mixed];
+
+  it("a part with only drawings is offered Up to date / Old; a mixed one all three", () => {
+    expect(statesFor(drawingsOnly)).toEqual(["current", "old"]);
+    expect(statesFor(mixed)).toEqual(["current", "old", "obsolete"]);
+  });
+
+  it("Apply to all Obsolete gives the drawings-only part Old; Obsolete there isn't an answer and isn't sent", () => {
+    expect(applyToAll(list, "obsolete")).toEqual({ d: "old", m: "obsolete" });
+    expect(partsLeft(list, { d: "obsolete", m: "old" }).map((p) => p.partID)).toEqual(["d"]);
+    expect(choicesToSend(list, { d: "obsolete", m: "obsolete" })).toEqual({ m: "obsolete" });
+  });
+
+  it("the trash warning never counts drawings", () => {
+    expect(filesToTrash(list, { d: "old", m: "obsolete" })).toBe(2);
+    expect(filesToTrash(list, { d: "obsolete", m: "old" })).toBe(0);
+  });
+
+  it("the server's refusal (the list was out of date): read again, answers kept, a notice", async () => {
+    const api = {
+      pendingFiles: vi.fn(async () => list),
+      saveFileStates: vi.fn(async () => {
+        throw { code: "DRAWING_CANT_BE_OBSOLETE", partIDs: ["m"] };
+      }),
+    };
+    expect(await decideFiles(api, list, { d: "old", m: "obsolete" }, "bom-1")).toEqual({ done: false, pending: list, reason: "drawingsOnly" });
+    expect(api.pendingFiles).toHaveBeenCalledWith(["d", "m"], "bom-1");
   });
 });
 

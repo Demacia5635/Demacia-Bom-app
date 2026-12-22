@@ -38,6 +38,13 @@ export const tWoFiles = texts(
       "Some of these files were decided elsewhere meanwhile, so nothing was saved. The list is up to date again: check it and save again.",
       "על חלק מהקבצים האלה כבר הוחלט במקום אחר בינתיים, ולכן שום דבר לא נשמר. הרשימה עודכנה: בדקו אותה ושמרו שוב.",
     ],
+    statesDrawingsOnly: [
+      "Some parts now have only drawings waiting, and drawings can't be Obsolete, so nothing was saved. The list is up to date again: check it and save again.",
+      "לחלק מהחלקים ממתינים עכשיו רק שרטוטים, ושרטוט לא יכול להיות מיושן, ולכן שום דבר לא נשמר. הרשימה עודכנה: בדקו אותה ושמרו שוב.",
+    ],
+    // Under a part with drawings: why it has no Obsolete, or what Obsolete does to them.
+    drawingsNoObsolete: ["Drawings can't be Obsolete: they get a newer version later.", "שרטוט לא יכול להיות מיושן: הוא יקבל גרסה חדשה בהמשך."],
+    drawingsBecomeOld: ["If Obsolete, its drawings become Old (drawings get a newer version later).", "אם נבחר מיושן, השרטוטים שלו יסומנו כישנים (שרטוט מקבל גרסה חדשה בהמשך)."],
     statesCheckFailed: [
       "Couldn't check which changed parts have work-order files: {error}. Set their files' states on the website.",
       `לא ניתן היה לבדוק לאילו חלקים ששונו יש קבצים בפקודות עבודה: {error}. קבעו את מצב הקבצים שלהם באתר.`,
