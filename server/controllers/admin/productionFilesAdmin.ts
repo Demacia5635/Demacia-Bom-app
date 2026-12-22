@@ -3,7 +3,8 @@
  *
  * POST /api/admin/production-files/:fileId/trash
  *   Makes the file obsolete and moves it to Drive's trash, like a member's
- *   Obsolete choice (database first, then Drive). It stays listed.
+ *   Obsolete choice (database first, then Drive). It stays listed. Not for
+ *   drawings: they're never obsolete (400 DRAWING_CANT_BE_OBSOLETE).
  * POST /api/admin/production-files/:fileId/restore { state: "old" | "current" }
  *   Takes a trashed file out of Drive's trash (only before Drive empties it,
  *   30 days after trashedAt: then 410 TRASH_EXPIRED) and gives it that state;
@@ -30,11 +31,15 @@ export async function trashProductionFile(req: Request<{ fileId: string }>, res:
         if (!FILE_ID.test(id)) return fail(res, 400, "BAD_FILE_ID", "A file id is required", ["fileId"]);
         const who = updatedByOf(req).updatedBy;
         const file = await ProductionFile.findOneAndUpdate(
-            { _id: id, trashedAt: { $exists: false } },
+            { _id: id, trashedAt: { $exists: false }, kind: { $ne: "drawing" } },
             { $set: { ...obsoleteSet(who), decidedBy: who ?? "", decidedAt: new Date() }, $unset: { pendingReason: "", pendingSince: "" } },
             { returnDocument: "after" },
         ).lean<Rec>();
-        if (!file) return fail(res, 404, "FILE_NOT_FOUND", "File not found (or already in the trash)");
+        if (!file) {
+            const drawing = await ProductionFile.exists({ _id: id, kind: "drawing" });
+            if (drawing) return fail(res, 400, "DRAWING_CANT_BE_OBSOLETE", "Drawings are never obsolete; a newer drawing makes it Old");
+            return fail(res, 404, "FILE_NOT_FOUND", "File not found (or already in the trash)");
+        }
         recordTrash(req, res, file, who, "the admin");
         await queueDriveSync(id);
         return res.status(204).send();

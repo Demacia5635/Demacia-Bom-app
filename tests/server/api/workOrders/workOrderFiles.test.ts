@@ -53,6 +53,7 @@ function matches(doc: Rec, filter: Rec): boolean {
         const have = k.includes(".") ? k.split(".").reduce<any>((v, p) => (Array.isArray(v) ? v.map((x) => x?.[p]) : v?.[p]), doc) : doc[k];
         if (want && typeof want === "object" && !Array.isArray(want)) {
             if ("$exists" in want) return (have !== undefined) === want.$exists;
+            if ("$ne" in want) return have !== want.$ne;
             if ("$in" in want) return Array.isArray(have) ? have.some((h) => want.$in.includes(h)) : want.$in.includes(have);
         }
         return Array.isArray(have) ? have.includes(want) : have === want;
@@ -101,6 +102,7 @@ beforeAll(async () => {
     ProductionFile.findOne = (f: Rec) => query(() => first(files, f));
     ProductionFile.findById = (id: string) => query(() => first(files, { _id: id }));
     ProductionFile.countDocuments = async (f: Rec) => files.filter((d) => matches(d, f)).length;
+    ProductionFile.exists = async (f: Rec) => (first(files, f) ? { _id: first(files, f)!._id } : null);
     ProductionFile.create = async (doc: Rec) => {
         const saved = { ...clone(doc), createdAt: new Date(), updatedAt: new Date() };
         files.push(saved);
@@ -513,6 +515,61 @@ describe("drawings uploaded by hand (until the extension saves them)", () => {
         expect((await drawing({})).status).toBe(201);
         expect(files.find((f) => f._id === hand.id)).toMatchObject({ state: "pending", pendingReason: "newDrawing" });
         expect(driveFiles.size).toBe(2);
+    });
+});
+
+describe("drawings are never obsolete (they're updated later)", () => {
+    it("a replaced drawing can only become Old", async () => {
+        const a = await (await upload({ kind: "drawing" }, PDF)).json();
+        const r = await upload({ kind: "drawing", replaces: a.id, replacedAs: "obsolete" }, PDF);
+        expect(r.status).toBe(400);
+        expect(await r.json()).toMatchObject({ code: "DRAWING_CANT_BE_OBSOLETE", fields: ["replacedAs"] });
+        expect(files).toHaveLength(1);
+        expect(files[0]).toMatchObject({ state: "current" });
+        expect(driveFiles.size).toBe(1);
+    });
+    it("the admin can't make a drawing obsolete; G-code still can", async () => {
+        const d = await (await upload({ kind: "drawing" }, PDF)).json();
+        const r = await post(`/admin/production-files/${d.id}/trash`, {}, "admin");
+        expect(r.status).toBe(400);
+        expect(await r.json()).toMatchObject({ code: "DRAWING_CANT_BE_OBSOLETE" });
+        expect(files[0].state).toBe("current");
+        expect(files[0].trashedAt).toBeUndefined();
+        const g = await (await upload({}, GCODE)).json();
+        expect((await post(`/admin/production-files/${g.id}/trash`, {}, "admin")).status).toBe(204);
+    });
+    it("Publish BOM: a part with only a pending drawing is Up to date or Old, never Obsolete; nothing changes on refusal", async () => {
+        await drawing({});
+        await drawing({ mv: H("f") });
+        await settle();
+        expect(files[0]).toMatchObject({ state: "pending", kind: "drawing" });
+        const refused = await post("/db/part/files/states", { states: { [PART]: "obsolete" } });
+        expect(refused.status).toBe(400);
+        expect(await refused.json()).toMatchObject({ code: "DRAWING_CANT_BE_OBSOLETE", partIDs: [PART] });
+        expect(files[0]).toMatchObject({ state: "pending" });
+        expect(files[0].trashedAt).toBeUndefined();
+        expect((await post("/db/part/files/states", { states: { [PART]: "old" } })).status).toBe(200);
+        expect(files[0]).toMatchObject({ state: "old" });
+    });
+    it("Publish BOM: Obsolete for a part with G-code and a drawing pending trashes the G-code and makes the drawing Old", async () => {
+        const g = await (await upload({}, GCODE)).json();
+        await drawing({});
+        await drawing({ mv: H("f") });
+        parts[0].geometryHash = "hash-4";
+        await post("/db/part/files/pending", { partIDs: [PART] });
+        await settle();
+        const d = files.find((f) => f.kind === "drawing" && f.state === "pending")!;
+        expect(files.find((f) => f._id === g.id)).toMatchObject({ state: "pending" });
+        const r = await post("/db/part/files/states", { states: { [PART]: "obsolete" } });
+        expect(r.status).toBe(200);
+        await settle();
+        expect(files.find((f) => f._id === g.id)).toMatchObject({ state: "obsolete" });
+        await vi.waitFor(() => expect(driveFiles.get(files.find((f) => f._id === g.id)!.driveFileId)!.trashed).toBe(true));
+        expect(files.find((f) => f._id === g.id)!.trashedAt).toBeTruthy();
+        expect(files.find((f) => f._id === d._id)).toMatchObject({ state: "old" });
+        expect(files.find((f) => f._id === d._id)!.trashedAt).toBeUndefined();
+        const trashes = events.filter((e) => e.kind === "productionFile.trash");
+        expect(trashes.map((e) => e.details.fileId)).toEqual([g.id]);
     });
 });
 

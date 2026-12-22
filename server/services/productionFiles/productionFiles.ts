@@ -325,7 +325,9 @@ export async function decidePending(partID: string, state: DecidedState, who: st
     const now = new Date();
     const changed: Rec[] = [];
     for (const file of files) {
-        const set: Rec = { state, decidedBy: who ?? "", decidedAt: now, ...(state === "obsolete" ? obsoleteSet(who, now) : {}) };
+        // Drawings are never obsolete (the user's rule: they're updated later): Obsolete makes a drawing Old.
+        const fileState: DecidedState = state === "obsolete" && file.kind === "drawing" ? "old" : state;
+        const set: Rec = { state: fileState, decidedBy: who ?? "", decidedAt: now, ...(fileState === "obsolete" ? obsoleteSet(who, now) : {}) };
         if (state === "current") {
             Object.assign(set, {
                 inBom: inBom(file),

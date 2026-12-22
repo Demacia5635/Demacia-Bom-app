@@ -4,6 +4,7 @@
  * review D2).
  *
  * POST /db/workOrder/id/:id/files?partID=&kind=gcode|picture|drawing&label=[&replaces=&replacedAs=old|obsolete]
+ *   A drawing's replacedAs is old only (drawings are never obsolete: 400 DRAWING_CANT_BE_OBSOLETE).
  *   kind=drawing (a PDF) belongs to the part, not the work order: it shows on
  *   every work order with the part, and replaces / the 20-file cap count the
  *   part's drawings. Nothing Onshape comes with it (no link): until the
@@ -114,6 +115,7 @@ export async function checkWorkOrderUpload(req: Request<{ id: string }>, res: Re
         if (req.query.replaces !== undefined && (!replaces || !FILE_ID.test(replaces))) return fail(res, 400, "BAD_REPLACES", "replaces must be a file id", ["replaces"]);
         const replacedAs = one(req.query.replacedAs) ?? "old";
         if (!(REPLACED_AS as readonly string[]).includes(replacedAs)) return fail(res, 400, "BAD_REPLACED_AS", "replacedAs must be old or obsolete", ["replacedAs"]);
+        if (kind === "drawing" && replacedAs === "obsolete") return fail(res, 400, "DRAWING_CANT_BE_OBSOLETE", "A replaced drawing becomes Old; drawings are never obsolete", ["replacedAs"]);
         if (req.query.label !== undefined && typeof req.query.label !== "string") return fail(res, 400, "BAD_LABEL", "label must be text", ["label"]);
 
         const order = await WorkOrder.findOne({ id: req.params.id }, { id: 1, serialNumber: 1, name: 1, bomID: 1, "parts.partID": 1, deletion: 1 }).lean<Rec>();
