@@ -19,6 +19,8 @@
   cursor: pointer;
 }
 body.light-theme-active .pim-intro { color: var(--color-zinc-900); }
+/* While the screen covers the page: nothing behind it scrolls the document (SiteIntro). */
+html.pim-intro-lock { overflow: hidden; }
 
 .pim-intro-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 

@@ -26,7 +26,7 @@
  * With "reduce motion": no intro; the loading screens stand still.
  * Styles: styles/intro.css.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { pendingRequests, type PendingRequest } from "../../shared/util/api/slowRequests";
 import { strings as apiStrings } from "../../shared/util/api/api.strings";
@@ -204,6 +204,18 @@ export default function SiteIntro() {
       window.removeEventListener("pointerdown", skip, true);
     };
   }, [showing]);
+
+  // While the screen covers the page, the page behind it can't make the document scroll (no scrollbar
+  // flashing at the side). Unlocked as the screen starts to fade, while it still covers the page, so a
+  // tall page's scrollbar appears under it rather than shifting the page once it's visible.
+  const covering = phase === "intro" || phase === "wait" || !!down;
+  // Before the first paint, so the page behind never shows a scrollbar.
+  useLayoutEffect(() => {
+    if (!covering) return;
+    const root = document.documentElement;
+    root.classList.add("pim-intro-lock");
+    return () => root.classList.remove("pim-intro-lock");
+  }, [covering]);
 
   if (phase === "done" && !down) return null;
   // Down while skipped or done: the screen comes back.
