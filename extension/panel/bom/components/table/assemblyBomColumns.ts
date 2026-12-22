@@ -6,6 +6,8 @@ import { openExternal } from "../../../../../shared/util/misc/openExternal";
 import { canPickPartType, engineerText, FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
 import { PART_TYPES, partTypeLabel, partTypeOf } from "../../rows/partType";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
+import { mirrorListText } from "../../rows/mirrorLabels";
+import { quoted } from "../../rows/sameParts";
 
 /** Why a cell's value would stop a work order, if it would. */
 type CellProblem = (row: AssemblyBomRow, key: string) => string | undefined;
@@ -25,7 +27,9 @@ export default function buildAssemblyBomColumns(
   defaultEngineer = "",
   showSize = false,
   /** "↺" on an edited row: puts its cells back to their saved (or loaded) values. */
-  onRevertRow?: (row: AssemblyBomRow) => void
+  onRevertRow?: (row: AssemblyBomRow) => void,
+  /** The names of the rows whose Part type changes with this one (a mirrored copy and its original: mirrorPartnerNames). */
+  mirrorPartners?: (row: AssemblyBomRow) => string[] | undefined
 ): ColumnConfig[] {
   /** Editable column: disabled for Standard Content, marked while it has an unpublished change. */
   const editable = (key: string, label: string, type: "string" | "number"): ColumnConfig => ({
@@ -129,8 +133,14 @@ export default function buildAssemblyBomColumns(
       isModified: (row: AssemblyBomRow) => !!row.modified?.includes("partType"),
       problem: cellProblem ? (row: AssemblyBomRow) => cellProblem(row, "partType") : undefined,
       // Set on load as a mirrored copy of a bought item (mirrorCopies.ts): said on hover until published or changed.
-      cellTitle: (row: AssemblyBomRow) =>
-        row.partTypeFromMirror && partTypeOf(row) === "standard" && row.modified?.includes("partType") ? t("mirrorMarkedStandard") : undefined,
+      // A mirrored copy and its original share it: "Also changes …".
+      cellTitle: (row: AssemblyBomRow) => {
+        const notes = [
+          row.partTypeFromMirror && partTypeOf(row) === "standard" && row.modified?.includes("partType") ? t("mirrorMarkedStandard") : "",
+          mirrorPartners?.(row)?.length ? t("mirrorAlsoChanges", { names: mirrorListText(mirrorPartners(row)!.map(quoted)) }) : "",
+        ].filter(Boolean);
+        return notes.length > 0 ? notes.join("\n") : undefined;
+      },
     },
   ];
 }

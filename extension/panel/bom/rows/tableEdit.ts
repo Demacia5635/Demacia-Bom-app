@@ -6,12 +6,14 @@
  * the database (or, for items not saved yet, from what was loaded) are
  * marked. Standard Content / vendor parts / the insides of a bought
  * sub-assembly: nothing editable, except a vendor part's Part type. Bought
- * (Standard or Purchased): only the Part type. While `locked` (a refresh, publish or loading runs) cell
+ * (Standard or Purchased): only the Part type. A mirrored copy and its
+ * original share their Part type (linkMirroredPartTypes). While `locked` (a refresh, publish or loading runs) cell
  * edits are refused (they would be lost).
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { canPickPartType, changedFields, EDITABLE_FIELDS, fileRuleForMaterial, fillCatalogNumberAfterEdit, isExternalRow, markBoughtInsides } from "./rowRules";
 import { isBoughtRow, isPartType } from "./partType";
+import { linkMirroredPartTypes } from "./mirrorCopies";
 
 interface TableEditResult {
   nextRows: AssemblyBomRow[];
@@ -36,7 +38,7 @@ export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[]
   // out of checks and publishing (withoutBoughtInsides).
   const unmarkedNow: AssemblyBomRow[] = [];
 
-  const nextRows = newData.map((shown) => {
+  const editedRows = newData.map((shown) => {
     // insideBought is the table's (markBoughtInsides), never kept in the rows.
     const { insideBought: _shown, ...rest } = shown;
     let row = rest as AssemblyBomRow;
@@ -79,5 +81,8 @@ export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[]
     return { ...row, modified: changedFields(row, row.baseline ?? row.loaded) };
   });
 
-  return { nextRows, edited, blocked, unmarkedNow };
+  // A mirrored copy and its original: one Part type (the user's rule, 2026-12-22).
+  const linked = linkMirroredPartTypes(rows, editedRows, (r) => canPickPartType(r) && !onlyInsideBought.has(r.id));
+  for (const r of linked.unmarkedNow) if (!unmarkedNow.some((u) => u.id === r.id)) unmarkedNow.push(r);
+  return { nextRows: linked.rows, edited, blocked, unmarkedNow };
 }

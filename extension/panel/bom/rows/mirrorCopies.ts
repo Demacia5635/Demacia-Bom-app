@@ -399,3 +399,75 @@ export function markMirroredBought(rows: AssemblyBomRow[]): AssemblyBomRow[] {
   };
   return mark(mark(rows, true), false);
 }
+
+/*
+ * The Part type of a mirrored copy and its original is one choice (the
+ * user's rule, 2026-12-22: "the tick marks the other one as well"):
+ * changing it on either changes it on the other, in the same edit (one undo
+ * step), and Publish saves it on both. A saved Part type is kept on later
+ * loads (markMirroredBought only marks items with none saved).
+ *
+ * Paired by name, as markMirroredBought: a copy's name with the Mirrored
+ * marker taken off (mirrorBase) is the original's name. A plain same name
+ * (no marker) isn't linked. Only rows in the loaded tree are linked: an
+ * original that isn't in this assembly isn't changed (it's published from
+ * its own assembly). Rows whose Part type can't be picked (Standard Content,
+ * the insides of a bought kit) are left as they are.
+ */
+
+/** The rows linked to `row` as its mirrored copy or its original (never itself). */
+export function mirrorPartners(rows: AssemblyBomRow[], row: AssemblyBomRow): AssemblyBomRow[] {
+  if (hasMirrorMarker(row.name)) {
+    const base = mirrorBase(row.name);
+    return rows.filter((r) => r.id !== row.id && !hasMirrorMarker(r.name) && norm(r.name) === base);
+  }
+  const name = norm(row.name);
+  if (!name) return [];
+  return rows.filter((r) => r.id !== row.id && hasMirrorMarker(r.name) && mirrorBase(r.name) === name);
+}
+
+/** By row ID: the names of the rows whose Part type changes with it (for the cell's hover note). */
+export function mirrorPartnerNames(rows: AssemblyBomRow[]): Map<string, string[]> {
+  const byId = new Map<string, string[]>();
+  for (const row of rows) {
+    if (byId.has(row.id)) continue;
+    const names = [...new Set(mirrorPartners(rows, row).map((r) => String(r.name ?? "")))];
+    if (names.length > 0) byId.set(row.id, names);
+  }
+  return byId;
+}
+
+/**
+ * After an edit: every row whose Part type changed gives its new Part type to
+ * its partners (mirrorPartners) that can take it. Returns the rows (the same
+ * array when nothing was linked) and the partner sub-assemblies that stopped
+ * being bought (their insides need loading, as for a direct edit).
+ */
+export function linkMirroredPartTypes(
+  before: AssemblyBomRow[],
+  after: AssemblyBomRow[],
+  canPick: (row: AssemblyBomRow) => boolean
+): { rows: AssemblyBomRow[]; unmarkedNow: AssemblyBomRow[] } {
+  const was = new Map(before.map((r) => [r.id, r]));
+  const set = new Map<string, AssemblyBomRow["partType"]>();
+  const changed = after.filter((r) => {
+    const prev = was.get(r.id);
+    return !!prev && prev.partType !== r.partType;
+  });
+  for (const row of changed) {
+    for (const partner of mirrorPartners(after, row)) {
+      if (set.has(partner.id) || changed.some((c) => c.id === partner.id) || !canPick(partner)) continue;
+      if (partner.partType !== row.partType) set.set(partner.id, row.partType);
+    }
+  }
+  if (set.size === 0) return { rows: after, unmarkedNow: [] };
+  const unmarkedNow: AssemblyBomRow[] = [];
+  const rows = after.map((r) => {
+    if (!set.has(r.id)) return r;
+    // Chosen now (with its partner), not the load's automatic mark.
+    const next: AssemblyBomRow = { ...r, partType: set.get(r.id), partTypeFromMirror: undefined };
+    if (next.isAssembly && isBoughtRow(r) && !isBoughtRow(next) && !unmarkedNow.some((u) => u.id === r.id)) unmarkedNow.push(next);
+    return { ...next, modified: changedFields(next, next.baseline ?? next.loaded) };
+  });
+  return { rows, unmarkedNow };
+}
