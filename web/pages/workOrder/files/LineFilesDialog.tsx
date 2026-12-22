@@ -211,16 +211,21 @@ export default function LineFilesDialog({ workOrderID, partID, title, files, rea
               ) : (
                 <ul className={`divide-y divide-zinc-500/25 rounded-lg border ${theme.border}`}>
                   {pairs.map((pair) => (
-                    <li key={pair.key} className="flex flex-col sm:flex-row">
-                      {pair.gcode && <FileItem file={pair.gcode} workOrderID={workOrderID} readOnly={readOnly} onChanged={onChanged} className="flex-1 min-w-0" />}
-                      {pair.picture && (
-                        <FileItem
-                          file={pair.picture}
-                          workOrderID={workOrderID}
-                          readOnly={readOnly}
-                          onChanged={onChanged}
-                          className={pair.gcode ? `sm:w-64 shrink-0 border-t sm:border-t-0 sm:border-s border-zinc-500/25` : "flex-1 min-w-0"}
-                        />
+                    <li key={pair.key}>
+                      {pair.gcode && pair.picture ? (
+                        // A pair: the G-code's entry with the picture's under it, and the picture itself on the
+                        // right, filling that side's height (on a phone: the picture on top, then both entries).
+                        <div className="flex flex-col sm:flex-row">
+                          <div className="order-2 sm:order-1 flex-1 min-w-0 divide-y divide-zinc-500/25">
+                            <FileItem file={pair.gcode} workOrderID={workOrderID} readOnly={readOnly} onChanged={onChanged} />
+                            <FileItem file={pair.picture} workOrderID={workOrderID} readOnly={readOnly} onChanged={onChanged} preview={false} />
+                          </div>
+                          <div className="order-1 sm:order-2 h-56 sm:h-auto sm:w-80 shrink-0 p-2.5 sm:p-3 sm:border-s border-zinc-500/25">
+                            {downloadable(pair.picture) && <PicturePreview id={pair.picture.id} mimeType={pair.picture.mimeType} alt={downloadName(pair.picture)} fill />}
+                          </div>
+                        </div>
+                      ) : (
+                        <FileItem file={(pair.gcode ?? pair.picture)!} workOrderID={workOrderID} readOnly={readOnly} onChanged={onChanged} />
                       )}
                     </li>
                   ))}
@@ -406,7 +411,22 @@ function UploadButton({ label, kind, onFile, className }: { label: string; kind:
   );
 }
 
-function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { file: ProductionFile; workOrderID: string; readOnly: boolean; onChanged: () => void; className?: string }) {
+function FileItem({
+  file,
+  workOrderID,
+  readOnly,
+  onChanged,
+  className = "",
+  preview = true,
+}: {
+  file: ProductionFile;
+  workOrderID: string;
+  readOnly: boolean;
+  onChanged: () => void;
+  className?: string;
+  /** Its small picture preview; off when the pair shows the picture large beside it. */
+  preview?: boolean;
+}) {
   const t = strings.useT();
   const theme = useThemeClasses();
   const { allowed: admin } = useAdminAccess();
@@ -457,7 +477,7 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
 
   return (
     <div className={`p-2.5 sm:p-3 space-y-1.5 text-sm ${file.state === "pending" ? "bg-amber-500/10" : ""} ${className}`}>
-      {canDownload && file.kind === "picture" && <PicturePreview id={file.id} mimeType={file.mimeType} alt={downloadName(file)} />}
+      {preview && canDownload && file.kind === "picture" && <PicturePreview id={file.id} mimeType={file.mimeType} alt={downloadName(file)} />}
       {/* A drawing's first page, drawn by the server as a PNG (previewId); the PDF itself is never shown in the page. */}
       {canDownload && file.kind === "drawing" && file.previewId && <PicturePreview id={file.previewId} mimeType="image/png" alt={downloadName(file)} />}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -536,7 +556,7 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
  * nothing shows (Download still works). Clicking it opens it full size over
  * the dialog; Escape or a click closes it.
  */
-function PicturePreview({ id, mimeType, alt }: { id: string; mimeType?: string; alt: string }) {
+function PicturePreview({ id, mimeType, alt, fill = false }: { id: string; mimeType?: string; alt: string; /** Fill the box it's in (keeping its shape) instead of a small fixed size. */ fill?: boolean }) {
   const t = strings.useT();
   const [url, setUrl] = useState<string | null>(null);
   const [full, setFull] = useState(false);
@@ -569,9 +589,15 @@ function PicturePreview({ id, mimeType, alt }: { id: string; mimeType?: string; 
   if (!url) return null;
   return (
     <>
-      <button type="button" onClick={() => setFull(true)} title={t("openFull")} className="block rounded border border-zinc-500/30 bg-white hover:ring-2 hover:ring-blue-500">
-        <img src={url} alt={alt} className="h-28 w-full max-w-56 rounded object-contain" />
-      </button>
+      {fill ? (
+        <button type="button" onClick={() => setFull(true)} title={t("openFull")} className="relative block h-full min-h-40 w-full rounded border border-zinc-500/30 bg-white hover:ring-2 hover:ring-blue-500">
+          <img src={url} alt={alt} className="absolute inset-0 h-full w-full rounded object-contain" />
+        </button>
+      ) : (
+        <button type="button" onClick={() => setFull(true)} title={t("openFull")} className="block rounded border border-zinc-500/30 bg-white hover:ring-2 hover:ring-blue-500">
+          <img src={url} alt={alt} className="h-28 w-full max-w-56 rounded object-contain" />
+        </button>
+      )}
       {full && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/85 p-4" onClick={() => setFull(false)}>
           <img src={url} alt={alt} className="max-h-full max-w-full rounded bg-white object-contain" />
