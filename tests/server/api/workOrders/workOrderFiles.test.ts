@@ -215,7 +215,7 @@ describe("uploading G-code and pictures", () => {
         const r = await upload({ revision: "99", geometryHash: "evil", state: "obsolete", name: "../../x.exe" } as Rec, GCODE);
         expect(r.status).toBe(201);
         const body = await r.json();
-        expect(body).toMatchObject({ kind: "gcode", partID: PART, workOrderID: "wo-1", label: "plate op1.nc", name: "2714-1102-gcode v3 Up to date.nc", mimeType: "text/plain", revision: 3, state: "current", uploadedBy: "Dana Bar" });
+        expect(body).toMatchObject({ kind: "gcode", partID: PART, workOrderID: "wo-1", label: "plate op1.nc", name: "2714-1102-gcode v3 Up to date.nc", mimeType: "text/plain", revision: 3, seq: 1, state: "current", uploadedBy: "Dana Bar" });
         expect(body.driveFileId).toBeUndefined();
         expect(files[0]).toMatchObject({ revision: 3, geometryHash: "hash-3", state: "current" });
         expect(driveCalls).toContain("folder cncRoot00000001/2714-1000");
@@ -223,7 +223,7 @@ describe("uploading G-code and pictures", () => {
         await vi.waitFor(() => expect(events.some((e) => e.kind === "workOrder.file")).toBe(true));
         await vi.waitFor(() => expect(audits.some((a) => a.collection === "productionFile")).toBe(true));
         const second = await (await upload({ kind: "picture", label: "photo.png" }, PNG)).json();
-        expect(second).toMatchObject({ kind: "picture", mimeType: "image/png", name: "2714-1102-picture v3 Up to date.png" });
+        expect(second).toMatchObject({ kind: "picture", mimeType: "image/png", name: "2714-1102-picture v3 Up to date.png", seq: 1 });
         // The part's picture sits next to its G-code, in the CNC root's assembly folder.
         const [gcodeFile, pictureFile] = [...driveFiles.values()];
         expect(pictureFile.parents).toEqual(gcodeFile.parents);
@@ -281,6 +281,7 @@ describe("uploading G-code and pictures", () => {
         expect(missing.status).toBe(404);
         const b = await (await upload({ replaces: a.id }, GCODE)).json();
         expect(b.name).toBe("2714-1102-gcode v3 Up to date (2).nc");
+        expect(b.seq).toBe(2);
         await settle();
         expect(files.find((f) => f._id === a.id)).toMatchObject({ state: "old", replacedBy: b.id, decidedBy: "Dana Bar" });
         const moved = driveFiles.get(files.find((f) => f._id === a.id)!.driveFileId)!;

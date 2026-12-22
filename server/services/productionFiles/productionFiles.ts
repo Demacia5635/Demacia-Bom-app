@@ -354,6 +354,8 @@ export function publicFile(file: Rec) {
         label: file.label ?? "",
         // From the state now (Drive is renamed a moment later).
         name: file.driveName ? driveNameOf(file, file.state) : "",
+        /** The number in its Drive name (" (n)" from 2): a line's G-code and picture with the same seq pair up. */
+        seq: Number.isInteger(file.seq) && file.seq > 0 ? file.seq : 1,
         mimeType: file.mimeType,
         size: file.size,
         catalogNumber: file.catalogNumber ?? "",
