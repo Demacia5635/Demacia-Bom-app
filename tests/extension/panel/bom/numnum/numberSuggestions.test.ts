@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogProblemIds, suggestStudioNumbers, suggestTreeNumbers } from "../../../../../extension/panel/bom/numnum/numberSuggestions";
+import { catalogProblemIds, studioAssemblyNumber, suggestStudioNumbers, suggestTreeNumbers } from "../../../../../extension/panel/bom/numnum/numberSuggestions";
 import { findWorkOrderProblems, TOP_ASSEMBLY_ID } from "../../../../../extension/panel/bom/problems/workOrderProblems";
 import { planNumNum } from "../../../../../extension/panel/bom/numnum/numNumPlan";
 import { testRow } from "../rows/testRows";
@@ -148,5 +148,26 @@ describe("a project-wide part (AABB-0001…0009) fits in any assembly (the user'
     const plan = planNumNum(rows, top);
     expect(plan.result.conflicts.filter((c) => c.id === "w")).toEqual([]);
     expect(plan.proposals.map((x) => [x.id, x.number])).toEqual([["p", "2603-1101"]]);
+  });
+});
+
+describe("AutoCATNUM on a Part Studio (the dialog's plan)", () => {
+  it("in the assembly its numbered parts are in", () => {
+    const rows = [testRow({ id: "a", catalogNumber: "2603-1101" }), testRow({ id: "b" }), testRow({ id: "s", partType: "purchased" }), testRow({ id: "c" })];
+    const plan = planNumNum(rows, { name: "Studio", number: studioAssemblyNumber(rows.filter((r) => r.id !== "s")) ?? "" });
+    expect(plan.proposals.map((p) => [p.id, p.number])).toEqual([
+      ["b", "2603-1102"],
+      ["c", "2603-1103"],
+    ]);
+  });
+
+  it("nothing numbered: from the start typed (AABB-C: the parts get AABB-C001…)", () => {
+    const rows = [testRow({ id: "a" }), testRow({ id: "b" })];
+    expect(planNumNum(rows, { name: "Studio", number: "" }).result.project).toBeNull();
+    const plan = planNumNum(rows, { name: "Studio", number: "" }, "2714-3");
+    expect(plan.proposals.map((p) => [p.id, p.number])).toEqual([
+      ["a", "2714-3001"],
+      ["b", "2714-3002"],
+    ]);
   });
 });

@@ -52,7 +52,11 @@ import PublishAllModal, { type PublishAllResult, type PublishAllRun } from "./Pu
 import "./partStudio.css";
 import { useLanguage } from "../i18n/language";
 import { tPs as t } from "../i18n/texts/partStudio";
-import { catalogProblemIds, suggestStudioNumbers } from "../bom/numnum/numberSuggestions";
+import { catalogProblemIds, studioAssemblyNumber, suggestStudioNumbers } from "../bom/numnum/numberSuggestions";
+import { canUseNumNum, withCatalogNumbers } from "../bom/numnum/numNumPlan";
+import NumNumDialog from "../bom/components/dialogs/NumNumDialog";
+import { tNumNum } from "../i18n/texts/numNum";
+import { useGoogleUser } from "../signIn/googleUser";
 
 type Filter = "all" | CardStatus | "problems";
 /** Each filter chip and its words (looked up when drawn, in the language then). */
@@ -104,6 +108,9 @@ export default function PartStudioPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useState<{ rowId: string; x: number; y: number } | null>(null);
+  /** AutoCATNUM (DEMO) on this Part Studio (the user's request, 2026-12-22): every signed-in member, as on the BOM page. */
+  const numNumAllowed = canUseNumNum(useGoogleUser());
+  const [numNumOpen, setNumNumOpen] = useState(false);
   const [confirm, setConfirm] = useState<{ rowId: string; checks: PublishCheck[]; checking: boolean; error: string | null } | null>(null);
   const [publishing, setPublishing] = useState<{ rowId: string; step: string } | null>(null);
   /** "Publish all": its plan and checks, then its run, then each part's outcome. */
@@ -254,6 +261,21 @@ export default function PartStudioPage() {
   const busy = loading || publishing !== null;
   const publishOff = busy || !!serverDown;
 
+  /** The parts AutoCATNUM numbers: not suppressed helpers; locked ones are skipped by the plan. */
+  const numNumRows = useMemo(() => rows.filter((r) => !isSuppressed(r, suppressed)), [rows, suppressed]);
+  /** The range the studio's parts are in (their numbers say it), else none: the dialog asks for a start. */
+  const numNumTop = useMemo(
+    () => ({ name: studioName, number: studioAssemblyNumber(numNumRows.filter((r) => !isLockedRow(r))) ?? "" }),
+    [studioName, numNumRows]
+  );
+  const applyNumNum = (numbers: Map<string, string>) => {
+    setNumNumOpen(false);
+    if (numbers.size === 0) return;
+    const { nextRows, blocked } = applyTableEdit(rowsRef.current, withCatalogNumbers(rowsRef.current, numbers), busy);
+    if (blocked) showToast(t("cantChangeNow"));
+    setRows(nextRows);
+    showToast(numbers.size === 1 ? tNumNum("appliedStudioOne") : tNumNum("appliedStudioMany", { n: numbers.size }));
+  };
   const edit = (rowId: string, field: keyof AssemblyBomRow, value: string | boolean) => {
     const { nextRows, blocked } = applyTableEdit(
       rowsRef.current,
@@ -447,6 +469,11 @@ export default function PartStudioPage() {
                 buttonClassName="p-1.5 rounded-md text-sm whitespace-nowrap text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors"
               />
             )}
+            {numNumAllowed && (
+              <button type="button" className="ps-btn-secondary" onClick={() => setNumNumOpen(true)} disabled={busy || rows.length === 0} title={tNumNum("buttonTitle")}>
+                {tNumNum("button")}
+              </button>
+            )}
             <button
               type="button"
               className="ps-btn-secondary"
@@ -616,6 +643,9 @@ export default function PartStudioPage() {
         />
       )}
 
+      {numNumOpen && numNumAllowed && (
+        <NumNumDialog rows={numNumRows} top={numNumTop} studio onApply={applyNumNum} onCancel={() => setNumNumOpen(false)} />
+      )}
       {confirm && confirmRow && (
         <PublishPartModal
           row={confirmRow}

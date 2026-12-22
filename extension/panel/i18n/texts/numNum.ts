@@ -32,6 +32,11 @@ export const tNumNum = texts(
       "Catalog numbers for the items without one, in Onshape's order. Nothing changes until you press Apply. Then they're edits like any other (Undo works), saved on Publish BOM and written to Onshape.",
       "מק״טים למרכיבים שאין להם, לפי הסדר ב-Onshape. שום דבר לא משתנה עד שלוחצים על החלה. אחר כך הם שינויים כמו כל שינוי אחר (אפשר לבטל), ונשמרים בפרסום בום ונכתבים ל-Onshape.",
     ],
+    // The Part Studio page's AutoCATNUM (the user's request, 2026-12-22).
+    introStudio: [
+      "Catalog numbers for this Part Studio's parts without one, in Onshape's order, in the assembly its numbered parts are in. Nothing changes until you press Apply. Publish saves them.",
+      "מק״טים לחלקים בסטודיו הזה שאין להם, לפי הסדר ב-Onshape, במכלול שהחלקים הממוספרים בו שייכים אליו. שום דבר לא משתנה עד שלוחצים על החלה. פרסום ישמור אותם.",
+    ],
     startLabel: ["Start of the catalog numbers", "תחילת המק״טים"],
     startHint: [
       "Nothing in this assembly has a catalog number yet. Enter the first 5 digits: the year, the project and the main assembly, like {example}.",
@@ -81,6 +86,8 @@ export const tNumNum = texts(
     applyMany: ["Apply {n} numbers", "החלת ⁨{n}⁩ מק״טים"],
     appliedOne: ["1 catalog number added. Publish BOM saves it.", "נוסף מק״ט אחד. פרסום בום ישמור אותו."],
     appliedMany: ["{n} catalog numbers added. Publish BOM saves them.", "נוספו ⁨{n}⁩ מק״טים. פרסום בום ישמור אותם."],
+    appliedStudioOne: ["1 catalog number added. Publish saves it.", "נוסף מק״ט אחד. פרסום ישמור אותו."],
+    appliedStudioMany: ["{n} catalog numbers added. Publish saves them.", "נוספו ⁨{n}⁩ מק״טים. פרסום ישמור אותם."],
   },
   "numNum"
 );

@@ -28,6 +28,7 @@ export default function NumNumDialog({
   onApply,
   onCancel,
   topWritable = false,
+  studio = false,
 }: {
   /** The made rows (withoutBoughtInsides). */
   rows: AssemblyBomRow[];
@@ -37,6 +38,12 @@ export default function NumNumDialog({
   onCancel: () => void;
   /** The top assembly is in a workspace: Publish BOM writes its number to Onshape (a version can't be changed). */
   topWritable?: boolean;
+  /**
+   * A Part Studio's parts (the user's request, 2026-12-22): `top` is the
+   * assembly their numbers name (studioAssemblyNumber), or none (the start
+   * names it: AABB-C000). It isn't an item: no top number is shown or applied.
+   */
+  studio?: boolean;
 }) {
   useLanguage();
   const [start, setStart] = useState(seasonYear());
@@ -46,6 +53,8 @@ export default function NumNumDialog({
   const startError = startTouched && !startOk;
   const plan = useMemo(() => planNumNum(rows, top, startOk ? start.trim() : undefined), [rows, top, start, startOk]);
   const needsStart = plan.result.project === null;
+  /** The top's number, for an assembly only (a Part Studio's "top" is just the range its parts are in). */
+  const topNumber = studio ? undefined : plan.topNumber;
   const conflicts = plan.result.conflicts.filter((c) => c.code !== "noProject");
   const warnings = plan.result.nestingWarnings;
 
@@ -99,7 +108,7 @@ export default function NumNumDialog({
       <div className="publish-modal numnum-modal" role="dialog" aria-modal="true" aria-label={t("title")} onClick={(e) => e.stopPropagation()}>
         <div className="publish-modal-header">
           <h2>{t("title")}</h2>
-          <p>{t("intro")}</p>
+          <p>{t(studio ? "introStudio" : "intro")}</p>
           <p className="numnum-demo-hint" role="note">
             {t("demoHint")}
           </p>
@@ -129,7 +138,7 @@ export default function NumNumDialog({
             </label>
           ) : null}
 
-          {plan.topNumber && <p className="publish-check publish-check-note">{t(topWritable ? "topNumberOnPublish" : "topNumber", { number: plan.topNumber })}</p>}
+          {topNumber && <p className="publish-check publish-check-note">{t(topWritable ? "topNumberOnPublish" : "topNumber", { number: topNumber })}</p>}
 
           {conflicts.length > 0 && (
             <section className="publish-checks numnum-conflicts">
@@ -203,7 +212,7 @@ export default function NumNumDialog({
                 </ul>
               </section>
             ) : (
-              conflicts.length === 0 && warnings.length === 0 && !plan.topNumber && <p className="opacity-80">{t("nothing")}</p>
+              conflicts.length === 0 && warnings.length === 0 && !topNumber && <p className="opacity-80">{t("nothing")}</p>
             ))}
         </div>
 
@@ -211,7 +220,7 @@ export default function NumNumDialog({
           <button type="button" className="publish-btn-secondary" onClick={onCancel}>
             {tCommon("cancel")}
           </button>
-          <button type="button" className="publish-btn-primary" disabled={(count === 0 && !plan.topNumber) || waiting} onClick={() => onApply(checks.numbers, plan.topNumber)}>
+          <button type="button" className="publish-btn-primary" disabled={(count === 0 && !topNumber) || waiting} onClick={() => onApply(checks.numbers, topNumber)}>
             {count === 1 ? t("applyOne") : t("applyMany", { n: count })}
           </button>
         </div>
