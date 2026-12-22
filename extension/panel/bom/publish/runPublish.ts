@@ -19,9 +19,12 @@ import {
   getPartsByIds,
   newPublishId,
   syncBomThumbnailToDrive,
+  updateOnshapeBomMetadata,
   upsertBomById,
   type OnshapeKey,
 } from "../api/bomApi";
+import type { OnshapeBomTable } from "../load/onshapeBom";
+import { topNumberToWrite } from "./topNumber";
 import type { PublishBomFormValues, PublishProgress } from "../components/dialogs/PublishBomModel";
 import { documentMicroversionReader } from "../load/geometryHash";
 import { computeModelVersions, type ModelVersions } from "../load/modelVersions";
@@ -78,6 +81,8 @@ interface PublishRun {
   setRows: Setter<AssemblyBomRow[]>;
   setRootBomDB: Setter<BomModel | null>;
   setRootIsPublished: Setter<boolean>;
+  /** The top assembly as Onshape has it: its number once Publish wrote it there. */
+  setRootOnshapeBom?: Setter<OnshapeBomTable | null>;
   /**
    * Work-order files (#40): Serv's routes, or null (then the step is
    * skipped). `askFileStates` shows the required step for this BOM (its
@@ -457,6 +462,19 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
         },
         onshapeURL: onshapeUrlOf(rootKey),
       });
+      // The top assembly's own number goes to Onshape too, as its rows' do (topNumber.ts):
+      // once the database has saved it, so a refused save never leaves Onshape ahead of it.
+      let rootBomNow = rootOnshapeBom;
+      const topNumber = topNumberToWrite(values.catalogNumber, rootKey, rootOnshapeBom.partNumber);
+      if (topNumber) {
+        rootTrack.step(tPublish("stepWriteOnshape"));
+        try {
+          await updateOnshapeBomMetadata(rootKey, { "part number": topNumber });
+          rootBomNow = { ...rootOnshapeBom, partNumber: topNumber };
+        } catch (err) {
+          problems.push(tPublish("writeEditsFailed", { name: values.name, error: describePublishError(err, "Writing edits to Onshape", topNumber) }));
+        }
+      }
       // The new files move to their folders; the files they replaced go.
       rootTrack.step(tPublish("stepTidy"));
       await settleStaging(rootToDelete);
@@ -494,10 +512,11 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       setRootIsPublished(true);
       restartChangeWatch(); // the publish wrote the edits to Onshape: not someone else's change
       clearHistory(); // what's published can't be undone here
-      currentTreeRef.current = { ...currentTreeRef.current, rootBomDB: savedRoot };
+      if (rootBomNow !== rootOnshapeBom) run.setRootOnshapeBom?.(rootBomNow);
+      currentTreeRef.current = { ...currentTreeRef.current, rootBomDB: savedRoot, rootOnshapeBom: rootBomNow };
       writeTreeCache(
         treeCacheKey(rootKey),
-        { rows: nextRows, rootBomDB: savedRoot, rootBom: rootBomSummary(rootOnshapeBom) },
+        { rows: nextRows, rootBomDB: savedRoot, rootBom: rootBomSummary(rootBomNow) },
         treeSavedAtRef.current
       );
 

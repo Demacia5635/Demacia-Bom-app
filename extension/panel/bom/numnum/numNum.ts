@@ -33,6 +33,7 @@ import {
   CATALOG_NUMBER_FORMAT,
   catalogLevelOf,
   catalogRangeOf,
+  isProjectWidePart,
   parseCatalogNumber,
   type CatalogNode,
   type CatalogProblem,
@@ -58,6 +59,12 @@ export interface NumNumOptions {
    * Default: "empty". TODO: "renumber" isn't built.
    */
   mode?: "empty" | "renumber";
+  /**
+   * Numbers that mustn't be given out, though no item in the tree has them
+   * (suggestions: a problem item's current number, another suggestion on
+   * screen). They don't stop an assembly's number implied by its insides.
+   */
+  taken?: Iterable<string>;
 }
 
 export type NumNumConflictCode =
@@ -123,6 +130,12 @@ type Num = ParsedCatalogNumber;
 const parseNum = parseCatalogNumber;
 const levelOf = catalogLevelOf;
 const format = (aabb: string, digits: number[]) => `${aabb}-${digits.join("")}`;
+
+/** The assembly a part's number sits in ("2603-1102" → "2603-1100"), or null for text that isn't a catalog number. */
+export function partsAssemblyNumber(number: string): string | null {
+  const n = parseNum(number.trim());
+  return n ? impliedParent(n, false) : null;
+}
 
 /** The assembly a number sits in, by its digits: a part's CDE0 / CD00 / C000, an assembly's one level up. */
 function impliedParent(n: Num, isAssembly: boolean): string | null {
@@ -221,6 +234,9 @@ export function numNum(root: CatalogNode, options: NumNumOptions = {}): NumNumRe
   // B. What each item is. Every number in the tree is taken (one item each).
   // Default "empty": a wrong number is a conflict. TODO: mode "renumber" (wrong numbers replaced).
   const used = new Map<string, string>(); // number → item id
+  const taken = new Set([...(options.taken ?? [])].map((n) => n.trim()));
+  /** Whether a number can't be given out: an item has it, or it's taken. */
+  const isUsed = (number: string) => used.has(number) || taken.has(number);
   walk(tree, (item) => {
     const text = item.node.number.trim();
     if (!text) return;
@@ -331,7 +347,7 @@ export function numNum(root: CatalogNode, options: NumNumOptions = {}): NumNumRe
       }
       for (const s of subs) {
         if (s.num || s.status !== "free" || assignments.has(s.node.id)) continue;
-        const digit = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((x) => !digitsTaken.has(x) && !used.has(withDigit(self, level, x)));
+        const digit = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((x) => !digitsTaken.has(x) && !isUsed(withDigit(self, level, x)));
         if (digit === undefined) {
           nestingWarnings.push({ id: s.node.id, code: "noAssemblyDigit", path: s.path, parent: self.text });
           continue;
@@ -348,11 +364,12 @@ export function numNum(root: CatalogNode, options: NumNumOptions = {}): NumNumRe
     const ownRange = (n: Num) => inRange(self, level, siblingEs, n) && !subNums.some((s) => levelOf(s) === level + 1 && inRange(s, level + 1, subEs, n));
     for (const p of parts) {
       if (!p.num || p.status !== "fixed") continue;
-      if (p.num.digits[3] === 0 || !ownRange(p.num)) conflict(p, "doesNotFit", { number: p.num.text, parent: self.text }, nextPartNumber(self, ownRange, used));
+      // A project-wide part (AABB-0001…0009) fits in any assembly (the user's rule, 2026-12-22).
+      if (p.num.digits[3] === 0 || (!ownRange(p.num) && !isProjectWidePart(p.num))) conflict(p, "doesNotFit", { number: p.num.text, parent: self.text }, nextPartNumber(self, ownRange, isUsed));
     }
     for (const p of parts) {
       if (p.num || p.status !== "free" || assignments.has(p.node.id)) continue;
-      const number = nextPartNumber(self, ownRange, used);
+      const number = nextPartNumber(self, ownRange, isUsed);
       if (!number) {
         nestingWarnings.push({ id: p.node.id, code: "noPartNumber", path: p.path, parent: self.text });
         continue;
@@ -379,12 +396,12 @@ function withDigit(a: Num, level: number, digit: number): string {
 }
 
 /** The lowest free part number in `a`'s own range (not ending in 0), or null when there's none. */
-function nextPartNumber(a: Num, ownRange: (n: Num) => boolean, used: ReadonlyMap<string, string>): string | undefined {
+function nextPartNumber(a: Num, ownRange: (n: Num) => boolean, isUsed: (number: string) => boolean): string | undefined {
   // Default: Onshape's order (the order of the tree), assemblies before parts.
   for (let i = 1; i < 10000; i++) {
     if (i % 10 === 0) continue;
     const text = `${a.aabb}-${String(i).padStart(4, "0")}`;
-    if (used.has(text)) continue;
+    if (isUsed(text)) continue;
     const n = parseNum(text)!;
     if (ownRange(n)) return text;
   }

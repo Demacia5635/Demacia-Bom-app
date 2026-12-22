@@ -10,10 +10,15 @@ import type { UsedInBom } from "../bom/api/bomApi";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { canPickPartType, engineerText, isLockedRow, isStandardRow, STANDARD_PART_ENGINEER } from "../bom/rows/rowRules";
 import { PART_TYPES, partTypeLabel, partTypeOf } from "../bom/rows/partType";
+
+/** Set to Purchased on load for its vendor (vendorPurchased.ts), not published yet. */
+const vendorMarked = (row: AssemblyBomRow): boolean =>
+  !!row.partTypeFromVendor && partTypeOf(row) === "purchased" && !!row.modified?.includes("partType");
 import { cardChanges, cardStatus, formatMass, revisionNote, type CardFacts, type CardStatus } from "./partCards";
 import { useLanguage } from "../i18n/language";
 import { counted } from "../i18n/texts";
 import { tPs as t } from "../i18n/texts/partStudio";
+import { tNumNum } from "../i18n/texts/numNum";
 import { tRows } from "../i18n/texts/rows";
 
 const STATUS_KEY = { new: "statusNew", changed: "statusChanged", current: "statusCurrent" } as const satisfies Record<CardStatus, string>;
@@ -26,6 +31,13 @@ export interface PartCardProps {
   facts: CardFacts;
   /** Problems by field (the table's work-order checks). */
   problems: Map<string, string> | undefined;
+  /** AutoCATNUM (DEMO)'s number for a catalog-number problem (numberSuggestions.ts), shown in the red box. */
+  suggestion?: string;
+  onUseSuggestion?: () => void;
+  /** Under the number: it can't be edited on this tab, or its write to Onshape failed (onshapeNumbers.ts). */
+  numberNote?: string;
+  /** Not a workspace: numbers go to Onshape right away, so they can't be edited here. */
+  numberLocked?: boolean;
   /** Why Publish can't run now (shown on the button), else null. */
   blocked: string | null;
   /** A helper part, marked out with an X (no problems, no Publish). */
@@ -43,7 +55,7 @@ export interface PartCardProps {
   onMenu: (x: number, y: number) => void;
 }
 
-export default function PartCard({ row, facts, problems, blocked, suppressed = false, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
+export default function PartCard({ row, facts, problems, suggestion, onUseSuggestion, numberNote, numberLocked = false, blocked, suppressed = false, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
   useLanguage(); // redraws on ENG / עבר
   const status = cardStatus(row, facts);
   const changes = cardChanges(row, facts);
@@ -52,7 +64,7 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
   const standard = isStandardRow(row);
   const revision = revisionNote(row, facts);
   const [open, setOpen] = useState(false);
-  const allProblems = [...(problems?.values() ?? [])];
+  const allProblems = [...(problems ?? new Map<string, string>())];
   const field = (key: CardField, label: string, opts: { list?: string[]; wide?: boolean; placeholder?: string } = {}) => (
     <EditableField
       label={label}
@@ -107,11 +119,12 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
             value={String(row.catalogNumber ?? "")}
             mono
             placeholder={standard ? "—" : t("noCatalogNumber")}
-            locked={locked}
+            locked={locked || numberLocked}
             edited={edited.has("catalogNumber")}
             problem={problems?.get("catalogNumber")}
             onChange={(v) => onEdit("catalogNumber", v)}
           />
+          {numberNote && <span className="ps-number-note">{numberNote}</span>}
         </div>
         <div className="ps-badges">
           {suppressed ? (
@@ -132,7 +145,7 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
 
       <div className="ps-fields">
         {/* Part type (#44): Standard / Purchased are bought (locked, no files); saved on Publish. */}
-        <label className={`ps-field${edited.has("partType") ? " ps-edited" : ""}`} title={t("partTypeTitle")}>
+        <label className={`ps-field${edited.has("partType") ? " ps-edited" : ""}`} title={[t("partTypeTitle"), vendorMarked(row) ? tRows("vendorMarkedPurchased") : ""].filter(Boolean).join("\n")}>
           <span className="ps-label">{tRows("labelPartType")}</span>
           <select
             className="ps-select"
@@ -181,8 +194,19 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
 
       {allProblems.length > 0 && (
         <ul className="ps-problems">
-          {allProblems.map((text) => (
-            <li key={text}>⚠ {text}</li>
+          {allProblems.map(([key, text]) => (
+            <li key={key}>
+              ⚠ {text}
+              {key === "catalogNumber" && suggestion && (
+                <span className="ps-suggestion" title={tNumNum("demoHint")}>
+                  {" "}
+                  {tNumNum("suggests", { number: suggestion })}{" "}
+                  <button type="button" className="ps-suggestion-use" disabled={locked || numberLocked} onClick={onUseSuggestion}>
+                    {tNumNum("useIt")}
+                  </button>
+                </span>
+              )}
+            </li>
           ))}
         </ul>
       )}

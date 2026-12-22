@@ -19,6 +19,7 @@ import { REFRESH_CONCURRENCY, resolvePartRow } from "../bom/load/treeLoader";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { recordId } from "../bom/models/onshapeKeys";
 import { isStandardRow } from "../bom/rows/rowRules";
+import { markVendorPurchased } from "../bom/rows/vendorPurchased";
 import { getPartMassesKg, getPartStudioParts, type PartStudioPart } from "../onshape/onshapeDirect";
 
 /** Onshape property IDs of the price and comments custom properties (as onshapeBom.ts). */
@@ -111,7 +112,7 @@ export async function loadPartStudio(
         return record;
       }),
   };
-  const rows = await Promise.all(
+  const resolved = await Promise.all(
     parts.map(async (part, i) => {
       const mass = masses?.get(part.partId);
       const row = await resolvePartRow(server, partToBomItem(part, key, configuration, i, mass), null, capturing);
@@ -119,6 +120,8 @@ export async function loadPartStudio(
       return mass === undefined ? { ...row, mass: 0, massUnknown: true } : row;
     })
   );
+  // A part with a vendor is Purchased, as in the BOM table (the user's rule, 2026-12-22).
+  const rows = markVendorPurchased(resolved);
   const saved = new Map<string, SavedExtras>();
   for (const row of rows) {
     const record = records.get(row.id);

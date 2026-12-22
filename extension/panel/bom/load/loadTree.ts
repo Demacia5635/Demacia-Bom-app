@@ -15,6 +15,7 @@ import type AssemblyBomRow from "../models/assemblyBomRow";
 import { assemblyKeyId } from "../models/onshapeKeys";
 import { takeSavedEngineer } from "../rows/rowRules";
 import { markMirroredBought } from "../rows/mirrorCopies";
+import { markVendorPurchased } from "../rows/vendorPurchased";
 import { beginImageVersionCheck, cancelImageVersionCheck, setImageVersions } from "../../onshape/imageCache";
 import { errorCodeOf, reportOperation, setTelemetryAssembly, withOperation } from "../../telemetry/telemetry";
 import { showToast } from "../../toasts/toastStore";
@@ -163,9 +164,12 @@ export async function loadTree(options: LoadTreeOptions, page: TreeLoad): Promis
     const modelVersions = await computeModelVersions(allRows, limit).catch(
       (): ModelVersions => ({ byRow: new Map(), tree: null })
     );
-    // Mirrored copies of bought items are marked standard (an unpublished change; the user's rule, 2026-12-13).
+    // Vendor items are marked Purchased (the user's rule, 2026-12-22), then mirrored copies of bought
+    // items Standard (2026-12-13): unpublished changes, so a vendor part's mirrored copy is Standard too.
     const freshRows = markMirroredBought(
-      allRows.map((r) => (isSavedSizeStale(r, partFilesVersion(r, modelVersions)) ? { ...r, size: undefined, sizeVersion: undefined } : r))
+      markVendorPurchased(
+        allRows.map((r) => (isSavedSizeStale(r, partFilesVersion(r, modelVersions)) ? { ...r, size: undefined, sizeVersion: undefined } : r))
+      )
     );
     const imageVersions = await computeImageVersions(freshRows, limit, modelVersions).catch(() => new Map<string, string>());
     if (stale()) throw LOAD_CANCELLED;

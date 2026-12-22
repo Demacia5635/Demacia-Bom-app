@@ -178,8 +178,8 @@ export const STANDARD_PART_ENGINEER = "Standard Part";
 
 /**
  * Standard Content and vendor parts come from outside Onshape documents you
- * own: their cells are never editable. A vendor part's Part type still is (a
- * vendor no longer makes it bought: the user's rule, 2026-12-21).
+ * own: their cells are never editable. A vendor part's Part type still is
+ * (Purchased on load, vendorPurchased.ts, and it can be changed).
  */
 export function isExternalRow(row: AssemblyBomRow): boolean {
   return row.vendor !== "" || !!row.isStandardContent;

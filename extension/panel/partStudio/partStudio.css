@@ -171,3 +171,10 @@ html[lang="he"] .ps-field.ps-edited > .ps-label::after { content: " · נערך"
 .ps-mono-inline { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--ps-muted); }
 .ps-result-failed { color: var(--ps-red); }
 .ps-held { color: var(--ps-orange); }
+
+/* AutoCATNUM (DEMO)'s suggestion in a catalog-number problem (numberSuggestions.ts). */
+.ps-suggestion { color: inherit; font-weight: 600; }
+.ps-suggestion-use { margin-inline-start: 4px; padding: 0 8px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ps-suggestion-use:disabled { opacity: 0.5; cursor: default; }
+/* Under a card's number: a version tab (open the workspace), or a failed write to Onshape (onshapeNumbers.ts). */
+.ps-number-note { display: block; font-size: 11px; color: var(--ps-orange); }

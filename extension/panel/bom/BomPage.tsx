@@ -29,6 +29,7 @@ import { mirrorItemName, type MirrorPlace } from "./rows/mirrorLabels";
 import { filtersHiding, matchesSearch } from "./rows/hidingFilters";
 import NumNumDialog from "./components/dialogs/NumNumDialog";
 import { canUseNumNum, withCatalogNumbers } from "./numnum/numNumPlan";
+import { catalogProblemIds, suggestTreeNumbers } from "./numnum/numberSuggestions";
 import { tNumNum } from "../i18n/texts/numNum";
 import { useGoogleUser } from "../signIn/googleUser";
 import { usePanelThemeSetting } from "../app/theme";
@@ -331,12 +332,15 @@ export default function BomPage() {
   /** The top assembly's name and catalog number (Onshape first; a name that is a number fills an empty one). */
   /** Tree mode: the assembly tree diagram instead of the table (remembered in this browser). */
   const [treeMode, setTreeMode] = usePersistentToggle("treeMode");
+  /** AutoCATNUM's number for a top assembly without one (Apply): used until Publish writes it to Onshape, or the next load. */
+  const [topNumberDraft, setTopNumberDraft] = useState("");
+  useEffect(() => setTopNumberDraft(""), [rootOnshapeBom]);
   const topAssembly = useMemo(() => {
     const name = assemblyNameOf(rootOnshapeBom) || rootBomDB?.name || t("assembly");
-    const number = rootOnshapeBom?.partNumber || rootBomDB?.catalogNumber || catalogNumberInName(name) || "";
+    const number = rootOnshapeBom?.partNumber || rootBomDB?.catalogNumber || topNumberDraft || catalogNumberInName(name) || "";
     return { name, number };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-  }, [rootOnshapeBom, rootBomDB, lang]);
+  }, [rootOnshapeBom, rootBomDB, topNumberDraft, lang]);
 
   /**
    * The rows checked and published: a bought sub-assembly's insides are shown
@@ -429,6 +433,11 @@ export default function BomPage() {
     [madeRows, topAssembly, onshapeUserName, mirrorPendingIds, lang]
   );
   const topProblem = workOrderProblems.get(TOP_ASSEMBLY_ID)?.get("catalogNumber");
+  /** AutoCATNUM (DEMO)'s numbers for the catalog-number problems (numberSuggestions.ts): worked out here, nothing sent. */
+  const numberSuggestions = useMemo(
+    () => suggestTreeNumbers(madeRows, topAssembly, catalogProblemIds(workOrderProblems)),
+    [madeRows, topAssembly, workOrderProblems]
+  );
   const problemCount = useMemo(
     () => Array.from(workOrderProblems.values()).reduce((n, byField) => n + byField.size, 0),
     [workOrderProblems]
@@ -744,8 +753,9 @@ export default function BomPage() {
   const numNumAllowed = canUseNumNum(useGoogleUser());
   const [numNumOpen, setNumNumOpen] = useState(false);
   const applyNumNum = useCallback(
-    (numbers: Map<string, string>) => {
+    (numbers: Map<string, string>, topNumber?: string) => {
       setNumNumOpen(false);
+      if (topNumber) setTopNumberDraft(topNumber);
       if (numbers.size === 0) return;
       handleTableEdit(withCatalogNumbers(rows, numbers));
       showToast(numbers.size === 1 ? tNumNum("appliedOne") : tNumNum("appliedMany", { n: numbers.size }));
@@ -887,7 +897,12 @@ export default function BomPage() {
   const columns = useMemo(
     () =>
       buildAssemblyBomColumns(
-        (row, key) => workOrderProblems.get(row.id)?.get(key),
+        (row, key) => {
+          const problem = workOrderProblems.get(row.id)?.get(key);
+          const number = key === "catalogNumber" && problem ? numberSuggestions.get(row.id) : undefined;
+          // The suggestion under the problem, with AutoCATNUM's demo note ("Use it": the row menu, the bar).
+          return number ? `${problem}\n${tNumNum("suggests", { number })}\n${tNumNum("demoHint")}` : problem;
+        },
         onshapeUserName,
         showSize,
         // Only called on a click, not while rendering (it reads refs then).
@@ -896,7 +911,7 @@ export default function BomPage() {
         (row) => mirrorPartnerNameMap.get(row.id)
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-    [workOrderProblems, onshapeUserName, showSize, revertRow, mirrorPartnerNameMap, lang]
+    [workOrderProblems, numberSuggestions, onshapeUserName, showSize, revertRow, mirrorPartnerNameMap, lang]
   );
   /** Items with edits (each counted once, wherever it's used). */
   const editedItemCount = useMemo(() => new Set(rows.filter((r) => r.modified?.length).map((r) => r.id)).size, [rows]);
@@ -935,6 +950,7 @@ export default function BomPage() {
           setRows,
           setRootBomDB,
           setRootIsPublished,
+          setRootOnshapeBom,
           // #40: Serv's routes. Drawings stop for the session when the extension can't export them (drawings.ts).
           woFiles: woFilesApi,
           askFileStates: (pending, bomID) => new Promise<void>((resolve) => setFileStatesAsk({ pending, bomID, resolve, notice: null })),
@@ -1471,6 +1487,26 @@ export default function BomPage() {
             onNumNum={numNumAllowed ? () => setNumNumOpen(true) : undefined}
             numNumDisabled={busy}
           />
+          {selectedRows.length === 1 && numberSuggestions.has(selectedRows[0].id) && (
+            <div
+              // The one-row bar: AutoCATNUM (DEMO)'s number for this row's catalog-number problem.
+              className="assembly-bom-selection-bar fixed bottom-6 left-2 right-2 z-30 flex flex-wrap items-center gap-2 rounded-lg border border-blue-500/60 bg-zinc-900/95 px-3 py-2 text-xs shadow-lg"
+              role="toolbar"
+              aria-label={tNumNum("button")}
+              data-keep-cell-selection
+            >
+              <span>{tNumNum("suggests", { number: numberSuggestions.get(selectedRows[0].id)! })}</span>
+              <button
+                type="button"
+                className="bom-toolbar-btn"
+                disabled={busy}
+                title={tNumNum("demoHint")}
+                onClick={() => applyFix(selectedRows[0], "catalogNumber", numberSuggestions.get(selectedRows[0].id)!)}
+              >
+                {tNumNum("useIt")}
+              </button>
+            </div>
+          )}
           {selectedRows.length > 1 && (
             <SelectionEditBar
               rowCount={selectedRows.length}
@@ -1513,6 +1549,11 @@ export default function BomPage() {
               canEdit={!busy}
               inDatabase={rowMenu.row.source === "db"}
               onApplyFix={applyRowMenuFix}
+              suggestion={numberSuggestions.get(rowMenu.row.id)}
+              onUseSuggestion={() => {
+                const number = numberSuggestions.get(rowMenu.row.id);
+                if (number) applyFix(rowMenu.row, "catalogNumber", number);
+              }}
               onOpenWebsite={() =>
                 openExternal(rowMenu.row.isAssembly ? bomPageUrl(rowMenu.row.id) : partPageUrl(recordIdOf(rowMenu.row)))
               }
@@ -1551,7 +1592,7 @@ export default function BomPage() {
           />
         )}
         {numNumOpen && numNumAllowed && (
-          <NumNumDialog rows={madeRows} top={topAssembly} onApply={applyNumNum} onCancel={() => setNumNumOpen(false)} />
+          <NumNumDialog rows={madeRows} top={topAssembly} topWritable={rootKey?.wvmType === "w"} onApply={applyNumNum} onCancel={() => setNumNumOpen(false)} />
         )}
         {publishOpen && publishStage === "dialog" && (
           <PublishBomModal

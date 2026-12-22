@@ -16,6 +16,8 @@
  *  - Everything made for this project uses the top's AABB. Items from an
  *    earlier year (smaller AA) are reused, so they're fine where they are.
  *  - A number is used by one item only.
+ *  - AABB-0001 to AABB-0009 are project-wide parts: they fit in any assembly
+ *    of the project (isProjectWidePart). The other rules still apply to them.
  * Bought items (Standard Content, vendor parts, items marked standard) are skipped.
  */
 
@@ -85,6 +87,11 @@ function parse(number: string): Parsed | null {
 function levelOf(p: Parsed): number {
   for (let i = 2; i >= 0; i--) if (p.digits[i] !== 0) return i + 1;
   return 0;
+}
+
+/** AABB-000x (x = 1-9): a project-wide part number, which fits in any assembly. */
+export function isProjectWidePart(p: Parsed): boolean {
+  return p.digits[0] === 0 && p.digits[1] === 0 && p.digits[2] === 0 && p.digits[3] !== 0;
 }
 
 const startsWith = (p: Parsed, digits: number[]) => digits.every((d, i) => p.digits[i] === d);
@@ -221,7 +228,7 @@ export function checkCatalogTree(root: CatalogNode): CatalogProblem[] {
       if (!child.isAssembly) {
         if (p.digits[3] === 0) {
           problem(child, "partEndsInZero", { number: p.text }, `${p.text} ends in 0, but numbers ending in 0 are for assemblies. Give this part a number ending in 1 to 9.`);
-        } else if (!wrongProject && range && level !== null) {
+        } else if (!wrongProject && range && level !== null && !isProjectWidePart(p)) {
           const owner = subRanges.find((s) => s.range.contains(p));
           if (!range.contains(p)) {
             problem(child, "partOutsideRange", { number: p.text, label, ...rangeVars(range) }, `${p.text} doesn't fit in ${label}: the parts in it are numbered ${range.describe}. Change the number, or move the part.`);

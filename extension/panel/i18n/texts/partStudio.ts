@@ -90,6 +90,11 @@ export const tPs = texts(
     suppressFailed: ['Couldn\'t suppress "{name}"', 'לא ניתן היה להשבית את "⁨{name}⁩"'],
     unsuppressFailed: ['Couldn\'t unsuppress "{name}"', 'לא ניתן היה לבטל את ההשבתה של "⁨{name}⁩"'],
     cantChangeNow: ["That can't be changed here now.", "אי אפשר לשנות את זה כאן עכשיו."],
+    // Catalog numbers go to Onshape right away here (partStudio/onshapeNumbers.ts, the user's rule 2026-12-22).
+    numbersNeedWorkspace: ["Numbers are written to Onshape: open the workspace", "המק״טים נכתבים ל-Onshape: פתחו את סביבת העבודה"],
+    // Followed by why (errorLine).
+    numberNotWritten: ["Not written to Onshape", "לא נכתב ל-Onshape"],
+    numberNotWrittenToast: ['The number of "{name}" wasn\'t written to Onshape', 'המק״ט של "{name}" לא נכתב ל-Onshape'],
     loadFailed: ["Couldn't read this Part Studio", "לא ניתן היה לקרוא את ה-Part Studio הזה"],
     stepStarting: ["Starting", "מתחיל"],
     notAllSaved: ["Not everything was saved: {problem}", "לא הכול נשמר: ⁨{problem}⁩"],

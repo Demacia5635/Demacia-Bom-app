@@ -15,6 +15,12 @@ export const tNumNum = texts(
     button: ["AutoCATNUM (DEMO)", "AutoCATNUM (DEMO)"],
     buttonTitle: ["Suggest catalog numbers for the items without one (a demo)", "הצעת מק״טים למרכיבים בלי מק״ט (גרסת הדגמה)"],
 
+    // A catalog-number problem's suggestion (numberSuggestions.ts; the user's wording, 2026-12-22): a card's
+    // red box and the table cell's tooltip; "Use it" on the card, the row menu and the selection bar in the table.
+    suggests: ["AutoCATNUM (DEMO) suggests {number}", `AutoCATNUM (DEMO) מציע ${v("number")}`],
+    useIt: ["Use it", "השתמש"],
+    useNumber: ["Use {number} (AutoCATNUM DEMO)", `השתמש ב-${v("number")} (AutoCATNUM DEMO)`],
+
     // The dialog.
     title: ["AutoCATNUM (DEMO): automatic catalog numbers", "AutoCATNUM (DEMO): מק״טים אוטומטיים"],
     // Shown under the intro (the user's wording, 2026-12-22).
@@ -25,6 +31,11 @@ export const tNumNum = texts(
     intro: [
       "Catalog numbers for the items without one, in Onshape's order. Nothing changes until you press Apply. Then they're edits like any other (Undo works), saved on Publish BOM and written to Onshape.",
       "מק״טים למרכיבים שאין להם, לפי הסדר ב-Onshape. שום דבר לא משתנה עד שלוחצים על החלה. אחר כך הם שינויים כמו כל שינוי אחר (אפשר לבטל), ונשמרים בפרסום בום ונכתבים ל-Onshape.",
+    ],
+    // The Part Studio page's AutoCATNUM (the user's request, 2026-12-22).
+    introStudio: [
+      "Catalog numbers for this Part Studio's parts without one, in Onshape's order, in the assembly its numbered parts are in. Nothing changes until you press Apply. Then they're written to Onshape at once (a workspace only); Publish saves them.",
+      "מק״טים לחלקים בסטודיו הזה שאין להם, לפי הסדר ב-Onshape, במכלול שהחלקים הממוספרים בו שייכים אליו. שום דבר לא משתנה עד שלוחצים על החלה. אז הם נכתבים מיד ל-Onshape (רק בסביבת עבודה), ופרסום ישמור אותם.",
     ],
     startLabel: ["Start of the catalog numbers", "תחילת המק״טים"],
     startHint: [
@@ -37,7 +48,12 @@ export const tNumNum = texts(
     proposedTitle: ["New numbers ({n})", "מק״טים חדשים (⁨{n}⁩)"],
     nothing: ["Every item already has a catalog number.", "לכל המרכיבים כבר יש מק״ט."],
     proposedLine: ["{name}: — → {number}", `${v("name")}: — ← ${v("number")}`],
-    // The top assembly has no row: only Onshape can change its number (the user approved this text, 2026-12-14).
+    // The top assembly has no row: Apply puts its number in the Publish form, and Publish BOM writes it to Onshape (2026-12-22).
+    topNumberOnPublish: [
+      "The top assembly gets {number}: Publish BOM writes it to Onshape.",
+      `המכלול העליון מקבל ${v("number")}: פרסום בום כותב אותו ל-Onshape.`,
+    ],
+    // A version tab: the panel can't change the top assembly's number there (the user approved this text, 2026-12-14).
     topNumber: [
       "The top assembly gets {number}: set it in Onshape, the panel can't change it.",
       `המכלול העליון מקבל ${v("number")}: הגדירו אותו ב-Onshape, הפאנל לא יכול לשנות אותו.`,
@@ -70,6 +86,8 @@ export const tNumNum = texts(
     applyMany: ["Apply {n} numbers", "החלת ⁨{n}⁩ מק״טים"],
     appliedOne: ["1 catalog number added. Publish BOM saves it.", "נוסף מק״ט אחד. פרסום בום ישמור אותו."],
     appliedMany: ["{n} catalog numbers added. Publish BOM saves them.", "נוספו ⁨{n}⁩ מק״טים. פרסום בום ישמור אותם."],
+    appliedStudioOne: ["1 catalog number added and sent to Onshape. Publish saves it.", "נוסף מק״ט אחד ונשלח ל-Onshape. פרסום ישמור אותו."],
+    appliedStudioMany: ["{n} catalog numbers added and sent to Onshape. Publish saves them.", "נוספו ⁨{n}⁩ מק״טים ונשלחו ל-Onshape. פרסום ישמור אותם."],
   },
   "numNum"
 );

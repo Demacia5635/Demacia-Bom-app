@@ -228,7 +228,7 @@ export async function resolvePartRow(
   // Part type (#44): Standard Content (screws, nuts...) is always Standard;
   // else the record's (the server's rule, partTypeOfRecord), else Regular.
   // Bought (Standard or Purchased): no engineer, files or Onshape link. A
-  // vendor no longer makes a part bought.
+  // vendor makes it Purchased after the load (markVendorPurchased).
   const vendor = dbPart?.vendor || parsedItem.vendor || "";
   const isStandardContent = !!parsedItem.itemSource.isStandardContent;
   const partTypeSaved = storedPartType(dbPart);

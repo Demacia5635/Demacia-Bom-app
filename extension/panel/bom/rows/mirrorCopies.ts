@@ -17,8 +17,8 @@
  *   mirrorShapeRows; the user's rule, 2026-12-13, after a thin rod and a
  *   cylinder both called "Part 1" were paired). An unknown shape on either
  *   side: no question. A sub-assembly needs the marker (it has no shape).
- * - Bought (the original only): Standard Content, a vendor part, marked
- *   standard, or inside a bought kit. Where it comes from doesn't matter.
+ * - Bought (the original only): Standard Content, Standard or Purchased (a
+ *   vendor part is Purchased: vendorPurchased.ts), or inside a bought kit. Where it comes from doesn't matter.
  * - Kits first: the mirrored rows under one parent that are, exactly, every
  *   inside part of a bought kit (same names, same quantities). "Are these the
  *   same assembly as K?" Otherwise each part is asked on its own.
@@ -465,7 +465,7 @@ export function linkMirroredPartTypes(
   const rows = after.map((r) => {
     if (!set.has(r.id)) return r;
     // Chosen now (with its partner), not the load's automatic mark.
-    const next: AssemblyBomRow = { ...r, partType: set.get(r.id), partTypeFromMirror: undefined };
+    const next: AssemblyBomRow = { ...r, partType: set.get(r.id), partTypeFromMirror: undefined, partTypeFromVendor: undefined };
     if (next.isAssembly && isBoughtRow(r) && !isBoughtRow(next) && !unmarkedNow.some((u) => u.id === r.id)) unmarkedNow.push(next);
     return { ...next, modified: changedFields(next, next.baseline ?? next.loaded) };
   });
