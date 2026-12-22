@@ -1,7 +1,9 @@
 /**
  * One work-order line's files (#40): its G-code and pictures, and its part's
  * drawings, with their states. Signed-in members add and replace files; the
- * admin can make one obsolete or restore a removed one (30 days).
+ * admin can make a G-code file or picture obsolete. Obsolete means gone: an
+ * obsolete file never shows here (filesOfPart leaves it out), and there's no
+ * restore in the site (Drive's trash only).
  *
  * Each file is named as it is in Drive (the server's name, also the download
  * name); the name it was uploaded with is never shown.
@@ -9,8 +11,8 @@
  * Security review (phase 5): names, labels and people are React text only;
  * downloads go through productionFiles.ts (with the session, saved with
  * a.download, never opened); only PNG / JPEG / WebP pictures are shown, from
- * blob URLs revoked on hide and on close; obsolete and removed files have no
- * download control at all. G-code and its picture show side by side, as in
+ * blob URLs revoked on hide and on close; obsolete files aren't listed at
+ * all. G-code and its picture show side by side, as in
  * the CNC folder; pictures show as small previews that open full size.
  * Drawings are never shown in the page (download only) and are never made
  * obsolete: a newer one replaces them as Old.
@@ -39,7 +41,6 @@ import {
   kindOfDropped,
   pairFiles,
   MAX_FILE_BYTES,
-  restoreFile,
   saveBlob,
   trashFile,
   uploadFile,
@@ -64,14 +65,10 @@ const PENDING_KEYS: Record<string, Key> = {
   newDrawing: "pendingNewer",
 };
 
-/** Open files first (pending, then up to date), then old, then obsolete and removed; newest first in each. */
-const RANK: Record<string, number> = { pending: 0, current: 1, old: 2, obsolete: 3 };
+/** Open files first (pending, then up to date), then old; newest first in each. */
+const RANK: Record<string, number> = { pending: 0, current: 1, old: 2 };
 const sorted = (files: ProductionFile[]) =>
-  [...files].sort(
-    (a, b) =>
-      (a.trashedAt ? 4 : RANK[a.state] ?? 3) - (b.trashedAt ? 4 : RANK[b.state] ?? 3) ||
-      String(b.createdAt).localeCompare(String(a.createdAt)),
-  );
+  [...files].sort((a, b) => (RANK[a.state] ?? 3) - (RANK[b.state] ?? 3) || String(b.createdAt).localeCompare(String(a.createdAt)));
 
 /** The Onshape drawing tab (built by the server from checked IDs); only a cad.onshape.com document address. */
 const onshapeTab = (url?: string) => (url && /^https:\/\/cad\.onshape\.com\/documents\/[0-9a-f]{24}\/[wvm]\/[0-9a-f]{24}\/e\/[0-9a-f]{24}$/.test(url) ? url : null);
@@ -101,7 +98,6 @@ export default function LineFilesDialog({ workOrderID, partID, title, files, rea
   const theme = useThemeClasses();
   const mine = filesOfPart(files, partID);
   const pairs = pairFiles(mine.gcode, mine.picture);
-  const anyRemoved = [...mine.gcode, ...mine.picture, ...mine.drawing].some((f) => f.trashedAt);
   const canAdd = !readOnly && !!files;
 
   const card = useRef<HTMLDivElement>(null);
@@ -253,7 +249,6 @@ export default function LineFilesDialog({ workOrderID, partID, title, files, rea
             </section>
           </>
         )}
-        {anyRemoved && <p className={`text-xs ${theme.textMuted}`}>{t("restoreNote")}</p>}
       </div>
     </RecordDialog>
   );
@@ -418,11 +413,8 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
   const [busy, setBusy] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
-  /** When the dialog showed this file: whether it can still be restored (the server checks again). */
-  const [openedAt] = useState(() => Date.now());
 
   const state = stateText(file, t);
-  const removed = !!file.trashedAt;
   const canDownload = downloadable(file);
   const tab = file.kind === "drawing" ? onshapeTab(file.onshapeURL) : null;
   const button = `px-2 py-0.5 rounded border text-xs hover:bg-zinc-500/10 disabled:opacity-50 ${theme.border}`;
@@ -446,18 +438,6 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
       }
     });
 
-  const restore = (as: "old" | "current") =>
-    run(async () => {
-      try {
-        await restoreFile(file.id, as);
-        showToast(t("restored", { name: downloadName(file) }), "success");
-      } catch (err) {
-        showErrorToast(t("couldntRestore"), err, "Restoring a work-order file");
-      } finally {
-        onChanged();
-      }
-    });
-
   const trash = () =>
     run(async () => {
       try {
@@ -474,15 +454,14 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
   const pendingWhy = file.state === "pending" && file.pendingReason ? PENDING_KEYS[file.pendingReason] : undefined;
   const metaVars = { size: sizeText(file.size), name: file.uploadedBy || t("someone"), date: fileDate(file.createdAt) };
   const meta = Number.isInteger(file.revision) ? t("meta", { ...metaVars, revision: String(file.revision) }) : t("metaNoRevision", metaVars);
-  const restorable = removed && admin && !readOnly && (!file.restoreUntil || Date.parse(file.restoreUntil) > openedAt);
 
   return (
-    <div className={`p-2.5 sm:p-3 space-y-1.5 text-sm ${file.state === "pending" && !removed ? "bg-amber-500/10" : ""} ${className}`}>
+    <div className={`p-2.5 sm:p-3 space-y-1.5 text-sm ${file.state === "pending" ? "bg-amber-500/10" : ""} ${className}`}>
       {canDownload && file.kind === "picture" && <PicturePreview id={file.id} mimeType={file.mimeType} alt={downloadName(file)} />}
       {/* A drawing's first page, drawn by the server as a PNG (previewId); the PDF itself is never shown in the page. */}
       {canDownload && file.kind === "drawing" && file.previewId && <PicturePreview id={file.previewId} mimeType="image/png" alt={downloadName(file)} />}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className={`font-medium break-all ${removed || file.state === "obsolete" ? "line-through opacity-70" : ""}`}>
+        <span className="font-medium break-all">
           <bdi dir="ltr">{downloadName(file)}</bdi>
         </span>
         <span className={`text-xs ${TONES[state.tone]}`}>{state.text}</span>
@@ -491,13 +470,6 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
       {pendingWhy && (
         <div className="text-xs text-amber-700 dark:text-amber-300">
           {t(pendingWhy)}. {t("pendingHint")}
-        </div>
-      )}
-      {removed && (
-        <div className="text-xs text-red-600 dark:text-red-400">
-          {file.trashedBy
-            ? t("trashedLine", { name: file.trashedBy, date: fileDate(file.trashedAt), until: fileDate(file.restoreUntil) })
-            : t("trashedLineNoName", { date: fileDate(file.trashedAt), until: fileDate(file.restoreUntil) })}
         </div>
       )}
       <Row>
@@ -535,7 +507,7 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
             </button>
           </>
         )}
-        {admin && !readOnly && !removed && file.state !== "obsolete" && file.kind !== "drawing" && !confirmTrash && (
+        {admin && !readOnly && file.kind !== "drawing" && !confirmTrash && (
           <button type="button" disabled={busy} onClick={() => setConfirmTrash(true)} className={`${button} text-red-600 dark:text-red-400`}>
             {t("makeObsolete")}
           </button>
@@ -548,16 +520,6 @@ function FileItem({ file, workOrderID, readOnly, onChanged, className = "" }: { 
             </button>
             <button type="button" onClick={() => setConfirmTrash(false)} className={button}>
               {t("cancel")}
-            </button>
-          </>
-        )}
-        {restorable && (
-          <>
-            <button type="button" disabled={busy} onClick={() => void restore("old")} className={button}>
-              {t("restoreOld")}
-            </button>
-            <button type="button" disabled={busy} onClick={() => void restore("current")} className={button}>
-              {t("restoreCurrent")}
             </button>
           </>
         )}

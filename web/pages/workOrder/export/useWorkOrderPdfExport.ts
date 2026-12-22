@@ -43,12 +43,12 @@ const day = (value?: string | Date) => {
  */
 /**
  * A line's files as text for the PDF: "Drive name (state)" each (never the uploaded name), G-code, pictures,
- * then drawings; removed ones say so. Never their content or a link (#57, #40).
+ * then drawings; obsolete ones are left out (filesOfPart). Never their content or a link (#57, #40).
  */
 export function filesText(files: WorkOrderFiles | null, partID: string | undefined, t: typeof fileStrings.t = fileStrings.t): string {
   const { gcode, picture, drawing } = filesOfPart(files, partID);
   return [...gcode, ...picture, ...drawing]
-    .map((f) => `${downloadName(f)} (${f.trashedAt ? t("stateObsolete") : stateText(f, t).text})`)
+    .map((f) => `${downloadName(f)} (${stateText(f, t).text})`)
     .join("; ");
 }
 

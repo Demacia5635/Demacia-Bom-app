@@ -39,10 +39,8 @@ export interface ProductionFile {
   /** Why it waits for a decision: "geometry", "revision", "leftBom" or "partGone". */
   pendingReason?: string;
   replacedBy?: string;
+  /** Made obsolete (in Drive's trash): such a file never shows on the site. */
   trashedAt?: string;
-  trashedBy?: string;
-  /** Drive empties its trash then: the admin can restore it until this date. */
-  restoreUntil?: string;
   uploadedBy: string;
   createdAt: string;
   decidedBy?: string;
@@ -169,22 +167,20 @@ export function saveBlob(blob: Blob, fileName: string): void {
 /** The file name to save as: the server's own name for it (never the uploader's label). */
 export const downloadName = (file: ProductionFile) => file.name || `${file.kind}-${file.id.slice(0, 8)}`;
 
-/** Admin: make a file obsolete (Drive's trash, restorable for 30 days). */
+/** Admin: make a file obsolete: it goes to Drive's trash and disappears from the site. */
 export function trashFile(fileId: string): Promise<void> {
   return adminFetch<void>(`/admin/production-files/${encodeURIComponent(fileId)}/trash`, { method: "POST", headers: updatedByHeader() });
 }
 
-/** Admin: take a file out of Drive's trash as old or current (410 TRASH_EXPIRED after 30 days). */
-export function restoreFile(fileId: string, state: "old" | "current"): Promise<ProductionFile> {
-  return adminFetch<ProductionFile>(`/admin/production-files/${encodeURIComponent(fileId)}/restore`, {
-    method: "POST",
-    body: JSON.stringify({ state }),
-  });
-}
+/** Obsolete means gone: an obsolete or trashed file never shows on the site (only the Activity log remembers it). */
+export const isShownFile = (file: ProductionFile) => file.state !== "obsolete" && !file.trashedAt;
 
-/** The files of one line: its G-code and pictures, and its part's drawings. */
+/**
+ * The files of one line that the site shows: its G-code and pictures, and its
+ * part's drawings, never obsolete ones (the dialog, the counts, the PDF).
+ */
 export function filesOfPart(all: WorkOrderFiles | null, partID: string | undefined) {
-  const mine = (list: ProductionFile[] | undefined) => (partID ? (list ?? []).filter((f) => f.partID === partID) : []);
+  const mine = (list: ProductionFile[] | undefined) => (partID ? (list ?? []).filter((f) => f.partID === partID && isShownFile(f)) : []);
   const files = mine(all?.files);
   return {
     gcode: files.filter((f) => f.kind === "gcode"),
@@ -200,37 +196,33 @@ export interface FilePair {
   picture?: ProductionFile;
 }
 
-/** In use (current / pending), old, or gone (obsolete or removed): files pair only within one of these. */
-const pairGroup = (f: ProductionFile) => (f.trashedAt || f.state === "obsolete" ? 2 : f.state === "old" ? 1 : 0);
+/** In use (current / pending) or old: files pair only within one of these. */
+const pairGroup = (f: ProductionFile) => (f.state === "old" ? 1 : 0);
 
 /**
- * Pairs a line's G-code with its pictures the way the CNC folder does: same
- * revision and same number in the name (seq, "(2)"). Without seq from the
- * server, the n-th file of a revision (by upload time) pairs with the n-th of
- * the other kind. Files pair only within in use / old / gone. In use first,
- * then old, then gone; newest first in each.
+ * Pairs a line's G-code with its pictures: within in use / old and the same
+ * revision, the first G-code uploaded with the first picture uploaded, and so
+ * on (seq only breaks ties in upload time). Not by seq alone: a replaced
+ * picture gets a new seq ("(2)") while its G-code keeps 1, and they still go
+ * together. Unmatched files stand alone. In use first, then old; newest first.
  */
 export function pairFiles(gcode: ProductionFile[], pictures: ProductionFile[]): FilePair[] {
   const keyed = (list: ProductionFile[]) => {
     const counts = new Map<string, number>();
     return [...list]
-      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)) || (a.seq ?? 0) - (b.seq ?? 0))
       .map((f) => {
         const base = `${pairGroup(f)}|${Number.isInteger(f.revision) ? f.revision : "?"}`;
         const n = (counts.get(base) ?? 0) + 1;
         counts.set(base, n);
-        return { f, key: `${base}|${Number.isInteger(f.seq) ? f.seq : n}` };
+        return { f, key: `${base}|${n}` };
       });
   };
   const pairs = new Map<string, FilePair>();
-  for (const { f, key } of keyed(gcode)) {
-    // Two G-code files with one key (shouldn't happen with seq): the second stands alone.
-    if (pairs.has(key)) pairs.set(`${key}|${f.id}`, { key: f.id, gcode: f });
-    else pairs.set(key, { key: f.id, gcode: f });
-  }
+  for (const { f, key } of keyed(gcode)) pairs.set(key, { key: f.id, gcode: f });
   for (const { f, key } of keyed(pictures)) {
     const pair = pairs.get(key);
-    if (pair && !pair.picture) pair.picture = f;
+    if (pair) pair.picture = f;
     else pairs.set(`${key}|${f.id}`, { key: f.id, picture: f });
   }
   const rank = (p: FilePair) => Math.min(...[p.gcode, p.picture].filter((f): f is ProductionFile => !!f).map(pairGroup));
