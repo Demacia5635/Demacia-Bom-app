@@ -14,6 +14,7 @@ import {
   applyMirrorAnswers,
   findMirrorCandidates,
   hasMirrorMarker,
+  mirrorPartnerNames,
   mirrorShapeRows,
   mergedWithoutYes,
   mirrorQuestionKey,
@@ -879,6 +880,8 @@ export default function BomPage() {
     [client]
   );
 
+  /** A mirrored copy and its original share their Part type: the names each one also changes (the cell's hover note). */
+  const mirrorPartnerNameMap = useMemo(() => mirrorPartnerNames(rows), [rows]);
   // Rebuilt when the problems change (after edits): cheap, the table only
   // re-reads its column list.
   const columns = useMemo(
@@ -889,10 +892,11 @@ export default function BomPage() {
         showSize,
         // Only called on a click, not while rendering (it reads refs then).
         // eslint-disable-next-line react/refs
-        revertRow
+        revertRow,
+        (row) => mirrorPartnerNameMap.get(row.id)
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts built here are in the picked language
-    [workOrderProblems, onshapeUserName, showSize, revertRow, lang]
+    [workOrderProblems, onshapeUserName, showSize, revertRow, mirrorPartnerNameMap, lang]
   );
   /** Items with edits (each counted once, wherever it's used). */
   const editedItemCount = useMemo(() => new Set(rows.filter((r) => r.modified?.length).map((r) => r.id)).size, [rows]);

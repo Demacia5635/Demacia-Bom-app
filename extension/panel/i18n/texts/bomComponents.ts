@@ -182,6 +182,8 @@ export const tBomUi = texts(
       "כן: הוא ייספר כעוד {kit} אחת. לא: הוא יישאר מכלול קנוי נפרד.",
     ],
     mirrorMarkedStandard: ["Set to Standard: a mirrored copy of a bought item", "הוגדר כפריט סטנדרטי: עותק משוקף של פריט קנוי"],
+    // The Part type cell of a mirrored copy or its original: they share it (the user's rule, 2026-12-22).
+    mirrorAlsoChanges: ["Also changes {names}", "משנה גם את {names}"],
     mirrorPartQuestion: ["Merge {mirrored} into {original}?", "לאחד את {mirrored} עם {original}?"],
     // An item in the question and the answers list: its catalog number, then its name (the user's format, 2026-12-13);
     // without a number, its quoted name. Same or close names add where each one is: mirrorPlace.
