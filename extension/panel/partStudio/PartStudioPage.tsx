@@ -52,6 +52,7 @@ import PublishAllModal, { type PublishAllResult, type PublishAllRun } from "./Pu
 import "./partStudio.css";
 import { useLanguage } from "../i18n/language";
 import { tPs as t } from "../i18n/texts/partStudio";
+import { catalogProblemIds, suggestStudioNumbers } from "../bom/numnum/numberSuggestions";
 
 type Filter = "all" | CardStatus | "problems";
 /** Each filter chip and its words (looked up when drawn, in the language then). */
@@ -218,6 +219,16 @@ export default function PartStudioPage() {
   );
   // eslint-disable-next-line react-hooks/exhaustive-deps -- lang: the texts are in the language now
   const problems = useMemo(() => cardProblems(rows, userName, suppressed), [rows, userName, suppressed, lang]);
+  // AutoCATNUM (DEMO)'s numbers for the cards' catalog-number problems (numberSuggestions.ts): worked out here, nothing sent.
+  const suggestions = useMemo(
+    () =>
+      suggestStudioNumbers(
+        rows.filter((r) => !isSuppressed(r, suppressed)),
+        catalogProblemIds(problems),
+        usedIn ? (r) => usedIn.get(cardRecordId(r)) : null
+      ),
+    [rows, suppressed, problems, usedIn]
+  );
   const readyCount = useMemo(() => publishAllPlan(rows, factsOf, suppressed).ready.length, [rows, factsOf, suppressed]);
   const suppressedCount = useMemo(() => rows.filter((r) => isSuppressed(r, suppressed)).length, [rows, suppressed]);
 
@@ -498,6 +509,11 @@ export default function PartStudioPage() {
               row={row}
               facts={factsOf(row)}
               problems={problems.get(row.id)}
+              suggestion={suggestions.get(row.id)}
+              onUseSuggestion={() => {
+                const number = suggestions.get(row.id);
+                if (number) edit(row.id, "catalogNumber", number);
+              }}
               blocked={publishBlocker(row, rows, suppressed)}
               suppressed={isSuppressed(row, suppressed)}
               busy={publishOff}

@@ -15,6 +15,12 @@ export const tNumNum = texts(
     button: ["AutoCATNUM (DEMO)", "AutoCATNUM (DEMO)"],
     buttonTitle: ["Suggest catalog numbers for the items without one (a demo)", "הצעת מק״טים למרכיבים בלי מק״ט (גרסת הדגמה)"],
 
+    // A catalog-number problem's suggestion (numberSuggestions.ts; the user's wording, 2026-12-22): a card's
+    // red box and the table cell's tooltip; "Use it" on the card, the row menu and the selection bar in the table.
+    suggests: ["AutoCATNUM (DEMO) suggests {number}", `AutoCATNUM (DEMO) מציע ${v("number")}`],
+    useIt: ["Use it", "השתמש"],
+    useNumber: ["Use {number} (AutoCATNUM DEMO)", `השתמש ב-${v("number")} (AutoCATNUM DEMO)`],
+
     // The dialog.
     title: ["AutoCATNUM (DEMO): automatic catalog numbers", "AutoCATNUM (DEMO): מק״טים אוטומטיים"],
     // Shown under the intro (the user's wording, 2026-12-22).

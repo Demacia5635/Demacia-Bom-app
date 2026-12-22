@@ -18,6 +18,7 @@ import { cardChanges, cardStatus, formatMass, revisionNote, type CardFacts, type
 import { useLanguage } from "../i18n/language";
 import { counted } from "../i18n/texts";
 import { tPs as t } from "../i18n/texts/partStudio";
+import { tNumNum } from "../i18n/texts/numNum";
 import { tRows } from "../i18n/texts/rows";
 
 const STATUS_KEY = { new: "statusNew", changed: "statusChanged", current: "statusCurrent" } as const satisfies Record<CardStatus, string>;
@@ -30,6 +31,9 @@ export interface PartCardProps {
   facts: CardFacts;
   /** Problems by field (the table's work-order checks). */
   problems: Map<string, string> | undefined;
+  /** AutoCATNUM (DEMO)'s number for a catalog-number problem (numberSuggestions.ts), shown in the red box. */
+  suggestion?: string;
+  onUseSuggestion?: () => void;
   /** Why Publish can't run now (shown on the button), else null. */
   blocked: string | null;
   /** A helper part, marked out with an X (no problems, no Publish). */
@@ -47,7 +51,7 @@ export interface PartCardProps {
   onMenu: (x: number, y: number) => void;
 }
 
-export default function PartCard({ row, facts, problems, blocked, suppressed = false, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
+export default function PartCard({ row, facts, problems, suggestion, onUseSuggestion, blocked, suppressed = false, busy, publishing, usedIn, defaultEngineer, materials, engineers, onEdit, onPublish, onMenu }: PartCardProps) {
   useLanguage(); // redraws on ENG / עבר
   const status = cardStatus(row, facts);
   const changes = cardChanges(row, facts);
@@ -56,7 +60,7 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
   const standard = isStandardRow(row);
   const revision = revisionNote(row, facts);
   const [open, setOpen] = useState(false);
-  const allProblems = [...(problems?.values() ?? [])];
+  const allProblems = [...(problems ?? new Map<string, string>())];
   const field = (key: CardField, label: string, opts: { list?: string[]; wide?: boolean; placeholder?: string } = {}) => (
     <EditableField
       label={label}
@@ -185,8 +189,19 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
 
       {allProblems.length > 0 && (
         <ul className="ps-problems">
-          {allProblems.map((text) => (
-            <li key={text}>⚠ {text}</li>
+          {allProblems.map(([key, text]) => (
+            <li key={key}>
+              ⚠ {text}
+              {key === "catalogNumber" && suggestion && (
+                <span className="ps-suggestion" title={tNumNum("demoHint")}>
+                  {" "}
+                  {tNumNum("suggests", { number: suggestion })}{" "}
+                  <button type="button" className="ps-suggestion-use" disabled={locked} onClick={onUseSuggestion}>
+                    {tNumNum("useIt")}
+                  </button>
+                </span>
+              )}
+            </li>
           ))}
         </ul>
       )}
