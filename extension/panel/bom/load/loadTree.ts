@@ -10,7 +10,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import type { ApiError } from "../../../../shared/util/api/ApiService";
 import type { BomModel } from "../../../../shared/util/misc/models";
-import type { OnshapeKey } from "../api/bomApi";
+import { getOnshapeElementMetadata, type OnshapeKey } from "../api/bomApi";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { assemblyKeyId } from "../models/onshapeKeys";
 import { takeSavedEngineer } from "../rows/rowRules";
@@ -26,7 +26,7 @@ import { rootBomSummary, type LoadedTree } from "./onshapeSession";
 import { isSavedSizeStale } from "./partSize";
 import { createCachedSources, createLimiter, LOAD_CANCELLED } from "./requestPool";
 import { readTreeCache, treeCacheKey, writeTreeCache } from "./treeCache";
-import { assemblyNameOf, expandTree, prefetchTree, REFRESH_CONCURRENCY, resolveBomNode } from "./treeLoader";
+import { assemblyNameOf, expandTree, prefetchTree, REFRESH_CONCURRENCY, resolveBomNode, withTopPartNumber } from "./treeLoader";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
@@ -134,6 +134,9 @@ export async function loadTree(options: LoadTreeOptions, page: TreeLoad): Promis
 
   try {
     const { node: rootNode, dbBom } = await resolveBomNode(server, rootKey, null, 'root', undefined, src);
+    if (stale()) throw LOAD_CANCELLED;
+    // The top's own Part number isn't in its BOM: read from its properties when missing.
+    if (rootNode.onshapeBom) rootNode.onshapeBom = await withTopPartNumber(rootNode.onshapeBom, () => limit(() => getOnshapeElementMetadata(rootKey)));
     if (stale()) throw LOAD_CANCELLED;
     // The server wouldn't look the top assembly up: it's shown from Onshape, but say so
     // (the header would otherwise just say it isn't in the database).

@@ -26,6 +26,31 @@ import { isBoughtRow, isBoughtPick, isPartType, partTypeOfRecord, type PartType 
 /** Requests in flight at once during Refresh BOM (Onshape + our server). */
 export const REFRESH_CONCURRENCY = 6;
 
+/** Onshape's Part number property. */
+const PART_NUMBER_PROPERTY_ID = "57f3fb8efa3416c06701d60f";
+
+/**
+ * The top assembly's Part number. Onshape's BOM doesn't carry its own
+ * assembly's (its lines do), so it's read from the element's properties when
+ * the BOM has none (the user's report, 2026-12-23: a Part number set in
+ * Onshape still showed "no catalog number" after Refresh BOM). A failed read
+ * leaves the BOM as it is.
+ */
+export async function withTopPartNumber(
+  bom: OnshapeBomTable,
+  read: () => Promise<{ properties?: { propertyId?: string; name?: string; value?: unknown }[] }>
+): Promise<OnshapeBomTable> {
+  if (String(bom.partNumber ?? "").trim()) return bom;
+  try {
+    const { properties = [] } = await read();
+    const prop = properties.find((p) => p.propertyId === PART_NUMBER_PROPERTY_ID) ?? properties.find((p) => p.name?.trim().toLowerCase() === "part number");
+    const value = typeof prop?.value === "string" ? prop.value.trim() : "";
+    return value ? { ...bom, partNumber: value } : bom;
+  } catch {
+    return bom;
+  }
+}
+
 /**
  * The assembly's name from its Onshape BOM name ("BOM of <assembly>", or
  * "BOM : <assembly>", "BOM: …", "BOM - …"), without the label. A top named
