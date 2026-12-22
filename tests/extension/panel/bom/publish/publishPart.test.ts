@@ -92,3 +92,46 @@ describe("publishing one part of a Part Studio", () => {
     expect(retry.message).not.toMatch(/Publish BOM/);
   });
 });
+
+describe("STLs made before the millimetre fix are made again", () => {
+  /** A saved part whose model hasn't changed since its files were made (v2). */
+  const unchanged = (saved: Record<string, string>, fields = {}) =>
+    withChangeTracking(
+      testRow({ id: "p", source: "db", name: "Plate", catalogNumber: "2603-1101", mass: 0.1, wantStl: true, saved: { avatarID: "img", filesModelVersion: "v2|", ...saved }, ...fields }),
+      null
+    );
+  const exported = () => (api.syncPartFilesToDrive.mock.calls[0]?.[3]?.only ?? []) as string[];
+  const sent = () => api.upsertPartById.mock.calls[0][1] as { stlLink?: string; stlUnits?: string };
+
+  beforeEach(() => {
+    Object.values(api).forEach((f) => (vi.isMockFunction(f) ? f.mockReset() : null));
+    api.syncPartFilesToDrive.mockResolvedValue({ avatarID: null, stlLink: "new-stl", parasolidLink: null, failures: [] });
+    api.upsertPartById.mockResolvedValue({ revision: 2, updatedAt: "2026-12-06T10:00:00Z" });
+    api.getPartsByIds.mockResolvedValue([]);
+    api.finishStaging.mockResolvedValue({});
+  });
+
+  it("no marker (inches): exported again although the model is unchanged, and saved as mm", async () => {
+    const result = await publishPart(unchanged({ stlLink: "inch-stl" }), opts);
+    expect(exported()).toEqual(["stl"]);
+    expect(sent()).toMatchObject({ stlLink: "new-stl", stlUnits: "mm" });
+    expect(result.row.saved?.stlUnits).toBe("mm");
+  });
+
+  it("marked mm: kept as it is, and the marker is sent with it", async () => {
+    await publishPart(unchanged({ stlLink: "mm-stl", stlUnits: "mm" }), opts);
+    expect(api.syncPartFilesToDrive).not.toHaveBeenCalled();
+    expect(sent()).toMatchObject({ stlLink: "mm-stl", stlUnits: "mm" });
+  });
+
+  it("a failed export keeps the inch STL unmarked", async () => {
+    api.syncPartFilesToDrive.mockResolvedValue({ avatarID: null, stlLink: null, parasolidLink: null, failures: ["STL of Plate: boom"] });
+    await publishPart(unchanged({ stlLink: "inch-stl" }), opts);
+    expect(sent()).toMatchObject({ stlLink: "inch-stl", stlUnits: "" });
+  });
+
+  it("no STL wanted: no marker", async () => {
+    await publishPart(unchanged({ stlLink: "inch-stl" }, { wantStl: false }), opts);
+    expect(sent()).toMatchObject({ stlLink: "", stlUnits: "" });
+  });
+});

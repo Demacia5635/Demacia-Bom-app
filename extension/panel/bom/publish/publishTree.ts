@@ -30,6 +30,7 @@ import { describePublishError } from "./publishErrors";
 import type { linkArrays } from "./publishPlan";
 import { changedFields, DATABASE_ONLY_FIELDS, hasNoRevision, isStandardRow, revisionLabel, stampOf, STANDARD_PART_ENGINEER } from "../rows/rowRules";
 import { isBoughtRow, partTypeOf } from "../rows/partType";
+import { isInchStl, STL_UNITS, stlUnitsToSend } from "./stlUnits";
 import { tPublish } from "../../i18n/texts/publish";
 
 /**
@@ -309,7 +310,8 @@ async function preparePart(
   const unchanged = !!version && row.saved?.filesModelVersion === version;
   const toExport = [
     ...(!(unchanged && row.saved?.avatarID) ? (["thumbnail"] as const) : []),
-    ...(wantStl && !(unchanged && row.saved?.stlLink) ? (["stl"] as const) : []),
+    // An STL made before the millimetre fix (no "mm" marker) is made again (stlUnits.ts).
+    ...(wantStl && !(unchanged && row.saved?.stlLink && !isInchStl(row.saved)) ? (["stl"] as const) : []),
     ...(wantParasolid && !(unchanged && row.saved?.parasolidLink) ? (["parasolid"] as const) : []),
   ];
   // Size for the website. Sent only when known: a failed read never blanks a saved one.
@@ -348,6 +350,8 @@ async function preparePart(
   const saved: NonNullable<AssemblyBomRow["saved"]> = {
     avatarID: replaceFile(row.saved?.avatarID, files.avatarID, toDelete),
     stlLink: wantStl ? replaceFile(row.saved?.stlLink, files.stlLink, toDelete) : "",
+    // "mm" for an STL exported now; a kept one keeps its marker (none: inches).
+    stlUnits: wantStl ? (files.stlLink ? STL_UNITS : row.saved?.stlUnits) : undefined,
     parasolidLink: wantParasolid ? replaceFile(row.saved?.parasolidLink, files.parasolidLink, toDelete) : "",
     // After a failed export the saved files may be stale: no version, so
     // the next publish exports again.
@@ -384,6 +388,7 @@ async function preparePart(
       engineer,
       avatarID: saved.avatarID,
       stlLink: saved.stlLink,
+      stlUnits: stlUnitsToSend(saved),
       parasolidLink: saved.parasolidLink,
       onshapeURL: standard ? "" : ctx.onshapeUrlOf(key),
       onshapeID: {

@@ -78,7 +78,8 @@ export function upsertBomById(id: string, data: Partial<BomModel>): Promise<BomM
   return requestJson<BomModel>("POST", `/db/bom/id/${encodeURIComponent(id)}`, data);
 }
 
-export function upsertPartById(id: string, data: Partial<PartModel>): Promise<PartModel> {
+/** `stlUnits`: "mm" or "" (publish/stlUnits.ts); not in the shared PartModel. */
+export function upsertPartById(id: string, data: Partial<PartModel> & { stlUnits?: "mm" | "" }): Promise<PartModel> {
   return requestJson<PartModel>("POST", `/db/part/id/${encodeURIComponent(id)}`, data);
 }
 
