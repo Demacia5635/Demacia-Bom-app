@@ -6,12 +6,19 @@
  * Limits: a 160 MB JS heap, RENDER_TIMEOUT_MS then SIGKILL, and on Linux an
  * RSS watchdog (MAX_CHILD_RSS) plus oom_score_adj 1000, so if the container
  * runs out of memory the kernel kills the renderer, not the server. Low CPU
- * priority. The child gets no env but PATH. A crash, a kill or a failed spawn
- * always settles, so the queue moves on.
+ * priority. The child gets no env but PATH, and runs under Node's permission
+ * model: it may read only its own script and the pdfjs-dist and @napi-rs
+ * packages (the canvas is a native addon), and may not write files, start
+ * processes or workers, so a bug in pdfjs or Skia can't read the server's
+ * secrets (/proc/<server>/environ, .env) or run anything. A crash, a kill or
+ * a failed spawn always settles, so the queue moves on. (Development under
+ * tsx runs it without the permission model: tsx needs the source tree.)
  */
 import { fork, type ChildProcess } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { setPriority } from "node:os";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const RENDER_TIMEOUT_MS = 12_000;
@@ -33,15 +40,24 @@ export function isPreviewPng(data: Buffer): boolean {
 
 export type ChildScript = { path: string; execArgv: string[]; heapMB: number };
 
+/** Node's permission model for a bundled child: read its script and the two packages, nothing else. */
+function permissionArgs(script: string): string[] {
+    const require = createRequire(import.meta.url);
+    const pdfjs = dirname(require.resolve("pdfjs-dist/package.json"));
+    // @napi-rs/canvas and its platform package (the native addon) sit side by side under @napi-rs.
+    const napi = dirname(dirname(require.resolve("@napi-rs/canvas/package.json")));
+    return ["--permission", "--allow-addons", `--allow-fs-read=${script}`, `--allow-fs-read=${pdfjs}`, `--allow-fs-read=${napi}`];
+}
+
+/** The production child's settings for a bundled script (dist-server/previewChild.js; tests bundle their own). */
+export const bundledChild = (path: string): ChildScript => ({ path, execArgv: permissionArgs(path), heapMB: CHILD_HEAP_MB });
+
 /** The child script: next to the bundle (dist-server/previewChild.js), or in development the .ts run through tsx. */
 function childScript(): ChildScript {
     const here = fileURLToPath(import.meta.url);
     if (here.endsWith(".ts")) return { path: fileURLToPath(new URL("./previewChild.ts", import.meta.url)), execArgv: ["--import", "tsx"], heapMB: DEV_CHILD_HEAP_MB };
-    return { path: fileURLToPath(new URL("./previewChild.js", import.meta.url)), execArgv: [], heapMB: CHILD_HEAP_MB };
+    return bundledChild(fileURLToPath(new URL("./previewChild.js", import.meta.url)));
 }
-
-/** The production child's settings for a given script (tests run a bundled child with the real limits). */
-export const bundledChild = (path: string): ChildScript => ({ path, execArgv: [], heapMB: CHILD_HEAP_MB });
 
 /** The child's resident memory from /proc (Linux), or null elsewhere. */
 function rssOf(pid: number): number | null {
@@ -64,6 +80,24 @@ function deprioritize(child: ChildProcess): void {
     try {
         setPriority(child.pid, 19);
     } catch { /* not allowed here */ }
+}
+
+/**
+ * For tests: asks a bundled child to try reading these files and starting a
+ * process, and answers each one's error code (ERR_ACCESS_DENIED under the
+ * permission model). Nothing is read back but the codes.
+ */
+export function probeChild(script: ChildScript, files: string[]): Promise<{ files: (string | null)[]; spawn: string | null } | null> {
+    return new Promise((resolve) => {
+        const child = fork(script.path, [], {
+            execArgv: [...script.execArgv, `--max-old-space-size=${script.heapMB}`],
+            env: { PATH: process.env.PATH ?? "" }, serialization: "advanced", stdio: ["ignore", "ignore", "ignore", "ipc"],
+        });
+        const timer = setTimeout(() => { child.kill("SIGKILL"); resolve(null); }, 10_000);
+        child.once("message", (reply: any) => { clearTimeout(timer); resolve(reply?.probe ?? null); });
+        child.once("exit", () => { clearTimeout(timer); resolve(null); });
+        child.send({ probe: { files } });
+    });
 }
 
 /** Renders the first page; always settles (never throws), with a reason when there's no preview. */

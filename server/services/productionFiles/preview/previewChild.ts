@@ -73,9 +73,36 @@ async function render(pdf: Uint8Array): Promise<Reply> {
     }
 }
 
+/** Tests only (previewRender.ts probeChild): each file read's and a process start's error code; nothing else is sent back. */
+async function probe(files: unknown): Promise<{ files: (string | null)[]; spawn: string | null }> {
+    const { readFileSync } = await import("node:fs");
+    const { spawnSync } = await import("node:child_process");
+    const codeOf = (run: () => unknown) => {
+        try {
+            run();
+            return null;
+        } catch (err) {
+            return String((err as { code?: unknown })?.code ?? "error");
+        }
+    };
+    const list = Array.isArray(files) ? files.filter((f): f is string => typeof f === "string").slice(0, 10) : [];
+    return {
+        files: list.map((file) => codeOf(() => readFileSync(file))),
+        spawn: codeOf(() => {
+            const r = spawnSync(process.execPath, ["-v"]);
+            if (r.error) throw r.error;
+        }),
+    };
+}
+
 process.once("message", (message: unknown) => {
     const pdf = (message as { pdf?: unknown })?.pdf;
     const answer = (reply: Reply) => process.send?.(reply, () => process.exit(0));
+    const probing = (message as { probe?: { files?: unknown } })?.probe;
+    if (probing) {
+        probe(probing.files).then((result) => process.send?.({ probe: result }, () => process.exit(0)), () => process.exit(1));
+        return;
+    }
     if (!(pdf instanceof Uint8Array)) {
         answer({ ok: false, reason: "no PDF given" });
         return;

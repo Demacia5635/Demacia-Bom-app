@@ -2,7 +2,7 @@
  * Small hand-built PDFs for the drawing-preview tests: ordinary drawings and
  * hostile ones (zip bombs, filter chains, embedded JavaScript, huge pages).
  */
-import { deflateSync } from "node:zlib";
+import { deflateRawSync, deflateSync } from "node:zlib";
 
 /** An object body, or a stream: its dictionary entries (without << >>) and data. */
 export type PdfObject = string | { dict: string; data: Buffer };
@@ -96,3 +96,52 @@ export const encryptedPdf = () => Buffer.from(buildPdf([catalog(), pages, page(5
 
 /** Not a PDF structure pdfjs can read. */
 export const brokenPdf = () => Buffer.from("%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 9 0 R >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF");
+
+// ---- Scan bypass attempts (security review of the drawing previews) ----
+
+const bomb = (mb: number) => deflateSync(Buffer.alloc(mb * 1024 * 1024, 0x20));
+
+/** (a) An escaped name: pdfjs reads /Fil#74er as /Filter, so the bomb inflates there. */
+export const escapedNamePdf = (key = "/Fil#74er /FlateDecode") =>
+    buildPdf([catalog(), pages, page(595, 842), { dict: key, data: bomb(100) }, font]);
+
+/** (b) "stream" with no end of line after it (or a comment between the dictionary and "stream"). */
+export function noEolPdf(comment = false): Buffer {
+    const pdf = buildPdf([catalog(), pages, page(595, 842), { dict: "/Filter /FlateDecode", data: bomb(100) }, font]).toString("latin1");
+    const at = pdf.indexOf("4 0 obj");
+    const head = pdf.slice(at).replace(/>>\nstream\n/, comment ? ">> %x\nstream" : ">>\nstream");
+    return Buffer.from(pdf.slice(0, at) + head, "latin1");
+}
+
+/** Adler-32 of some bytes (zlib's trailer). */
+function adler32(data: Buffer): number {
+    let a = 1, b = 0;
+    for (let i = 0; i < data.length; i++) {
+        a = (a + data[i]) % 65521;
+        b = (b + a) % 65521;
+    }
+    return ((b << 16) | a) >>> 0;
+}
+
+/**
+ * (c) An indirect /Length and a fake "endstream" inside the data: a zlib
+ * stream whose first (stored) block holds "\nendstream\n", then a bomb.
+ * Cut at the fake "endstream", only a few bytes would be checked.
+ */
+export function fakeEndstreamPdf(resolvable = true): Buffer {
+    const fake = Buffer.from("\nendstream\n");
+    const zeros = Buffer.alloc(100 * 1024 * 1024, 0x20);
+    const stored = Buffer.concat([Buffer.from([0x00, fake.length & 0xff, fake.length >> 8, ~fake.length & 0xff, (~fake.length >> 8) & 0xff]), fake]);
+    const trailer = Buffer.alloc(4);
+    trailer.writeUInt32BE(adler32(Buffer.concat([fake, zeros])));
+    const data = Buffer.concat([Buffer.from([0x78, 0x01]), stored, deflateRawSync(zeros), trailer]);
+    const objects: PdfObject[] = [catalog(), pages, page(595, 842), "", font, resolvable ? String(data.length) : "(not a number)"];
+    const built = buildPdf(objects).toString("latin1");
+    const stream = Buffer.concat([Buffer.from("<< /Filter /FlateDecode /Length 6 0 R >>\nstream\n", "latin1"), data, Buffer.from("\nendstream")]);
+    const at = built.indexOf("4 0 obj\n") + "4 0 obj\n".length;
+    return Buffer.concat([Buffer.from(built.slice(0, at), "latin1"), stream, Buffer.from(built.slice(at), "latin1")]);
+}
+
+/** (d) Strings in the stream dictionary that hold << >> and "stream". */
+export const stringInDictPdf = (value = "(>> stream\n<<) /Y <3e3e>") =>
+    buildPdf([catalog(), pages, page(595, 842), { dict: `/X ${value} /Filter /FlateDecode`, data: bomb(100) }, font]);

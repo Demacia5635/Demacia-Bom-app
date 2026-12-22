@@ -106,8 +106,8 @@ async function makePreview(drawingId: string): Promise<void> {
         await drive.trashNow(uploaded.id).catch(() => undefined);
         throw err;
     }
-    // Into the archive with an Old drawing, renamed with its state (syncDrive).
-    await queueDriveSync(record._id);
+    // The drawing's sync brings its preview along with the drawing's state now (into the archive when Old, renamed).
+    await queueDriveSync(drawing._id);
 }
 
 /** Admin backfill: queues every current, pending or old drawing that has no preview. Counts only. */

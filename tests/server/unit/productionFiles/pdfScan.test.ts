@@ -6,8 +6,8 @@ import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { MAX_TOTAL_BYTES, scanPdf } from "../../../../server/services/productionFiles/preview/pdfScan";
 import {
-    brokenPdf, buildPdf, drawingPdf, encryptedPdf, externalStreamPdf, filterChainPdf, hugePagePdf, incrementalPdf, inlineLzwPdf,
-    javascriptPdf, objectStreamBombPdf, oddParmsPdf, zipBombPdf,
+    brokenPdf, buildPdf, drawingPdf, encryptedPdf, escapedNamePdf, externalStreamPdf, fakeEndstreamPdf, filterChainPdf, hugePagePdf,
+    incrementalPdf, inlineLzwPdf, javascriptPdf, noEolPdf, objectStreamBombPdf, oddParmsPdf, stringInDictPdf, zipBombPdf,
 } from "../../helpers/pdfFixtures";
 
 const reasonOf = (pdf: Buffer) => {
@@ -61,9 +61,34 @@ describe("pdfScan: refused (no preview)", () => {
     it("an encrypted file, not a PDF, a stream without a dictionary", () => {
         expect(reasonOf(encryptedPdf())).toBe("encrypted");
         expect(reasonOf(Buffer.from("hello"))).toBe("not a PDF");
-        expect(reasonOf(Buffer.from("%PDF-1.7\n1 0 obj\nstream\nabc\nendstream\nendobj\n"))).toBe("a stream's dictionary doesn't parse");
+        expect(reasonOf(Buffer.from("%PDF-1.7\n1 0 obj\nstream\nabc\nendstream\nendobj\n"))).toBe("a stream keyword outside an object");
     });
     it("a broken file with no streams passes the scan (pdfjs then fails it)", () => {
         expect(scanPdf(brokenPdf()).ok).toBe(true);
     });
 });
+
+describe("pdfScan: bypass attempts from the security review", () => {
+    it("(a) an escaped name (/Fil#74er, /#46, /D#50, /DecodeP#61rms) in a stream dictionary", () => {
+        for (const key of ["/Fil#74er /FlateDecode", "/#46 (x)", "/D#50 << >>", "/Filter /FlateDecode /DecodeP#61rms << /Foo 1 >>"]) {
+            expect(reasonOf(escapedNamePdf(key))).toBe("an escaped name in a stream dictionary");
+        }
+    });
+    it("(b) \"stream\" without an end of line, also after a comment", () => {
+        expect(reasonOf(noEolPdf())).toBe("a stream keyword without an end of line");
+        expect(reasonOf(noEolPdf(true))).toBe("a stream keyword without an end of line");
+    });
+    it("(c) an indirect /Length with a fake endstream inside: the real length is checked", () => {
+        expect(reasonOf(fakeEndstreamPdf())).toBe("a stream inflates too far");
+        expect(reasonOf(fakeEndstreamPdf(false))).toBe("a stream length that can't be resolved");
+    });
+    it("(d) strings holding << >> and stream in the dictionary don't hide the filter", () => {
+        expect(reasonOf(stringInDictPdf())).toBe("a stream inflates too far");
+        expect(reasonOf(stringInDictPdf("(a \\) >> \\( << stream)"))).toBe("a stream inflates too far");
+    });
+    it("a \"stream\" keyword that belongs to no object", () => {
+        const pdf = Buffer.concat([drawingPdf(), Buffer.from("\n<< /Filter /LZWDecode >>\nstream\nxx\nendstream\n")]);
+        expect(reasonOf(pdf)).toBe("a stream keyword outside an object");
+    });
+});
+
