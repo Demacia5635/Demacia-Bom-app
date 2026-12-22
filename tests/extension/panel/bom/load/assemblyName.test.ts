@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { assemblyNameOf } from "../../../../../extension/panel/bom/load/treeLoader";
-import { catalogNumberInName } from "../../../../../extension/panel/bom/rows/rowRules";
-import { findWorkOrderProblems, TOP_ASSEMBLY_ID } from "../../../../../extension/panel/bom/problems/workOrderProblems";
+import { describe, expect, it, vi } from "vitest";
+
+// Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
+(globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
+vi.mock("../../../../../shared/util/api/ApiService", () => ({ fetchFromApi: vi.fn(), authHeader: () => ({}), setAuthHooks: () => {}, ApiRequestError: class extends Error {} }));
+const { assemblyNameOf } = await import("../../../../../extension/panel/bom/load/treeLoader");
+const { catalogNumberInName } = await import("../../../../../extension/panel/bom/rows/rowRules");
+const { findWorkOrderProblems, TOP_ASSEMBLY_ID } = await import("../../../../../extension/panel/bom/problems/workOrderProblems");
 
 // "BOM : 2603-1000" with an empty Part number showed "This assembly has no catalog number" (the user's report, 2026-12-23).
 const name = (n: string) => assemblyNameOf({ name: n });
