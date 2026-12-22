@@ -19,7 +19,10 @@ import mongoose from "mongoose";
 const productionFileSchema = new mongoose.Schema(
   {
     _id: { type: String, required: true },
-    kind: { type: String, enum: ["gcode", "picture", "drawing"], required: true },
+    /** "preview": a drawing's first page as a PNG, made by the server only (drawingPreviews.ts); never a client's kind. */
+    kind: { type: String, enum: ["gcode", "picture", "drawing", "preview"], required: true },
+    /** A preview's drawing (_id), set by the server only; the preview follows it (state, folder, trash). */
+    previewOf: { type: String },
     partID: { type: String, required: true },
     /** G-code and pictures: the work order; drawings belong to the part. */
     workOrderID: { type: String },
@@ -77,6 +80,7 @@ const productionFileSchema = new mongoose.Schema(
 
 productionFileSchema.index({ workOrderID: 1, partID: 1 });
 productionFileSchema.index({ partID: 1, state: 1 });
+productionFileSchema.index({ previewOf: 1 }, { sparse: true });
 
 const ProductionFile = mongoose.model("ProductionFile", productionFileSchema, "productionFiles");
 

@@ -7,7 +7,7 @@ import { getProduction, getStale } from '../controllers/workOrders/workOrderSumm
 import { deleteUnusedFiles, getFilesOverview } from '../controllers/drive/driveFiles';
 import { repairFinished } from '../controllers/workOrders/workOrderRepair';
 import { numberWorkOrders } from '../controllers/workOrders/workOrderSerialsAdmin';
-import { restoreProductionFile, trashProductionFile } from '../controllers/admin/productionFilesAdmin';
+import { backfillPreviews, restoreProductionFile, trashProductionFile } from '../controllers/admin/productionFilesAdmin';
 import { mergeConfigTwins } from '../controllers/admin/mergeConfigTwins';
 import { acceptDelete, denyDelete, listDeletes } from '../controllers/workOrders/workOrderDeletes';
 
@@ -38,6 +38,8 @@ router.post('/workorders/serials', numberWorkOrders);
 // #40: a work-order file or drawing to Drive's trash (members only replace).
 router.post('/production-files/:fileId/trash', trashProductionFile);
 router.post('/production-files/:fileId/restore', restoreProductionFile);
+// #40 drawing previews: renders the missing ones in the background (answers at once with counts).
+router.post('/production-files/previews', backfillPreviews);
 // One-off migration (panel 6.1.8): old records of configured sub-assemblies into their tagged twins (dry run unless { apply: true }).
 router.post('/boms/merge-config-twins', mergeConfigTwins);
 // #/deletes: work orders members asked to delete (accept / deny), and deleted ones (restore).

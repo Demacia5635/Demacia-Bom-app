@@ -33,6 +33,7 @@ import { isBoughtType } from "../../../shared/util/parts/partType";
 import { displayLabel, sniffFile } from "../../lib/fileSniff";
 import { DECIDED_STATES, decidePending, markPendingFor, publicFile, refreshPending, type DecidedState } from "../../services/productionFiles/productionFiles";
 import { storeFile } from "../../services/productionFiles/storeFile";
+import { queuePreview } from "../../services/productionFiles/preview/drawingPreviews";
 import { PART_ID, needsProductionFolder, takeUploadSlot, takeUploaderTurn } from "../workOrders/workOrderFiles";
 import { recordAudit, viaOf } from "../../services/records/audit";
 import { recordEvent, whoOf } from "../../services/records/events";
@@ -87,7 +88,7 @@ export async function listPendingFiles(req: Request, res: Response, next: NextFu
         if (!scope) return;
         await refreshPending(partIDs);
         const files = partIDs.length
-            ? (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false } }).sort({ createdAt: 1 }).lean<Rec[]>()).filter(scope.inScope)
+            ? (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false }, kind: { $ne: "preview" } }).sort({ createdAt: 1 }).lean<Rec[]>()).filter(scope.inScope)
             : [];
         const ids = [...new Set(files.map((f) => f.partID as string))];
         const parts = new Map((await Part.find({ id: { $in: ids } }, { id: 1, name: 1, catalogNumber: 1 }).lean<Rec[]>()).map((p) => [p.id, p]));
@@ -95,7 +96,7 @@ export async function listPendingFiles(req: Request, res: Response, next: NextFu
             partID,
             name: parts.get(partID)?.name ?? "",
             catalogNumber: parts.get(partID)?.catalogNumber ?? "",
-            files: files.filter((f) => f.partID === partID).map(publicFile),
+            files: files.filter((f) => f.partID === partID).map((f) => publicFile(f)),
         })));
     } catch (err) {
         return next(err);
@@ -116,7 +117,7 @@ export async function setFileStates(req: Request, res: Response, next: NextFunct
         const { bomID, inScope } = scope;
         // Everything is checked before anything changes: each part must have pending files (in the BOM's scope, when given).
         const partIDs = entries.map(([id]) => id);
-        const pending = (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false } }, { partID: 1, workOrderID: 1, kind: 1 }).lean<Rec[]>()).filter(inScope);
+        const pending = (await ProductionFile.find({ partID: { $in: partIDs }, state: "pending", trashedAt: { $exists: false }, kind: { $ne: "preview" } }, { partID: 1, workOrderID: 1, kind: 1 }).lean<Rec[]>()).filter(inScope);
         const decidable = new Set(pending.map((f) => f.partID));
         const badKeys = partIDs.filter((id) => !decidable.has(id));
         if (badKeys.length) {
@@ -137,7 +138,7 @@ export async function setFileStates(req: Request, res: Response, next: NextFunct
         for (const [partID, state] of entries as [string, DecidedState][]) {
             // With a bomID, only that BOM's files change; another BOM's wait for its own Publish BOM.
             const changed = await decidePending(partID, state, who, inScope);
-            result[partID] = changed.map(publicFile);
+            result[partID] = changed.map((f) => publicFile(f));
             if (!changed.length) continue;
             const name = changed[0].catalogNumber || partID;
             const labels = changed.map((f) => f.label || f.driveName || f._id);
@@ -221,6 +222,8 @@ export async function uploadDrawing(req: Request, res: Response, next: NextFunct
         const saved = await storeFile({ kind: "drawing", data, sniffed, part, label, inBom, uploadedBy: who, actedVia: viaOf(req, res), onshape });
         // Never old/obsolete by itself: the earlier drawings wait for Publish BOM.
         await markPendingFor(previous as Rec[], "newDrawing");
+        // Its preview is drawn after this reply, in the background (never fails the save).
+        queuePreview(saved._id);
         recordAudit(req, res, {
             action: "create", collection: "productionFile", recordId: saved._id, recordName: saved.driveName,
             changes: [{ field: "drawing", before: previous.length ? (previous as Rec[]).map((d) => d._id).join(", ") : null, after: `${part.name || part.id}: drawing tab ${onshape.elementID} @ ${onshape.microversion}` }],

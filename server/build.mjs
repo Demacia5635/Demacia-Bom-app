@@ -15,6 +15,8 @@
  * - .env is read from the working directory (dotenv), as before.
  * - The build fails if the server imports a package that isn't in the root
  *   package.json's dependencies (a dev-only package isn't installed on Render).
+ * - dist-server/previewChild.js: the drawing-preview renderer, started as its
+ *   own process by the server (services/productionFiles/preview/previewRender.ts).
  */
 import { build } from "esbuild";
 import { builtinModules } from "node:module";
@@ -29,8 +31,11 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
 
 const result = await build({
-    entryPoints: [at("server/server.ts")],
-    outfile: at("dist-server/server.js"),
+    entryPoints: {
+        server: at("server/server.ts"),
+        previewChild: at("server/services/productionFiles/preview/previewChild.ts"),
+    },
+    outdir: at("dist-server"),
     bundle: true,
     packages: "external",
     platform: "node",
@@ -60,4 +65,4 @@ if (missing.length > 0) {
     process.exit(1);
 }
 const files = Object.keys(result.metafile.inputs).length;
-console.log(`build:server: dist-server/server.js (v${version}) from ${files} files; packages: ${[...imported].sort().join(", ")}`);
+console.log(`build:server: dist-server/server.js + previewChild.js (v${version}) from ${files} files; packages: ${[...imported].sort().join(", ")}`);

@@ -44,6 +44,10 @@ let trashedFolders = new Set<string>();
 let driveCalls: string[] = [];
 let events: Rec[] = [];
 let audits: Rec[] = [];
+let previews: typeof import("../../../../server/services/productionFiles/preview/drawingPreviews");
+const noPreview = async () => ({ ok: false as const, reason: "test: no renderer" });
+const PREVIEW_PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 7)]);
+const withPreview = async () => ({ ok: true as const, png: PREVIEW_PNG });
 let resetTrashRetries: () => void = () => {};
 let ageFolderCache: () => void = () => {};
 
@@ -54,6 +58,7 @@ function matches(doc: Rec, filter: Rec): boolean {
         if (want && typeof want === "object" && !Array.isArray(want)) {
             if ("$exists" in want) return (have !== undefined) === want.$exists;
             if ("$ne" in want) return have !== want.$ne;
+            if ("$nin" in want) return !want.$nin.includes(have);
             if ("$in" in want) return Array.isArray(have) ? have.some((h) => want.$in.includes(h)) : want.$in.includes(have);
         }
         return Array.isArray(have) ? have.includes(want) : have === want;
@@ -162,6 +167,7 @@ beforeAll(async () => {
     ((await import("../../../../server/models/AuditEntry")).default as any).create = async (a: Rec) => { audits.push(a); return a; };
     ((await import("../../../../server/models/UnsignedWrite")).default as any).bulkWrite = async () => ({});
     ({ resetTrashRetries, ageFolderCache } = await import("../../../../server/services/productionFiles/productionFiles"));
+    previews = await import("../../../../server/services/productionFiles/preview/drawingPreviews");
     const mongoose = await serverMongoose();
     const app = (await import("../../../../server/app")).default;
     Object.defineProperty(mongoose.connection, "readyState", { get: () => 1, configurable: true });
@@ -189,6 +195,8 @@ beforeEach(() => {
     driveCalls = [];
     events = [];
     audits = [];
+    // No real renderer here (previewRender.test.ts runs it): previews fail quietly unless a test says otherwise.
+    previews.setPreviewRendererForTests(noPreview);
 });
 
 const headersFor = (as: string, extra: Rec = {}) => ({
@@ -571,6 +579,122 @@ describe("drawings are never obsolete (they're updated later)", () => {
         expect(files.find((f) => f._id === d._id)!.trashedAt).toBeUndefined();
         const trashes = events.filter((e) => e.kind === "productionFile.trash");
         expect(trashes.map((e) => e.details.fileId)).toEqual([g.id]);
+    });
+});
+
+describe("drawing previews (#40): the first page as a PNG, following its drawing", () => {
+    const previewOf = (drawingId: string) => files.find((f) => f.kind === "preview" && f.previewOf === drawingId);
+    it("a saved drawing gets a preview next to it, named after it; lists show it only as previewId", async () => {
+        previews.setPreviewRendererForTests(withPreview);
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        await settle();
+        const p = previewOf(d.id)!;
+        expect(p).toMatchObject({ kind: "preview", partID: PART, mimeType: "image/png", state: "current", uploadedBy: "server" });
+        expect(p.workOrderID).toBeUndefined();
+        expect(driveFiles.get(p.driveFileId)).toMatchObject({ name: "2714-1102-drawing v3 Up to date (preview).png", parents: ["fold_drawRoot0000001_2714_1000"] });
+        const list = await (await get("/db/workOrder/id/wo-1/files")).json();
+        expect(list.files).toEqual([]);
+        expect(list.drawings).toHaveLength(1);
+        expect(list.drawings[0]).toMatchObject({ id: d.id, previewId: p._id });
+    });
+    it("served like a picture, only while its drawing is there", async () => {
+        previews.setPreviewRendererForTests(withPreview);
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        const p = previewOf(d.id)!;
+        const r = await get(`/db/workOrder/files/${p._id}/content`);
+        expect(r.status).toBe(200);
+        expect(r.headers.get("content-type")).toBe("image/png");
+        expect(r.headers.get("content-disposition")).toMatch(/^inline;/);
+        expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+        expect(r.headers.get("content-security-policy")).toBe("sandbox; default-src 'none'");
+        expect(r.headers.get("cache-control")).toBe("private, no-cache");
+        expect(Buffer.from(await r.arrayBuffer()).equals(PREVIEW_PNG)).toBe(true);
+        // A drawing trashed before drawings stopped being obsolete: its preview isn't served.
+        files.find((f) => f._id === d.id)!.trashedAt = new Date();
+        expect((await get(`/db/workOrder/files/${p._id}/content`)).status).toBe(404);
+        delete files.find((f) => f._id === d.id)!.trashedAt;
+        // Not a PNG in Drive (whatever happened): not served.
+        driveFiles.get(p.driveFileId)!.data = Buffer.from("%PDF-1.7");
+        expect((await get(`/db/workOrder/files/${p._id}/content`)).status).toBe(404);
+    });
+    it("a failed render: the drawing is saved, no preview, the log says the drawing id and a reason only", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        previews.setPreviewRendererForTests(async () => ({ ok: false, reason: "pdfjs: InvalidPDFException" }));
+        const r = await upload({ kind: "drawing", label: "secret plate.pdf" }, PDF);
+        expect(r.status).toBe(201);
+        const d = await r.json();
+        await previews.previewsSettled();
+        expect(previewOf(d.id)).toBeUndefined();
+        const logged = warn.mock.calls.map((c) => c.join(" ")).join("\n");
+        expect(logged).toContain(d.id);
+        expect(logged).toContain("InvalidPDFException");
+        expect(logged).not.toMatch(/secret|Plate|2714/);
+        warn.mockRestore();
+    });
+    it("the renderer's output is checked again: not a PNG means no preview", async () => {
+        previews.setPreviewRendererForTests(async () => ({ ok: true, png: Buffer.from("<svg onload=alert(1)>") }));
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        expect(previewOf(d.id)).toBeUndefined();
+    });
+    it("follows its drawing: Old moves both into the archive, renamed", async () => {
+        previews.setPreviewRendererForTests(withPreview);
+        const first = await (await drawing({})).json();
+        await previews.previewsSettled();
+        await drawing({ mv: H("f") });
+        await previews.previewsSettled();
+        await settle();
+        expect(previewOf(first.id)).toMatchObject({ state: "pending" });
+        expect((await post("/db/part/files/states", { states: { [PART]: "old" } })).status).toBe(200);
+        await settle();
+        const p = previewOf(first.id)!;
+        expect(p).toMatchObject({ state: "old" });
+        expect(driveFiles.get(p.driveFileId)).toMatchObject({ name: "2714-1102-drawing v3 Old (preview).png", parents: ["fold_fold_drawRoot0000001_2714_1000_archive"] });
+        expect(driveFiles.get(files.find((f) => f._id === first.id)!.driveFileId)!.parents).toEqual(["fold_fold_drawRoot0000001_2714_1000_archive"]);
+    });
+    it("can't be acted on directly: upload kind, replace, trash, restore, pending and states ignore it", async () => {
+        previews.setPreviewRendererForTests(withPreview);
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        const p = previewOf(d.id)!;
+        expect((await upload({ kind: "preview" }, PNG)).status).toBe(400);
+        expect((await upload({ kind: "drawing", replaces: p._id }, PDF)).status).toBe(404);
+        const trash = await post(`/admin/production-files/${p._id}/trash`, {}, "admin");
+        expect(trash.status).toBe(400);
+        expect(await trash.json()).toMatchObject({ code: "PREVIEW_FOLLOWS_DRAWING" });
+        const restore = await post(`/admin/production-files/${p._id}/restore`, { state: "current" }, "admin");
+        expect(restore.status).toBe(400);
+        expect(await restore.json()).toMatchObject({ code: "PREVIEW_FOLLOWS_DRAWING" });
+        expect(p.trashedAt).toBeUndefined();
+        // The part changes: the drawing waits for a decision; its preview is never listed or decided by itself.
+        parts[0].geometryHash = "hash-4";
+        const pending = await (await post("/db/part/files/pending", { partIDs: [PART] })).json();
+        expect(pending[0].files.map((f: Rec) => f.id)).toEqual([d.id]);
+        const decided = await (await post("/db/part/files/states", { states: { [PART]: "current" } })).json();
+        expect(decided.files[PART].map((f: Rec) => f.id)).toEqual([d.id]);
+        await settle();
+        expect(previewOf(d.id)).toMatchObject({ state: "current" });
+        // Not counted with the part's drawings (the cap) or numbered among them (seq).
+        const next = await (await upload({ kind: "drawing" }, PDF)).json();
+        expect(next.seq).toBe(2);
+    });
+    it("admin backfill: queues drawings without a preview, answers at once with counts, skips those with one", async () => {
+        const d = await (await drawing({})).json();
+        await previews.previewsSettled();
+        expect(previewOf(d.id)).toBeUndefined();
+        previews.setPreviewRendererForTests(withPreview);
+        expect((await post("/admin/production-files/previews", {}, "website")).status).toBe(403);
+        const r = await post("/admin/production-files/previews", {}, "admin");
+        expect(r.status).toBe(202);
+        expect(await r.json()).toEqual({ drawings: 1, withPreview: 0, queued: 1, skipped: 0 });
+        await previews.previewsSettled();
+        expect(previewOf(d.id)).toBeTruthy();
+        expect(await (await post("/admin/production-files/previews", {}, "admin")).json()).toEqual({ drawings: 1, withPreview: 1, queued: 0, skipped: 0 });
+        const runs = audits.filter((a) => a.recordName === "Drawing previews");
+        expect(runs).toHaveLength(2);
+        expect(runs[0].changes).toEqual([{ field: "previews", before: null, after: "1 queued, 0 already had one, 0 skipped (queue full), of 1 drawings" }]);
     });
 });
 
