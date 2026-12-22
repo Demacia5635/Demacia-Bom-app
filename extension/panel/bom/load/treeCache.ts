@@ -14,6 +14,7 @@ import type { OnshapeKey } from "../api/bomApi";
 import { keyString } from "../models/onshapeKeys";
 import { changedFields, type FieldValues } from "../rows/rowRules";
 import { markMirroredBought } from "../rows/mirrorCopies";
+import { markVendorPurchased } from "../rows/vendorPurchased";
 import type { PartType } from "../rows/partType";
 import { counted } from "../../i18n/texts";
 import { tLoad } from "../../i18n/texts/load";
@@ -32,7 +33,9 @@ import { tLoad } from "../../i18n/texts/load";
 // 12: parts are combined by catalog number only when the user says so; no copyGroup / keepSeparate.
 // 13: Part type (#44) replaces the standard mark (partType, partTypeSaved); no description edits.
 //     A version-12 copy is migrated (migrateFrom12), so its unpublished edits are kept.
-const VERSION = 13;
+// 14: items with a vendor are Purchased (markVendorPurchased, the user's rule 2026-12-22).
+//     A version-13 copy gets the mark; a Part type already changed in it is kept.
+const VERSION = 14;
 const PREFIX = "demacia-bom-tree:";
 const INDEX_KEY = "demacia-bom-tree-index";
 const MAX_ENTRIES = 20;
@@ -83,7 +86,8 @@ export function readTreeCache(key: string): CachedTree | null {
     const parsed = JSON.parse(raw) as CachedTree;
     if (!Array.isArray(parsed?.rows)) return null;
     // Then mirrored copies whose old tick was saved: Standard, as a fresh load makes them.
-    if (parsed.v === 12) return { ...parsed, v: VERSION, rows: markMirroredBought(parsed.rows.map(migrateFrom12)) };
+    if (parsed.v === 12) return { ...parsed, v: VERSION, rows: markMirroredBought(markVendorPurchased(parsed.rows.map(migrateFrom12))) };
+    if (parsed.v === 13) return { ...parsed, v: VERSION, rows: markVendorPurchased(parsed.rows) };
     return parsed.v === VERSION ? parsed : null;
   } catch {
     return null;
@@ -98,8 +102,8 @@ export function readTreeCache(key: string): CachedTree | null {
  *   Otherwise it's what a fresh load gives a record with no type saved
  *   (partTypeOf, the user's rule of 2026-12-21): Standard for Onshape
  *   Standard Content, Purchased for a saved tick, else Regular; and a
- *   mirrored copy's mark on load is Standard again (partTypeFromMirror). A
- *   vendor alone makes nothing bought;
+ *   mirrored copy's mark on load is Standard again (partTypeFromMirror);
+ *   then readTreeCache marks vendor items Purchased (markVendorPurchased);
  * - the description is no longer edited: its edit is dropped.
  */
 export function migrateFrom12(old: AssemblyBomRow): AssemblyBomRow {

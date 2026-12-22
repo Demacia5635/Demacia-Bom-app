@@ -5,7 +5,8 @@
  * Table edits stay in this browser until Publish BOM: cells that differ from
  * the database (or, for items not saved yet, from what was loaded) are
  * marked. Standard Content / vendor parts / the insides of a bought
- * sub-assembly: nothing editable, except a vendor part's Part type. Bought
+ * sub-assembly: nothing editable, except a vendor part's Part type (Purchased
+ * on load, vendorPurchased.ts). Bought
  * (Standard or Purchased): only the Part type. A mirrored copy and its
  * original share their Part type (linkMirroredPartTypes). While `locked` (a refresh, publish or loading runs) cell
  * edits are refused (they would be lost).
@@ -69,6 +70,8 @@ export function applyTableEdit(rows: AssemblyBomRow[], newData: AssemblyBomRow[]
       const rule = fileRuleForMaterial(String(row.material ?? ""));
       if (rule) row = { ...row, ...rule };
     }
+    // A Part type picked now is the user's, not the load's vendor mark.
+    if (editedKeys.includes("partType") && !refused.includes("partType") && row.partTypeFromVendor) row = { ...row, partTypeFromVendor: undefined };
     // (Table writes an edit to every row with this id, i.e. every use of the
     // item; each sub-assembly is listed once here.)
     // A name that starts with a catalog number fills an empty one (same undo step).

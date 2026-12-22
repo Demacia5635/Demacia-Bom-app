@@ -33,6 +33,11 @@ export default interface AssemblyBomRow extends BomTableRow {
    * (markMirroredBought): said on hover while it's still an unpublished change.
    */
   partTypeFromMirror?: boolean;
+  /**
+   * Set to Purchased on load because it has a vendor (markVendorPurchased):
+   * said on hover while it's still an unpublished change.
+   */
+  partTypeFromVendor?: boolean;
   /** The Part type saved in its record, when one was (undefined: never picked, so the automatic rules apply). */
   partTypeSaved?: PartType;
   /**

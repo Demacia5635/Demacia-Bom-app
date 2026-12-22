@@ -28,7 +28,7 @@ describe("a row's Part type", () => {
     expect(isBoughtRow(testRow({ partType: "standard" }))).toBe(true);
     expect(isBoughtRow(testRow({ partType: "purchased" }))).toBe(true);
     expect(isBoughtRow(testRow({ partType: "regular" }))).toBe(false);
-    // A vendor alone no longer makes it bought.
+    // A vendor alone doesn't make a row bought: the load marks it Purchased (vendorPurchased.ts).
     expect(isBoughtRow(testRow({ vendor: "McMaster" }))).toBe(false);
   });
 

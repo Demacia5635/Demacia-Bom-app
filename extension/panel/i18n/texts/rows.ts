@@ -17,6 +17,8 @@ export const tRows = texts(
     partTypeRegular: ["Regular part", "חלק רגיל"],
     partTypeStandard: ["Standard", "פריט סטנדרטי"],
     partTypePurchased: ["Purchased", "פריט קנוי"],
+    // Set on load because the item has a vendor (bom/rows/vendorPurchased.ts, the user's rule 2026-12-22).
+    vendorMarkedPurchased: ["Marked purchased: it has a vendor", "סומן כקנוי: יש לו ספק"],
     // The stored engineer "Standard Part" (rowRules STANDARD_PART_ENGINEER) as shown.
     standardPartEngineer: ["Standard item", "פריט סטנדרטי"],
     materialInOnshape: [

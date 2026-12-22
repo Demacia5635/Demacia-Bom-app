@@ -3,12 +3,14 @@
  * "regular" (made here, the default), "standard" or "purchased". Standard and
  * Purchased are both bought: locked, no files or revision, exempt from the
  * catalog-number rules, and a bought sub-assembly's contents aren't checked or
- * published. It replaces the old Standard tick (markedStandard); a vendor no
- * longer makes an item bought.
+ * published. It replaces the old Standard tick (markedStandard).
  *
  * Automatic Standard: Onshape Standard Content, and a "-Mirrored" copy of a
- * bought item (mirrorCopies.ts). Everything else is Regular until someone picks
- * from the list. Saved on Publish BOM (the server stores and checks it).
+ * bought item (mirrorCopies.ts). Automatic Purchased: a Regular item with a
+ * vendor, on every load (vendorPurchased.ts; the user's rule of 2026-12-22,
+ * replacing "a vendor alone makes nothing bought"). Everything else is Regular
+ * until someone picks from the list. Saved on Publish BOM (the server stores
+ * and checks it).
  */
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { tRows } from "../../i18n/texts/rows";

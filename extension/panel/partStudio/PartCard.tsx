@@ -10,6 +10,10 @@ import type { UsedInBom } from "../bom/api/bomApi";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { canPickPartType, engineerText, isLockedRow, isStandardRow, STANDARD_PART_ENGINEER } from "../bom/rows/rowRules";
 import { PART_TYPES, partTypeLabel, partTypeOf } from "../bom/rows/partType";
+
+/** Set to Purchased on load for its vendor (vendorPurchased.ts), not published yet. */
+const vendorMarked = (row: AssemblyBomRow): boolean =>
+  !!row.partTypeFromVendor && partTypeOf(row) === "purchased" && !!row.modified?.includes("partType");
 import { cardChanges, cardStatus, formatMass, revisionNote, type CardFacts, type CardStatus } from "./partCards";
 import { useLanguage } from "../i18n/language";
 import { counted } from "../i18n/texts";
@@ -132,7 +136,7 @@ export default function PartCard({ row, facts, problems, blocked, suppressed = f
 
       <div className="ps-fields">
         {/* Part type (#44): Standard / Purchased are bought (locked, no files); saved on Publish. */}
-        <label className={`ps-field${edited.has("partType") ? " ps-edited" : ""}`} title={t("partTypeTitle")}>
+        <label className={`ps-field${edited.has("partType") ? " ps-edited" : ""}`} title={[t("partTypeTitle"), vendorMarked(row) ? tRows("vendorMarkedPurchased") : ""].filter(Boolean).join("\n")}>
           <span className="ps-label">{tRows("labelPartType")}</span>
           <select
             className="ps-select"

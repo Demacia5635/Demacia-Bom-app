@@ -6,6 +6,7 @@ import { openExternal } from "../../../../../shared/util/misc/openExternal";
 import { canPickPartType, engineerText, FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
 import { PART_TYPES, partTypeLabel, partTypeOf } from "../../rows/partType";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
+import { tRows } from "../../../i18n/texts/rows";
 import { mirrorListText } from "../../rows/mirrorLabels";
 import { quoted } from "../../rows/sameParts";
 
@@ -132,11 +133,13 @@ export default function buildAssemblyBomColumns(
       isDisabled: (row: AssemblyBomRow) => !canPickPartType(row),
       isModified: (row: AssemblyBomRow) => !!row.modified?.includes("partType"),
       problem: cellProblem ? (row: AssemblyBomRow) => cellProblem(row, "partType") : undefined,
-      // Set on load as a mirrored copy of a bought item (mirrorCopies.ts): said on hover until published or changed.
+      // Set on load as a mirrored copy of a bought item (mirrorCopies.ts), or as Purchased for its vendor
+      // (vendorPurchased.ts): said on hover until published or changed.
       // A mirrored copy and its original share it: "Also changes …".
       cellTitle: (row: AssemblyBomRow) => {
         const notes = [
           row.partTypeFromMirror && partTypeOf(row) === "standard" && row.modified?.includes("partType") ? t("mirrorMarkedStandard") : "",
+          row.partTypeFromVendor && partTypeOf(row) === "purchased" && row.modified?.includes("partType") ? tRows("vendorMarkedPurchased") : "",
           mirrorPartners?.(row)?.length ? t("mirrorAlsoChanges", { names: mirrorListText(mirrorPartners(row)!.map(quoted)) }) : "",
         ].filter(Boolean);
         return notes.length > 0 ? notes.join("\n") : undefined;
