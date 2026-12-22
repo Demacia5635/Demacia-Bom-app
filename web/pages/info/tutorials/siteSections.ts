@@ -647,13 +647,13 @@ export const SITE_SECTIONS: TutorialSection[] = [
           en: [
             "Search by name, catalog number, material, designer or vendor; matches are highlighted in yellow. Results: N counts them.",
             "Each card shows the picture, name, SUB-ASSEMBLY when it is one, and the catalog number (copy button on hover).",
-            "Table view shows the same items as a table, with the assembly page's columns (no quantity); Card view goes back. The choice is remembered in this browser.",
+            "View: Cards | Table above the results switches between cards and a table with the assembly page's columns (no quantity), here and on Standard Items. The choice is remembered in this browser.",
             "Click a part for its Part Portal; click a sub-assembly to open it. Bought items are on Standard Items.",
           ],
           he: [
             "מחפשים לפי שם, מק״ט, חומר, מתכנן או ספק; ההתאמות מסומנות בצהוב. [[תוצאות: 5]] סופר אותן.",
             "בכל כרטיס: תמונה, שם, [[תת-מכלול]] כשזה תת-מכלול, ומק״ט (כפתור העתקה במעבר עכבר).",
-            "[[תצוגת טבלה]] מציג את אותם פריטים כטבלה, עם העמודות של עמוד המכלול (בלי כמות); [[תצוגת כרטיסים]] חוזר. הבחירה נשמרת בדפדפן הזה.",
+            "[[תצוגה:]] [[כרטיסים]] | [[טבלה]] מעל התוצאות עובר בין כרטיסים לטבלה עם העמודות של עמוד המכלול (בלי כמות), כאן וגם בפריטים סטנדרטיים. הבחירה נשמרת בדפדפן הזה.",
             "לחיצה על חלק פותחת את כרטיס החלק; לחיצה על תת-מכלול פותחת אותו. פריטים קנויים נמצאים ב[[פריטים סטנדרטיים]].",
           ],
         },
