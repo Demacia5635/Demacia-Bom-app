@@ -231,6 +231,11 @@ export async function setMirrorAnswer(
  * `multiLevel`: the whole tree (for the top assembly), or just its own items.
  * `configuration`: the instance's (a sub-assembly's BOM line), none for the default.
  */
+/** An element's Onshape properties (the top assembly's Part number: topPartNumberOf). */
+export function getOnshapeElementMetadata(key: OnshapeKey) {
+  return onshapeDirect.getElementMetadata(key);
+}
+
 export function getOnshapeBom(key: OnshapeKey, multiLevel = true, configuration?: string): Promise<OnshapeBomTable> {
   return onshapeDirect.getBom(key, multiLevel, configuration);
 }

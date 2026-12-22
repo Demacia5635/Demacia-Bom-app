@@ -26,12 +26,40 @@ import { isBoughtRow, isBoughtPick, isPartType, partTypeOfRecord, type PartType 
 /** Requests in flight at once during Refresh BOM (Onshape + our server). */
 export const REFRESH_CONCURRENCY = 6;
 
+/** Onshape's Part number property. */
+const PART_NUMBER_PROPERTY_ID = "57f3fb8efa3416c06701d60f";
+
 /**
- * The assembly's name from its Onshape BOM name ("BOM of <assembly>"), without
- * the prefix. "" when there is no name, so callers can fall back with `||`.
+ * The top assembly's Part number. Onshape's BOM doesn't carry its own
+ * assembly's (its lines do), so it's read from the element's properties when
+ * the BOM has none (the user's report, 2026-12-23: a Part number set in
+ * Onshape still showed "no catalog number" after Refresh BOM). A failed read
+ * leaves the BOM as it is.
+ */
+export async function withTopPartNumber(
+  bom: OnshapeBomTable,
+  read: () => Promise<{ properties?: { propertyId?: string; name?: string; value?: unknown }[] }>
+): Promise<OnshapeBomTable> {
+  if (String(bom.partNumber ?? "").trim()) return bom;
+  try {
+    const { properties = [] } = await read();
+    const prop = properties.find((p) => p.propertyId === PART_NUMBER_PROPERTY_ID) ?? properties.find((p) => p.name?.trim().toLowerCase() === "part number");
+    const value = typeof prop?.value === "string" ? prop.value.trim() : "";
+    return value ? { ...bom, partNumber: value } : bom;
+  } catch {
+    return bom;
+  }
+}
+
+/**
+ * The assembly's name from its Onshape BOM name ("BOM of <assembly>", or
+ * "BOM : <assembly>", "BOM: …", "BOM - …"), without the label. A top named
+ * like a catalog number then gives its number when Onshape's Part number is
+ * empty ("BOM : 2603-1000" hid 2603-1000: the user's report, 2026-12-23).
+ * "" when there is no name, so callers can fall back with `||`.
  */
 export function assemblyNameOf(bom: Pick<OnshapeBomTable, "name"> | null | undefined): string {
-  return (bom?.name ?? "").replace(/^\s*BOM of\b\s*/i, "").trim();
+  return (bom?.name ?? "").replace(/^\s*BOM(?:\s+of\b|\s*[:\-\u2013\u2014])\s*/i, "").trim();
 }
 
 /** What a walk of the assembly tree (expandTree) works with. */
