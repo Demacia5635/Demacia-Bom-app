@@ -18,8 +18,10 @@
  * - "stream" must be followed by an end of line; an indirect /Length must
  *   resolve to one integer object and land on "endstream" (a fake
  *   "endstream" inside the data can't shorten what's checked);
- * - every "stream" keyword in the file must belong to an object read here
- *   (or lie inside a checked stream's data);
+ * - every "stream" keyword in the file must belong to an object read here,
+ *   and no "stream" or "N G obj" may appear inside any stream's raw data
+ *   (pdfjs rebuilds a broken object table by scanning the raw bytes, so an
+ *   object hidden in another stream's data would be read there);
  * - Flate is inflated here with zlib's output cap: at most MAX_STREAM_BYTES
  *   per stream and MAX_TOTAL_BYTES for the whole file;
  * - an inline image in a content stream may only be uncompressed or DCT;
@@ -281,11 +283,13 @@ function scan(pdf: Buffer): ScanResult {
         ranges.push([start, end]);
         header.lastIndex = end;
     }
-    // Every "stream" keyword must be one read above, or inside a checked stream's data.
+    // Every "stream" keyword must be one read above; none may sit inside a stream's data, and no object header either.
+    const inData = (at: number) => ranges.some(([s, e]) => at >= s && at < e);
     for (const m of text.matchAll(/stream/g)) {
-        if (text.slice(m.index - 3, m.index) === "end" || keywords.has(m.index)) continue;
-        if (ranges.some(([s, e]) => m.index >= s && m.index < e)) continue;
-        refuse("a stream keyword outside an object");
+        if (keywords.has(m.index)) continue;
+        if (text.slice(m.index - 3, m.index) === "end" && !inData(m.index)) continue;
+        refuse(inData(m.index) ? "a stream keyword inside a stream's data" : "a stream keyword outside an object");
     }
+    for (const m of text.matchAll(/\d+\s+\d+\s+obj/g)) if (inData(m.index)) refuse("an object inside a stream's data");
     return { ok: true, streams, inflatedBytes: total };
 }

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { bundledChild, isPreviewPng, probeChild, renderPdfPreview, type ChildScript } from "../../../../server/services/productionFiles/preview/previewRender";
-import { brokenPdf, drawingPdf, escapedNamePdf, filterChainPdf, hugePagePdf, javascriptPdf, objectStreamBombPdf, zipBombPdf } from "../../helpers/pdfFixtures";
+import { brokenPdf, drawingPdf, escapedNamePdf, hiddenObjectPdf, filterChainPdf, hugePagePdf, javascriptPdf, objectStreamBombPdf, zipBombPdf } from "../../helpers/pdfFixtures";
 
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 60_000 });
 
@@ -58,6 +58,13 @@ describe("drawing preview renderer (child process, production limits)", () => {
         const started = Date.now();
         expect(await render(escapedNamePdf())).toEqual({ ok: false, reason: "scan: an escaped name in a stream dictionary" });
         expect(Date.now() - started).toBeLessThan(5_000);
+    });
+    it("(security review e) an object hidden in a stream's data: refused by the scan, nothing is drawn", async () => {
+        const started = Date.now();
+        for (const outer of ["raw", "stored"] as const) {
+            expect(await render(hiddenObjectPdf(outer))).toEqual({ ok: false, reason: "scan: a stream keyword inside a stream's data" });
+        }
+        expect(Date.now() - started).toBeLessThan(10_000);
     });
     it("a broken PDF: no preview, and the reason is the error's type only (pdfjs messages can quote the PDF)", async () => {
         const r = await render(brokenPdf());

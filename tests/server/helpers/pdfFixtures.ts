@@ -145,3 +145,29 @@ export function fakeEndstreamPdf(resolvable = true): Buffer {
 /** (d) Strings in the stream dictionary that hold << >> and "stream". */
 export const stringInDictPdf = (value = "(>> stream\n<<) /Y <3e3e>") =>
     buildPdf([catalog(), pages, page(595, 842), { dict: `/X ${value} /Filter /FlateDecode`, data: bomb(100) }, font]);
+
+/** zlib data made only of stored (uncompressed) blocks: the bytes appear in the raw data literally. */
+function storedZlib(raw: Buffer): Buffer {
+    const blocks: Buffer[] = [Buffer.from([0x78, 0x01])];
+    for (let at = 0; at < raw.length || at === 0; at += 65535) {
+        const chunk = raw.subarray(at, at + 65535);
+        const last = at + 65535 >= raw.length;
+        blocks.push(Buffer.from([last ? 1 : 0, chunk.length & 0xff, chunk.length >> 8, ~chunk.length & 0xff, (~chunk.length >> 8) & 0xff]), chunk);
+        if (last) break;
+    }
+    const trailer = Buffer.alloc(4);
+    trailer.writeUInt32BE(adler32(raw));
+    return Buffer.concat([...blocks, trailer]);
+}
+
+/**
+ * (e) A whole object (a Flate bomb stream) hidden inside another stream's
+ * data, unfiltered or in stored deflate blocks: pdfjs can find it by
+ * scanning the raw bytes when it rebuilds the object table.
+ */
+export function hiddenObjectPdf(outer: "raw" | "stored"): Buffer {
+    const inner = bomb(100);
+    const hidden = Buffer.concat([Buffer.from(`5 0 obj\n<< /Length ${inner.length} /Filter /FlateDecode >>\nstream\n`), inner, Buffer.from("\nendstream\nendobj\n")]);
+    const stream = outer === "raw" ? { dict: "", data: hidden } : { dict: "/Filter /FlateDecode", data: storedZlib(hidden) };
+    return buildPdf([catalog(), pages, page(595, 842), stream, font]);
+}

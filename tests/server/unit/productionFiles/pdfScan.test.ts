@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_TOTAL_BYTES, scanPdf } from "../../../../server/services/productionFiles/preview/pdfScan";
 import {
     brokenPdf, buildPdf, drawingPdf, encryptedPdf, escapedNamePdf, externalStreamPdf, fakeEndstreamPdf, filterChainPdf, hugePagePdf,
-    incrementalPdf, inlineLzwPdf, javascriptPdf, noEolPdf, objectStreamBombPdf, oddParmsPdf, stringInDictPdf, zipBombPdf,
+    hiddenObjectPdf, incrementalPdf, inlineLzwPdf, javascriptPdf, noEolPdf, objectStreamBombPdf, oddParmsPdf, stringInDictPdf, zipBombPdf,
 } from "../../helpers/pdfFixtures";
 
 const reasonOf = (pdf: Buffer) => {
@@ -85,6 +85,12 @@ describe("pdfScan: bypass attempts from the security review", () => {
     it("(d) strings holding << >> and stream in the dictionary don't hide the filter", () => {
         expect(reasonOf(stringInDictPdf())).toBe("a stream inflates too far");
         expect(reasonOf(stringInDictPdf("(a \\) >> \\( << stream)"))).toBe("a stream inflates too far");
+    });
+    it("(e) an object hidden in another stream's data, unfiltered or in stored deflate blocks", () => {
+        expect(reasonOf(hiddenObjectPdf("raw"))).toBe("a stream keyword inside a stream's data");
+        expect(reasonOf(hiddenObjectPdf("stored"))).toBe("a stream keyword inside a stream's data");
+        const objOnly = buildPdf(["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>", { dict: "", data: Buffer.from("q 7 0 obj Q") }]);
+        expect(reasonOf(objOnly)).toBe("an object inside a stream's data");
     });
     it("a \"stream\" keyword that belongs to no object", () => {
         const pdf = Buffer.concat([drawingPdf(), Buffer.from("\n<< /Filter /LZWDecode >>\nstream\nxx\nendstream\n")]);
