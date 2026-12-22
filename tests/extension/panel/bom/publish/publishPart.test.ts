@@ -111,8 +111,8 @@ describe("STLs made before the millimetre fix are made again", () => {
     api.finishStaging.mockResolvedValue({});
   });
 
-  it("no marker (inches): exported again although the model is unchanged, and saved as mm", async () => {
-    const result = await publishPart(unchanged({ stlLink: "inch-stl" }), opts);
+  it("no marker (metres, before the fix): exported again although the model is unchanged, and saved as mm", async () => {
+    const result = await publishPart(unchanged({ stlLink: "old-stl" }), opts);
     expect(exported()).toEqual(["stl"]);
     expect(sent()).toMatchObject({ stlLink: "new-stl", stlUnits: "mm" });
     expect(result.row.saved?.stlUnits).toBe("mm");
@@ -124,14 +124,14 @@ describe("STLs made before the millimetre fix are made again", () => {
     expect(sent()).toMatchObject({ stlLink: "mm-stl", stlUnits: "mm" });
   });
 
-  it("a failed export keeps the inch STL unmarked", async () => {
+  it("a failed export keeps the old metre STL unmarked", async () => {
     api.syncPartFilesToDrive.mockResolvedValue({ avatarID: null, stlLink: null, parasolidLink: null, failures: ["STL of Plate: boom"] });
-    await publishPart(unchanged({ stlLink: "inch-stl" }), opts);
-    expect(sent()).toMatchObject({ stlLink: "inch-stl", stlUnits: "" });
+    await publishPart(unchanged({ stlLink: "old-stl" }), opts);
+    expect(sent()).toMatchObject({ stlLink: "old-stl", stlUnits: "" });
   });
 
   it("no STL wanted: no marker", async () => {
-    await publishPart(unchanged({ stlLink: "inch-stl" }, { wantStl: false }), opts);
+    await publishPart(unchanged({ stlLink: "old-stl" }, { wantStl: false }), opts);
     expect(sent()).toMatchObject({ stlLink: "", stlUnits: "" });
   });
 });

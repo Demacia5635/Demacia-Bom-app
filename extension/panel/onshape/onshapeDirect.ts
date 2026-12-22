@@ -455,7 +455,8 @@ export async function getPartMassesKg(key: OnshapeElementKey, partIDs: string[],
 
 /**
  * Binary STL in millimetres (the team's printers and CAM read STL as mm; it
- * has no units of its own). Onshape's default is inch.
+ * has no units of its own). Onshape's default is inch; before 2026-12-22 the
+ * panel asked for meter, 1000 times too small (stlUnits.ts re-exports those).
  */
 export function exportPartStl(key: OnshapeElementKey, partID: string, configuration?: string): Promise<Blob> {
   return onshapeBlob(
