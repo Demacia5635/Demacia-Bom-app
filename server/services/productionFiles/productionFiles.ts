@@ -2,14 +2,16 @@
  * Work orders' G-code and pictures, and parts' drawings (#40): where they go
  * in Drive, what they're called, and their states (models/ProductionFile.ts).
  *
- * Drive (the user's rule): GOOGLE_DRIVE_PRODUCTION_FOLDER_ID holds the same
- * assembly folder tree as the images (driveFolderPlan.ts: the first assembly
- * that reaches the part; bought kits under "Standard parts"). A file that is
+ * Drive (the user's rule): two roots, GOOGLE_DRIVE_CNC_FOLDER_ID (G-code and
+ * pictures, side by side) and GOOGLE_DRIVE_DRAWINGS_FOLDER_ID (drawings), each
+ * with the same assembly folder tree as the images (driveFolderPlan.ts: the
+ * first assembly that reaches the part; bought kits under "Standard parts"). A file that is
  * current sits in its part's assembly folder; once it's old it moves into
  * that folder's "archive". An obsolete one goes to Drive's trash
  * (recoverable; never deleted for good), only because someone chose
  * Obsolete; its record stays, listed as removed. Every name is built here,
- * never from the client: `<Catalog No.> v<revision> <Up to date | Needs a decision | Old>`,
+ * never from the client, like the image tree's `<part>-thumbnail.png`:
+ * `<Catalog No.>-<gcode | picture | drawing> v<revision> <Up to date | Needs a decision | Old>`,
  * " (n)" when a line has several, and the extension of the sniffed type. A
  * pending file keeps its place, renamed "Needs a decision", until someone decides.
  *
@@ -26,7 +28,7 @@ import { google as googleConfig } from "../../config";
 import { drive } from "../drive/driveClient";
 import { planFolders } from "../drive/driveFolderPlan";
 import { bomLineIDs } from "../../controllers/workOrders/workOrderSummary";
-import { cleanText } from "../../lib/fileSniff";
+import { cleanText, type ProductionKind } from "../../lib/fileSniff";
 
 type Rec = Record<string, any>;
 
@@ -44,8 +46,14 @@ export const PRODUCTION_MAX_BYTES = 20 * 1024 * 1024;
 /** Files per work-order line (current and pending ones count). */
 export const MAX_FILES_PER_LINE = 20;
 
-/** Whether the production folder is set (else uploads answer 503 FILES_NOT_CONFIGURED). */
-export const productionConfigured = () => !!googleConfig.productionFolderId;
+/** The Drive root a kind of file goes under: drawings apart, G-code and pictures together. */
+const rootOf = (kind: ProductionKind): string | undefined => (kind === "drawing" ? googleConfig.drawingsFolderId : googleConfig.cncFolderId) || undefined;
+
+/** Whether this kind's root is set (else its uploads answer 503 FILES_NOT_CONFIGURED); no kind: either root. */
+export const productionConfigured = (kind?: ProductionKind) => (kind ? !!rootOf(kind) : !!(googleConfig.cncFolderId || googleConfig.drawingsFolderId));
+
+/** Each kind's word in its file names: a part's G-code and picture sit next to each other. */
+const KIND_NAMES: Record<ProductionKind, string> = { gcode: "gcode", picture: "picture", drawing: "drawing" };
 
 /** Text safe in a Drive name: the label's cleaning (fileSniff.ts cleanText), slashes as "-", at most 80 characters. */
 const nameSafe = (value: unknown) => cleanText(typeof value === "string" ? value : value == null ? "" : String(value), 80).replace(/[/\\]/g, "-");
@@ -55,7 +63,8 @@ export function driveNameOf(file: Rec, state: FileState): string {
     const number = nameSafe(file.catalogNumber) || "part";
     const revision = Number.isInteger(file.revision) ? file.revision : 1;
     const seq = Number.isInteger(file.seq) && file.seq > 1 ? ` (${file.seq})` : "";
-    return `${number} v${revision} ${STATE_NAMES[state]}${seq}.${file.ext}`;
+    const kind = KIND_NAMES[file.kind as ProductionKind];
+    return `${number}${kind ? `-${kind}` : ""} v${revision} ${STATE_NAMES[state]}${seq}.${file.ext}`;
 }
 
 // ---- Folders ----
@@ -89,9 +98,10 @@ async function cachedFolder(key: string, make: () => Promise<string>): Promise<s
     return id;
 }
 
-async function folderFor(path: string[]): Promise<string> {
-    let parent = googleConfig.productionFolderId;
-    const walked: string[] = [];
+/** The folder at this path under a root (each made when missing); cached per root. */
+async function folderFor(root: string, path: string[]): Promise<string> {
+    let parent = root;
+    const walked: string[] = [root];
     for (const raw of path) {
         const name = nameSafe(raw) || "_";
         walked.push(name);
@@ -102,14 +112,16 @@ async function folderFor(path: string[]): Promise<string> {
     return parent;
 }
 
-/** The part's assembly folder in the production tree (made when missing). */
-export async function partFolder(partID: string): Promise<string> {
+/** The part's assembly folder under this kind's root (made when missing). */
+export async function partFolder(partID: string, kind: ProductionKind): Promise<string> {
+    const root = rootOf(kind);
+    if (!root) throw new Error(`No Drive folder is set for ${kind} files`);
     const [boms, part] = await Promise.all([
         Bom.find({}, { id: 1, name: 1, catalogNumber: 1, createdAt: 1, parts: 1, subAssemblies: 1, partType: 1, markedStandard: 1 }).lean<Rec[]>(),
         Part.findOne({ id: partID }, { id: 1, name: 1, partType: 1, isStandardContent: 1, markedStandard: 1 }).lean<Rec>(),
     ]);
     const path = planFolders(boms, part ? [part] : []).paths.get(`part:${partID}`) ?? [UNSORTED_FOLDER];
-    return folderFor(path);
+    return folderFor(root, path);
 }
 
 /** The "archive" folder inside an assembly folder (made when missing). */
@@ -121,7 +133,7 @@ async function archiveOf(folderId: string): Promise<string> {
 async function homeFolderOf(file: Rec): Promise<string> {
     if (await folderAlive(file.folderId)) return file.folderId;
     for (const key of [...folderCache.keys()]) if (folderCache.get(key)!.id === file.folderId) folderCache.delete(key);
-    const folderId = await partFolder(file.partID);
+    const folderId = await partFolder(file.partID, file.kind);
     await ProductionFile.updateOne({ _id: file._id }, { $set: { folderId }, $unset: { archiveFolderId: "" } });
     return folderId;
 }

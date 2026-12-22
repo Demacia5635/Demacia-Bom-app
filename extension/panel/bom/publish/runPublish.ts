@@ -471,7 +471,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
           failed: (name, error) => tWoFiles("drawingFailed", { name, error }),
         });
         problems.push(...drawings.problems);
-        if (drawings.unavailable) console.info("[publish]", tWoFiles("drawingsNeedUpdate"));
+        if (drawings.off) console.info("[publish]", tWoFiles(drawings.off === "server" ? "drawingsServerOff" : "drawingsNeedUpdate"));
       }
       // No automatic file states (the user's rule): the publish finishes once
       // every changed part's files have the user's answer.

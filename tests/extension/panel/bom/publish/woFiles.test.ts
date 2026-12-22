@@ -105,13 +105,24 @@ describe("drawings (#40)", () => {
     expect(d.sources.listElements).toHaveBeenCalledTimes(1);
   });
 
+  it("the server without a production files folder (FILES_NOT_CONFIGURED) switches drawings off for the session too", async () => {
+    const noFolder = deps(async () => new Blob(["%PDF"]));
+    noFolder.saveDrawing.mockRejectedValue(Object.assign(new Error("Files aren't set up"), { statusCode: 503, code: "FILES_NOT_CONFIGURED" }));
+    const parts = [part({ id: "a", catalogNumber: "2714-1001", name: "Plate" }), part({ id: "b", catalogNumber: "", name: "Axle" })];
+    expect(await exportChangedDrawings(parts, noFolder.deps)).toEqual({ exported: 0, problems: [], unavailable: true, off: "server" });
+    expect(noFolder.saveDrawing).toHaveBeenCalledTimes(1); // stopped at the first: no line per drawing
+    const next = deps(async () => new Blob(["%PDF"]));
+    expect(await exportChangedDrawings(parts, next.deps)).toMatchObject({ exported: 0, problems: [], unavailable: true });
+    expect(next.deps.sources.listElements).not.toHaveBeenCalled();
+  });
+
   it("a failed export is a problem; the shell's refusal switches drawings off for the session", async () => {
     const failing = deps(async () => Promise.reject(new Error("boom")));
     expect((await exportChangedDrawings([part({ id: "a", catalogNumber: "2714-1001", name: "Plate" })], failing.deps)).problems).toEqual(["Plate: boom"]);
 
     const refused = deps(async () => Promise.reject({ code: "NOT_ALLOWED" }));
     const out = await exportChangedDrawings([part({ id: "a", catalogNumber: "2714-1001", name: "Plate" })], refused.deps);
-    expect(out).toEqual({ exported: 0, problems: [], unavailable: true });
+    expect(out).toEqual({ exported: 0, problems: [], unavailable: true, off: "extension" });
     const again = deps(async () => new Blob(["%PDF"]));
     expect(await exportChangedDrawings([part({ id: "a", catalogNumber: "2714-1001", name: "Plate" })], again.deps)).toMatchObject({ exported: 0, unavailable: true });
     expect(again.deps.sources.listElements).not.toHaveBeenCalled();
