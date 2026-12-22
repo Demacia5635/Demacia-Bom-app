@@ -144,4 +144,14 @@ describe("every Onshape request the hosted panel makes passes the 6.0.0 shell's 
     // The real part write body (not a hand-written one) is what passed.
     expect(writes.some((w) => (w.body as { jsonType?: string }).jsonType === "metadata-part")).toBe(true);
   });
+
+  it("STL is exported in millimetres (Onshape's default is inch)", () => {
+    const stl = forwarded.filter((r) => /\/stl\?/.test(r.path));
+    expect(stl.length).toBe(PARTS.length * 3);
+    for (const r of stl) {
+      const query = new URLSearchParams(r.path.split("?")[1]);
+      expect(query.get("units")).toBe("millimeter");
+      expect(query.get("mode")).toBe("binary");
+    }
+  });
 });
