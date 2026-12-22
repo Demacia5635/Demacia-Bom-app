@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalogProblemIds, suggestStudioNumbers, suggestTreeNumbers } from "../../../../../extension/panel/bom/numnum/numberSuggestions";
 import { findWorkOrderProblems, TOP_ASSEMBLY_ID } from "../../../../../extension/panel/bom/problems/workOrderProblems";
+import { planNumNum } from "../../../../../extension/panel/bom/numnum/numNumPlan";
 import { testRow } from "../rows/testRows";
 
 // AutoCATNUM (DEMO)'s suggestion in a catalog-number problem box (the user's request, 2026-12-22).
@@ -129,5 +130,23 @@ describe("every kind of catalog-number problem gets one where a number can be wo
     const out = suggestTreeNumbers(rows, top, ids("asm", "p"));
     expect(out.get("asm")).toBe("2603-1100");
     expect(out.get("p")).toBe("2603-1101");
+  });
+});
+
+describe("a project-wide part (AABB-0001…0009) fits in any assembly (the user's rule, 2026-12-22)", () => {
+  const top = { name: "Top", number: "2603-1000" };
+  const rows = [
+    testRow({ id: "asm", name: "Arm", isAssembly: true, catalogNumber: "2603-1100" }),
+    testRow({ id: "w", name: "Washer", parentId: "asm", catalogNumber: "2603-0002" }),
+    testRow({ id: "p", name: "Plate", parentId: "asm", catalogNumber: "" }),
+  ];
+
+  it("no problem, so no suggestion; AutoCATNUM doesn't call it a conflict, and doesn't hand its number out", () => {
+    const problems = catalogProblemIds(findWorkOrderProblems(rows, top, "Dana"));
+    expect(problems.has("w")).toBe(false);
+    expect(suggestTreeNumbers(rows, top, problems).has("w")).toBe(false);
+    const plan = planNumNum(rows, top);
+    expect(plan.result.conflicts.filter((c) => c.id === "w")).toEqual([]);
+    expect(plan.proposals.map((x) => [x.id, x.number])).toEqual([["p", "2603-1101"]]);
   });
 });

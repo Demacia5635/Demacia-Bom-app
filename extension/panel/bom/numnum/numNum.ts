@@ -33,6 +33,7 @@ import {
   CATALOG_NUMBER_FORMAT,
   catalogLevelOf,
   catalogRangeOf,
+  isProjectWidePart,
   parseCatalogNumber,
   type CatalogNode,
   type CatalogProblem,
@@ -363,7 +364,8 @@ export function numNum(root: CatalogNode, options: NumNumOptions = {}): NumNumRe
     const ownRange = (n: Num) => inRange(self, level, siblingEs, n) && !subNums.some((s) => levelOf(s) === level + 1 && inRange(s, level + 1, subEs, n));
     for (const p of parts) {
       if (!p.num || p.status !== "fixed") continue;
-      if (p.num.digits[3] === 0 || !ownRange(p.num)) conflict(p, "doesNotFit", { number: p.num.text, parent: self.text }, nextPartNumber(self, ownRange, isUsed));
+      // A project-wide part (AABB-0001…0009) fits in any assembly (the user's rule, 2026-12-22).
+      if (p.num.digits[3] === 0 || (!ownRange(p.num) && !isProjectWidePart(p.num))) conflict(p, "doesNotFit", { number: p.num.text, parent: self.text }, nextPartNumber(self, ownRange, isUsed));
     }
     for (const p of parts) {
       if (p.num || p.status !== "free" || assignments.has(p.node.id)) continue;
