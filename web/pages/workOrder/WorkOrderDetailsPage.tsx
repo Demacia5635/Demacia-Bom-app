@@ -591,6 +591,7 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                                 revision: row.revision,
                                 quantity: row.quantityTotal,
                                 tag: isPurchasedRow(row) ? t("bought") : undefined,
+                                detail: row.designer ? t("cardDesigner", { name: isolate(row.designer) }) : undefined,
                             })}
                             onOpen={(row) => void handleShowPartData(row)}
                             extra={(row) => (

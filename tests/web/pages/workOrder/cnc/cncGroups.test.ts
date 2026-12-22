@@ -8,6 +8,7 @@ const row = (partID: string, extra: Partial<WorkOrderTableRow> = {}): WorkOrderT
   isExpanded: false,
   partID,
   name: partID.toUpperCase(),
+  designer: "",
   avatar: "",
   lastUpadte: "",
   productionMakingOwner: "",

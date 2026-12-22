@@ -71,6 +71,7 @@ export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, tot
     const columns: PdfColumn[] = [
       { label: t("colCatalogNumber"), kind: "code" },
       { label: t("colName"), kind: "name" },
+      { label: t("colDesigner"), kind: "text" },
       { label: t("colRevision"), kind: "num" },
       { label: t("pdfPartType"), kind: "num" },
       { label: t("pdfQty"), kind: "qty" },
@@ -107,6 +108,7 @@ export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, tot
           cells: [
             r.catalogNumber,
             r.name,
+            r.designer,
             r.revision ?? "",
             partTypeLabel(r.partType ?? partTypeOf(r)),
             String(r.quantityTotal ?? ""),

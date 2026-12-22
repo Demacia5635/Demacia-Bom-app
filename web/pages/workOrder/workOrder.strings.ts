@@ -20,6 +20,8 @@ export const strings = defineStrings(
     // Table columns
     colAvatar: "Avatar",
     colName: "Name",
+    colDesigner: "Designer",
+    cardDesigner: "Designer: {name}",
     colSize: "Size",
     colLastUpdated: "Last Updated",
     colOwner: "Production Making Owner",
@@ -144,6 +146,8 @@ export const strings = defineStrings(
 
     colAvatar: "תמונה",
     colName: "שם",
+    colDesigner: "מתכנן",
+    cardDesigner: "מתכנן: {name}",
     colSize: "מידות",
     colLastUpdated: "עודכן לאחרונה",
     colOwner: "אחראי ייצור",

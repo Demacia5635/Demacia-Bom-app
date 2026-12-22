@@ -164,6 +164,8 @@ export function useWorkOrderRows(workOrderID: string | undefined, onLoaded: (wor
                 catalogNumber: part?.catalogNumber || "",
                 revision: revisionLabel(part),
                 name: partDisplayName(part, partID),
+                // The part's designer, from the part record (or a bought sub-assembly's BOM record).
+                designer: part?.engineer || boughtBom?.engineer || "",
                 size: part?.size || "",
                 partID,
                 quantityTotal: totalQty,
