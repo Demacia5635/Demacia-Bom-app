@@ -78,6 +78,7 @@ export async function previewOf(drawingId: string): Promise<Rec | null> {
 async function makePreview(drawingId: string): Promise<void> {
     const drawing = await ProductionFile.findOne({ _id: drawingId, kind: "drawing", trashedAt: { $exists: false } }).lean<Rec>();
     if (!drawing || (await previewOf(drawingId))) return;
+    const started = Date.now();
     const { data } = await drive.getFileContent(drawing.driveFileId);
     const result = await renderer(data);
     if (!result.ok) return logFailure(drawingId, result.reason);
@@ -106,6 +107,8 @@ async function makePreview(drawingId: string): Promise<void> {
         await drive.trashNow(uploaded.id).catch(() => undefined);
         throw err;
     }
+    // The drawing id, time and size only: no file, part or catalog names in the log.
+    console.log(`[drawing preview] made for ${drawingId} in ${Date.now() - started} ms (${result.png.length} B)`);
     // The drawing's sync brings its preview along with the drawing's state now (into the archive when Old, renamed).
     await queueDriveSync(drawing._id);
 }
