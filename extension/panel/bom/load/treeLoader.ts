@@ -27,11 +27,14 @@ import { isBoughtRow, isBoughtPick, isPartType, partTypeOfRecord, type PartType 
 export const REFRESH_CONCURRENCY = 6;
 
 /**
- * The assembly's name from its Onshape BOM name ("BOM of <assembly>"), without
- * the prefix. "" when there is no name, so callers can fall back with `||`.
+ * The assembly's name from its Onshape BOM name ("BOM of <assembly>", or
+ * "BOM : <assembly>", "BOM: …", "BOM - …"), without the label. A top named
+ * like a catalog number then gives its number when Onshape's Part number is
+ * empty ("BOM : 2603-1000" hid 2603-1000: the user's report, 2026-12-23).
+ * "" when there is no name, so callers can fall back with `||`.
  */
 export function assemblyNameOf(bom: Pick<OnshapeBomTable, "name"> | null | undefined): string {
-  return (bom?.name ?? "").replace(/^\s*BOM of\b\s*/i, "").trim();
+  return (bom?.name ?? "").replace(/^\s*BOM(?:\s+of\b|\s*[:\-\u2013\u2014])\s*/i, "").trim();
 }
 
 /** What a walk of the assembly tree (expandTree) works with. */
