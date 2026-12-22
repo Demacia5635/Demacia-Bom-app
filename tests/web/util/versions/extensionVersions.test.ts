@@ -46,3 +46,19 @@ describe("the hosted panel's own version", () => {
     expect(latestExtensionVersion({ version: "7.0.0", chrome: "7.0.0", panel: "6.1.2" })).toBe("7.0.0");
   });
 });
+
+describe('a Firefox version with a letter ("6.1.0 F")', () => {
+  it("compares by its numbers and doesn't hide a newer panel", () => {
+    expect(latestExtensionVersion({ version: "6.0.0", chrome: "6.0.0", firefox: "6.1.0 F", panel: "6.6.3" })).toBe("6.6.3");
+  });
+
+  it("is shown as written when it's the newest", () => {
+    const v = { version: "6.0.0", chrome: "6.0.0", firefox: "6.1.0 F" };
+    expect(latestExtensionVersion(v)).toBe("6.1.0 F");
+    expect(extensionVersionLabel(v)).toBe("extension 6.1.0 F");
+  });
+
+  it("loses to a newer Chrome", () => {
+    expect(latestExtensionVersion({ chrome: "6.2.0", firefox: "6.1.0 F" })).toBe("6.2.0");
+  });
+});

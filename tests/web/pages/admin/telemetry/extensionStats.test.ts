@@ -94,3 +94,11 @@ describe("commonErrors", () => {
     expect(rows[0]).toMatchObject({ coded: true, lastAt: "2026-11-05T00:00:00Z", example: "Too many requests", actions: ["Refresh BOM", "Publish BOM"] });
   });
 });
+
+describe("compareVersions with a letter after the number", () => {
+  it('treats "6.1.0 F" as 6.1.0', () => {
+    expect(compareVersions("6.1.0 F", "6.1.0")).toBe(0);
+    expect(compareVersions("6.1.0 F", "6.0.9")).toBe(1);
+    expect(compareVersions("6.1.0 F", "6.4.1")).toBe(-1);
+  });
+});
