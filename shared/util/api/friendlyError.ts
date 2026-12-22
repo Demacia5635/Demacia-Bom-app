@@ -286,8 +286,6 @@ function serverWords(err: ApiRequestError): string | null {
       return t("tooManyDownloads");
     case "DRIVE_FAILED":
       return t("driveFailed");
-    case "TRASH_EXPIRED":
-      return t("trashExpired");
     default:
       return null;
   }
