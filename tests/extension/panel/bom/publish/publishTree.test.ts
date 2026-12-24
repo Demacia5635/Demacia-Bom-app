@@ -142,6 +142,29 @@ describe("publish in two phases", () => {
     expect(api.upsertBomById).toHaveBeenCalledWith("a", expect.objectContaining({ avatarID: "new-asm-img", published: true }));
   });
 
+  it("keeps a bought part's saved thumbnail unless it now comes from another fixed version", async () => {
+    const screw = (savedVersion: string) =>
+      withChangeTracking(testRow({ id: "s", isStandardContent: true, name: "Screw", saved: { avatarID: "old-img", filesModelVersion: savedVersion } }), null);
+    const versions = (v: string | null) => ({ byRow: new Map([["s", v]]), tree: null });
+    // Same library version, an unknown one, or a workspace marker that moved: kept.
+    for (const [saved, now] of [["v:lib1|", "v:lib1"], ["v:lib1|", null], ["wsmarker1|", "wsmarker2"]] as const) {
+      api.syncPartFilesToDrive.mockClear();
+      const row = screw(saved);
+      await (await prepareRow(row, progress, { ...context([row]), versions: versions(now) })).commit(progress);
+      expect(api.syncPartFilesToDrive).not.toHaveBeenCalled();
+      expect(api.upsertPartById).toHaveBeenLastCalledWith("s", expect.objectContaining({ avatarID: "old-img" }));
+    }
+    // Another library version: made again.
+    const moved = screw("v:lib1|");
+    await (await prepareRow(moved, progress, { ...context([moved]), versions: versions("v:lib2") })).commit(progress);
+    expect(api.syncPartFilesToDrive).toHaveBeenCalledWith(expect.anything(), expect.anything(), "Screw", expect.objectContaining({ only: ["thumbnail"] }));
+    // None saved yet: made.
+    api.syncPartFilesToDrive.mockClear();
+    const fresh = withChangeTracking(testRow({ id: "s", isStandardContent: true, name: "Screw" }), null);
+    await (await prepareRow(fresh, progress, { ...context([fresh]), versions: versions("v:lib1") })).commit(progress);
+    expect(api.syncPartFilesToDrive).toHaveBeenCalledTimes(1);
+  });
+
   it("sends the Part type (#44): the pick, Standard for Standard Content; a bought kit on both its records", async () => {
     const regular = part();
     await (await prepareRow(regular, progress, context([regular]))).commit(progress);

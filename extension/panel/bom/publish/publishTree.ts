@@ -326,7 +326,16 @@ async function preparePart(
     progress.stepDone?.();
     shapeRead = true;
   }
-  const filesCurrent = unchanged || (!!shapeHash && shapeHash === row.saved?.geometryHash);
+  // Bought (Standard Content, Standard, Purchased): only a thumbnail, and
+  // these don't change. A saved one is kept unless the part now comes from
+  // another fixed version (a version or microversion reference, "v:" / "m:");
+  // a workspace's marker moves with any edit there, so it doesn't count.
+  // A bought part drawn in the team's own workspace keeps its old picture
+  // even if its shape is edited (accepted, 2026-12-24).
+  const fixedRef = (v: string | null | undefined) => !!v && /^[vm]:/.test(v);
+  const boughtPictureKept =
+    standard && !!row.saved?.avatarID && !(fixedRef(version) && fixedRef(row.saved?.filesModelVersion) && version !== row.saved?.filesModelVersion);
+  const filesCurrent = unchanged || boughtPictureKept || (!!shapeHash && shapeHash === row.saved?.geometryHash);
   const toExport = [
     ...(!(filesCurrent && row.saved?.avatarID) ? (["thumbnail"] as const) : []),
     // An STL made before the millimetre fix (no "mm" marker) is made again (stlUnits.ts).
@@ -374,7 +383,7 @@ async function preparePart(
     parasolidLink: wantParasolid ? replaceFile(row.saved?.parasolidLink, files.parasolidLink, toDelete) : "",
     // After a failed export the saved files may be stale: no version, so
     // the next publish exports again.
-    filesModelVersion: exportFailed ? undefined : version ?? undefined,
+    filesModelVersion: exportFailed ? undefined : version ?? (boughtPictureKept ? row.saved?.filesModelVersion : undefined),
   };
   if (readSize) {
     checkStop(ctx);
