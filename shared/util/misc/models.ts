@@ -48,6 +48,8 @@ export interface PartModel {
    * manual text until converted. Never sent in saves.
    */
   revision?: number | string;
+  /** When the server last set or raised the revision (ISO date); none on standard parts and on older parts until backfilled. */
+  revisionAt?: string;
   description?: string;
   engineer?: string;
   material?: string;

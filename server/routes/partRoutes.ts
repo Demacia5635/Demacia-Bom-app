@@ -3,7 +3,7 @@ import * as partController from '../controllers/parts/partController';
 import { checkOnshapeParams } from '../lib/onshapeIds';
 import { deleteOrphanParts, getOrphanParts } from '../controllers/parts/orphanParts';
 import { checkAdmin } from '../middleware/auth';
-import { initRevisions } from '../controllers/parts/partRevision';
+import { backfillRevisionDates, initRevisions } from '../controllers/parts/partRevision';
 import { resolveParts } from '../controllers/parts/partResolve';
 import { getPartsUsedIn } from '../controllers/parts/partUsedIn';
 import { checkDrawingUpload, lastDrawingExports, listPendingFiles, setFileStates, uploadDrawing } from '../controllers/parts/partFiles';
@@ -25,6 +25,7 @@ router.get('/orphans', checkAdmin, getOrphanParts);
 router.post('/orphans/delete', checkAdmin, deleteOrphanParts);
 // Admin, one-time: revision 1 on every made part without one (dry run first).
 router.post('/revisions/init', checkAdmin, initRevisions);
+router.post('/revisions/dates', checkAdmin, backfillRevisionDates);
 // #40, Publish BOM: work-order files waiting for a decision, the decisions, and drawings.
 router.post('/files/pending', listPendingFiles);
 router.post('/files/states', setFileStates);
