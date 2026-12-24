@@ -3,7 +3,7 @@
  * nothing here is saved.
  * - Purchased: its producer. The vendor field when it names one, else the
  *   maker its catalog number starts with ("am-2235a" → AndyMark), else a
- *   generic purchased item.
+ *   generic purchased item. Known makers by their short names (WCP, REV, SDS…).
  * - Standard (screws, nuts): "Standard Item".
  * - Regular: the designer saved on the record.
  *
@@ -22,18 +22,39 @@ export interface DesignerFields extends PartTypeFields {
   catalogNumber?: unknown;
 }
 
-/**
- * Makers by catalog-number prefix (lowercase, the text before the first "-"),
- * named as the vendor field stores them on the saved records.
- */
+/** Makers by catalog-number prefix (lowercase, the text before the first "-"), by their short names (the user's choice). */
 export const PRODUCER_PREFIXES: Readonly<Record<string, string>> = {
   am: "AndyMark",
-  wcp: "West Coast Products",
-  rev: "REV Robotics",
-  ttb: "The Thrifty Bot",
-  sds: "Swerve Drive Specialties",
-  ctre: "CTR Electronics",
-  vex: "VEX Robotics",
+  wcp: "WCP",
+  rev: "REV",
+  ttb: "TTB",
+  sds: "SDS",
+  ctre: "CTRE",
+  vex: "VEX",
+};
+
+/**
+ * Vendor names as saved (lowercase) → the short name shown. A vendor not
+ * listed shows as saved.
+ */
+const VENDOR_SHORT_NAMES: Readonly<Record<string, string>> = {
+  "west coast products": "WCP",
+  wcp: "WCP",
+  andymark: "AndyMark",
+  "andy mark": "AndyMark",
+  "rev robotics": "REV",
+  rev: "REV",
+  "swerve drive specialties": "SDS",
+  sds: "SDS",
+  "the thrifty bot": "TTB",
+  "thrifty bot": "TTB",
+  ttb: "TTB",
+  "cross the road electronics": "CTRE",
+  "ctr electronics": "CTRE",
+  ctre: "CTRE",
+  "vex robotics": "VEX",
+  vexpro: "VEX",
+  vex: "VEX",
 };
 
 /** Vendor values that name nobody (saved as placeholders). */
@@ -41,10 +62,11 @@ const PLACEHOLDER_VENDORS = new Set(["", "n/a", "na", "-", "—", "none", "gener
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
-/** The maker of a purchased item: its vendor, else its catalog number's prefix; "" when neither says. */
+/** The maker of a purchased item, by its short name: its vendor, else its catalog number's prefix; "" when neither says. */
 export function producerOf(record: DesignerFields): string {
   const vendor = text(record.vendor);
-  if (!PLACEHOLDER_VENDORS.has(vendor.toLowerCase())) return vendor;
+  const key = vendor.toLowerCase().replace(/\s+/g, " ");
+  if (!PLACEHOLDER_VENDORS.has(key)) return Object.hasOwn(VENDOR_SHORT_NAMES, key) ? VENDOR_SHORT_NAMES[key] : vendor;
   const catalog = text(record.catalogNumber).toLowerCase();
   const dash = catalog.indexOf("-");
   const prefix = dash > 0 ? catalog.slice(0, dash) : "";

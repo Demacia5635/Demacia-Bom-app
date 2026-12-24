@@ -14,16 +14,21 @@ afterEach(() => setLanguage("en"));
 const purchased = { partType: "purchased" };
 
 describe("producerOf: a purchased item's maker", () => {
-  it("the vendor field first, as saved", () => {
-    expect(producerOf({ ...purchased, vendor: "West Coast Products", catalogNumber: "am-2235a" })).toBe("West Coast Products");
-    expect(producerOf({ ...purchased, vendor: "  Swerve Drive Specialties " })).toBe("Swerve Drive Specialties");
+  it("the vendor field first, by its short name; an unknown vendor as saved", () => {
+    expect(producerOf({ ...purchased, vendor: "West Coast Products", catalogNumber: "am-2235a" })).toBe("WCP");
+    expect(producerOf({ ...purchased, vendor: "  Swerve Drive Specialties " })).toBe("SDS");
+    expect(producerOf({ ...purchased, vendor: "REV Robotics" })).toBe("REV");
+    expect(producerOf({ ...purchased, vendor: "The Thrifty Bot" })).toBe("TTB");
+    expect(producerOf({ ...purchased, vendor: "AndyMark" })).toBe("AndyMark");
+    expect(producerOf({ ...purchased, vendor: "Kraken Motors Ltd" })).toBe("Kraken Motors Ltd");
   });
 
   it("else the catalog number's prefix (the makers found on the saved records)", () => {
     expect(producerOf({ ...purchased, catalogNumber: "am-2235a" })).toBe("AndyMark");
-    expect(producerOf({ ...purchased, catalogNumber: "WCP-0123" })).toBe("West Coast Products");
-    expect(producerOf({ ...purchased, catalogNumber: "REV-41-1300" })).toBe("REV Robotics");
-    expect(producerOf({ ...purchased, catalogNumber: "ttb-1" })).toBe("The Thrifty Bot");
+    expect(producerOf({ ...purchased, catalogNumber: "WCP-0123" })).toBe("WCP");
+    expect(producerOf({ ...purchased, catalogNumber: "REV-41-1300" })).toBe("REV");
+    expect(producerOf({ ...purchased, catalogNumber: "ttb-1" })).toBe("TTB");
+    expect(producerOf({ ...purchased, catalogNumber: "sds-mk4i" })).toBe("SDS");
     expect(Object.keys(PRODUCER_PREFIXES)).toEqual(expect.arrayContaining(["am", "wcp", "rev", "ttb", "sds", "ctre", "vex"]));
   });
 
@@ -81,8 +86,8 @@ describe("the Designer column everywhere", () => {
 
   it("work orders: the table, cards, PDF (designerOfRow) and CSV", () => {
     const row = { id: "w", partType: "purchased", designer: "", vendor: "REV Robotics", catalogNumber: "" } as unknown as WorkOrderTableRow;
-    expect(designerOfRow(row)).toBe("REV Robotics");
-    expect(csvCellValue(workOrderColumns(woEnglishT).find((c) => c.key === "designer")!, row)).toBe("REV Robotics");
+    expect(designerOfRow(row)).toBe("REV");
+    expect(csvCellValue(workOrderColumns(woEnglishT).find((c) => c.key === "designer")!, row)).toBe("REV");
     expect(designerOfRow({ ...row, partType: "regular", designer: "Casey Test" })).toBe("Casey Test");
   });
 });
