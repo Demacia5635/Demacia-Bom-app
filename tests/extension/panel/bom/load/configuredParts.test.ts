@@ -53,6 +53,19 @@ describe("Onshape's base64 configuration (as the BOM gives it)", () => {
     expect(long.length).toBeGreaterThan(500);
     expect(configurationForServer(long).startsWith("#")).toBe(false);
   });
+  it("decodes it without its padding, URL-safe, or holding non-ASCII text, to the same text", () => {
+    const text = "%40scp=Length%3D0.015%20m;Size=M4x0.7";
+    const padded = btoa(text);
+    expect(padded.endsWith("=")).toBe(true);
+    const unpadded = padded.replace(/=+$/, "");
+    const urlSafe = btoa("%40scp=a?b>c;Size=M5").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    expect(normalizeConfiguration(unpadded)).toBe(normalizeConfiguration(padded));
+    expect(normalizeConfiguration(unpadded)).toBe("@scp=Length=0.015 m;Size=M4x0.7");
+    expect(normalizeConfiguration(urlSafe)).toBe("@scp=a?b>c;Size=M5");
+    const utf8 = btoa(String.fromCharCode(...new TextEncoder().encode("Size=M4 × 15;Length=15")));
+    expect(normalizeConfiguration(utf8)).toBe("Length=15;Size=M4 × 15");
+  });
+
   it("leaves text that only looks like base64 as it is", () => {
     expect(normalizeConfiguration("abcd")).toBe("abcd"); // decodes to bytes, not name=value text
     expect(normalizeConfiguration("Size=M5")).toBe("Size=M5");
@@ -73,6 +86,18 @@ describe("the configuration sent to the server (lookups and saves alike)", () =>
     expect(configurationForServer("Size=M%0A5")).toBe(`#${configTag("Size=M\n5")}`);
     expect(configurationForServer("Size=M%7F5")).toBe(`#${configTag("Size=M\u007f5")}`);
     expect(configurationForServer("Size=M\t5")).toMatch(/^#_c[0-9a-f]{8}$/);
+  });
+  it("is '#' + its tag for C1 and bidi controls too, as the server refuses them", () => {
+    for (const ch of ["\u0085", "\u009f", "\u200e", "\u200f", "\u202a", "\u202e", "\u2066", "\u2069"]) {
+      const text = `Size=M${ch}5`;
+      expect(configurationForServer(text)).toBe(`#${configTag(normalizeConfiguration(text))}`);
+    }
+    expect(configurationForServer("Size=M\u20225")).toBe("Size=M\u20225"); // a bullet is ordinary text
+  });
+  it("doesn't take base64 decoding to C1 or bidi controls as a configuration", () => {
+    const b64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+    for (const ch of ["\u0085", "\u200f", "\u202e", "\u2067"]) expect(normalizeConfiguration(b64(`Size=M${ch}5`))).toBe(b64(`Size=M${ch}5`));
+    expect(normalizeConfiguration(b64("Size=M5"))).toBe("Size=M5");
   });
   it("never changes the record id, which comes from the configuration itself", () => {
     expect(partRecordId(key, "JHD", "Size=M%0A5")).toBe(recordId(key, "JHD") + configTag("Size=M\n5"));

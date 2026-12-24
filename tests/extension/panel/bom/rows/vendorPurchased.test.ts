@@ -98,7 +98,7 @@ describe("a saved copy of the tree from before the rule (version 13)", () => {
     const rows = [loaded({ id: "v", vendor: "REV" }), { ...loaded({ id: "k", vendor: "REV" }), modified: ["partType"] }];
     store.set(key, JSON.stringify({ v: 13, savedAt: 1, rows, rootBomDB: null, rootBom: null }));
     const read = readTreeCache(key)!;
-    expect(read.v).toBe(16);
+    expect(read.v).toBe(17);
     expect(byId(read.rows, "v")).toMatchObject({ partType: "purchased", partTypeFromVendor: true });
     expect(byId(read.rows, "k")).not.toHaveProperty("partTypeFromVendor");
     vi.unstubAllGlobals();

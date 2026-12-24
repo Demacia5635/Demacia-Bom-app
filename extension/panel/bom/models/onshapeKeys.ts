@@ -64,6 +64,15 @@ export function normalizeConfiguration(configuration: string | null | undefined)
   return percentDecoded(c);
 }
 
+/**
+ * Characters a configuration may not hold (the server's isConfiguration):
+ * C0 controls and DEL, C1 controls, and the bidi controls (LRM / RLM, the
+ * embeddings and overrides, the isolates), which could make text look like
+ * another size's.
+ */
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+
 /** Percent-decoded ("%40scp" -> "@scp"), or as it is when it isn't valid percent-encoding. */
 function percentDecoded(text: string): string {
   if (!/%[0-9a-f]{2}/i.test(text)) return text;
@@ -80,10 +89,14 @@ function percentDecoded(text: string): string {
  * else), so it's used as it is.
  */
 function fromBase64Configuration(text: string): string | null {
-  if (text.length < 4 || text.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) return null;
+  // Standard or URL-safe ("-", "_") base64, with or without its "=" padding.
+  if (text.length < 4 || text.length % 4 === 1 || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(text)) return null;
   try {
-    const decoded = atob(text);
-    return /^[\x20-\x7e]+$/.test(decoded) && decoded.includes("=") ? decoded : null;
+    const plain = text.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(plain + "=".repeat((4 - (plain.length % 4)) % 4)), (ch) => ch.charCodeAt(0));
+    // UTF-8 text ("M4 × 15" as well as plain ASCII); bytes that aren't UTF-8 mean it wasn't text.
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return decoded.includes("=") && !CONTROL_CHARACTERS.test(decoded) ? decoded : null;
   } catch {
     return null;
   }
@@ -101,8 +114,7 @@ const SERVER_CONFIGURATION_MAX = 500;
  */
 export function configurationForServer(configuration: string | null | undefined): string {
   const c = normalizeConfiguration(configuration);
-  // eslint-disable-next-line no-control-regex
-  return c.length > SERVER_CONFIGURATION_MAX || /[\u0000-\u001f\u007f]/.test(c) ? `#${configTag(c)}` : c;
+  return c.length > SERVER_CONFIGURATION_MAX || CONTROL_CHARACTERS.test(c) ? `#${configTag(c)}` : c;
 }
 
 /**

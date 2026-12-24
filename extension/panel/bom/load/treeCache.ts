@@ -39,7 +39,9 @@ import { tLoad } from "../../i18n/texts/load";
 //     Older copies are migrated (migrateTo15), keeping their unpublished edits.
 // 16: Onshape's base64 configuration is decoded before its tag is made, so those ids changed;
 //     a version-15 copy is migrated the same way (migrateTo15 gives each its current id).
-const VERSION = 16;
+// 17: unpadded, URL-safe and UTF-8 base64 configurations are decoded too (their ids changed);
+//     a version-15 or 16 copy is migrated the same way.
+const VERSION = 17;
 const PREFIX = "demacia-bom-tree:";
 const INDEX_KEY = "demacia-bom-tree-index";
 const MAX_ENTRIES = 20;
@@ -92,7 +94,7 @@ export function readTreeCache(key: string): CachedTree | null {
     // Then mirrored copies whose old tick was saved: Standard, as a fresh load makes them.
     if (parsed.v === 12) return { ...parsed, v: VERSION, rows: markMirroredBought(markVendorPurchased(parsed.rows.map(migrateFrom12))).map(migrateTo15) };
     if (parsed.v === 13) return { ...parsed, v: VERSION, rows: markVendorPurchased(parsed.rows).map(migrateTo15) };
-    if (parsed.v === 14 || parsed.v === 15) return { ...parsed, v: VERSION, rows: parsed.rows.map(migrateTo15) };
+    if (parsed.v === 14 || parsed.v === 15 || parsed.v === 16) return { ...parsed, v: VERSION, rows: parsed.rows.map(migrateTo15) };
     return parsed.v === VERSION ? parsed : null;
   } catch {
     return null;
