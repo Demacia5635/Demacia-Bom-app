@@ -26,6 +26,11 @@ const store: Rec[] = [
     { id: keyID("ROLD"), name: "Old", catalogNumber: "2710-3999", updatedAt: "2026-11-01" },
     // Bought: its number doesn't identify it.
     { id: keyID("RWCH"), name: "Kraken", catalogNumber: "WCP-0941", isStandardContent: true, updatedAt: "2026-11-15" },
+    // A Standard Content nut saved before configurations were stored: one record for every size.
+    { id: keyID("RNUT"), name: "Hex nut M10", isStandardContent: true, onshapeID: onshapeID("RNUT"), updatedAt: "2026-12-07" },
+    // A configured screw saved per size.
+    { id: keyID("RSCR_c11111111"), name: "Screw M5", isStandardContent: true, onshapeID: { ...onshapeID("RSCR"), configuration: "Size=M5" }, updatedAt: "2026-12-24" },
+    { id: keyID("RSCR_c22222222"), name: "Screw M10", isStandardContent: true, onshapeID: { ...onshapeID("RSCR"), configuration: "Size=M10" }, updatedAt: "2026-12-23" },
 ];
 let server: Server;
 let api = "";
@@ -115,5 +120,50 @@ describe("POST /db/part/resolve", () => {
         ["more than 500 items", { items: Array.from({ length: 501 }, () => ({ key: keyID("RQGD") })) }],
     ])("refuses %s (400)", async (_, body) => {
         expect((await resolve(body)).status).toBe(400);
+    });
+});
+
+describe("POST /db/part/resolve: configured parts (one record per size)", () => {
+    it("a configured item never matches a record without a configuration by onshapeID", async () => {
+        const [hit] = await results([{ key: keyID("RNUT_cabcdef01"), configuration: "Size=M5" }]);
+        expect(hit).toEqual({ record: null, matchedBy: null });
+    });
+    it("a configured item matches by onshapeID only the record of its own configuration", async () => {
+        const [m10, m5, m8] = await results([
+            { key: keyID("RSCR_c33333333", `v_${V}`), configuration: "Size=M10" },
+            { key: keyID("RSCR_c44444444"), configuration: "Size=M5" },
+            { key: keyID("RSCR_c55555555"), configuration: "Size=M8" },
+        ]);
+        expect(m10).toMatchObject({ matchedBy: "onshapeID", record: { id: keyID("RSCR_c22222222") } });
+        expect(m5).toMatchObject({ matchedBy: "onshapeID", record: { id: keyID("RSCR_c11111111") } });
+        expect(m8).toEqual({ record: null, matchedBy: null });
+    });
+    it("its own record id still matches first", async () => {
+        const [hit] = await results([{ key: keyID("RSCR_c22222222"), configuration: "Size=M10" }]);
+        expect(hit).toMatchObject({ matchedBy: "id", record: { id: keyID("RSCR_c22222222") } });
+    });
+    it("without a configuration (absent, null or \"\") it matches records without one, as before", async () => {
+        const [absent, empty, legacy] = await results([
+            { key: keyID("RNUT", `v_${V}`) },
+            { key: keyID("RNUT", `v_${V}`), configuration: "" },
+            { key: keyID("RNUT", `v_${V}`), configuration: null },
+        ]);
+        for (const hit of [absent, empty, legacy]) expect(hit).toMatchObject({ matchedBy: "onshapeID", record: { id: keyID("RNUT") } });
+    });
+    it("without a configuration it never lands on a size's record", async () => {
+        const [absent, empty, legacy] = await results([
+            { key: keyID("RSCR", `v_${V}`) },
+            { key: keyID("RSCR", `v_${V}`), configuration: "" },
+            { key: keyID("RSCR", `v_${V}`), configuration: null },
+        ]);
+        for (const hit of [absent, empty, legacy]) expect(hit).toEqual({ record: null, matchedBy: null });
+    });
+    it.each([
+        ["a number", 5],
+        ["an object", { $ne: "" }],
+        ["over 500 characters", "a".repeat(501)],
+        ["a control character", "Size=M5\nx"],
+    ])("refuses a configuration that is %s (400)", async (_, configuration) => {
+        expect((await resolve({ items: [{ key: keyID("RSCR_c11111111"), configuration }] })).status).toBe(400);
     });
 });

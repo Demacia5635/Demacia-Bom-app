@@ -67,6 +67,11 @@ const bomSchema = new mongoose.Schema(
     // is missing). Standard or Purchased: bought whole, as described above.
     // Absent on records not saved since (partTypeOf derives it).
     partType: { type: String, enum: PART_TYPES },
+    // When the extension's publish last saved it. Set only by the server, on a
+    // save from the extension's Origin whose body says `published: true`
+    // (bomController.ts); a website edit or other save leaves it. Absent on
+    // BOMs not published since it was added (no backfill).
+    publishedAt: { type: Date },
   },
   // No _id: false here: a top-level document needs its _id for .save()/create().
   { timestamps: true },

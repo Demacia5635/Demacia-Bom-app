@@ -41,6 +41,8 @@ import PublishBomModal, {
   type PublishProgress,
 } from "./components/dialogs/PublishBomModel";
 import { describeAge, treeCacheKey, writeTreeCacheSoon } from "./load/treeCache";
+import { needsAutoRefresh } from "./load/autoRefresh";
+import { applyCardDrafts, syncCardDrafts } from "./rows/cardDrafts";
 import { withOperation } from "../telemetry/telemetry";
 import { buildOnshapeElementURL, keyOf, keyString, recordIdOf } from "./models/onshapeKeys";
 import ConfirmModal from "./components/dialogs/ConfirmModal";
@@ -615,6 +617,11 @@ export default function BomPage() {
 
       if (edited) recordEdit(rows);
       saveRows(nextRows);
+      // A cell edited or reverted here: the Part Studio draft gives that field up (cardDrafts.ts).
+      if (edited) {
+        const before = new Set(rows);
+        syncCardDrafts(nextRows.filter((r) => !before.has(r)));
+      }
       // The material lives in the Onshape model too: changing it here doesn't change the model.
       if (materialEditedParts(rows, nextRows).length > 0) showToast(`⚠ ${MATERIAL_IN_ONSHAPE_NOTE}`);
 
@@ -1102,7 +1109,8 @@ export default function BomPage() {
     const loaded = await loadTree({ lookupNumbers: editedCatalogNumbers(before) });
     if (!loaded) return { ok: false, conflicts: false }; // failed or replaced: the previous tree (with its edits) stays
     const merged = mergeEdits(before, loaded.rows);
-    if (merged.kept > 0) saveRows(merged.rows);
+    // This page's own edits are put back over Part Studio drafts: they win here (the drafts are re-read).
+    if (merged.kept > 0) saveRows(applyCardDrafts(merged.rows, Date.now()));
     const conflicts = options.forPublish
       ? [...merged.conflicts.filter((c) => c.kind === "gone"), ...publishConflicts(merged.rows)]
       : merged.conflicts;
@@ -1160,6 +1168,20 @@ export default function BomPage() {
     remergeCheckedRef.current = key;
     void refreshKeepingEdits();
   }, [answersHere, mirrorAssembly, rows, loading, publishing, subtreeLoads, refreshKeepingEdits]);
+
+  /**
+   * Opened from its saved copy but not published for 3 days (or never): it's
+   * read again from Onshape, keeping the unpublished edits (the user's rule,
+   * 2026-12-24). Once per assembly opened, so a failing reload doesn't loop.
+   */
+  const autoRefreshedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rootKey || loading || publishing || subtreeLoads > 0 || cachedAt === null || rows.length === 0) return;
+    const key = treeCacheKey(rootKey);
+    if (autoRefreshedRef.current === key) return;
+    autoRefreshedRef.current = key;
+    if (needsAutoRefresh(rootBomDB)) void refreshKeepingEdits();
+  }, [rootKey, loading, publishing, subtreeLoads, cachedAt, rows.length, rootBomDB, refreshKeepingEdits]);
 
   const undoLastMirror = useCallback(() => {
     if (!lastMirrorAnswer) return;

@@ -17,6 +17,7 @@ import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { buildOnshapeElementURL } from "../bom/models/onshapeKeys";
 import { publishPart, PublishPartError, type PublishPartResult } from "../bom/publish/publishPart";
 import { mergeEdits } from "../bom/rows/mergeEdits";
+import { applyCardDrafts, clearCardDraft, saveCardDraft } from "../bom/rows/cardDrafts";
 import { changedFields, isLockedRow } from "../bom/rows/rowRules";
 import { updateOnshapePartMetadata } from "../bom/api/bomApi";
 import { canWriteNumbers, isPartOf, numberChanges, onshapeNumberOf, withOnshapeNumber, writeNumber } from "./onshapeNumbers";
@@ -224,9 +225,11 @@ export default function PartStudioPage() {
       );
       const loaded = await withOperation("Load Part Studio", () => loadPartStudio(server, key, configuration, stale));
       if (stale()) return;
-      // A refresh keeps the edits not published yet (as Refresh BOM).
+      // A refresh keeps the edits not published yet (as Refresh BOM). Card
+      // edits made before (here or in another Part Studio tab) come back from
+      // their drafts (cardDrafts.ts); this page's own edits are the newest.
       const before = rowsRef.current;
-      const nextRows = before.length ? mergeEdits(before, loaded.rows).rows : loaded.rows;
+      const nextRows = applyCardDrafts(before.length ? mergeEdits(before, loaded.rows).rows : loaded.rows, before.length ? Date.now() : 0);
       setRows(nextRows);
       for (const r of loaded.rows) if (!numberAtLoad.current.has(r.id)) numberAtLoad.current.set(r.id, onshapeNumberOf(r));
       setSaved(loaded.saved);
@@ -332,6 +335,9 @@ export default function PartStudioPage() {
     );
     if (blocked) showToast(t("cantChangeNow"));
     const changes = field === "catalogNumber" ? numberChanges(rowsRef.current, nextRows) : new Map<string, string>();
+    // Kept as drafts, so the assembly page (and this page, opened again) shows them.
+    const previous = new Set(rowsRef.current);
+    for (const r of nextRows) if (!previous.has(r)) saveCardDraft(r);
     setRows(nextRows);
     rowsRef.current = nextRows;
     writeNumbers(changes);
@@ -346,6 +352,7 @@ export default function PartStudioPage() {
     if (writeBack) back = { ...back, catalogNumber: atLoad };
     back = { ...back, modified: writeBack ? changedFields(back, back.baseline ?? back.loaded) : [] };
     const nextRows = rowsRef.current.map((r) => (r.id === rowId ? back : r));
+    saveCardDraft(back); // reverted: its draft goes too
     setRows(nextRows);
     rowsRef.current = nextRows;
     if (writeBack && atLoad !== onshapeNumberOf(row)) writeNumbers(new Map([[rowId, atLoad]]));
@@ -363,6 +370,7 @@ export default function PartStudioPage() {
 
   /** A part was published: the card shows its saved state. */
   const applyPublished = (row: AssemblyBomRow, result: PublishPartResult) => {
+    clearCardDraft(row);
     setRows((rs) => rs.map((r) => (r.id === row.id ? result.row : r)));
     setSaved((m) => new Map(m).set(row.id, { mass: result.row.massUnknown ? m.get(row.id)?.mass : result.row.mass, size: result.row.size || m.get(row.id)?.size }));
     const without = (set: Set<string>) => {

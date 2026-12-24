@@ -17,9 +17,29 @@ import type { PartModel } from "../../../../shared/util/misc/models";
 export const RESOLVE_BATCH = 500;
 
 export interface ResolveItem {
-  /** The Onshape key as a record id: `${documentID}_${wvmType}_${wvmID}_${elementID}_${partID}`. */
+  /**
+   * The part's record id: `${documentID}_${wvmType}_${wvmID}_${elementID}_${partID}`,
+   * plus `_c<8 hex>` for a configured part (partRecordId).
+   */
   key: string;
   catalogNumber?: string;
+  /** A configured part's configuration (normalizeConfiguration); a record found by Onshape key must have the same. */
+  configuration?: string;
+}
+
+/**
+ * Whether a record the server found may be this part's: always for an
+ * unconfigured part (as before). For a configured one only its own record
+ * (the same id), one found by its catalog number, or one saved with the same
+ * configuration: never the record every size of a library part shared before
+ * (2026-12-24), which the lookup by Onshape key still finds.
+ */
+export function acceptsRecord(record: PartModel, item: ResolveItem, sameNumber: (a?: string, b?: string) => boolean): boolean {
+  if (!item.configuration) return true;
+  if (record.id === item.key) return true;
+  if (item.catalogNumber && sameNumber(record.catalogNumber, item.catalogNumber)) return true;
+  const saved = (record.onshapeID as { configuration?: unknown } | undefined)?.configuration;
+  return typeof saved === "string" && saved === item.configuration;
 }
 
 export interface ResolveReply {

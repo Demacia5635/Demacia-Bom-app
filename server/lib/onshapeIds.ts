@@ -22,6 +22,15 @@ export const RECORD_ID = new RegExp(`^[0-9a-f]{24}_[wvm]_[0-9a-f]{24}_[0-9a-f]{2
 
 const text = (value: unknown): value is string => typeof value === "string";
 
+/**
+ * A part's Onshape configuration, as the panel sends it: decoded, parameters
+ * sorted, "" for the default. Plain text of at most 500 characters without
+ * control characters; only ever compared as a whole string.
+ */
+export const MAX_CONFIGURATION = 500;
+export const isConfiguration = (value: unknown): value is string =>
+    text(value) && value.length <= MAX_CONFIGURATION && !/[\u0000-\u001f\u007f]/.test(value);
+
 /** An onshapeID object (document, workspace type and ID, element) with valid values. */
 export function isOnshapeKey(value: unknown): value is { documentID: string; wvmType: string; wvmID: string; elementID: string } {
     if (!value || typeof value !== "object") return false;
@@ -37,10 +46,13 @@ function entityOk(value: Record<string, unknown>, field: "partID" | "bomID"): bo
     return value[field] === undefined || value[field] === "" || (text(value[field]) && ENTITY_ID.test(value[field]));
 }
 
-/** A request body's onshapeID: absent, or valid (else the save is refused). */
+/** A request body's onshapeID: absent, or valid (else the save is refused). A part's may carry its configuration. */
 export function validBodyOnshapeID(value: unknown, entity: "partID" | "bomID"): boolean {
     if (value === undefined || value === null) return true;
-    return isOnshapeKey(value) && entityOk(value as Record<string, unknown>, entity);
+    if (!isOnshapeKey(value) || !entityOk(value as Record<string, unknown>, entity)) return false;
+    const configuration = (value as Record<string, unknown>).configuration;
+    if (configuration === undefined) return true;
+    return entity === "partID" && isConfiguration(configuration);
 }
 
 /** Text as a literal inside a regular expression. */

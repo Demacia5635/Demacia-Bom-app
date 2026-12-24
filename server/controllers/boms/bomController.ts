@@ -14,6 +14,7 @@ import { imageFieldError } from "../../lib/imageFields";
 import { recordTypeChange, resolvePartType } from "../parts/partTypeSave";
 import { isWebsiteSave } from "../parts/websitePartFields";
 import { refreshPendingLater } from "../../services/productionFiles/productionFiles";
+import { isExtensionOrigin } from "../../middleware/access";
 
 interface OnshapeID {
     documentID: string;
@@ -186,6 +187,12 @@ export async function upsertBomByID(
             return res.status(400).json({ code: "NOT_EDITABLE_ON_WEBSITE", message: "Assemblies are saved by the extension's publish, not the website", fields: Object.keys(cleanUpdateBody(req.body)) });
         }
         const fields = cleanUpdateBody(req.body);
+        // The publish flag: not stored. publishedAt itself is the server's (SERVER_OWNED).
+        // From the extension only: its session (Chrome's hosted panel runs on the
+        // website's origin) or, unsigned, its Origin. Website sessions were refused above.
+        const fromExtension = res.locals.user?.client === "extension" || isExtensionOrigin(req.get("Origin"));
+        const published = fields.published === true && fromExtension;
+        delete fields.published;
         if (!validBodyOnshapeID(fields.onshapeID, "bomID")) {
             return res.status(400).json({ message: "onshapeID must hold Onshape IDs (24-character hex, wvmType w, v or m)", fields: ["onshapeID"] });
         }
@@ -222,7 +229,7 @@ export async function upsertBomByID(
                 .filter((partID): partID is string => typeof partID === "string" && partID !== "" && !listed.has(partID));
         }
         const { updatedBy } = updatedByOf(req);
-        const { doc: bom, created } = await upsertByID(Bom, id, { $set: { ...fields, ...updatedByOf(req), id: id } });
+        const { doc: bom, created } = await upsertByID(Bom, id, { $set: { ...fields, ...updatedByOf(req), id: id, ...(published ? { publishedAt: new Date() } : {}) } });
         // The files this save moved the BOM off may now be deleted without a session.
         rememberMovedOff(before, fields);
         recordAudit(req, res, {

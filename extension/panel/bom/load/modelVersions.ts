@@ -22,7 +22,41 @@ export interface ModelVersions {
   byRow: Map<string, string | null>;
   /** Fingerprint of every marker in the tree (assembly pictures show parts from across it). */
   tree: string | null;
+  /**
+   * By sub-assembly row ID: the fingerprint of its own marker and everything
+   * under it (null when one is unknown). Its picture is made again only when
+   * this changes, not whenever anything else in the robot does.
+   */
+  bySubtree?: Map<string, string | null>;
 }
+
+/** Fingerprint of a set of markers (null when one is unknown). */
+const markersFingerprint = (markers: (string | null | undefined)[]): string | null =>
+  markers.every(Boolean) ? `tree:${fingerprint([...new Set(markers as string[])].sort().join(","))}` : null;
+
+/** Each sub-assembly's own fingerprint: its marker and its rows', at any depth (bySubtree). */
+export function subtreeVersions(rows: readonly AssemblyBomRow[], byRow: ReadonlyMap<string, string | null>): Map<string, string | null> {
+  const children = new Map<string, string[]>();
+  for (const r of rows) {
+    if (r.parentId == null) continue;
+    const list = children.get(r.parentId) ?? [];
+    if (!list.includes(r.id)) list.push(r.id);
+    children.set(r.parentId, list);
+  }
+  const out = new Map<string, string | null>();
+  for (const r of rows) {
+    if (!r.isAssembly || out.has(r.id)) continue;
+    const seen = new Set<string>([r.id]);
+    const queue = [r.id];
+    while (queue.length) for (const child of children.get(queue.shift()!) ?? []) if (!seen.has(child)) (seen.add(child), queue.push(child));
+    out.set(r.id, markersFingerprint([...seen].map((id) => byRow.get(id))));
+  }
+  return out;
+}
+
+/** The version an assembly's saved picture is compared with: its own subtree's, else the whole tree's. */
+export const assemblyPictureVersion = (row: Pick<AssemblyBomRow, "id">, versions: ModelVersions): string | null =>
+  versions.bySubtree?.has(row.id) ? versions.bySubtree.get(row.id) ?? null : versions.tree;
 
 /**
  * Current model versions for a tree: one request per document workspace in
@@ -45,9 +79,8 @@ export async function computeModelVersions(rows: AssemblyBomRow[], limit: Limite
       : markers.get(`${r.documentID}/${r.wvmID}`)?.get(r.elementID) ?? null;
 
   const byRow = new Map<string, string | null>(rows.map((r) => [r.id, modelVersion(r)]));
-  const all = [...byRow.values()];
-  const tree = all.every(Boolean) ? `tree:${fingerprint([...new Set(all)].sort().join(","))}` : null;
-  return { byRow, tree };
+  const tree = markersFingerprint([...byRow.values()]);
+  return { byRow, tree, bySubtree: subtreeVersions(rows, byRow) };
 }
 
 /**

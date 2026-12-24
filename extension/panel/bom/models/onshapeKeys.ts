@@ -49,6 +49,48 @@ export function configTag(configuration: string | undefined): string {
   return `_c${hash.toString(16).padStart(8, "0")}`;
 }
 
+/**
+ * A configuration as it goes into IDs and is compared ("" for none or the
+ * default): trimmed, percent-decoded, and a "name=value;name=value" list put
+ * in name order, so the same configuration always gives the same text.
+ */
+export function normalizeConfiguration(configuration: string | null | undefined): string {
+  let c = String(configuration ?? "").trim();
+  if (!c || c.toLowerCase() === "default") return "";
+  try {
+    if (/%[0-9a-f]{2}/i.test(c)) c = decodeURIComponent(c);
+  } catch {
+    /* not percent-encoded after all: kept as it is */
+  }
+  if (c.includes("=")) c = c.split(";").map((p) => p.trim()).filter(Boolean).sort().join(";");
+  return c;
+}
+
+/** The server's limit for a configuration it stores or compares (isConfiguration). */
+const SERVER_CONFIGURATION_MAX = 500;
+
+/**
+ * The configuration as sent to the server, in lookups and in a saved part's
+ * onshapeID (both through here, so they always match): the normalised text,
+ * or "#" + its tag when the server would refuse that text (longer than 500
+ * characters, or a control character after decoding). A refused one would
+ * fail the whole lookup batch (then up to 500 single lookups) and the save.
+ */
+export function configurationForServer(configuration: string | null | undefined): string {
+  const c = normalizeConfiguration(configuration);
+  // eslint-disable-next-line no-control-regex
+  return c.length > SERVER_CONFIGURATION_MAX || /[\u0000-\u001f\u007f]/.test(c) ? `#${configTag(c)}` : c;
+}
+
+/**
+ * A part's record ID: its Onshape key and part ID, plus the configuration's
+ * tag when it has one (2026-12-24: every size of a configured part, e.g. an
+ * M5 and an M10 nut from one library part, is its own record; they used to
+ * share one). Unconfigured parts keep the IDs they always had.
+ */
+export const partRecordId = (k: KeyFields, partID: string, configuration?: string | null): string =>
+  recordId(k, partID) + configTag(normalizeConfiguration(configuration));
+
 /** "doc/w/wvm/elem": request caches and the saved-copy key. */
 export const keyString = (k: KeyFields): string => `${k.documentID}/${k.wvmType}/${k.wvmID}/${k.elementID}`;
 
