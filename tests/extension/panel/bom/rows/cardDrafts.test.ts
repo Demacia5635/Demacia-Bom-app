@@ -140,7 +140,9 @@ describe("Part Studio card drafts", () => {
     store.set("demacia-card-draft:new/e/p/", JSON.stringify({ fields: { material: { v: "Nylon", at: 1000 + DRAFT_MAX_AGE_MS }, comments: { v: 5, at: 1000 } } }));
     store.set("other-key", "kept");
     sweepCardDrafts(1000 + DRAFT_MAX_AGE_MS + DAY);
-    expect([...store.keys()].sort()).toEqual(["demacia-card-draft:junk/e/p/", "demacia-card-draft:new/e/p/", "other-key"]);
+    store.set("demacia-card-draft:null/e/p/", JSON.stringify({ fields: null }));
+    sweepCardDrafts(1000 + DRAFT_MAX_AGE_MS + DAY);
+    expect([...store.keys()].sort()).toEqual(["demacia-card-draft:new/e/p/", "other-key"]);
     expect(JSON.parse(store.get("demacia-card-draft:new/e/p/")!).fields).toEqual({ material: { v: "Nylon", at: 1000 + DRAFT_MAX_AGE_MS } });
   });
 

@@ -74,7 +74,10 @@ function readDraft(key: string, now: number): Draft | null {
     const raw = store.getItem(key);
     if (!raw) return null;
     const draft = JSON.parse(raw) as Draft;
-    if (!draft || typeof draft.fields !== "object") return null;
+    if (!draft || typeof draft !== "object" || !draft.fields || typeof draft.fields !== "object") {
+      store.removeItem(key); // not a draft
+      return null;
+    }
     // Expired, unknown, wrongly typed or future-dated fields go; a draft left with none is removed.
     const fields = Object.fromEntries(
       Object.entries(draft.fields).filter(([f, e]) => {
@@ -89,6 +92,12 @@ function readDraft(key: string, now: number): Draft | null {
     }
     return { fields };
   } catch {
+    // Not JSON: it can never be read, so it goes.
+    try {
+      store.removeItem(key);
+    } catch {
+      /* storage blocked */
+    }
     return null;
   }
 }
