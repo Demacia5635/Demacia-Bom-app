@@ -100,9 +100,10 @@ describe("a card's status, changes and revision", () => {
   });
 
   it("shows mass in grams below a kilogram", () => {
-    expect(formatMass(0.0123)).toBe("12.3 g");
+    expect(formatMass(0.0123)).toBe("12 g");
+    expect(formatMass(0.0042)).toBe("4.2 g");
     expect(formatMass(0.25)).toBe("250 g");
-    expect(formatMass(1.5)).toBe("1.50 kg");
+    expect(formatMass(1.5)).toBe("1,500 g");
     expect(formatMass(0)).toBe("—");
   });
 });

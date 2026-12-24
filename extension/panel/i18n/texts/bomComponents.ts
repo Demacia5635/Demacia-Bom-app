@@ -124,7 +124,7 @@ export const tBomUi = texts(
     colEngineer: ["Designer", "מתכנן"],
     colQuantity: ["Quantity", "כמות"],
     colMaterial: ["Material", "חומר"],
-    colMass: ["Mass", "מסה"],
+    colMass: ["Mass (g)", "מסה (גרם)"],
     colPrice: ["Price", "מחיר"],
     colComments: ["Comments", "הערות"],
     colLinks: ["Links", "קישורים"],
