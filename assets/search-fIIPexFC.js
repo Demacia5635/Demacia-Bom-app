@@ -1,1 +1,0 @@
-var e=e=>e.replace(/[.*+?^${}()|[\]\\]/g,`\\$&`);function t(t){let n=t.trim().split(/\s+/).filter(Boolean);return n.length===0?null:new RegExp(n.map(e).join(`\\s+`),`i`)}function n(e,t){return!e||t.some(t=>t!=null&&e.test(String(t)))}export{t as n,n as t};
