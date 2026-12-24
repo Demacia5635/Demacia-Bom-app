@@ -8,8 +8,9 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import { AuthenticatedImage } from "../../../shared/components/AuthenticatedImage";
 import type { UsedInBom } from "../bom/api/bomApi";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
-import { canPickPartType, engineerText, isLockedRow, isStandardRow, STANDARD_PART_ENGINEER } from "../bom/rows/rowRules";
+import { canPickPartType, isLockedRow, isStandardRow } from "../bom/rows/rowRules";
 import { PART_TYPES, partTypeLabel, partTypeOf } from "../bom/rows/partType";
+import { rowDesignerText } from "../bom/rows/designer";
 
 /** Set to Purchased on load for its vendor (vendorPurchased.ts), not published yet. */
 const vendorMarked = (row: AssemblyBomRow): boolean =>
@@ -163,7 +164,8 @@ export default function PartCard({ row, facts, problems, suggestion, onUseSugges
         {field("material", t("material"), { list: materials })}
         <EditableField
           label={t("engineer")}
-          value={standard ? engineerText(STANDARD_PART_ENGINEER) : String(row.engineer ?? "")}
+          // A bought part shows its producer or "Standard Item" (rowDesignerText); display only.
+          value={standard ? rowDesignerText(row) : String(row.engineer ?? "")}
           list={engineers}
           // Only a part not saved yet gets the default engineer on Publish (as the table).
           placeholder={row.source === "db" ? undefined : defaultEngineer || undefined}

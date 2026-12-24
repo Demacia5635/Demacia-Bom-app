@@ -11,6 +11,7 @@ import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
 import { useReturnFocus } from "../bom/hooks/useReturnFocus";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
 import { DATABASE_ONLY_FIELDS, FIELD_LABELS, isStandardRow } from "../bom/rows/rowRules";
+import { rowDesignerText } from "../bom/rows/designer";
 import { cardChanges, formatMass, revisionNote, type CardFacts } from "./partCards";
 import ErrorLines from "../errors/ErrorLines";
 import { useLanguage } from "../i18n/language";
@@ -103,10 +104,12 @@ export default function PublishPartModal({
           <ul className="ps-summary">
             {fresh
               ? (["name", "catalogNumber", "material", "engineer"] as const)
-                  .filter((f) => String(row[f] ?? "").trim())
-                  .map((f) => (
+                  // A bought part's designer as the card shows it (its producer, "Standard Item").
+                  .map((f) => [f, f === "engineer" && isStandardRow(row) ? rowDesignerText(row) : String(row[f] ?? "")] as const)
+                  .filter(([, text]) => text.trim())
+                  .map(([f, text]) => (
                     <li key={f}>
-                      <span className="ps-muted">{FIELD_LABELS[f]}:</span> <bdi>{String(row[f])}</bdi>
+                      <span className="ps-muted">{FIELD_LABELS[f]}:</span> <bdi>{text}</bdi>
                     </li>
                   ))
               : changes.map((c) => (
