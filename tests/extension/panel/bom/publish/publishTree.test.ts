@@ -84,6 +84,8 @@ describe("publish in two phases", () => {
     await prepared.commit(progress);
     expect(api.updateOnshapePartMetadata).toHaveBeenCalledWith(expect.anything(), "JHD", { name: "Plate v2" });
     expect(api.upsertPartById).toHaveBeenCalledWith("p", expect.objectContaining({ avatarID: "new-img", stlLink: "new-stl", geometryHash: "abc" }));
+    // Onshape's raw part ID, and which size it is ("" for an unconfigured part).
+    expect(api.upsertPartById.mock.calls[0][1].onshapeID).toMatchObject({ partID: "JHD", configuration: "" });
     // The old files are trashed by the page once everything is saved, not here.
     expect(api.deleteDriveFile).not.toHaveBeenCalled();
   });
@@ -137,7 +139,30 @@ describe("publish in two phases", () => {
     expect(api.upsertBomById).not.toHaveBeenCalled();
     expect(prepared.uploaded).toEqual(["new-asm-img"]);
     await prepared.commit(progress);
-    expect(api.upsertBomById).toHaveBeenCalledWith("a", expect.objectContaining({ avatarID: "new-asm-img" }));
+    expect(api.upsertBomById).toHaveBeenCalledWith("a", expect.objectContaining({ avatarID: "new-asm-img", published: true }));
+  });
+
+  it("keeps a bought part's saved thumbnail unless it now comes from another fixed version", async () => {
+    const screw = (savedVersion: string) =>
+      withChangeTracking(testRow({ id: "s", isStandardContent: true, name: "Screw", saved: { avatarID: "old-img", filesModelVersion: savedVersion } }), null);
+    const versions = (v: string | null) => ({ byRow: new Map([["s", v]]), tree: null });
+    // Same library version, an unknown one, or a workspace marker that moved: kept.
+    for (const [saved, now] of [["v:lib1|", "v:lib1"], ["v:lib1|", null], ["wsmarker1|", "wsmarker2"]] as const) {
+      api.syncPartFilesToDrive.mockClear();
+      const row = screw(saved);
+      await (await prepareRow(row, progress, { ...context([row]), versions: versions(now) })).commit(progress);
+      expect(api.syncPartFilesToDrive).not.toHaveBeenCalled();
+      expect(api.upsertPartById).toHaveBeenLastCalledWith("s", expect.objectContaining({ avatarID: "old-img" }));
+    }
+    // Another library version: made again.
+    const moved = screw("v:lib1|");
+    await (await prepareRow(moved, progress, { ...context([moved]), versions: versions("v:lib2") })).commit(progress);
+    expect(api.syncPartFilesToDrive).toHaveBeenCalledWith(expect.anything(), expect.anything(), "Screw", expect.objectContaining({ only: ["thumbnail"] }));
+    // None saved yet: made.
+    api.syncPartFilesToDrive.mockClear();
+    const fresh = withChangeTracking(testRow({ id: "s", isStandardContent: true, name: "Screw" }), null);
+    await (await prepareRow(fresh, progress, { ...context([fresh]), versions: versions("v:lib1") })).commit(progress);
+    expect(api.syncPartFilesToDrive).toHaveBeenCalledTimes(1);
   });
 
   it("sends the Part type (#44): the pick, Standard for Standard Content; a bought kit on both its records", async () => {
@@ -161,7 +186,7 @@ describe("publish in two phases", () => {
     api.upsertBomById.mockResolvedValue({ updatedAt: "2026-11-30T10:00:00Z" });
     const kit = withChangeTracking(testRow({ id: "k", isAssembly: true, source: "db", partType: "purchased", saved: { avatarID: "img", filesModelVersion: "t2" } }), null);
     await (await prepareRow(kit, progress, context([kit]))).commit(progress);
-    expect(api.upsertBomById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased" }));
+    expect(api.upsertBomById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased", published: true }));
     expect(api.upsertPartById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased" }));
   });
 

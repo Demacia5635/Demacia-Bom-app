@@ -74,12 +74,23 @@ export function resolvePartRecords(items: ResolveItem[]): Promise<ResolveReply> 
   return requestJson<ResolveReply>("POST", "/db/part/resolve", { items });
 }
 
-export function upsertBomById(id: string, data: Partial<BomModel>): Promise<BomModel> {
+/**
+ * `published: true` (Publish BOM's saves only): the server sets the BOM's
+ * publishedAt. Not in the shared BomModel; neither is the publishedAt reads return.
+ */
+export function upsertBomById(id: string, data: Partial<BomModel> & { published?: true }): Promise<BomModel> {
   return requestJson<BomModel>("POST", `/db/bom/id/${encodeURIComponent(id)}`, data);
 }
 
-/** `stlUnits`: "mm" or "" (publish/stlUnits.ts); not in the shared PartModel. */
-export function upsertPartById(id: string, data: Partial<PartModel> & { stlUnits?: "mm" | "" }): Promise<PartModel> {
+/**
+ * `stlUnits`: "mm" or "" (publish/stlUnits.ts); `onshapeID.configuration`:
+ * the size of a configured part (normalizeConfiguration, "" for none). Neither
+ * is in the shared PartModel.
+ */
+export function upsertPartById(
+  id: string,
+  data: Omit<Partial<PartModel>, "onshapeID"> & { stlUnits?: "mm" | ""; onshapeID?: NonNullable<PartModel["onshapeID"]> & { configuration?: string } }
+): Promise<PartModel> {
   return requestJson<PartModel>("POST", `/db/part/id/${encodeURIComponent(id)}`, data);
 }
 

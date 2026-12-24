@@ -22,8 +22,8 @@ import {
   type OnshapeKey,
 } from "../api/bomApi";
 import { membersOf } from "../rows/copyRows";
-import { partFilesVersion, type ModelVersions } from "../load/modelVersions";
-import { keyOf, keyString, recordIdOf } from "../models/onshapeKeys";
+import { assemblyPictureVersion, partFilesVersion, type ModelVersions } from "../load/modelVersions";
+import { keyOf, keyString, normalizeConfiguration, recordIdOf } from "../models/onshapeKeys";
 import { documentMicroversionReader, readGeometryHash } from "../load/geometryHash";
 import { isSavedSizeStale, needsSize, readPartSize } from "../load/partSize";
 import { describePublishError } from "./publishErrors";
@@ -164,8 +164,9 @@ function engineerToSave(row: AssemblyBomRow, ctx: PublishRowContext): string {
 
 /** An assembly's picture, staged when its tree changed (else the saved one is kept). */
 async function prepareAssemblyThumbnail(row: AssemblyBomRow, key: OnshapeKey, progress: PublishStep, ctx: PublishRowContext) {
-  // The picture shows parts from across the tree: re-rendered when anything in it changed.
-  const unchanged = !!ctx.versions.tree && row.saved?.filesModelVersion === ctx.versions.tree && !!row.saved?.avatarID;
+  // The picture shows the parts under it: re-rendered only when something in its own subtree changed.
+  const version = assemblyPictureVersion(row, ctx.versions);
+  const unchanged = !!version && row.saved?.filesModelVersion === version && !!row.saved?.avatarID;
   let avatar: string | null = null;
   if (!unchanged) {
     checkStop(ctx);
@@ -175,7 +176,7 @@ async function prepareAssemblyThumbnail(row: AssemblyBomRow, key: OnshapeKey, pr
     progress.stepDone?.();
     if (!avatar) ctx.problems.push(tPublish("thumbnailOf", { name: String(row.name ?? "") }));
   }
-  return { unchanged, avatar };
+  return { unchanged, avatar, version };
 }
 
 /** A sub-assembly marked standard: its assembly record and a part record with the same id. */
@@ -192,13 +193,14 @@ async function prepareStandardAssembly(
   // assembly record keeps the mark (so Refresh BOM doesn't load its
   // insides); a part record with the same id lists it in its parents'
   // parts, so the website and work orders show it as one purchased part.
-  const { unchanged, avatar } = await prepareAssemblyThumbnail(row, key, progress, ctx);
+  const { unchanged, avatar, version: pictureVersion } = await prepareAssemblyThumbnail(row, key, progress, ctx);
   if (avatar) uploaded.push(avatar);
   const avatarID = replaceFile(row.saved?.avatarID, avatar, toDelete);
-  const filesModelVersion = !unchanged && !avatar ? "" : ctx.versions.tree ?? "";
+  const filesModelVersion = !unchanged && !avatar ? "" : pictureVersion ?? "";
   return async (commitProgress) => {
     commitProgress.step(tPublish("stepSaveDb"));
     const savedBom = await upsertBomById(row.id, {
+      published: true, // part of a publish: the server sets publishedAt
       id: row.id,
       name: row.name,
       catalogNumber: row.catalogNumber,
@@ -251,13 +253,14 @@ async function prepareAssembly(
   progress: PublishStep,
   ctx: PublishRowContext
 ): Promise<PreparedRow["commit"]> {
-  const { unchanged, avatar } = await prepareAssemblyThumbnail(row, key, progress, ctx);
+  const { unchanged, avatar, version: pictureVersion } = await prepareAssemblyThumbnail(row, key, progress, ctx);
   if (avatar) uploaded.push(avatar);
   const avatarID = replaceFile(row.saved?.avatarID, avatar, toDelete);
   return async (commitProgress) => {
     const links = ctx.linksOf(row.id);
     commitProgress.step(tPublish("stepSaveDb"));
     const savedBom = await upsertBomById(row.id, {
+      published: true, // part of a publish: the server sets publishedAt
       id: row.id,
       name: row.name,
       catalogNumber: row.catalogNumber,
@@ -268,7 +271,7 @@ async function prepareAssembly(
       onshapeURL: ctx.onshapeUrlOf(key),
       avatarID,
       // A failed render leaves no version, so the next publish tries again.
-      filesModelVersion: !unchanged && !avatar ? "" : ctx.versions.tree ?? "",
+      filesModelVersion: !unchanged && !avatar ? "" : pictureVersion ?? "",
       onshapeID: {
         ...key,
         bomID: row.entityID,
@@ -281,7 +284,7 @@ async function prepareAssembly(
     // listed as is left in place (never deleted here: its price and comments
     // stay; Data Health can tidy it up later).
     ctx.rowUpdates.set(row.id, {
-      saved: { avatarID, filesModelVersion: !unchanged && !avatar ? undefined : ctx.versions.tree ?? undefined },
+      saved: { avatarID, filesModelVersion: !unchanged && !avatar ? undefined : pictureVersion ?? undefined },
       dbUpdatedAt: stampOf(savedBom?.updatedAt),
     });
   };
@@ -308,11 +311,36 @@ async function preparePart(
   // missing files and newly ticked ones are exported.
   const version = partFilesVersion(row, ctx.versions);
   const unchanged = !!version && row.saved?.filesModelVersion === version;
+  // The Part Studio changed (any edit in it does), but maybe not this part: its
+  // shape fingerprint is read first (the read publish makes anyway), and an
+  // unchanged shape keeps the saved files. A colour-only change doesn't change
+  // the fingerprint, so its thumbnail stays the old colour until the shape
+  // changes (accepted, 2026-12-24); STL / Parasolid have no colour.
+  let shapeRead = false;
+  let shapeHash = "";
+  if (!standard && !unchanged && version && row.saved?.filesModelVersion && row.saved?.geometryHash) {
+    checkStop(ctx);
+    progress.plan?.(1);
+    progress.step(tPublish("stepShape"));
+    shapeHash = await readGeometryHash(row, ctx.geometryAt).catch(() => "");
+    progress.stepDone?.();
+    shapeRead = true;
+  }
+  // Bought (Standard Content, Standard, Purchased): only a thumbnail, and
+  // these don't change. A saved one is kept unless the part now comes from
+  // another fixed version (a version or microversion reference, "v:" / "m:");
+  // a workspace's marker moves with any edit there, so it doesn't count.
+  // A bought part drawn in the team's own workspace keeps its old picture
+  // even if its shape is edited (accepted, 2026-12-24).
+  const fixedRef = (v: string | null | undefined) => !!v && /^[vm]:/.test(v);
+  const boughtPictureKept =
+    standard && !!row.saved?.avatarID && !(fixedRef(version) && fixedRef(row.saved?.filesModelVersion) && version !== row.saved?.filesModelVersion);
+  const filesCurrent = unchanged || boughtPictureKept || (!!shapeHash && shapeHash === row.saved?.geometryHash);
   const toExport = [
-    ...(!(unchanged && row.saved?.avatarID) ? (["thumbnail"] as const) : []),
+    ...(!(filesCurrent && row.saved?.avatarID) ? (["thumbnail"] as const) : []),
     // An STL made before the millimetre fix (no "mm" marker) is made again (stlUnits.ts).
-    ...(wantStl && !(unchanged && row.saved?.stlLink && !isOldStl(row.saved)) ? (["stl"] as const) : []),
-    ...(wantParasolid && !(unchanged && row.saved?.parasolidLink) ? (["parasolid"] as const) : []),
+    ...(wantStl && !(filesCurrent && row.saved?.stlLink && !isOldStl(row.saved)) ? (["stl"] as const) : []),
+    ...(wantParasolid && !(filesCurrent && row.saved?.parasolidLink) ? (["parasolid"] as const) : []),
   ];
   // Size for the website. Sent only when known: a failed read never blanks a saved one.
   // Read from Onshape only when there's no size, or the saved one is from an older model.
@@ -321,8 +349,8 @@ async function preparePart(
   // The shape fingerprint (the server bumps the revision when it changes): the
   // saved one while the Part Studio's model is unchanged, else read again.
   // Bought parts have none; a failed read leaves it out (never blanks it).
-  let geometryHash = standard ? "" : unchanged ? row.saved?.geometryHash || "" : "";
-  const readShape = !standard && !geometryHash;
+  let geometryHash = standard ? "" : unchanged ? row.saved?.geometryHash || "" : shapeHash;
+  const readShape = !standard && !geometryHash && !shapeRead;
   // Each file is two steps (its export and its upload), then the size and the shape.
   progress.plan?.(toExport.length * 2 + (readSize ? 1 : 0) + (readShape ? 1 : 0));
 
@@ -355,7 +383,7 @@ async function preparePart(
     parasolidLink: wantParasolid ? replaceFile(row.saved?.parasolidLink, files.parasolidLink, toDelete) : "",
     // After a failed export the saved files may be stale: no version, so
     // the next publish exports again.
-    filesModelVersion: exportFailed ? undefined : version ?? undefined,
+    filesModelVersion: exportFailed ? undefined : version ?? (boughtPictureKept ? row.saved?.filesModelVersion : undefined),
   };
   if (readSize) {
     checkStop(ctx);
@@ -394,6 +422,8 @@ async function preparePart(
       onshapeID: {
         ...key,
         partID: row.entityID,
+        // Which size it is: a later lookup by Onshape key matches only this one (acceptsRecord).
+        configuration: normalizeConfiguration(row.configuration),
       },
       vendor: row.vendor,
       // Work orders treat these as purchased (no catalog number needed).

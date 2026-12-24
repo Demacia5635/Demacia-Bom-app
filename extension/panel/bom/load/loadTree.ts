@@ -26,6 +26,7 @@ import { rootBomSummary, type LoadedTree } from "./onshapeSession";
 import { isSavedSizeStale } from "./partSize";
 import { createCachedSources, createLimiter, LOAD_CANCELLED } from "./requestPool";
 import { readTreeCache, treeCacheKey, writeTreeCache } from "./treeCache";
+import { applyCardDrafts } from "../rows/cardDrafts";
 import { assemblyNameOf, expandTree, prefetchTree, REFRESH_CONCURRENCY, resolveBomNode, withTopPartNumber } from "./treeLoader";
 
 type Setter<T> = Dispatch<SetStateAction<T>>;
@@ -92,7 +93,8 @@ export async function loadTree(options: LoadTreeOptions, page: TreeLoad): Promis
     const cached = readTreeCache(cacheKey);
     if (cached) {
       // Copies saved before the engineer came from the database only: take its engineer.
-      setRows(cached.rows.map(takeSavedEngineer));
+      // Part Studio card edits made since the copy was saved come back on top (cardDrafts.ts).
+      setRows(applyCardDrafts(cached.rows.map(takeSavedEngineer), cached.savedAt));
       setRootBomDB(cached.rootBomDB);
       setRootIsPublished(Boolean(cached.rootBomDB));
       setRootOnshapeBom(
@@ -169,11 +171,12 @@ export async function loadTree(options: LoadTreeOptions, page: TreeLoad): Promis
     );
     // Vendor items are marked Purchased (the user's rule, 2026-12-22), then mirrored copies of bought
     // items Standard (2026-12-13): unpublished changes, so a vendor part's mirrored copy is Standard too.
-    const freshRows = markMirroredBought(
+    // Then Part Studio card edits not published yet (cardDrafts.ts).
+    const freshRows = applyCardDrafts(markMirroredBought(
       markVendorPurchased(
         allRows.map((r) => (isSavedSizeStale(r, partFilesVersion(r, modelVersions)) ? { ...r, size: undefined, sizeVersion: undefined } : r))
       )
-    );
+    ));
     const imageVersions = await computeImageVersions(freshRows, limit, modelVersions).catch(() => new Map<string, string>());
     if (stale()) throw LOAD_CANCELLED;
     setImageVersions(imageVersions);

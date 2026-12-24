@@ -52,6 +52,7 @@ import {
 import { tPublish } from "../../i18n/texts/publish";
 import { counted } from "../../i18n/texts";
 import { isBoughtRow } from "../rows/partType";
+import { clearCardDraft } from "../rows/cardDrafts";
 import { exportChangedDrawings, type DrawingsApi, type DrawingSources } from "./drawings";
 import type { PendingPartFiles, WoFilesApi } from "./woFiles";
 import { tWoFiles } from "../../i18n/texts/woFiles";
@@ -411,6 +412,8 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
             }
           : r
       );
+      // Published: their Part Studio card drafts are saved now (cardDrafts.ts).
+      for (const r of nextRows) if (published.has(r.id)) clearCardDraft(r);
       // Kept before the top assembly is saved, so a failure there doesn't lose them.
       setRows(nextRows);
       currentTreeRef.current = { ...currentTreeRef.current, rows: nextRows };
@@ -445,6 +448,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       const rootLinks = buildLinkArrays(rootRowId);
       const rootToDelete: string[] = [];
       const savedRoot = await upsertBomById(rootID, {
+        published: true, // the server sets publishedAt (autoRefresh.ts reads it)
         id: rootID,
         name: values.name,
         comments: values.comments,
