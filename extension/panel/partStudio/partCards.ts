@@ -35,6 +35,18 @@ export interface CardFacts {
   modelChanged?: boolean;
 }
 
+/**
+ * A card field's hover text: the full value first when the card cuts it off
+ * with "…", then the field's own note (its problem, "Click to edit").
+ */
+export function fieldTitle(value: string, cut: boolean, note?: string): string | undefined {
+  const lines = [cut && value ? value : "", note ?? ""].filter(Boolean);
+  return lines.length ? lines.join("\n") : undefined;
+}
+
+/** True when the element's text runs past its box (shown with "…"). */
+export const isCutOff = (el: HTMLElement | null): boolean => !!el && el.scrollWidth > el.clientWidth;
+
 /** Mass as the card shows it: grams, from the row's kilograms. */
 export function formatMass(kg: number | undefined): string {
   if (!kg) return "—";
