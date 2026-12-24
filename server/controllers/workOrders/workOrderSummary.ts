@@ -147,6 +147,8 @@ interface OrderLine {
     revision?: number;
     /** When the part record was last saved. */
     partUpdatedAt?: Date;
+    /** When the part's revision last changed (absent before the dates backfill). */
+    partRevisionAt?: Date;
 }
 
 interface OrderLines {
@@ -188,7 +190,7 @@ export async function loadOrderLines(filter: Record<string, unknown> = LIVE_ORDE
     const partRecords = lineIDs.size
         ? await Part.find(
             { id: { $in: [...lineIDs] } },
-            { id: 1, name: 1, catalogNumber: 1, material: 1, revision: 1, updatedAt: 1, isStandardContent: 1, markedStandard: 1, partType: 1, manufacturingMethod: 1 },
+            { id: 1, name: 1, catalogNumber: 1, material: 1, revision: 1, revisionAt: 1, updatedAt: 1, isStandardContent: 1, markedStandard: 1, partType: 1, manufacturingMethod: 1 },
         ).lean<Record_[]>()
         : [];
     const parts = new Map(partRecords.map((p) => [p.id, p]));
@@ -218,6 +220,7 @@ export async function loadOrderLines(filter: Record<string, unknown> = LIVE_ORDE
                 catalogNumber: record?.catalogNumber ?? boughtBom?.catalogNumber,
                 ...(Number.isInteger(record?.revision) ? { revision: record!.revision } : {}),
                 ...(record?.updatedAt ? { partUpdatedAt: record.updatedAt } : {}),
+                ...(record?.revisionAt ? { partRevisionAt: record.revisionAt } : {}),
             });
         }
         return { wo: c.wo, lines };
