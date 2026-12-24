@@ -8,6 +8,11 @@ const onshapeIDSchema = new mongoose.Schema(
     wvmID: { type: String, required: true },
     elementID: { type: String, required: true },
     partID: { type: String, required: true },
+    // The Onshape configuration this record is (Standard Content sizes, e.g.
+    // M5 vs M10 of one library part), as the panel normalises it: decoded,
+    // parameters sorted, "" or absent for the default. Records saved before
+    // it existed have none (controllers/parts/partResolve.ts).
+    configuration: { type: String },
   },
   { _id: false },
 );

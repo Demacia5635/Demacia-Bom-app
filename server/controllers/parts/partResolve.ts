@@ -2,7 +2,7 @@
  * POST /db/part/resolve: which saved part each Onshape part is (a part is its
  * catalog number, catalogNumbers.ts). The panel sends every part of the tree
  * it loads, with the number Onshape shows for it:
- *   { items: [{ key: "<documentID_wvmType_wvmID_elementID_partID>", catalogNumber?: "2714-1102" }] }
+ *   { items: [{ key: "<documentID_wvmType_wvmID_elementID_partID>", catalogNumber?: "2714-1102", configuration?: "Size=M5" }] }
  * and gets, in the same order:
  *   { results: [{ record: <part> | null, matchedBy: "catalogNumber" | "id" | "onshapeID" | null }] }
  * Each item is matched by, in this order:
@@ -12,13 +12,17 @@
  *    number keep their Onshape key as identity);
  * 3. its key: the record whose onshapeID is that part (document, element and
  *    part ID): a part re-linked to a new Onshape ID whose number was cleared
- *    since.
+ *    since. An item with a configuration (a size of a configured part, sent
+ *    normalised by the panel; its key may end in "_c" + 8 hex, dropped here)
+ *    matches only a record with that same onshapeID.configuration, so sizes
+ *    never share a record; records without one never match it this way. An
+ *    item without one ("" or absent) matches as before.
  * Read-only and open, like POST /ids; at most 500 items per request. Without
  * a session it costs 1 read plus 1 per 25 items (services/limits/readLimiter.ts).
  */
 import type { NextFunction, Request, Response } from "express";
 import Part from "../../models/Part";
-import { RECORD_ID } from "../../lib/onshapeIds";
+import { isConfiguration, MAX_CONFIGURATION, RECORD_ID } from "../../lib/onshapeIds";
 import { catalogKeyOf, catalogKeyQuery, normalizeCatalogNumber, preferredOf } from "../../lib/catalogNumbers";
 
 type Rec = Record<string, any>;
@@ -27,7 +31,7 @@ type MatchedBy = "catalogNumber" | "id" | "onshapeID";
 const MAX_RESOLVE_ITEMS = 500;
 const MAX_CATALOG_NUMBER = 200;
 
-interface Item { key: string; catalogKey: string }
+interface Item { key: string; catalogKey: string; configuration: string }
 
 /** The items, or the reason the body is refused. */
 function parseItems(body: unknown): Item[] | string {
@@ -38,20 +42,30 @@ function parseItems(body: unknown): Item[] | string {
     for (const item of items) {
         const key = (item as Rec | null)?.key;
         const number = (item as Rec | null)?.catalogNumber;
+        const configuration = (item as Rec | null)?.configuration;
         if (typeof key !== "string" || !RECORD_ID.test(key)) return "Each item's key must be documentID_wvmType_wvmID_elementID_partID (Onshape IDs)";
         if (number !== undefined && number !== null && (typeof number !== "string" || number.length > MAX_CATALOG_NUMBER)) {
             return `Each item's catalogNumber must be text of at most ${MAX_CATALOG_NUMBER} characters`;
         }
-        parsed.push({ key, catalogKey: normalizeCatalogNumber(number) });
+        if (configuration !== undefined && configuration !== null && !isConfiguration(configuration)) {
+            return `Each item's configuration must be text of at most ${MAX_CONFIGURATION} characters, without control characters`;
+        }
+        parsed.push({ key, catalogKey: normalizeCatalogNumber(number), configuration: configuration ?? "" });
     }
     return parsed;
 }
 
-/** "doc|element|part" of a record key (documentID_wvmType_wvmID_elementID_partID). */
-function partOf(key: string): { documentID: string; elementID: string; partID: string } {
-    const [documentID, , , elementID, ...rest] = key.split("_");
-    return { documentID, elementID, partID: rest.join("_") };
+/** A configured part's record-ID ending: "_c" + 8 hex after the Onshape part ID. */
+const CONFIG_SUFFIX = /_c[0-9a-f]{8}$/;
+
+/** "doc|element|part" of an item's key (documentID_wvmType_wvmID_elementID_partID[_cXXXXXXXX]). */
+function partOf(item: Item): { documentID: string; elementID: string; partID: string } {
+    const [documentID, , , elementID, ...rest] = item.key.split("_");
+    const partID = rest.join("_");
+    return { documentID, elementID, partID: item.configuration ? partID.replace(CONFIG_SUFFIX, "") : partID };
 }
+/** What an item is looked up by in step 3: with its configuration when it has one. */
+const lookupKey = (item: Item) => (item.configuration ? `${partKey(partOf(item))}|c|${item.configuration}` : partKey(partOf(item)));
 const partKey = (p: { documentID?: string; elementID?: string; partID?: string } | null | undefined) =>
     p?.documentID && p.elementID && p.partID ? `${p.documentID}|${p.elementID}|${p.partID}` : "";
 
@@ -84,14 +98,20 @@ export async function resolveParts(req: Request, res: Response, next: NextFuncti
         const left = rest.filter((item) => !byId.has(item.key));
         const byOnshape = new Map<string, Rec>();
         if (left.length > 0) {
-            const wanted = [...new Map(left.map((item) => [partKey(partOf(item.key)), partOf(item.key)])).values()];
+            const wanted = [...new Map(left.map((item) => [partKey(partOf(item)), partOf(item)])).values()];
             const found = await Part.find({
                 $or: wanted.map((p) => ({ "onshapeID.documentID": p.documentID, "onshapeID.elementID": p.elementID, "onshapeID.partID": p.partID })),
             }).lean<Rec[]>();
             const groups = new Map<string, Rec[]>();
+            const add = (key: string, part: Rec) => groups.set(key, [...(groups.get(key) ?? []), part]);
             for (const part of found) {
                 const key = partKey(part.onshapeID);
-                if (key) groups.set(key, [...(groups.get(key) ?? []), part]);
+                if (!key) continue;
+                // Unconfigured items: any record of that part, as before.
+                add(key, part);
+                // Configured items: only the record of that configuration.
+                const configuration = part.onshapeID.configuration;
+                if (typeof configuration === "string" && configuration) add(`${key}|c|${configuration}`, part);
             }
             for (const [key, parts] of groups) byOnshape.set(key, preferredOf(parts)!);
         }
@@ -101,7 +121,7 @@ export async function resolveParts(req: Request, res: Response, next: NextFuncti
             if (numbered) return { record: numbered, matchedBy: "catalogNumber" };
             const own = byId.get(item.key);
             if (own) return { record: own, matchedBy: "id" };
-            const linked = byOnshape.get(partKey(partOf(item.key)));
+            const linked = byOnshape.get(lookupKey(item));
             if (linked) return { record: linked, matchedBy: "onshapeID" };
             return { record: null, matchedBy: null };
         });

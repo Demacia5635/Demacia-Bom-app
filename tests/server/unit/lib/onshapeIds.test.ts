@@ -21,6 +21,9 @@ describe("ENTITY_ID", () => {
 describe("RECORD_ID", () => {
     it.each(ONSHAPE_IDS)("accepts a record ID ending in %j", (id) => expect(RECORD_ID.test(record(id))).toBe(true));
     it.each(REFUSED)("refuses a record ID ending in %j", (id) => expect(RECORD_ID.test(record(id))).toBe(false));
+    it("accepts a configured part's ID: the Onshape part ID, then _c and 8 hex", () => {
+        for (const id of ["JHD_c1a2b3c4d", "J/D_c0123abcd", "JF+/D=_cffffffff"]) expect(RECORD_ID.test(record(id))).toBe(true);
+    });
     it("still needs the 24-hex Onshape IDs and wvmType", () => {
         expect(RECORD_ID.test(`${D}_x_${W}_${E}_J/D`)).toBe(false);
         expect(RECORD_ID.test(`${D.slice(1)}_w_${W}_${E}_J/D`)).toBe(false);
@@ -31,4 +34,15 @@ describe("validBodyOnshapeID", () => {
     it("accepts a part ID with a slash", () => expect(validBodyOnshapeID(key("J/D"), "partID")).toBe(true));
     it("refuses an operator object as the part ID", () => expect(validBodyOnshapeID({ ...key("x"), partID: { $gt: "" } }, "partID")).toBe(false));
     it("refuses a part ID with a space", () => expect(validBodyOnshapeID(key("J D"), "partID")).toBe(false));
+    it("accepts a part's configuration: text up to 500 characters, or empty", () => {
+        for (const configuration of ["", "Size=M5", "MinorDiameter=0.004134 meter;Pitch=8.0E-4 meter", "x".repeat(500)]) {
+            expect(validBodyOnshapeID({ ...key("JHD"), configuration }, "partID")).toBe(true);
+        }
+    });
+    it("refuses a bad configuration, and any on a BOM's onshapeID", () => {
+        for (const configuration of [5, null, { $ne: "" }, ["a"], "x".repeat(501), "a\u0000b", "a\nb"]) {
+            expect(validBodyOnshapeID({ ...key("JHD"), configuration }, "partID")).toBe(false);
+        }
+        expect(validBodyOnshapeID({ documentID: D, wvmType: "w", wvmID: W, elementID: E, bomID: "B", configuration: "Size=M5" }, "bomID")).toBe(false);
+    });
 });
