@@ -30,6 +30,35 @@ describe("a configured part's record id", () => {
   });
 });
 
+describe("Onshape's base64 configuration (as the BOM gives it)", () => {
+  // base64 of "%40scp=MinorDiameter%3D0.005%20m;Pitch=0.0008%20m", and of the same in the other order.
+  const raw = "JTQwc2NwPU1pbm9yRGlhbWV0ZXIlM0QwLjAwNSUyMG07UGl0Y2g9MC4wMDA4JTIwbQ==";
+  const reordered = "UGl0Y2g9MC4wMDA4JTIwbTslNDBzY3A9TWlub3JEaWFtZXRlciUzRDAuMDA1JTIwbQ==";
+  it("is decoded, percent-decoded and put in name order", () => {
+    expect(normalizeConfiguration(raw)).toBe("@scp=MinorDiameter=0.005 m;Pitch=0.0008 m");
+  });
+  it("gives one text (and one record id) for one size, whichever order or form it comes in", () => {
+    expect(normalizeConfiguration(reordered)).toBe(normalizeConfiguration(raw));
+    expect(normalizeConfiguration("Pitch=0.0008%20m;%40scp=MinorDiameter%3D0.005%20m")).toBe(normalizeConfiguration(raw));
+    expect(partRecordId(key, "JHD", reordered)).toBe(partRecordId(key, "JHD", raw));
+    expect(configurationForServer(reordered)).toBe(configurationForServer(raw));
+  });
+  it("keeps two sizes apart", () => {
+    const m10 = btoa("%40scp=MinorDiameter%3D0.01%20m;Pitch=0.0015%20m");
+    expect(normalizeConfiguration(m10)).not.toBe(normalizeConfiguration(raw));
+    expect(partRecordId(key, "JHD", m10)).not.toBe(partRecordId(key, "JHD", raw));
+  });
+  it("comes out far shorter than the base64 (so real sizes stay under the server's 500)", () => {
+    const long = btoa(Array.from({ length: 12 }, (_, i) => `%40param${i}=Value%20number%20${i}%20mm`).join(";"));
+    expect(long.length).toBeGreaterThan(500);
+    expect(configurationForServer(long).startsWith("#")).toBe(false);
+  });
+  it("leaves text that only looks like base64 as it is", () => {
+    expect(normalizeConfiguration("abcd")).toBe("abcd"); // decodes to bytes, not name=value text
+    expect(normalizeConfiguration("Size=M5")).toBe("Size=M5");
+  });
+});
+
 describe("the configuration sent to the server (lookups and saves alike)", () => {
   it("is the normalised text when the server accepts it", () => {
     expect(configurationForServer(M5)).toBe(M5);
@@ -88,6 +117,15 @@ describe("a saved copy of the tree from before (version 14)", () => {
     expect(row).not.toHaveProperty("recordKey");
     expect(row).not.toHaveProperty("dbUpdatedAt");
   });
+  it("re-keys a version-15 row saved under the undecoded configuration", () => {
+    const raw = btoa("%40scp=MinorDiameter%3D0.005%20m;Pitch=0.0008%20m");
+    const old = testRow({ ...key, id: recordId(key, "JHD") + configTag(raw), entityID: "JHD", configuration: raw, source: "db", saved: { avatarID: "img" } });
+    const row = migrateTo15(old);
+    expect(row.id).toBe(partRecordId(key, "JHD", raw));
+    expect(row.id).not.toBe(old.id);
+    expect(row).toMatchObject({ source: "onshape-only", saved: {} });
+  });
+
   it("leaves unconfigured parts and sub-assemblies as they were", () => {
     const plain = testRow({ ...key, id: recordId(key, "JHD"), entityID: "JHD" });
     expect(migrateTo15(plain)).toBe(plain);
