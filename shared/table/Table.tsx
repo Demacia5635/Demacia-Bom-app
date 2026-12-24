@@ -113,6 +113,13 @@ export interface ColumnConfig<T extends RowData = any> {
      * filter's list. Editing, sorting, filtering, copying and saving use the value.
      */
     display?: (value: string, row?: T) => string;
+    /**
+     * The cell's text worked out from the whole row, even when its value is
+     * empty (e.g. a purchased item's Designer: its producer). Takes the place
+     * of `display` in the cell, its tooltip, the ▾ filter and exports; sorting,
+     * copying and saving still use the value.
+     */
+    shown?: (row: T) => string;
 }
 
 interface TableParam<T extends RowData> {
@@ -316,7 +323,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
             const col = columnsData.find((c) => c.key === key);
             return (row: T) => {
                 if (!col) return true;
-                const text = cellText(col, valueOf(row, key));
+                const text = col.shown ? col.shown(row) : cellText(col, valueOf(row, key));
                 return allowed.has(text === "" ? BLANK : text);
             };
         });
@@ -601,7 +608,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
         if (!menuColumn) return [];
         const set = new Set<string>();
         for (const row of data) {
-            const t = cellText(menuColumn, valueOf(row, menuColumn.key));
+            const t = menuColumn.shown ? menuColumn.shown(row) : cellText(menuColumn, valueOf(row, menuColumn.key));
             set.add(t === "" ? BLANK : t);
         }
         const numeric = menuColumn.type === "number";
@@ -829,7 +836,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                     allowed={columnFilters.get(menuColumn.key) ?? null}
                     sortDirection={sortConfig?.key === menuColumn.key ? sortConfig.direction : null}
                     numeric={menuColumn.type === 'number'}
-                    display={menuColumn.display ? (v) => menuColumn.display!(v) : undefined}
+                    display={menuColumn.display && !menuColumn.shown ? (v) => menuColumn.display!(v) : undefined}
                     onSort={(direction) => setSortConfig(direction ? { key: menuColumn.key, direction } : null)}
                     onFilter={(allowed) => setColumnFilters((m) => {
                         const next = new Map(m);

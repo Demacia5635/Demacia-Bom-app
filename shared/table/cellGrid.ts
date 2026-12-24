@@ -51,13 +51,15 @@ export function cellText(col: ColumnConfig, value: unknown): string {
 }
 
 /**
- * The text a cell shows for its value: the column's `display` (e.g. a part
+ * The text a cell shows for its value: the column's `shown` (from the whole
+ * row), else its `display` (e.g. a part
  * type's translated label instead of its stored key), "" for an empty value
  * or a blank zero (blankZero). The placeholder ("—") isn't included. Used by
  * the cell itself and by exports (web/util/export/exportCsv.ts), so a file
  * says what the table says.
  */
 export function shownText<T extends RowData>(col: ColumnConfig<T>, value: unknown, row?: T): string {
+  if (col.shown && row) return col.shown(row);
   if (col.type === "number" && col.blankZero && (value === 0 || value === "0" || value == null || value === "")) return "";
   if (value === null || value === undefined || value === "") return "";
   return col.display ? col.display(String(value), row) : String(value);

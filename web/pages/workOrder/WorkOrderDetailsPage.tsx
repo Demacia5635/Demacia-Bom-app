@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { fetchFromApi } from "../../../shared/util/api/ApiService";
 import Table, { type TableApi } from "../../../shared/table/Table";
-import { englishT, workOrderColumns } from "./table/WorkOrderColumns";
+import { designerOfRow, englishT, workOrderColumns } from "./table/WorkOrderColumns";
 import { readOnlyColumns } from "./table/readOnlyColumns";
 import type WorkOrderTableRow from "./table/WorkOrderTableRow";
 import type { BomModel, PartModel, WorkOrderModel } from "../../../shared/util/misc/models";
@@ -591,7 +591,7 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                                 revision: row.revision,
                                 quantity: row.quantityTotal,
                                 tag: isPurchasedRow(row) ? t("bought") : undefined,
-                                detail: row.designer ? t("cardDesigner", { name: isolate(row.designer) }) : undefined,
+                                detail: designerOfRow(row) ? t("cardDesigner", { name: isolate(designerOfRow(row)) }) : undefined,
                             })}
                             onOpen={(row) => void handleShowPartData(row)}
                             extra={(row) => (
