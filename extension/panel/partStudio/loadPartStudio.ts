@@ -17,7 +17,7 @@ import { needsSize, readPartSize, SIZE_CONCURRENCY } from "../bom/load/partSize"
 import { createCachedSources, createLimiter, type TreeSources } from "../bom/load/requestPool";
 import { REFRESH_CONCURRENCY, resolvePartRow } from "../bom/load/treeLoader";
 import type AssemblyBomRow from "../bom/models/assemblyBomRow";
-import { recordId } from "../bom/models/onshapeKeys";
+import { partRecordId } from "../bom/models/onshapeKeys";
 import { isStandardRow } from "../bom/rows/rowRules";
 import { markVendorPurchased } from "../bom/rows/vendorPurchased";
 import { getPartMassesKg, getPartStudioParts, type PartStudioPart } from "../onshape/onshapeDirect";
@@ -106,9 +106,9 @@ export async function loadPartStudio(
   const records = new Map<string, PartModel>();
   const capturing: TreeSources = {
     ...src,
-    dbPart: (k, partID, catalogNumber) =>
-      src.dbPart(k, partID, catalogNumber).then((record) => {
-        records.set(recordId(k, partID), record);
+    dbPart: (k, partID, catalogNumber, configuration) =>
+      src.dbPart(k, partID, catalogNumber, configuration).then((record) => {
+        records.set(partRecordId(k, partID, configuration), record);
         return record;
       }),
   };

@@ -84,6 +84,8 @@ describe("publish in two phases", () => {
     await prepared.commit(progress);
     expect(api.updateOnshapePartMetadata).toHaveBeenCalledWith(expect.anything(), "JHD", { name: "Plate v2" });
     expect(api.upsertPartById).toHaveBeenCalledWith("p", expect.objectContaining({ avatarID: "new-img", stlLink: "new-stl", geometryHash: "abc" }));
+    // Onshape's raw part ID, and which size it is ("" for an unconfigured part).
+    expect(api.upsertPartById.mock.calls[0][1].onshapeID).toMatchObject({ partID: "JHD", configuration: "" });
     // The old files are trashed by the page once everything is saved, not here.
     expect(api.deleteDriveFile).not.toHaveBeenCalled();
   });

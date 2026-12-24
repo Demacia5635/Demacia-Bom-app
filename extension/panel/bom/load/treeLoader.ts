@@ -7,7 +7,7 @@ import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { getOnshapeThumbnailSrc, type OnshapeKey } from "../api/bomApi";
 import { parseOnshapeBomTable, type OnshapeBomTable, type OptionalBomField, type ParsedOnshapeBomRow } from "./onshapeBom";
-import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, configTag, instanceConfiguration, itemKey, keyOf, keyString, recordId } from "../models/onshapeKeys";
+import { assemblyKeyId, bomIdOf, buildOnshapeElementURL, configTag, instanceConfiguration, itemKey, keyOf, keyString, partRecordId, recordId } from "../models/onshapeKeys";
 import { createCachedSources, createLimiter, directSources, recordLookup, type TreeSources } from "./requestPool";
 import {
   catalogNumberInName,
@@ -118,7 +118,7 @@ export async function prefetchTree(bom: OnshapeBomTable, src: TreeSources, seen 
     parseOnshapeBomTable(bom).map(async (item) => {
       const key = itemKey(item);
       if (!item.isSubassembly) {
-        await src.dbPart(key, item.itemSource.partId || "", lookupCatalogNumber(item)).catch(() => {});
+        await src.dbPart(key, item.itemSource.partId || "", lookupCatalogNumber(item), item.itemSource.configuration).catch(() => {});
         return;
       }
       const configuration = instanceConfiguration(item);
@@ -236,12 +236,16 @@ export async function resolvePartRow(
 ): Promise<AssemblyBomRow> {
   const key = itemKey(parsedItem);
   const partID = parsedItem.itemSource.partId || "";
-  const rowId = recordId(key, partID);
+  // Each size of a configured part is its own item and record (partRecordId).
+  const configuration = parsedItem.itemSource.configuration || "";
+  const rowId = partRecordId(key, partID, configuration);
 
   const number = lookupNumbers?.get(rowId) ?? lookupCatalogNumber(parsedItem);
-  const { record: dbPart, problem: lookupProblem } = await recordLookup<PartModel>(src.dbPart(key, partID, number));
+  const { record: dbPart, problem: lookupProblem } = await recordLookup<PartModel>(src.dbPart(key, partID, number, configuration));
   // Found by catalog number under another Onshape key: Publish saves to that record.
-  const savedUnder = dbPart?.onshapeID?.partID ? recordId(dbPart.onshapeID, dbPart.onshapeID.partID) : undefined;
+  const savedUnder = dbPart?.onshapeID?.partID
+    ? partRecordId(dbPart.onshapeID, dbPart.onshapeID.partID, (dbPart.onshapeID as { configuration?: string }).configuration)
+    : undefined;
   const linked = dbPart?.id && dbPart.id !== rowId ? { recordId: dbPart.id } : {};
 
   const isPublished = Boolean(dbPart);

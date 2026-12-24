@@ -7,9 +7,9 @@ import type { ApiError } from "../../../../shared/util/api/ApiService";
 import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import { getBomByOnshapeKey, getOnshapeBom, getPartByOnshapeKey, resolvePartRecords, type OnshapeKey } from "../api/bomApi";
 import type { OnshapeBomTable } from "./onshapeBom";
-import { configTag, keyString, recordId } from "../models/onshapeKeys";
+import { configTag, keyString, normalizeConfiguration, partRecordId } from "../models/onshapeKeys";
 import { normalizeCatalogNumber } from "../rows/sameParts";
-import { createPartResolver, type ResolvePart } from "./partResolver";
+import { acceptsRecord, createPartResolver, type ResolveItem, type ResolvePart } from "./partResolver";
 import { describePanelError, errorText } from "../../errors/panelError";
 
 /** Runs a network request, possibly waiting for a free slot first. */
@@ -29,7 +29,7 @@ export interface TreeSources {
    * A part's record: by its catalog number (a made part's identity), else by
    * its Onshape key. Rejects like a 404 when there is none (recordLookup).
    */
-  dbPart(key: OnshapeKey, partID: string, catalogNumber?: string): Promise<PartModel>;
+  dbPart(key: OnshapeKey, partID: string, catalogNumber?: string, configuration?: string): Promise<PartModel>;
 }
 
 /** A resolver whose old-server fallback is the lookup by key (404 = none). Its requests go through `limit`. */
@@ -50,17 +50,26 @@ function partResolver(limit: Limiter = (request) => request()): ResolvePart {
 }
 
 /** The record for one part through `resolve`, rejecting like a 404 when there is none. */
-async function lookUpPart(resolve: ResolvePart, key: OnshapeKey, partID: string, catalogNumber?: string): Promise<PartModel> {
+async function lookUpPart(resolve: ResolvePart, key: OnshapeKey, partID: string, catalogNumber?: string, configuration?: string): Promise<PartModel> {
   const number = normalizeCatalogNumber(catalogNumber);
-  const record = await resolve({ key: recordId(key, partID), ...(number ? { catalogNumber: String(catalogNumber).trim() } : {}) });
-  if (!record) throw { statusCode: 404, message: "Not saved" };
+  const config = normalizeConfiguration(configuration);
+  const item: ResolveItem = {
+    key: partRecordId(key, partID, config),
+    ...(number ? { catalogNumber: String(catalogNumber).trim() } : {}),
+    ...(config ? { configuration: config } : {}),
+  };
+  const record = await resolve(item);
+  // A configured part never takes the record its sizes used to share (acceptsRecord).
+  if (!record || !acceptsRecord(record, item, (a, b) => !!normalizeCatalogNumber(a) && normalizeCatalogNumber(a) === normalizeCatalogNumber(b))) {
+    throw { statusCode: 404, message: "Not saved" };
+  }
   return record;
 }
 
 export const directSources: TreeSources = {
   onshapeBom: (key, multiLevel = false, configuration = "") => getOnshapeBom(key, multiLevel, configuration || undefined),
   dbBom: getBomByOnshapeKey,
-  dbPart: (key, partID, catalogNumber) => lookUpPart(partResolver(), key, partID, catalogNumber),
+  dbPart: (key, partID, catalogNumber, configuration) => lookUpPart(partResolver(), key, partID, catalogNumber, configuration),
 };
 
 /**
@@ -115,10 +124,10 @@ export function createCachedSources(limit: Limiter): TreeSources {
         getOnshapeBom(key, multiLevel, configuration || undefined)
       ),
     dbBom: (key, bomID) => once(`dbBom:${keyString(key)}/${bomID}`, () => getBomByOnshapeKey(key, bomID)),
-    dbPart: (key, partID, catalogNumber) =>
+    dbPart: (key, partID, catalogNumber, configuration) =>
       once(
-        `dbPart:${keyString(key)}/${partID}/${normalizeCatalogNumber(catalogNumber)}`,
-        () => lookUpPart(resolvePart, key, partID, catalogNumber),
+        `dbPart:${keyString(key)}/${partID}${configTag(normalizeConfiguration(configuration))}/${normalizeCatalogNumber(catalogNumber)}`,
+        () => lookUpPart(resolvePart, key, partID, catalogNumber, configuration),
         false
       ),
   };

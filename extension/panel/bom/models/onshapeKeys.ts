@@ -49,6 +49,32 @@ export function configTag(configuration: string | undefined): string {
   return `_c${hash.toString(16).padStart(8, "0")}`;
 }
 
+/**
+ * A configuration as it goes into IDs and is compared ("" for none or the
+ * default): trimmed, percent-decoded, and a "name=value;name=value" list put
+ * in name order, so the same configuration always gives the same text.
+ */
+export function normalizeConfiguration(configuration: string | null | undefined): string {
+  let c = String(configuration ?? "").trim();
+  if (!c || c.toLowerCase() === "default") return "";
+  try {
+    if (/%[0-9a-f]{2}/i.test(c)) c = decodeURIComponent(c);
+  } catch {
+    /* not percent-encoded after all: kept as it is */
+  }
+  if (c.includes("=")) c = c.split(";").map((p) => p.trim()).filter(Boolean).sort().join(";");
+  return c;
+}
+
+/**
+ * A part's record ID: its Onshape key and part ID, plus the configuration's
+ * tag when it has one (2026-12-24: every size of a configured part, e.g. an
+ * M5 and an M10 nut from one library part, is its own record; they used to
+ * share one). Unconfigured parts keep the IDs they always had.
+ */
+export const partRecordId = (k: KeyFields, partID: string, configuration?: string | null): string =>
+  recordId(k, partID) + configTag(normalizeConfiguration(configuration));
+
 /** "doc/w/wvm/elem": request caches and the saved-copy key. */
 export const keyString = (k: KeyFields): string => `${k.documentID}/${k.wvmType}/${k.wvmID}/${k.elementID}`;
 
