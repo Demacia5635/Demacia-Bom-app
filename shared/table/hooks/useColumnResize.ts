@@ -47,7 +47,8 @@ export function useColumnResize(
       return () => ro.disconnect();
   }, [columns, columnWidths, defaultColWidth, minLastColWidth, wrapperRef]);
 
-  const handleResizeStart = (e: React.PointerEvent, key: string) => {
+  /** `min`: the narrowest the column can go (10 characters, Table's minWidthOf). */
+  const handleResizeStart = (e: React.PointerEvent, key: string, min = 60) => {
       e.stopPropagation();
       e.preventDefault();
 
@@ -60,6 +61,8 @@ export function useColumnResize(
 
       const initialWidth = colElement ? colElement.getBoundingClientRect().width : th.getBoundingClientRect().width;
       const startX = e.clientX;
+      // The table is as wide as its columns add up to: it grows and shrinks with this one.
+      const startTableWidth = table ? table.getBoundingClientRect().width : 0;
       const wrapper = th.closest('.table-wrapper') as HTMLElement;
 
       let currentWidth = initialWidth;
@@ -74,9 +77,9 @@ export function useColumnResize(
       targetElement.setPointerCapture(e.pointerId);
 
       const applyWidth = (w: number) => {
-          currentWidth = Math.max(60, w);
+          currentWidth = Math.max(min, w);
           if (colElement) colElement.style.width = `${currentWidth}px`;
-          if (table) table.style.width = 'max-content';
+          if (table) table.style.width = `${startTableWidth + currentWidth - initialWidth}px`;
       };
 
       const tick = () => {

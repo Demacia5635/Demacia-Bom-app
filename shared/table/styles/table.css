@@ -137,8 +137,9 @@ body.light-theme-active .table-theme-vars {
 .custom-table {
   border-collapse: separate;
   border-spacing: 0;
+  /* Exactly as wide as its columns add up to (set by Table), so a column
+     narrowed below its content stays narrow: the content is cut with "…". */
   width: max-content;
-  min-width: 100%;
   table-layout: fixed;
   font-size: 0.875rem;
   color: var(--tbl-text);
@@ -476,14 +477,25 @@ body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color
 }
 .table-th.th-in-selection { background-image: linear-gradient(var(--tbl-sel-bg), var(--tbl-sel-bg)); color: var(--tbl-text); }
 
-/* Equal sides around the title, so the ▾ never pushes it off centre. */
+/* Equal sides around the title, so the ▾ never pushes it off centre. A long
+   title wraps onto more lines; on a narrow column the sides shrink to the ▾
+   (the ⋮⋮ then sits over the title's edge, shown on hover only). */
+.table-th { white-space: normal; }
 .th-content-wrapper {
+  position: relative;
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) 28px;
   align-items: center;
   height: 100%;
+  min-height: 42px;
   padding: 0 4px;
+  box-sizing: border-box;
 }
+/* A narrow column (Table's NARROW_HEADER; container queries don't work on table cells). */
+.table-th.th-narrow .th-content-wrapper { grid-template-columns: 0 minmax(0, 1fr) auto; padding: 0 2px 0 4px; }
+.table-th.th-narrow .th-content-wrapper > .th-side:first-child { position: absolute; top: 2px; left: 0; z-index: 1; }
+.th-content-wrapper > .th-title { grid-column: 2; }
+.th-content-wrapper > .th-side-right { grid-column: 3; }
 .th-side { display: flex; align-items: center; min-width: 0; }
 .th-side-right { justify-content: flex-end; gap: 0; }
 /* With a sort arrow beside the ▾, the arrow sits over the title's padding. */
@@ -501,7 +513,20 @@ body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color
   text-align: center;
   cursor: s-resize; /* Excel's "select the column" arrow */
 }
-.th-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Wraps between words (a word longer than the column breaks), at most 3 lines. */
+.th-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  padding-block: 4px;
+}
+/* 10 characters of cell text, measured once by Table (a column's narrowest width). */
+.tbl-ten-chars { position: absolute; width: 10ch; height: 0; font-size: 0.875rem; visibility: hidden; pointer-events: none; }
 .sort-indicator { color: var(--tbl-accent); font-size: 0.75rem; font-weight: 700; letter-spacing: 0; }
 .th-filter-btn {
   display: inline-flex;

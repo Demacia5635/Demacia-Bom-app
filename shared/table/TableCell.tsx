@@ -172,7 +172,7 @@ export default function TableCell<T extends RowData>({
             aria-selected={selected || active}
             aria-readonly={locked || undefined}
             // The full text on hover, for a long value the cell cuts short (a problem note shows its own).
-            title={cellProblem || editing ? undefined : col.cellTitle?.(row) ?? ((col.type === "string" || col.type === "select") && text ? text : undefined)}
+            title={cellProblem || editing ? undefined : col.cellTitle?.(row) ?? ((col.type === "string" || col.type === "select" || col.type === "number") && text ? text : undefined)}
             rowSpan={span > 1 ? span : undefined}
             style={style}
             onMouseDown={(e) => onMouseDown(e, rowIndex, colIndex)}
