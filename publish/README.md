@@ -15,6 +15,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
+| [6.6.12](6.6.12/v6.6.12.md) | 2026-12-24 (hosted panel) | Every standard-part size read correctly; smooth column dragging; fixed picture column |
 | [6.6.11](6.6.11/v6.6.11.md) | 2026-12-24 (hosted panel) | Bought items show their maker as Designer; standard-part sizes read consistently |
 | [6.6.10](6.6.10/v6.6.10.md) | 2026-12-24 (hosted panel) | Tree view hides bought assemblies too; "Hide bought/standard parts" |
 | [6.6.9](6.6.9/v6.6.9.md) | 2026-12-24 (hosted panel) | Card edits reach the assembly; old assemblies refresh; each standard-part size is its own item |
