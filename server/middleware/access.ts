@@ -40,7 +40,7 @@ function accessOf(method: string, path: string): Access {
     const p = path.replace(/\/+$/, "") || "/";
     // Admin routes check the admin session or secret themselves.
     if (p.startsWith("/admin") || p.startsWith("/drive/organize") || p.startsWith("/db/part/orphans")
-        || p === "/db/part/revisions/init" || (method === "GET" && p.startsWith("/telemetry"))) return "admin";
+        || p === "/db/part/revisions/init" || p === "/db/part/revisions/dates" || (method === "GET" && p.startsWith("/telemetry"))) return "admin";
     if (p === "/" || p.startsWith("/auth/")) return "open";
     if (method === "GET") {
         if (p.startsWith("/db/bom") || p.startsWith("/db/part") || p.startsWith("/drive/file/id/") || p === "/db") return "open";
