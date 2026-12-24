@@ -32,7 +32,7 @@ import WorkOrderCardChips from "./table/WorkOrderCardChips";
 import BulkSetMenu from "./table/BulkSetMenu";
 import { DriveMenuItem } from "../../components/DriveFileMenu";
 import { driveFileOfCell } from "../shared/partColumns";
-import { formatIsraelTime, useWorkOrderRows } from "./table/useWorkOrderRows";
+import { useWorkOrderRows } from "./table/useWorkOrderRows";
 import ErrorBanner, { ErrorText } from "../../components/ErrorBanner";
 import { useThemeClasses } from "../../hooks/useThemeClasses";
 import { showToast } from "../../../shared/util/misc/toast";
@@ -167,11 +167,7 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                 `/db/workOrder/id/${encodeURIComponent(workOrderID!)}/part`,
                 { method: "POST", body: JSON.stringify({ partID: rowPartMapRef.current.get(rowId), changes }) }
             ),
-        onSaved: (rowId, saved) => {
-            if (saved?.updatedAt) {
-                setRows((current) => current.map((r) => (r.id === rowId ? { ...r, lastUpadte: formatIsraelTime(saved.updatedAt) } : r)));
-            }
-        },
+        // Last updated is the part's revision date, not this line's: a save leaves it as it is.
         onFailed: (rowId, err: any, name) => {
             console.error("Failed to save work order changes:", err);
             if (isWorkOrderDeletedError(err)) {

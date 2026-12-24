@@ -3,12 +3,13 @@ import type AssemblyBomRow from "../../models/assemblyBomRow";
 import { openExternal } from "../../../../../shared/util/misc/openExternal";
 // Not editable: Standard Content (bolts, nuts...) and vendor parts, which come
 // from outside, and parts marked standard here (bought, locked like screws).
-import { canPickPartType, engineerText, FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
+import { canPickPartType, FILLED_FROM_NAME_NOTE, isFilledFromName, isLockedRow } from "../../rows/rowRules";
 import { PART_TYPES, partTypeLabel, partTypeOf } from "../../rows/partType";
 import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 import { tRows } from "../../../i18n/texts/rows";
 import { mirrorListText } from "../../rows/mirrorLabels";
 import { quoted } from "../../rows/sameParts";
+import { rowDesignerText } from "../../rows/designer";
 import { kgToGrams } from "../../../../../shared/util/parts/mass";
 
 /** Why a cell's value would stop a work order, if it would. */
@@ -80,8 +81,9 @@ export default function buildAssemblyBomColumns(
     },
     {
       ...editable("engineer", t("colEngineer"), "string"),
-      // The stored "Standard Part" is shown as "Standard item"; the value itself is unchanged.
-      display: engineerText,
+      // A bought item shows its producer or "Standard Item" (rowDesignerText): in the cell, its
+      // tooltip, the ▾ filter list and exports. Sorting, copying and saving use the engineer.
+      shown: rowDesignerText,
       // Only items not in the database yet get the default engineer on Publish.
       placeholder: (row: AssemblyBomRow) =>
         isLockedRow(row) || row.source === "db" ? undefined : defaultEngineer || undefined,

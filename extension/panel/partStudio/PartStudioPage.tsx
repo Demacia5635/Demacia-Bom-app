@@ -19,6 +19,7 @@ import { publishPart, PublishPartError, type PublishPartResult } from "../bom/pu
 import { mergeEdits } from "../bom/rows/mergeEdits";
 import { applyCardDrafts, clearCardDraft, saveCardDraft } from "../bom/rows/cardDrafts";
 import { changedFields, isLockedRow } from "../bom/rows/rowRules";
+import { rowDesignerText } from "../bom/rows/designer";
 import { updateOnshapePartMetadata } from "../bom/api/bomApi";
 import { canWriteNumbers, isPartOf, numberChanges, onshapeNumberOf, withOnshapeNumber, writeNumber } from "./onshapeNumbers";
 import { applyTableEdit } from "../bom/rows/tableEdit";
@@ -503,7 +504,7 @@ export default function PartStudioPage() {
     }
     if (filter === "problems" ? !problems.has(r.id) : filter !== "all" && cardStatus(r, factsOf(r)) !== filter) return false;
     const q = query.trim().toLowerCase();
-    return !q || [r.name, r.catalogNumber, r.material, r.engineer].some((s) => String(s ?? "").toLowerCase().includes(q));
+    return !q || [r.name, r.catalogNumber, r.material, r.engineer, rowDesignerText(r)].some((s) => String(s ?? "").toLowerCase().includes(q));
   });
   const materials = useMemo(() => [...new Set(rows.map((r) => String(r.material ?? "").trim()).filter(Boolean))].sort(), [rows]);
   const engineers = useMemo(

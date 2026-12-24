@@ -1,4 +1,4 @@
-import { partTypeOf } from "../../../../shared/util/parts/partType";
+import { isBoughtType, partTypeOf } from "../../../../shared/util/parts/partType";
 import { useEffect, useRef, useState } from "react";
 import { fetchFromApi, type ApiError } from "../../../../shared/util/api/ApiService";
 import { loadBomTree, workOrderLines } from "../../../../shared/util/bom/bomTree";
@@ -26,6 +26,16 @@ const ISRAEL_TIME = new Intl.DateTimeFormat("en-GB", {
  * Israel time as yy/MM/dd-HH:mm:ss (e.g. 26/11/14-19:05:00), which also sorts
  * correctly as text. "" for no or invalid dates.
  */
+/**
+ * A work order's "Last updated": when the part's revision last changed (the
+ * server's revisionAt), not when its line was edited; "—" for a bought item
+ * (no revision); "" when the date isn't known.
+ */
+export function lastUpdatedOf(part: Pick<PartModel, "revisionAt" | "partType" | "isStandardContent" | "markedStandard"> | null | undefined): string {
+    if (isBoughtType(part)) return "—";
+    return formatIsraelTime(part?.revisionAt);
+}
+
 export function formatIsraelTime(value: Date | string | undefined | null): string {
     if (!value) return "";
     const date = new Date(value);
@@ -158,8 +168,8 @@ export function useWorkOrderRows(workOrderID: string | undefined, onLoaded: (wor
                 parentId: null,
                 isExpanded: false,
                 avatar: avatarUrl,
-                // Empty until the part is first changed in this work order.
-                lastUpadte: formatIsraelTime(existingWoPart?.updatedAt),
+                // The part's revision date (a bought sub-assembly is bought: "—").
+                lastUpadte: boughtBom ? "—" : lastUpdatedOf(part),
                 productionMakingOwner: existingWoPart?.productionMakingOwner || "",
                 catalogNumber: part?.catalogNumber || "",
                 revision: revisionLabel(part),
