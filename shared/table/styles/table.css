@@ -497,6 +497,11 @@ body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color
   padding: 0 4px;
   box-sizing: border-box;
 }
+/* While a column's edge is dragged (useColumnResize), the header row keeps the
+   height it had: titles wrapping as the column narrows don't bounce the rows. */
+.custom-table.tbl-resizing .table-th .th-content-wrapper { height: var(--th-lock); min-height: 0; max-height: var(--th-lock); overflow: hidden; }
+.custom-table.tbl-resizing .table-th { height: var(--th-lock); }
+
 /* A narrow column (Table's NARROW_HEADER; container queries don't work on table cells). */
 .table-th.th-narrow .th-content-wrapper { grid-template-columns: 0 minmax(0, 1fr) auto; padding: 0 2px 0 4px; }
 .table-th.th-narrow .th-content-wrapper > .th-side:first-child { position: absolute; top: 2px; left: 0; z-index: 1; }
