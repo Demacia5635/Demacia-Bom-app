@@ -39,8 +39,16 @@ describe("validBodyOnshapeID", () => {
             expect(validBodyOnshapeID({ ...key("JHD"), configuration }, "partID")).toBe(true);
         }
     });
+    it("refuses C1 and bidi control characters in a configuration", () => {
+        const refused = ["\u0080", "\u0085", "\u009f", "\u200e", "\u200f", "\u202a", "\u202b", "\u202c", "\u202d", "\u202e", "\u2066", "\u2067", "\u2068", "\u2069"];
+        for (const ch of refused) expect(validBodyOnshapeID({ ...key("JHD"), configuration: `Size=M5${ch}` }, "partID")).toBe(false);
+        // Ordinary non-ASCII text next to them still passes.
+        for (const configuration of ["Size=M5 \u00b0", "Name=\u05d0\u05d1", "\u00a0x", "\u200dx", "\u2070x"]) {
+            expect(validBodyOnshapeID({ ...key("JHD"), configuration }, "partID")).toBe(true);
+        }
+    });
     it("refuses a bad configuration, and any on a BOM's onshapeID", () => {
-        for (const configuration of [5, null, { $ne: "" }, ["a"], "x".repeat(501), "a\u0000b", "a\nb"]) {
+        for (const configuration of [5, null, { $ne: "" }, ["a"], "x".repeat(501), "a\u0000b", "a\nb", "a\u007fb"]) {
             expect(validBodyOnshapeID({ ...key("JHD"), configuration }, "partID")).toBe(false);
         }
         expect(validBodyOnshapeID({ documentID: D, wvmType: "w", wvmID: W, elementID: E, bomID: "B", configuration: "Size=M5" }, "bomID")).toBe(false);

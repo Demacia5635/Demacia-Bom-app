@@ -6,6 +6,7 @@
 import type { NextFunction, Request, Response } from "express";
 import Bom from "../../models/Bom";
 import Part from "../../models/Part";
+import WorkOrder from "../../models/WorkOrder";
 import { FILE_FIELDS } from "../../services/drive/driveFolderPlan";
 import { drive } from "../../services/drive/driveClient";
 import { updatedByOf } from "../shared/upsert";
@@ -71,6 +72,16 @@ export async function partInUse(id: string, allowUnmarkedLeftover = false): Prom
     return parent ? `is used by assembly ${parent.name || parent.id} (${parent.id})` : null;
 }
 
+/**
+ * Why a work order still needs this part record, or null: a line of it (or a
+ * CNC group) points at it, and its stored status and quantities would be left
+ * pointing at nothing. Hidden work orders count too.
+ */
+export async function partInWorkOrder(id: string): Promise<string | null> {
+    const order = await WorkOrder.findOne({ $or: [{ "parts.partID": id }, { "cncGroups.partIDs": id }] }, { id: 1, name: 1 }).lean<Rec>();
+    return order ? `is used by work order ${order.name || order.id} (${order.id})` : null;
+}
+
 /** fileId -> how many records (parts and BOMs) point at it. */
 function fileReferenceCounts(records: Rec[]): Map<string, number> {
     const counts = new Map<string, number>();
@@ -83,17 +94,29 @@ const ownFilesOf = (part: Rec, counts: Map<string, number>) => driveFilesOf(part
 
 const createdTime = (part: Rec) => (part.createdAt ? new Date(part.createdAt).getTime() : 0) || 0;
 
+/** Every part ID a work order's lines or CNC groups point at (hidden work orders too). */
+async function workOrderPartIDs(): Promise<Set<string>> {
+    const orders = await WorkOrder.find({}, { "parts.partID": 1, "cncGroups.partIDs": 1 }).lean<Rec[]>();
+    const ids = new Set<string>();
+    for (const order of orders) {
+        for (const line of order.parts ?? []) if (typeof line?.partID === "string") ids.add(line.partID);
+        for (const group of order.cncGroups ?? []) for (const id of group?.partIDs ?? []) if (typeof id === "string") ids.add(id);
+    }
+    return ids;
+}
+
 /**
- * GET /db/part/orphans: every part no BOM uses, newest first, as full part
- * records plus filesToTrash (how many of its Drive files no other record
- * uses, i.e. what deleting it would move to Drive's trash).
+ * GET /db/part/orphans: every part no BOM and no work order uses (the ones the
+ * delete would take), newest first, as full part records plus filesToTrash
+ * (how many of its Drive files no other record uses, i.e. what deleting it
+ * would move to Drive's trash).
  */
 export async function getOrphanParts(req: Request, res: Response, next: NextFunction) {
     try {
-        const [{ boms, used }, parts] = await Promise.all([loadUsage(), Part.find({}).lean<Rec[]>()]);
+        const [{ boms, used }, parts, inOrders] = await Promise.all([loadUsage(), Part.find({}).lean<Rec[]>(), workOrderPartIDs()]);
         const counts = fileReferenceCounts([...boms, ...parts]);
         const orphans = parts
-            .filter((part) => !used.has(part.id))
+            .filter((part) => !used.has(part.id) && !inOrders.has(part.id))
             .sort((a, b) => createdTime(b) - createdTime(a) || String(a.id).localeCompare(String(b.id)))
             .map(({ _id, __v, ...part }) => ({ ...part, filesToTrash: ownFilesOf(part, counts).length }));
         return res.status(200).json(orphans);
@@ -111,7 +134,7 @@ interface PartDeleteResult {
 }
 
 /**
- * Deletes parts no BOM uses, re-checking each one right before deleting it,
+ * Deletes parts no BOM and no work order uses, re-checking each one right before deleting it,
  * so a used part is never deleted. Its Drive files that no other part or BOM
  * points at go to Drive's trash (30 days); shared ones stay. Each delete is
  * one log line with who, the trashed files and the whole record (to restore
@@ -128,7 +151,8 @@ export async function deleteUnusedParts(ids: string[], who: string, logTag: stri
     const counts = fileReferenceCounts([...boms, ...parts]);
 
     for (const id of [...new Set(ids)]) {
-        const reason = await partInUse(id);
+        // Kept while a BOM or a work order uses it.
+        const reason = (await partInUse(id)) ?? (await partInWorkOrder(id));
         if (reason) {
             result.refused.push({ id, reason });
             continue;

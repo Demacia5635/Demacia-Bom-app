@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CELL_PADDING, fitColumnWidths, minColumnWidth, narrowFrozenWidths, TREE_INDENT, treeColumnIndexOf, treeColumnMinWidth } from "../../../shared/table/tableLayout";
+import { CELL_PADDING, fitColumnWidths, isResizableColumn, minColumnWidth, userWidthOf, narrowFrozenWidths, TREE_INDENT, treeColumnIndexOf, treeColumnMinWidth } from "../../../shared/table/tableLayout";
 
 describe("the avatar is always fully visible (2026-12-05)", () => {
   it("the tree (indent, expand toggle) goes in the first column that isn't a picture", () => {
@@ -93,5 +93,19 @@ describe("fitColumnWidths: the widths shown", () => {
 
   it("no columns: nothing to fit", () => {
     expect(fitColumnWidths([], [], 500)).toEqual([]);
+  });
+});
+
+describe("the picture column isn't resizable (the user, 2026-12-24)", () => {
+  it("has no resize handle; every other column has one", () => {
+    expect(isResizableColumn({ type: "image" })).toBe(false);
+    for (const type of ["string", "number", "select", "boolean", "button", undefined]) expect(isResizableColumn({ type })).toBe(true);
+  });
+
+  it("ignores a width saved for it before, so it keeps its default width", () => {
+    const saved = { avatar: 300, name: 90 };
+    expect(userWidthOf({ key: "avatar", type: "image" }, saved)).toBeUndefined();
+    expect(userWidthOf({ key: "name", type: "string" }, saved)).toBe(90);
+    expect(userWidthOf({ key: "mass", type: "number" }, saved)).toBeUndefined();
   });
 });

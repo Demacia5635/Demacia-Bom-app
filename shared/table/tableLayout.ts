@@ -76,6 +76,23 @@ export function narrowFrozenWidths(
   return widths;
 }
 
+/**
+ * Whether a column can be resized by dragging its header's edge. A picture
+ * column can't (the user, 2026-12-24): it keeps its default width.
+ */
+export function isResizableColumn(col: { type?: string }): boolean {
+  return col.type !== "image";
+}
+
+/**
+ * The width the user set for a column (dragged, fitted or remembered), or
+ * undefined: none set, or a column that can't be resized (a width saved for
+ * a picture column before is ignored).
+ */
+export function userWidthOf(col: { key: string; type?: string }, widths: Readonly<Record<string, number>>): number | undefined {
+  return isResizableColumn(col) ? widths[col.key] : undefined;
+}
+
 /** Indent per tree level, in px. */
 export const TREE_INDENT = 16;
 /** The expand arrow (or its empty place), in px (.expand-toggle / .expand-placeholder). */
