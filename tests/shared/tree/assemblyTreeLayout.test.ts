@@ -207,7 +207,7 @@ describe("problems (the panel's row problems on the diagram)", () => {
   });
 });
 
-describe("Hide bought/standard items: whole bought sub-assemblies too", () => {
+describe("Hide bought/standard parts: whole bought sub-assemblies too", () => {
   const part = (id: string, purchased = false) => ({ id, catalogNumber: purchased ? "" : `9901-30${id}`, name: `Part ${id}`, quantity: 1, purchased, imageSrc: "" });
   const sub = (id: string, bought: boolean, parts: ReturnType<typeof part>[], subs: never[] = []) => ({ id, catalogNumber: bought ? "" : `9901-3${id}0`, name: id, quantity: 2, bought, missing: false, imageSrc: "", parts, subs });
   // As the panel draws it (bought assemblies with their insides): a motor and a bearing bought whole.
@@ -235,7 +235,7 @@ describe("Hide bought/standard items: whole bought sub-assemblies too", () => {
   });
 });
 
-describe("Hide bought/standard items on the website's database tree", () => {
+describe("Hide bought/standard parts on the website's database tree", () => {
   it("a bought sub-assembly (part type Purchased) is left out and counted", () => {
     const top = bom("9901-4000", ["motor-bom"], ["9901-4001"]);
     const motor = bom("motor-bom", [], [], { catalogNumber: "", partType: "purchased" } as Partial<BomModel>);

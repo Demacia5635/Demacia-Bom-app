@@ -109,7 +109,7 @@ export interface TreeLayout {
   boxes: TreeBox[];
   parts: TreePart[];
   lines: TreeLine[];
-  /** How many bought/standard items "Hide bought/standard items" left out (parts and whole sub-assemblies). */
+  /** How many bought/standard items "Hide bought/standard parts" left out (parts and whole sub-assemblies). */
   hidden: number;
 }
 

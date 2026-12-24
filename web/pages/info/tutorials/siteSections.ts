@@ -402,13 +402,13 @@ export const SITE_SECTIONS: TutorialSection[] = [
           en: [
             "Boxes show the catalog number, name and ×qty. Click a box to open that assembly; pointing at it shows more (for example \"Bought whole\").",
             "Drag the background to move around. − / + / Fit / 100% or Ctrl + mouse wheel zoom (10%–200%); it opens fitted to the width.",
-            "Hide bought/standard items (on at first) leaves only what the team makes: bought and standard parts and sub-assemblies are left out, with everything in them; Long names shows full names; Assembly images and Part images show pictures (click one to enlarge, ← → for the others). These are remembered.",
+            "Hide bought/standard parts (on at first) leaves only what the team makes: bought and standard parts and sub-assemblies are left out, with everything in them; Long names shows full names; Assembly images and Part images show pictures (click one to enlarge, ← → for the others). These are remembered.",
             "The line above counts assemblies and parts. \"<name> · BOM table\" goes back to the table.",
           ],
           he: [
             "בקופסאות מופיעים מק״ט, שם וכמות (למשל [[×2]]). לחיצה על קופסה פותחת את אותו מכלול; הצבעה עליה מציגה עוד (למשל [[נקנה בשלמותו]]).",
             "גוררים את הרקע כדי לזוז. [[− / + / התאמה / 100%]] או [[Ctrl]] + גלגלת מגדילים (10%–200%); התרשים נפתח מותאם לרוחב.",
-            "[[הסתרת פריטים קנויים/סטנדרטיים]] (מסומן בהתחלה) משאיר רק את מה שהקבוצה מייצרת: חלקים ותתי-מכלולים קנויים וסטנדרטיים לא מוצגים, וגם כל מה שבתוכם; [[שמות מלאים]] מציג שמות מלאים; [[תמונות מכלולים]] ו[[תמונות חלקים]] מציגים תמונות (לחיצה מגדילה, [[← →]] לאחרות). הבחירות נשמרות.",
+            "[[הסתרת חלקים קנויים/סטנדרטיים]] (מסומן בהתחלה) משאיר רק את מה שהקבוצה מייצרת: חלקים ותתי-מכלולים קנויים וסטנדרטיים לא מוצגים, וגם כל מה שבתוכם; [[שמות מלאים]] מציג שמות מלאים; [[תמונות מכלולים]] ו[[תמונות חלקים]] מציגים תמונות (לחיצה מגדילה, [[← →]] לאחרות). הבחירות נשמרות.",
             "השורה למעלה סופרת מכלולים וחלקים. [[<שם> · טבלת בום]] מחזיר לטבלה.",
           ],
         },
@@ -466,12 +466,12 @@ export const SITE_SECTIONS: TutorialSection[] = [
         points: {
           en: [
             "The header: \"Work order 1042\" (its address, #/workOrder/1042, is the link to share), catalog number, owner, N parts, N pieces and \"x/y (z%) finished\" (made parts and bought items; untracked ones left out). Open assembly goes to its assembly; pointing at the buttons shows the comments.",
-            "Production method and Priority chips (with counts) filter the table; pick several. Hide bought/standard items and Hide finished parts hide those. \"Showing X of Y parts\"; Clear filters undoes them. Filters are remembered for all work orders.",
+            "Production method and Priority chips (with counts) filter the table; pick several. Hide bought/standard parts and Hide finished parts hide those. \"Showing X of Y parts\"; Clear filters undoes them. Filters are remembered for all work orders.",
             "Show size adds the Size column (remembered in this browser). The save status shows Saving… / Saved ✓ / Not saved.",
           ],
           he: [
             "בכותרת: [[פקודת עבודה 1042]] (הכתובת של העמוד היא הקישור לשיתוף), מק״ט, אחראי, [[12 חלקים]], [[40 יחידות]] ו[[14/30 הסתיימו (47%)]] (חלקים מיוצרים ופריטים קנויים; כאלה שלא עוקבים אחריהם לא נספרים). [[פתיחת המכלול]] פותח את המכלול; הצבעה על הכפתורים מציגה את ההערות.",
-            "התוויות [[שיטת ייצור]] ו[[עדיפות]] (עם ספירה) מסננות את הטבלה; אפשר לבחור כמה. [[הסתרת פריטים קנויים/סטנדרטיים]] ו[[הסתרת חלקים שהסתיימו]] מסתירים אותם. [[מוצגים X מתוך Y חלקים]]; [[ניקוי המסננים]] מבטל. המסננים נשמרים לכל פקודות העבודה.",
+            "התוויות [[שיטת ייצור]] ו[[עדיפות]] (עם ספירה) מסננות את הטבלה; אפשר לבחור כמה. [[הסתרת חלקים קנויים/סטנדרטיים]] ו[[הסתרת חלקים שהסתיימו]] מסתירים אותם. [[מוצגים X מתוך Y חלקים]]; [[ניקוי המסננים]] מבטל. המסננים נשמרים לכל פקודות העבודה.",
             "[[הצגת מידות]] מוסיף את העמודה [[מידות]] (הבחירה נשמרת בדפדפן הזה). מצב השמירה מציג [[שומר…]] / [[נשמר ✓]] / [[לא נשמר]].",
           ],
         },
