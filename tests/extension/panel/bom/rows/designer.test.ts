@@ -28,7 +28,8 @@ describe("the Designer a row shows", () => {
   it("is what the BOM table's Designer cell shows, while the value stays the saved engineer", () => {
     const col = buildAssemblyBomColumns({} as never).find((c) => c.key === "engineer")!;
     const row = testRow({ partType: "purchased", vendor: "Acme", engineer: "Standard Part" });
-    expect(col.display!("Standard Part", row)).toBe("Acme");
+    expect(col.shown!(row)).toBe("Acme");
+    expect(col.shown!(testRow({ partType: "regular", engineer: "" }))).toBe(""); // empty: the default engineer shows greyed
     expect(row.engineer).toBe("Standard Part");
   });
 });
