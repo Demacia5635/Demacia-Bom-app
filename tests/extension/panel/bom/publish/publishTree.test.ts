@@ -137,7 +137,7 @@ describe("publish in two phases", () => {
     expect(api.upsertBomById).not.toHaveBeenCalled();
     expect(prepared.uploaded).toEqual(["new-asm-img"]);
     await prepared.commit(progress);
-    expect(api.upsertBomById).toHaveBeenCalledWith("a", expect.objectContaining({ avatarID: "new-asm-img" }));
+    expect(api.upsertBomById).toHaveBeenCalledWith("a", expect.objectContaining({ avatarID: "new-asm-img", published: true }));
   });
 
   it("sends the Part type (#44): the pick, Standard for Standard Content; a bought kit on both its records", async () => {
@@ -161,7 +161,7 @@ describe("publish in two phases", () => {
     api.upsertBomById.mockResolvedValue({ updatedAt: "2026-11-30T10:00:00Z" });
     const kit = withChangeTracking(testRow({ id: "k", isAssembly: true, source: "db", partType: "purchased", saved: { avatarID: "img", filesModelVersion: "t2" } }), null);
     await (await prepareRow(kit, progress, context([kit]))).commit(progress);
-    expect(api.upsertBomById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased" }));
+    expect(api.upsertBomById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased", published: true }));
     expect(api.upsertPartById).toHaveBeenLastCalledWith("k", expect.objectContaining({ partType: "purchased" }));
   });
 

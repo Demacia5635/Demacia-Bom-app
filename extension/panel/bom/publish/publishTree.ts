@@ -200,6 +200,7 @@ async function prepareStandardAssembly(
   return async (commitProgress) => {
     commitProgress.step(tPublish("stepSaveDb"));
     const savedBom = await upsertBomById(row.id, {
+      published: true, // part of a publish: the server sets publishedAt
       id: row.id,
       name: row.name,
       catalogNumber: row.catalogNumber,
@@ -259,6 +260,7 @@ async function prepareAssembly(
     const links = ctx.linksOf(row.id);
     commitProgress.step(tPublish("stepSaveDb"));
     const savedBom = await upsertBomById(row.id, {
+      published: true, // part of a publish: the server sets publishedAt
       id: row.id,
       name: row.name,
       catalogNumber: row.catalogNumber,

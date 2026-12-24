@@ -74,7 +74,11 @@ export function resolvePartRecords(items: ResolveItem[]): Promise<ResolveReply> 
   return requestJson<ResolveReply>("POST", "/db/part/resolve", { items });
 }
 
-export function upsertBomById(id: string, data: Partial<BomModel>): Promise<BomModel> {
+/**
+ * `published: true` (Publish BOM's saves only): the server sets the BOM's
+ * publishedAt. Not in the shared BomModel; neither is the publishedAt reads return.
+ */
+export function upsertBomById(id: string, data: Partial<BomModel> & { published?: true }): Promise<BomModel> {
   return requestJson<BomModel>("POST", `/db/bom/id/${encodeURIComponent(id)}`, data);
 }
 

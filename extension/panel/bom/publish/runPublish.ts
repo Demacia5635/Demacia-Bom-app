@@ -448,6 +448,7 @@ export async function runPublish(values: PublishBomFormValues, run: PublishRun):
       const rootLinks = buildLinkArrays(rootRowId);
       const rootToDelete: string[] = [];
       const savedRoot = await upsertBomById(rootID, {
+        published: true, // the server sets publishedAt (autoRefresh.ts reads it)
         id: rootID,
         name: values.name,
         comments: values.comments,
