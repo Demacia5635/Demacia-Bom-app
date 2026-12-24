@@ -1,1 +1,0 @@
-import{et as e}from"./index-T3s2Vyea.js";var t=e({regular:`Regular part`,standard:`Standard`,purchased:`Purchased`},{regular:`חלק רגיל`,standard:`פריט סטנדרטי`,purchased:`פריט קנוי`});function n(e,n=t.t){return n(e)}export{t as n,n as t};
