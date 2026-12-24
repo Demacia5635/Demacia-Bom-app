@@ -53,6 +53,19 @@ describe("Onshape's base64 configuration (as the BOM gives it)", () => {
     expect(long.length).toBeGreaterThan(500);
     expect(configurationForServer(long).startsWith("#")).toBe(false);
   });
+  it("decodes it without its padding, URL-safe, or holding non-ASCII text, to the same text", () => {
+    const text = "%40scp=Length%3D0.015%20m;Size=M4x0.7";
+    const padded = btoa(text);
+    expect(padded.endsWith("=")).toBe(true);
+    const unpadded = padded.replace(/=+$/, "");
+    const urlSafe = btoa("%40scp=a?b>c;Size=M5").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    expect(normalizeConfiguration(unpadded)).toBe(normalizeConfiguration(padded));
+    expect(normalizeConfiguration(unpadded)).toBe("@scp=Length=0.015 m;Size=M4x0.7");
+    expect(normalizeConfiguration(urlSafe)).toBe("@scp=a?b>c;Size=M5");
+    const utf8 = btoa(String.fromCharCode(...new TextEncoder().encode("Size=M4 × 15;Length=15")));
+    expect(normalizeConfiguration(utf8)).toBe("Length=15;Size=M4 × 15");
+  });
+
   it("leaves text that only looks like base64 as it is", () => {
     expect(normalizeConfiguration("abcd")).toBe("abcd"); // decodes to bytes, not name=value text
     expect(normalizeConfiguration("Size=M5")).toBe("Size=M5");

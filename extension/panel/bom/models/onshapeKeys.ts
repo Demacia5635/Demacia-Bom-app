@@ -80,10 +80,15 @@ function percentDecoded(text: string): string {
  * else), so it's used as it is.
  */
 function fromBase64Configuration(text: string): string | null {
-  if (text.length < 4 || text.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) return null;
+  // Standard or URL-safe ("-", "_") base64, with or without its "=" padding.
+  if (text.length < 4 || text.length % 4 === 1 || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(text)) return null;
   try {
-    const decoded = atob(text);
-    return /^[\x20-\x7e]+$/.test(decoded) && decoded.includes("=") ? decoded : null;
+    const plain = text.replace(/=+$/, "").replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(plain + "=".repeat((4 - (plain.length % 4)) % 4)), (ch) => ch.charCodeAt(0));
+    // UTF-8 text ("M4 × 15" as well as plain ASCII); bytes that aren't UTF-8 mean it wasn't text.
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    // eslint-disable-next-line no-control-regex
+    return decoded.includes("=") && !/[\u0000-\u001f\u007f]/.test(decoded) ? decoded : null;
   } catch {
     return null;
   }
