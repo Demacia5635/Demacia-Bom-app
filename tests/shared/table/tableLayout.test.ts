@@ -65,15 +65,16 @@ describe("any column narrows to 10 characters (the user's rule, 2026-12-24)", ()
   it("is 10 characters of text and the cell's padding, whatever is in the column", () => {
     expect(minColumnWidth(78.4)).toBe(Math.ceil(78.4 + CELL_PADDING));
     expect(minColumnWidth(78.4, "number")).toBe(103);
-    expect(minColumnWidth(78.4, "button")).toBe(103);
   });
 
   it("falls back to about 10 characters when the font can't be measured", () => {
     expect(minColumnWidth(0)).toBe(80 + CELL_PADDING);
   });
 
-  it("a picture column just fits its picture", () => {
+  it("columns without text never get wider for it: picture, checkbox, button", () => {
     expect(minColumnWidth(78.4, "image")).toBe(56);
+    expect(minColumnWidth(78.4, "boolean")).toBe(48);
+    expect(minColumnWidth(78.4, "button")).toBe(60);
   });
 });
 

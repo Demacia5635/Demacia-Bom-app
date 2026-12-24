@@ -117,10 +117,11 @@ export default function TableCell<T extends RowData>({
                         type="button"
                         onClick={(e) => { e.stopPropagation(); col.onButtonClick?.(row); }}
                         disabled={col.isDisabled?.(row) ?? false}
-                        title={col.buttonTitle}
+                        // The whole label on hover, for a label the column cuts short.
+                        title={col.buttonTitle ?? (col.rowButtonText?.(row) || col.buttonText || t("action"))}
                         className={`cell-btn ${col.rowButtonClass?.(row) ?? ""}`.trim()}
                     >
-                        {col.rowButtonText?.(row) || col.buttonText || t("action")}
+                        <span className="cell-btn-text">{col.rowButtonText?.(row) || col.buttonText || t("action")}</span>
                     </button>
                 );
             case "boolean":

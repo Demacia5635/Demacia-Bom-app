@@ -97,14 +97,23 @@ export const CELL_PADDING = 24;
 /** 10 characters of cell text (0.875rem), when the font can't be measured. */
 const TEN_CHARS_FALLBACK = 80;
 
+/** A tick column: the 16 px checkbox and the cell's padding. */
+const CHECKBOX_COLUMN_MIN = 48;
+/** A button column: as narrow as columns could always go (the button's label is cut with "…"). */
+const BUTTON_COLUMN_MIN = 60;
+
 /**
  * The narrowest a column can be: 10 characters of its text, whatever is in it
  * (longer values are cut with "…" and shown whole on hover; the user's rule,
- * 2026-12-24). A picture column just fits its 32 px picture.
+ * 2026-12-24). Columns without text never get wider for it: a picture column
+ * just fits its 32 px picture, a tick column its checkbox, and a button
+ * column keeps the old 60 px.
  * `tenChars`: the measured width of 10ch in the table's font (0 = unknown).
  */
 export function minColumnWidth(tenChars: number, type?: string): number {
   if (type === "image") return NARROW_IMAGE_WIDTH;
+  if (type === "boolean") return CHECKBOX_COLUMN_MIN;
+  if (type === "button") return BUTTON_COLUMN_MIN;
   return Math.ceil((tenChars > 0 ? tenChars : TEN_CHARS_FALLBACK) + CELL_PADDING);
 }
 
