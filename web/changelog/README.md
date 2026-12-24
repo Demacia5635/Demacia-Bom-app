@@ -44,6 +44,7 @@ One file per website version: `v<version>.md`, listing what that deploy changed 
 | [4.7.5](v4.7.5.md) | 2026-12-22 | AABB-000x parts fit in any assembly; panel 6.6.6, server 6.13.7 |
 | [4.7.6](v4.7.6.md) | 2026-12-24 | Columns shrink to 10 characters, titles wrap, numbers centred; panel 6.6.8 |
 | [4.7.7](v4.7.7.md) | 2026-12-24 | Tree view hides bought assemblies too; "Hide bought/standard parts" |
+| [4.7.8](v4.7.8.md) | 2026-12-24 | Makers as designers; Last updated = revision date; CSV matches the table |
 | [3.7.2](v3.7.2.md) | 2026-12-06 | One extension version in the top bar, plain-language extension notes |
 | [3.7.1](v3.7.1.md) | 2026-12-06 | Extension 6.0.0 shown in the top bar |
 | [3.7.0](v3.7.0.md) | 2026-12-05 | Six colour themes |
