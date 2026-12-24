@@ -66,6 +66,24 @@ describe("Onshape's base64 configuration (as the BOM gives it)", () => {
     expect(normalizeConfiguration(utf8)).toBe("Length=15;Size=M4 × 15");
   });
 
+  it("decodes the unpadded ones Onshape really sent (2714-0000, 6.6.11 stored them raw)", () => {
+    // Countersunk M4x0.7 x 15, set screw M5x0.8 x 25, countersunk M5x0.8 x 15 (read by Serv, 2026-12-24).
+    const real = [
+      "JTQwc2NwPUdVSiUyQlhoUXdhRDFhNjVnOExrb2VEcEdIRktBeVFXJTJCaGF4TjkyTGt6VlVRJTNEO0Jhc2ljRGlhbWV0ZXI9MC4wMDQrbWV0ZXI7SGVhZERpYW1ldGVyPTAuMDA3NTMrbWV0ZXI7SGVhZEZpbGxldD0yLjBFLTQrbWV0ZXI7SGVhZEhlaWdodD0wLjAwMjQ4K21ldGVyO0hleEtleURlcHRoPTAuMDAxNSttZXRlcjtIZXhLZXlTaXplPTAuMDAyNSttZXRlcjtMZW5ndGg9MC4wMTUrbWV0ZXI7UGl0Y2g9Ny4wRS00K21ldGVyO1RocmVhZExlbmd0aD0wLjAxNSttZXRlcjtUcmlhbmdsZUhlaWdodD02LjA2MjE3NzhFLTQrbWV0ZXI",
+      "JTQwc2NwPXJLY0MlMkJIeHglMkJvNWw0dkllUzRZZ1RIVzdvUTdLTWM2bHA1OFowJTJGc1dLdE0lM0Q7QmFzaWNEaWFtZXRlcj0wLjAwNSttZXRlcjtDb25lRGlhbWV0ZXI9MC4wMDEyNSttZXRlcjtMZW5ndGg9MC4wMjUrbWV0ZXI7TWlub3JEaWFtZXRlcj0wLjAwNDEzNDAwMDAwMDAwMDAwMDUrbWV0ZXI7UGl0Y2g9OC4wRS00K21ldGVyO1NvY2tldERlcHRoPTAuMDAzK21ldGVyO1NvY2tldFdpZHRoPTAuMDAyNSttZXRlcg",
+      "JTQwc2NwPU9SWXUlMkJOVVdMUFhadyUyRmloaVFkRjF6b0h4RSUyQmtsZGtERmJOZm1valNGZ2MlM0Q7QmFzaWNEaWFtZXRlcj0wLjAwNSttZXRlcjtIZWFkRGlhbWV0ZXI9MC4wMDk0MyttZXRlcjtIZWFkRmlsbGV0PTIuMEUtNCttZXRlcjtIZWFkSGVpZ2h0PTAuMDAzMTAwMDAwMDAwMDAwMDAwMyttZXRlcjtIZXhLZXlEZXB0aD0wLjAwMTkrbWV0ZXI7SGV4S2V5U2l6ZT0wLjAwMyttZXRlcjtMZW5ndGg9MC4wMTUrbWV0ZXI7UGl0Y2g9OC4wRS00K21ldGVyO1RocmVhZExlbmd0aD0wLjAxNSttZXRlcjtUcmlhbmdsZUhlaWdodD02LjkyODIwMzJFLTQrbWV0ZXI",
+    ];
+    const texts = real.map(normalizeConfiguration);
+    for (const [i, text] of texts.entries()) {
+      expect(real[i].length % 4).not.toBe(0);
+      expect(text.startsWith("@scp=")).toBe(true);
+      expect(text).toContain("Length=0.0");
+      expect(configurationForServer(real[i])).toBe(text); // under 500, sent as text
+    }
+    expect(texts[0]).toContain("BasicDiameter=0.004+meter");
+    expect(new Set(texts).size).toBe(3);
+  });
+
   it("leaves text that only looks like base64 as it is", () => {
     expect(normalizeConfiguration("abcd")).toBe("abcd"); // decodes to bytes, not name=value text
     expect(normalizeConfiguration("Size=M5")).toBe("Size=M5");
