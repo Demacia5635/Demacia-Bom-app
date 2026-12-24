@@ -233,7 +233,9 @@ body.light-theme-active {
   min-width: 0;
 }
 .td-content-wrapper.justify-center { justify-content: center; }
-.table-td.type-number .td-content-wrapper { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+/* Numbers (quantity, mass, counts) and revisions sit in the middle of their column (the user's rule, 2026-12-24). */
+.table-td.type-number .td-content-wrapper,
+.table-td[data-col-key="revision"] .td-content-wrapper { justify-content: center; font-variant-numeric: tabular-nums; }
 
 .cell-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .cell-empty { color: var(--tbl-empty); }
@@ -361,7 +363,7 @@ body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color
   font: inherit;
   user-select: text;
 }
-.cell-input.cell-number { text-align: right; }
+.cell-input.cell-number { text-align: center; }
 .cell-select {
   appearance: none;
   -webkit-appearance: none;
