@@ -14,7 +14,7 @@ import { PART_TYPES, partTypeLabel, partTypeOf } from "../bom/rows/partType";
 /** Set to Purchased on load for its vendor (vendorPurchased.ts), not published yet. */
 const vendorMarked = (row: AssemblyBomRow): boolean =>
   !!row.partTypeFromVendor && partTypeOf(row) === "purchased" && !!row.modified?.includes("partType");
-import { cardChanges, cardStatus, formatMass, revisionNote, type CardFacts, type CardStatus } from "./partCards";
+import { cardChanges, cardStatus, fieldTitle, formatMass, isCutOff, revisionNote, type CardFacts, type CardStatus } from "./partCards";
 import { useLanguage } from "../i18n/language";
 import { counted } from "../i18n/texts";
 import { tPs as t } from "../i18n/texts/partStudio";
@@ -301,6 +301,8 @@ function EditableField({
   const [draft, setDraft] = useState(value);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
+  // Checked on hover: the card's width changes with the panel's.
+  const [cut, setCut] = useState(false);
   useEffect(() => {
     if (editing) input.current?.select();
   }, [editing]);
@@ -344,7 +346,8 @@ function EditableField({
           type="button"
           className="ps-value"
           disabled={locked}
-          title={problem ?? (locked ? undefined : t("clickToEdit"))}
+          title={fieldTitle(value, cut, problem ?? (locked ? undefined : t("clickToEdit")))}
+          onMouseEnter={(e) => setCut(isCutOff(e.currentTarget))}
           onClick={() => {
             setDraft(value);
             setEditing(true);
@@ -359,10 +362,11 @@ function EditableField({
 }
 
 function ReadOnlyField({ label, value, note, title }: { label: string; value: string; note?: string; title?: string }) {
+  const [cut, setCut] = useState(false);
   return (
-    <div className="ps-field" title={title}>
+    <div className="ps-field" title={fieldTitle(note ? `${value} ${note}` : value, cut, title)}>
       <span className="ps-label">{label}</span>
-      <span className="ps-value ps-ro">
+      <span className="ps-value ps-ro" onMouseEnter={(e) => setCut(isCutOff(e.currentTarget))}>
         <bdi>{value}</bdi>
         {note && <span className="ps-muted ps-note"> {note}</span>}
       </span>
