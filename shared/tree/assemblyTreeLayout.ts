@@ -109,13 +109,18 @@ export interface TreeLayout {
   boxes: TreeBox[];
   parts: TreePart[];
   lines: TreeLine[];
+  /** How many bought/standard items "Hide bought/standard items" left out (parts and whole sub-assemblies). */
+  hidden: number;
 }
 
 /** Which text is measured: sizes differ (assemblyTree.css). */
 export type TextKind = "boxNumber" | "boxName" | "partNumber" | "partName" | "qty";
 
 export interface LayoutOptions {
-  /** Leave out bought parts (Standard Content, marked standard, vendor). */
+  /**
+   * Leave out bought/standard items: parts and whole sub-assemblies whose part
+   * type is Standard or Purchased (isBoughtType), with everything under them.
+   */
   hidePurchased?: boolean;
   /** Full names: boxes and part labels grow to fit them. */
   longNames?: boolean;
@@ -254,6 +259,13 @@ export function layoutTreeInput(rootInput: TreeInput, options: LayoutOptions = {
   const boxH = options.assemblyImages ? BOX_H_IMAGE : BOX_H;
   const rowH = options.partImages ? PART_ROW_IMAGE : PART_ROW;
   let seq = 0;
+  let hidden = 0;
+  /** Left out by hidePurchased (counted for the "hidden" note). */
+  const hide = (bought: boolean) => {
+    if (!options.hidePurchased || !bought) return false;
+    hidden++;
+    return true;
+  };
 
   const boxWidth = (catalogNumber: string, name: string, quantity: number, image: boolean) => {
     const imageW = image ? BOX_IMAGE + BOX_IMAGE_GAP : 0;
@@ -328,10 +340,11 @@ export function layoutTreeInput(rootInput: TreeInput, options: LayoutOptions = {
         };
         return { ...item, w: partTextWidth(item) };
       })
-      .filter((p) => !(options.hidePurchased && p.purchased))
+      .filter((p) => !hide(p.purchased))
       .sort((a, b) => Number(a.purchased) - Number(b.purchased) || byCatalogNumber(a, b));
 
     const subs = [...input.subs]
+      .filter((sub) => !hide(sub.bought))
       .sort((a, b) => byCatalogNumber({ catalogNumber: a.catalogNumber.trim(), name: a.name }, { catalogNumber: b.catalogNumber.trim(), name: b.name }))
       .map((sub) => layoutNode(sub, false));
 
@@ -400,5 +413,5 @@ export function layoutTreeInput(rootInput: TreeInput, options: LayoutOptions = {
   };
 
   const block = layoutNode(rootInput, true);
-  return { width: block.width, height: block.height, boxes: block.boxes, parts: block.parts, lines: block.lines };
+  return { width: block.width, height: block.height, boxes: block.boxes, parts: block.parts, lines: block.lines, hidden };
 }

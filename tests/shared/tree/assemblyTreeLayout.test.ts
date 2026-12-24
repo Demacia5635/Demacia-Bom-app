@@ -206,3 +206,42 @@ describe("problems (the panel's row problems on the diagram)", () => {
     expect(layout.boxes[0].problem).toBe("");
   });
 });
+
+describe("Hide bought/standard items: whole bought sub-assemblies too", () => {
+  const part = (id: string, purchased = false) => ({ id, catalogNumber: purchased ? "" : `9901-30${id}`, name: `Part ${id}`, quantity: 1, purchased, imageSrc: "" });
+  const sub = (id: string, bought: boolean, parts: ReturnType<typeof part>[], subs: never[] = []) => ({ id, catalogNumber: bought ? "" : `9901-3${id}0`, name: id, quantity: 2, bought, missing: false, imageSrc: "", parts, subs });
+  // As the panel draws it (bought assemblies with their insides): a motor and a bearing bought whole.
+  const input = {
+    id: "root", catalogNumber: "9901-3000", name: "Demo 3000", quantity: 1, bought: false, missing: false, imageSrc: "",
+    parts: [part("01"), part("nut", true)],
+    subs: [sub("motor", true, [part("m1"), part("m2")]), sub("bearing", true, [part("b1")]), sub("10", false, [part("11")])],
+  };
+
+  it("leaves out a bought sub-assembly and everything in it", () => {
+    const layout = layoutTreeInput(input, { hidePurchased: true });
+    expect(layout.boxes.map((b) => b.bomId)).toEqual(["root", "10"]);
+    expect(layout.parts.map((p) => p.partId).sort()).toEqual(["01", "11"]);
+  });
+
+  it("counts what it left out: bought parts and bought sub-assemblies (not their insides)", () => {
+    expect(layoutTreeInput(input, { hidePurchased: true }).hidden).toBe(3);
+    expect(layoutTreeInput(input).hidden).toBe(0);
+  });
+
+  it("unticked, the bought sub-assemblies are drawn (dashed) with their insides", () => {
+    const layout = layoutTreeInput(input);
+    expect(layout.boxes.filter((b) => b.bought).map((b) => b.bomId)).toEqual(["bearing", "motor"]);
+    expect(layout.parts.map((p) => p.partId)).toEqual(expect.arrayContaining(["m1", "m2", "b1", "nut"]));
+  });
+});
+
+describe("Hide bought/standard items on the website's database tree", () => {
+  it("a bought sub-assembly (part type Purchased) is left out and counted", () => {
+    const top = bom("9901-4000", ["motor-bom"], ["9901-4001"]);
+    const motor = bom("motor-bom", [], [], { catalogNumber: "", partType: "purchased" } as Partial<BomModel>);
+    const t = treeOf(top, [motor], [part("9901-4001")]);
+    const layout = layoutTree(t, { hidePurchased: true });
+    expect(layout.boxes.map((b) => b.bomId)).toEqual(["9901-4000"]);
+    expect(layout.hidden).toBe(1);
+  });
+});

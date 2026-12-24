@@ -69,7 +69,7 @@ export function useWorkOrderFilters() {
         [
             methodFilter.length > 0 && `Production method: ${methodFilter.map(englishOptionLabel).join(", ")}`,
             priorityFilter.length > 0 && `Priority: ${priorityFilter.map(englishOptionLabel).join(", ")}`,
-            hidePurchased && "bought items hidden",
+            hidePurchased && "bought/standard items hidden",
             hideFinished && "finished parts hidden",
         ].filter((line): line is string => !!line);
 
