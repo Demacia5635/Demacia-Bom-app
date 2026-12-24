@@ -15,6 +15,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
+| [6.6.8](6.6.8/v6.6.8.md) | 2026-12-24 (hosted panel) | Mass in grams and read with its unit; columns shrink; numbers centred |
 | [6.6.7](6.6.7/v6.6.7.md) | 2026-12-23 (hosted panel) | No more false "no catalog number" warning on assemblies |
 | [6.6.6](6.6.6/v6.6.6.md) | 2026-12-22 (hosted panel) | AutoCATNUM fixes and Part Studios; numbers written to Onshape; vendor parts Purchased |
 | [6.6.5](6.6.5/v6.6.5.md) | 2026-12-22 (hosted panel) | A mirrored copy and its original share their part type |

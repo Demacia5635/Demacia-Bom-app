@@ -47,7 +47,8 @@ export function useColumnResize(
       return () => ro.disconnect();
   }, [columns, columnWidths, defaultColWidth, minLastColWidth, wrapperRef]);
 
-  const handleResizeStart = (e: React.PointerEvent, key: string) => {
+  /** `min`: the narrowest the column can go (10 characters, Table's minWidthOf). */
+  const handleResizeStart = (e: React.PointerEvent, key: string, min = 60) => {
       e.stopPropagation();
       e.preventDefault();
 
@@ -60,6 +61,21 @@ export function useColumnResize(
 
       const initialWidth = colElement ? colElement.getBoundingClientRect().width : th.getBoundingClientRect().width;
       const startX = e.clientX;
+      // The table is as wide as its columns add up to: it grows and shrinks with this one.
+      const startTableWidth = table ? table.getBoundingClientRect().width : 0;
+      // While dragging, the widths are set on the page directly; when it ends they go back
+      // as they were and Table renders the new width. Otherwise a width Table changes
+      // (a frozen column capped on a narrow table, a minimum) would stay as dragged, and
+      // the frozen columns' offsets would no longer match it.
+      const startColStyle = colElement?.style.width ?? '';
+      const startTableStyle = table?.style.width ?? '';
+      // Frozen cells right of this column move with its edge while dragging.
+      const frozenAfter = table
+          ? Array.from(table.querySelectorAll<HTMLElement>('.cell-frozen')).filter((cell) => {
+                const index = cell.tagName === 'TH' ? Array.from(cell.parentNode?.children || []).indexOf(cell) : Number(cell.dataset.c) + 1;
+                return index > colIndex;
+            }).map((cell) => ({ cell, left: cell.style.left, start: parseFloat(cell.style.left) || 0 }))
+          : [];
       const wrapper = th.closest('.table-wrapper') as HTMLElement;
 
       let currentWidth = initialWidth;
@@ -74,9 +90,10 @@ export function useColumnResize(
       targetElement.setPointerCapture(e.pointerId);
 
       const applyWidth = (w: number) => {
-          currentWidth = Math.max(60, w);
+          currentWidth = Math.max(min, w);
           if (colElement) colElement.style.width = `${currentWidth}px`;
-          if (table) table.style.width = 'max-content';
+          if (table) table.style.width = `${startTableWidth + currentWidth - initialWidth}px`;
+          for (const f of frozenAfter) f.cell.style.left = `${f.start + currentWidth - initialWidth}px`;
       };
 
       const tick = () => {
@@ -128,6 +145,10 @@ export function useColumnResize(
           targetElement.removeEventListener('pointermove', onPointerMove);
           for (const type of END_EVENTS) targetElement.removeEventListener(type, endResize);
           if (targetElement.hasPointerCapture(endEvent.pointerId)) targetElement.releasePointerCapture(endEvent.pointerId);
+
+          if (colElement) colElement.style.width = startColStyle;
+          if (table) table.style.width = startTableStyle;
+          for (const f of frozenAfter) f.cell.style.left = f.left;
 
           setColumnWidths(prev => ({ ...prev, [key]: currentWidth }));
       };

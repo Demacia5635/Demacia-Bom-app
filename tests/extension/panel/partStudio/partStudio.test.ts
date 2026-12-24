@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 // Telemetry (reached through the imports) listens for the page closing: give it a stand-in.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
 const { partToBomItem } = await import("../../../../extension/panel/partStudio/loadPartStudio");
-const { cardChanges, cardProblems, cardStatus, formatMass, partPublishChecks, publishBlocker, revisionNote } = await import("../../../../extension/panel/partStudio/partCards");
+const { cardChanges, cardProblems, cardStatus, fieldTitle, formatMass, isCutOff, partPublishChecks, publishBlocker, revisionNote } = await import("../../../../extension/panel/partStudio/partCards");
 const { retrackRow, withChangeTracking } = await import("../../../../extension/panel/bom/rows/rowRules");
 const { testRow } = await import("../bom/rows/testRows");
 
@@ -46,6 +46,23 @@ describe("a Part Studio part as a BOM line", () => {
   });
 });
 
+describe("a card field's hover text", () => {
+  it("shows the full value first when it is cut off, then the note", () => {
+    expect(fieldTitle("A very long part name", true, "Click to edit")).toBe("A very long part name\nClick to edit");
+    expect(fieldTitle("A very long part name", true)).toBe("A very long part name");
+  });
+  it("shows only the note when the value fits", () => {
+    expect(fieldTitle("Plate", false, "Click to edit")).toBe("Click to edit");
+    expect(fieldTitle("Plate", false)).toBeUndefined();
+    expect(fieldTitle("", true, "Missing")).toBe("Missing");
+  });
+  it("tells a cut-off box by its text running past it", () => {
+    expect(isCutOff({ scrollWidth: 120, clientWidth: 80 } as HTMLElement)).toBe(true);
+    expect(isCutOff({ scrollWidth: 80, clientWidth: 80 } as HTMLElement)).toBe(false);
+    expect(isCutOff(null)).toBe(false);
+  });
+});
+
 describe("a card's status, changes and revision", () => {
   it("a part not saved yet is new, revision 1 on Publish", () => {
     const row = withChangeTracking(testRow({ name: "New" }), null);
@@ -83,9 +100,10 @@ describe("a card's status, changes and revision", () => {
   });
 
   it("shows mass in grams below a kilogram", () => {
-    expect(formatMass(0.0123)).toBe("12.3 g");
+    expect(formatMass(0.0123)).toBe("12 g");
+    expect(formatMass(0.0042)).toBe("4.2 g");
     expect(formatMass(0.25)).toBe("250 g");
-    expect(formatMass(1.5)).toBe("1.50 kg");
+    expect(formatMass(1.5)).toBe("1,500 g");
     expect(formatMass(0)).toBe("—");
   });
 });

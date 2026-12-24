@@ -10,6 +10,7 @@ import { findWorkOrderProblems } from "../bom/problems/workOrderProblems";
 import { listPublishChecks, type SavedRecords } from "../bom/publish/publishSummary";
 import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
 import { CATALOG_NUMBER_FORMAT } from "../../../shared/util/parts/catalogNumbers";
+import { formatGrams } from "../../../shared/util/parts/mass";
 import { describeFieldValue, FIELD_LABELS, hasNoRevision, isLockedRow, MATERIAL_IN_ONSHAPE_NOTE, needsCatalogNumber } from "../bom/rows/rowRules";
 import { normalizeCatalogNumber } from "../bom/rows/sameParts";
 import type { SavedExtras } from "./loadPartStudio";
@@ -35,11 +36,21 @@ export interface CardFacts {
   modelChanged?: boolean;
 }
 
+/**
+ * A card field's hover text: the full value first when the card cuts it off
+ * with "…", then the field's own note (its problem, "Click to edit").
+ */
+export function fieldTitle(value: string, cut: boolean, note?: string): string | undefined {
+  const lines = [cut && value ? value : "", note ?? ""].filter(Boolean);
+  return lines.length ? lines.join("\n") : undefined;
+}
+
+/** True when the element's text runs past its box (shown with "…"). */
+export const isCutOff = (el: HTMLElement | null): boolean => !!el && el.scrollWidth > el.clientWidth;
+
 /** Mass as the card shows it: grams, from the row's kilograms. */
 export function formatMass(kg: number | undefined): string {
-  if (!kg) return "—";
-  const g = kg * 1000;
-  return g >= 1000 ? `${(g / 1000).toFixed(2)} kg` : `${g >= 100 ? Math.round(g) : Math.round(g * 10) / 10} g`;
+  return formatGrams(kg) || "—";
 }
 
 /** What differs from the saved record: edits (and Onshape's changes), mass, size, shape. */

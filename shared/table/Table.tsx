@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useColumnResize } from "./hooks/useColumnResize";
-import { clearTableLayout, narrowFrozenWidths, readTableLayout, TREE_INDENT, treeColumnIndexOf, treeColumnMinWidth, writeTableLayout } from "./tableLayout";
+import { CELL_PADDING, clearTableLayout, fitColumnWidths, minColumnWidth, narrowFrozenWidths, readTableLayout, TREE_INDENT, treeColumnIndexOf, treeColumnMinWidth, writeTableLayout } from "./tableLayout";
 import ProblemTip from "./ProblemTip";
 import TableCell, { type HiddenBelow } from "./TableCell";
 import { WarnIcon } from "./WarnIcon";
@@ -185,6 +185,8 @@ interface TableParam<T extends RowData> {
 
 /** Width of the row-number column (Excel's row headers), in px. */
 const ROW_NUM_WIDTH = 44;
+/** Below this, a header's sides shrink to the ▾ so its title has room to wrap (.th-narrow). */
+const NARROW_HEADER = 150;
 
 const valueOf = (row: RowData, key: string): unknown => (row as unknown as Record<string, unknown>)[key];
 
@@ -268,6 +270,14 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
         ro.observe(wrapper);
         return () => ro.disconnect();
     }, [wrapperRef]);
+    // 10 characters in the cells' font: a column's narrowest width (minColumnWidth).
+    const tenCharsRef = useRef<HTMLSpanElement>(null);
+    const [tenChars, setTenChars] = useState(0);
+    useLayoutEffect(() => {
+        const measure = () => setTenChars(tenCharsRef.current?.getBoundingClientRect().width ?? 0);
+        measure();
+        document.fonts?.ready.then(measure).catch(() => {});
+    }, []);
     // A narrow table (a phone, the side panel): frozen columns are capped (colWidth).
     const isNarrow = frozenColumns > 0 && wrapperWidth > 0 && wrapperWidth < 640;
 
@@ -479,7 +489,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
     // ---- column sizes -----------------------------------------------------------
 
     // Fits a column to its longest shown value (double-click on its resize handle).
-    const handleResizeDoubleClick = (e: React.MouseEvent, key: string, label: string) => {
+    const handleResizeDoubleClick = (e: React.MouseEvent, key: string, label: string, min: number) => {
         e.stopPropagation();
         let maxChars = label.length + 4; // the title is uppercase, with the ▾ beside it
         visibleData.forEach(row => {
@@ -491,7 +501,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
         });
 
         const tightFitWidth = Math.ceil((maxChars * 7.5) + 32);
-        setColumnWidths(prev => ({ ...prev, [key]: Math.max(70, tightFitWidth) }));
+        setColumnWidths(prev => ({ ...prev, [key]: Math.max(min, tightFitWidth) }));
     };
 
     const handleAddRow = (parentId: string | null = null) => {
@@ -520,9 +530,10 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
     // that isn't a picture, only when something in the table can expand.
     const treeColumnIndex = treeColumnIndexOf(columns);
     const isTree = renderedRows.some((row) => isParent(row.id) || (row.level ?? 0) > 0);
-    // Wide enough for the deepest shown row's indent, arrow and name.
-    const treeMin = isTree ? treeColumnMinWidth(Math.max(0, ...renderedRows.map((row) => row.level ?? 0))) : 0;
-    const minWidthOf = (idx: number) => (idx === treeColumnIndex ? treeMin : 0);
+    // Wide enough for the deepest shown row's indent, arrow and 10 characters of its name.
+    const treeMin = isTree ? treeColumnMinWidth(Math.max(0, ...renderedRows.map((row) => row.level ?? 0)), tenChars > 0 ? Math.ceil(tenChars + CELL_PADDING / 2) : undefined) : 0;
+    // Any column can be narrowed to 10 characters; what doesn't fit is cut with "…" (shown whole on hover).
+    const minWidthOf = (idx: number) => Math.max(minColumnWidth(tenChars, columns[idx]?.type), idx === treeColumnIndex ? treeMin : 0);
 
     // On a narrow table the frozen columns share at most half its width (QW25).
     const frozenCaps = isNarrow
@@ -549,13 +560,20 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
     const colWidth = (col: ColumnConfig, idx: number): number => {
         return frozenCaps.get(col.key) ?? Math.max(baseColWidth(col, idx), minWidthOf(idx), columnWidths[col.key] === undefined ? titleWidth(col) : 0);
     };
+    // The widths shown; the table is exactly as wide as they add up to (the last one fills any room left).
+    const shownWidths = fitColumnWidths(
+        columns.map((col, idx) => colWidth(col, idx)),
+        columns.map((col, idx) => frozenCaps.get(col.key) ?? minWidthOf(idx)),
+        wrapperWidth - ROW_NUM_WIDTH
+    );
+    const shownTableWidth = ROW_NUM_WIDTH + shownWidths.reduce((sum, w) => sum + w, 0);
 
     // Frozen columns stick to the left, after the row numbers; each one's offset is the width of those before it.
     const frozenCount = Math.min(frozenColumns, Math.max(columns.length - 1, 0));
     const frozenLeft: number[] = [];
     for (let i = 0, left = ROW_NUM_WIDTH; i < frozenCount; i++) {
         frozenLeft.push(left);
-        left += colWidth(columns[i], i);
+        left += shownWidths[i];
     }
     // A sideways scroll never ends with a column cut off under the frozen ones.
     useColumnSnap(wrapperRef, frozenCount);
@@ -621,11 +639,11 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                     ...(stickyHeader && fitHeight !== null ? { maxHeight: `${fitHeight}px` } : {}),
                 }}
             >
-                <table className="custom-table">
+                <table className="custom-table" style={{ width: shownTableWidth }}>
                     <colgroup>
                         <col style={{ width: ROW_NUM_WIDTH }} />
                         {columns.map((col, idx) => (
-                            <col key={col.key} style={{ width: colWidth(col, idx) }} />
+                            <col key={col.key} style={{ width: shownWidths[idx] }} />
                         ))}
                     </colgroup>
                     <thead>
@@ -652,7 +670,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                         onDrop={() => handleDrop(index)}
                                         onDragEnd={resetDragState}
                                         onContextMenu={(e) => handleContextMenu(e, col.key)}
-                                        className={`table-th ${col.type === 'image' ? 'th-image' : ''} ${stickyHeader ? 'th-sticky' : ''} ${frozenClass(index)} ${draggedIdx === index ? 'dragging-active' : ''} ${getDropIndicatorClass(index)} ${grid.colInSelection(index) ? 'th-in-selection' : ''}`}
+                                        className={`table-th ${col.type === 'image' ? 'th-image' : ''} ${shownWidths[index] < NARROW_HEADER ? 'th-narrow' : ''} ${stickyHeader ? 'th-sticky' : ''} ${frozenClass(index)} ${draggedIdx === index ? 'dragging-active' : ''} ${getDropIndicatorClass(index)} ${grid.colInSelection(index) ? 'th-in-selection' : ''}`}
                                         style={frozenStyle(index)}
                                     >
                                         <div className="th-content-wrapper">
@@ -692,8 +710,8 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                         <div
                                             className="col-resize-handle"
                                             aria-hidden="true"
-                                            onPointerDown={(e) => handleResizeStart(e, col.key)}
-                                            onDoubleClick={(e) => handleResizeDoubleClick(e, col.key, col.label)}
+                                            onPointerDown={(e) => handleResizeStart(e, col.key, minWidthOf(index))}
+                                            onDoubleClick={(e) => handleResizeDoubleClick(e, col.key, col.label, minWidthOf(index))}
                                         />
                                     </th>
                                 );
@@ -777,6 +795,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                 </table>
             </div>
 
+            <span ref={tenCharsRef} className="tbl-ten-chars" aria-hidden="true" />
             <ProblemTip tip={problemTip} />
 
             {/* Synced Bottom Horizontal Scrollbar */}
