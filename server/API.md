@@ -107,7 +107,7 @@ These come before the client-secret and sign-in checks: they say only what `GET 
 
 ### Records
 
-Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `updatedAt` and, once anyone sent `X-Updated-By`, `updatedBy`. The fields are in `server/models/`. The server sets `id`, `createdAt`, `updatedAt` and `updatedBy` itself: a body can't set them.
+Parts, BOMs and work orders each have a string `id` (unique), `createdAt`, `updatedAt` and, once anyone sent `X-Updated-By`, `updatedBy`. The fields are in `server/models/`. The server sets `id`, `createdAt`, `updatedAt` and `updatedBy` itself: a body can't set them. The same goes for a BOM's `publishedAt` (below).
 
 **A part is its catalog number** (the user's rule, 2026-12-05: "if it has the same catalog number, it's the same part; the Onshape ID is a bonus"). A part's `id` never changes, so BOM and work-order links to it hold. Its Onshape key (`onshapeID`, `onshapeURL`) is an attribute that each publish updates. When Onshape gives a part a new ID, the panel finds the record by its catalog number and saves it, so the record follows the part.
 - Only **made parts** count: Standard Content, marked-standard parts and parts with a `vendor` often share vendor numbers or placeholders, so they keep their Onshape key as identity.
@@ -411,7 +411,7 @@ Every part and BOM has a type (#44), the extension's picklist that replaced the 
 | `GET /publishedElsewhere?documentID=&elementID=&wvmType=&wvmID=` | | Read-only: whether this Onshape assembly is already saved from another workspace or version, in which case saving it from this one is refused with `ASSEMBLY_PUBLISHED_ELSEWHERE`. Returns `{ elsewhere: false }` or `{ elsewhere: true, bom: { id, name, catalogNumber, onshapeURL, onshapeID: { documentID, wvmType, wvmID, elementID } } }`. Missing or malformed parameters give `400`. |
 | `GET /usedIn/:id` | | The BOMs that use this one as a sub-assembly, by name: `[{ id, name, catalogNumber, quantity, driveFileId, avatarID, imageUrl, thumbnailURL }]`. `quantity` is how many of it each one lists; the image fields appear only when set. An empty list when nothing uses it. |
 | `GET /id/:id` | | The BOM, or `404`. |
-| `POST /id/:id` | The BOM's fields | Creates or updates it: `201` or `200`, with the record. Refused with `409` when its folder name would clash (below). The extension's publish only: a website session gets `400 NOT_EDITABLE_ON_WEBSITE`. `partType`: see [Part type](#part-type-parttype). |
+| `POST /id/:id` | The BOM's fields | Creates or updates it: `201` or `200`, with the record. Refused with `409` when its folder name would clash (below). The extension's publish only: a website session gets `400 NOT_EDITABLE_ON_WEBSITE`. `partType`: see [Part type](#part-type-parttype). **`published: true`** in the body (not stored) marks the save as the panel's publish: the server sets `publishedAt` to now, only when the save comes from the extension (an extension session, or unsigned from the extension's `Origin`). Any other save leaves `publishedAt` as it is, and a `publishedAt` in the body is ignored. It comes back with the BOM on every read; BOMs not published since server 6.14 have none. Not in the audit log. |
 | `DELETE /id/:id` | | **Turned off:** `405` "Deleting BOMs is turned off". |
 | `GET /d/:documentID/wvmT/:wvmType/wvmI/:wvmID/e/:elementID/b/:bomID` | | The BOM with this Onshape identity, or `404`. |
 | `POST` (same path) | The BOM's fields | Creates or updates it; `onshapeID` is taken from the path. |
