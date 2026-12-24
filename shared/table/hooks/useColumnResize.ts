@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 import type { ColumnConfig } from "../Table";
+import { userWidthOf } from "../tableLayout";
 
 /**
  * A Table's column widths: set by dragging a header's edge (handleResizeStart,
@@ -34,7 +35,7 @@ export function useColumnResize(
 
           const othersWidth = columns
               .slice(0, -1)
-              .reduce((sum, c) => sum + (columnWidths[c.key] || c.width || defaultColWidth), 0);
+              .reduce((sum, c) => sum + (userWidthOf(c, columnWidths) || c.width || defaultColWidth), 0);
 
           const available = wrapper.clientWidth - othersWidth;
           setAutoLastColWidth(Math.max(minLastColWidth, available));

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useColumnResize } from "./hooks/useColumnResize";
-import { CELL_PADDING, clearTableLayout, fitColumnWidths, minColumnWidth, narrowFrozenWidths, readTableLayout, TREE_INDENT, treeColumnIndexOf, treeColumnMinWidth, writeTableLayout } from "./tableLayout";
+import { CELL_PADDING, clearTableLayout, fitColumnWidths, isResizableColumn, minColumnWidth, userWidthOf, narrowFrozenWidths, readTableLayout, TREE_INDENT, treeColumnIndexOf, treeColumnMinWidth, writeTableLayout } from "./tableLayout";
 import ProblemTip from "./ProblemTip";
 import TableCell, { type HiddenBelow } from "./TableCell";
 import { WarnIcon } from "./WarnIcon";
@@ -530,7 +530,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
     /** The column's width as set, or its default (the last one stretches to fill the table). */
     const baseColWidth = (col: ColumnConfig, idx: number): number => {
         const isLast = idx === columns.length - 1;
-        return columnWidths[col.key] ?? (isLast && autoLastColWidth !== null ? Math.max(minLastColWidth, autoLastColWidth - ROW_NUM_WIDTH) : col.width ?? defaultColWidth);
+        return userWidthOf(col, columnWidths) ?? (isLast && autoLastColWidth !== null ? Math.max(minLastColWidth, autoLastColWidth - ROW_NUM_WIDTH) : col.width ?? defaultColWidth);
     };
 
     // The tree (each row's indent and expand arrow) goes in the first column
@@ -565,7 +565,7 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
 
     /** Width of the column at `idx`: as set, capped when frozen on a narrow table. */
     const colWidth = (col: ColumnConfig, idx: number): number => {
-        return frozenCaps.get(col.key) ?? Math.max(baseColWidth(col, idx), minWidthOf(idx), columnWidths[col.key] === undefined ? titleWidth(col) : 0);
+        return frozenCaps.get(col.key) ?? Math.max(baseColWidth(col, idx), minWidthOf(idx), userWidthOf(col, columnWidths) === undefined ? titleWidth(col) : 0);
     };
     // The widths shown; the table is exactly as wide as they add up to (the last one fills any room left).
     const shownWidths = fitColumnWidths(
@@ -714,12 +714,15 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                                 )}
                                             </span>
                                         </div>
-                                        <div
-                                            className="col-resize-handle"
-                                            aria-hidden="true"
-                                            onPointerDown={(e) => handleResizeStart(e, col.key, minWidthOf(index))}
-                                            onDoubleClick={(e) => handleResizeDoubleClick(e, col.key, col.label, minWidthOf(index))}
-                                        />
+                                        {/* A picture column keeps its width: no handle (isResizableColumn). */}
+                                        {isResizableColumn(col) && (
+                                            <div
+                                                className="col-resize-handle"
+                                                aria-hidden="true"
+                                                onPointerDown={(e) => handleResizeStart(e, col.key, minWidthOf(index))}
+                                                onDoubleClick={(e) => handleResizeDoubleClick(e, col.key, col.label, minWidthOf(index))}
+                                            />
+                                        )}
                                     </th>
                                 );
                             })}
