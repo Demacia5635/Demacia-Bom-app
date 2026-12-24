@@ -27,6 +27,7 @@ vi.mock("../../../../../shared/util/api/ApiService", async (real) => ({ ...(awai
 const { publishPart, PublishPartError } = await import("../../../../../extension/panel/bom/publish/publishPart");
 const { retrackRow, withChangeTracking } = await import("../../../../../extension/panel/bom/rows/rowRules");
 const { testRow } = await import("../rows/testRows");
+const { STL_UNITS } = await import("../../../../../extension/panel/bom/publish/stlUnits");
 
 /** A saved part, its name and engineer edited here. */
 const edited = (fields = {}) =>
@@ -60,6 +61,21 @@ describe("publishing one part of a Part Studio", () => {
     expect(api.finishStaging).toHaveBeenCalled();
     expect(result.row.modified).toEqual([]);
     expect(result.row.source).toBe("db");
+  });
+
+  it("keeps the saved files when the Part Studio changed but this part's shape didn't", async () => {
+    // Saved from model v1 with shape "abc"; now v2, and the shape read is still "abc".
+    const row = edited();
+    await publishPart({ ...row, saved: { ...row.saved, stlUnits: STL_UNITS, geometryHash: "abc" } }, opts);
+    expect(api.syncPartFilesToDrive).not.toHaveBeenCalled();
+    expect(api.upsertPartById).toHaveBeenCalledWith("p", expect.objectContaining({ avatarID: "old-img", stlLink: "old-stl", filesModelVersion: "v2|", geometryHash: "abc" }));
+  });
+
+  it("exports again when the part's shape changed", async () => {
+    const row = edited();
+    await publishPart({ ...row, saved: { ...row.saved, geometryHash: "older" } }, opts);
+    expect(api.syncPartFilesToDrive).toHaveBeenCalledWith(expect.anything(), "JHD", expect.anything(), expect.objectContaining({ only: ["thumbnail", "stl"] }));
+    expect(api.upsertPartById).toHaveBeenCalledWith("p", expect.objectContaining({ avatarID: "new-img", stlLink: "new-stl", geometryHash: "abc" }));
   });
 
   it("an unknown mass isn't sent (the saved one stays)", async () => {
