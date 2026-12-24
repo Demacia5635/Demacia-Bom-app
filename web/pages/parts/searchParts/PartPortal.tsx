@@ -22,7 +22,7 @@ import { kgToGrams } from "../../../util/mass";
 import { PART_PORTAL_FIELDS } from "../../../util/partEditFields";
 import { localeOf } from "../../../../shared/i18n/language";
 import { strings } from "./searchParts.strings";
-import { STANDARD_PART_ENGINEER } from "../../../util/standardItems";
+import { designerText } from "../../../../shared/util/parts/designer.strings";
 
 /**
  * The fields this form edits (#42): comments and price, on every part. The
@@ -238,8 +238,8 @@ const PartPortal: React.FC<{ part: PartModel; onSaved?: (part: PartModel) => voi
                         <input
                             type="text"
                             name="engineer"
-                            // Shown only: the stored "Standard Part" reads as the item term.
-                            value={formData.engineer === STANDARD_PART_ENGINEER ? t("standardItemEngineer") : formData.engineer || ""}
+                            // Shown only (designerText): a purchased item's producer, "Standard Item" for a standard one.
+                            value={designerText(formData)}
                             readOnly
                             placeholder="—"
                             className={`w-full border rounded-lg px-3 py-1.5 text-xs focus:outline-none ${readOnlyField}`}

@@ -57,13 +57,36 @@ export function configTag(configuration: string | undefined): string {
 export function normalizeConfiguration(configuration: string | null | undefined): string {
   let c = String(configuration ?? "").trim();
   if (!c || c.toLowerCase() === "default") return "";
+  // Onshape's BOM gives it base64-encoded ("JTQwc2NwPW..." is "%40scp=..."): decoded first.
+  c = fromBase64Configuration(c) ?? c;
+  // Split before decoding, so a value's own encoded ";" stays in its value.
+  if (c.includes("=")) return c.split(";").map((p) => percentDecoded(p.trim())).filter(Boolean).sort().join(";");
+  return percentDecoded(c);
+}
+
+/** Percent-decoded ("%40scp" -> "@scp"), or as it is when it isn't valid percent-encoding. */
+function percentDecoded(text: string): string {
+  if (!/%[0-9a-f]{2}/i.test(text)) return text;
   try {
-    if (/%[0-9a-f]{2}/i.test(c)) c = decodeURIComponent(c);
+    return decodeURIComponent(text);
   } catch {
-    /* not percent-encoded after all: kept as it is */
+    return text;
   }
-  if (c.includes("=")) c = c.split(";").map((p) => p.trim()).filter(Boolean).sort().join(";");
-  return c;
+}
+
+/**
+ * Onshape's encoded configuration: base64 of "name=value;..." text. Null
+ * when `text` isn't that (plain "name=value" text, or base64 of something
+ * else), so it's used as it is.
+ */
+function fromBase64Configuration(text: string): string | null {
+  if (text.length < 4 || text.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(text)) return null;
+  try {
+    const decoded = atob(text);
+    return /^[\x20-\x7e]+$/.test(decoded) && decoded.includes("=") ? decoded : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The server's limit for a configuration it stores or compares (isConfiguration). */

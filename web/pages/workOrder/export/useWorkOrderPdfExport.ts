@@ -6,6 +6,7 @@ import type { WorkOrderModel } from "../../../../shared/util/misc/models";
 import type { Progress } from "../../../util/workOrders/workOrderProgress";
 import { showToast } from "../../../../shared/util/misc/toast";
 import { optionLabel } from "../table/workOrderOptions";
+import { designerOfRow } from "../table/WorkOrderColumns";
 import { partTypeLabel } from "../../../util/partTypeLabel";
 import { partTypeOf } from "../../../../shared/util/parts/partType";
 import { workOrderTitle } from "../../../util/workOrders/workOrderAddress";
@@ -108,7 +109,7 @@ export function useWorkOrderPdfExport({ rowFromElement, workOrder, assembly, tot
           cells: [
             r.catalogNumber,
             r.name,
-            r.designer,
+            designerOfRow(r),
             r.revision ?? "",
             partTypeLabel(r.partType ?? partTypeOf(r)),
             String(r.quantityTotal ?? ""),

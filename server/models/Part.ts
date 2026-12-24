@@ -33,6 +33,9 @@ const partSchema = new mongoose.Schema(
     catalogKey: { type: String },
     // Set only by the server (controllers/parts/partRevision.ts); none on standard parts.
     revision: { type: Number },
+    // When the revision was last set or raised (controllers/parts/partRevision.ts);
+    // cleared with it. Older parts get one from the dates backfill.
+    revisionAt: { type: Date },
     description: { type: String },
     engineer: { type: String },
 

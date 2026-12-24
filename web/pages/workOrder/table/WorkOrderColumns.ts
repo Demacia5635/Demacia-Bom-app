@@ -4,6 +4,11 @@ import { cadLinkColumn, fileDownloadColumns } from "../../shared/partColumns";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
 import { isPurchasedPart } from "../../../../shared/util/misc/models";
 import { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, optionLabel, PRIORITIES, valueColour } from "./workOrderOptions";
+import { englishOptionLabel } from "../../../../shared/util/workOrders/workOrders.strings";
+import { designerText } from "../../../../shared/util/parts/designer.strings";
+
+/** A work-order row's Designer text: the row holds the saved designer under `designer`. */
+export const designerOfRow = (row: WorkOrderTableRow, english = false) => designerText({ ...row, engineer: row.designer }, english);
 import { strings } from "../workOrder.strings";
 import { fillIn } from "../../../../shared/i18n/language";
 import { isPurchasedRow } from "../filters/useWorkOrderFilters";
@@ -21,16 +26,20 @@ type Translate = typeof strings.t;
  * The work order's columns, labelled in the language now (call it again when
  * the language changes; the keys never change). `t`: another translator, e.g.
  * English for a CSV file's header. Status, method and priority keep their
- * stored values; `display` shows them in the language picked (optionLabel).
+ * stored values; `display` shows them in the language picked (optionLabel; English
+ * with englishT).
  * Avatar and name come first: the table freezes the first two columns.
  */
 export function workOrderColumns(t: Translate = strings.t): ColumnConfig<WorkOrderTableRow>[] {
+    // English columns (the CSV file) show the choices in English too, not in the page's language.
+    const label = t === englishT ? englishOptionLabel : optionLabel;
     return [
         { key: "avatar", label: t("colAvatar"), type: "image", isDisabled: isPurchasedPart },
         // Name, catalogue number and quantity come from the BOM: not changed here.
         { key: "name", label: t("colName"), type: "string", isDisabled: () => true },
         // The part's designer, from the part record: shown only (it's changed in Onshape / Publish BOM).
-        { key: "designer", label: t("colDesigner"), type: "string", isDisabled: () => true },
+        // A purchased item's producer, "Standard Item" for a standard one (designerText); English with englishT.
+        { key: "designer", label: t("colDesigner"), type: "string", isDisabled: () => true, shown: (row) => designerOfRow(row, t === englishT) },
         // Shown by the "Show size" checkbox (WorkOrderDetailsPage); saved by Publish BOM.
         { key: "size", label: t("colSize"), type: "string", isDisabled: () => true },
         { key: "lastUpadte", label: t("colLastUpdated"), type: "string", isDisabled: () => true },
@@ -44,7 +53,7 @@ export function workOrderColumns(t: Translate = strings.t): ColumnConfig<WorkOrd
             label: t("colStatus"),
             type: "select",
             valueClass: valueColour,
-            display: optionLabel,
+            display: label,
             options: MADE_STATUSES,
             // A bought item (isPurchasedRow) has its own list: Untracked / To buy /
             // Finished. Its status never counts towards the made / finished progress.
@@ -56,7 +65,7 @@ export function workOrderColumns(t: Translate = strings.t): ColumnConfig<WorkOrd
             label: t("colMethod"),
             type: "select",
             valueClass: valueColour,
-            display: optionLabel,
+            display: label,
             options: MANUFACTURING_METHODS,
             // Standard items are always "Purchased".
             isDisabled: isStandardRow,
@@ -67,7 +76,7 @@ export function workOrderColumns(t: Translate = strings.t): ColumnConfig<WorkOrd
             label: t("colPriority"),
             type: "select",
             valueClass: valueColour,
-            display: optionLabel,
+            display: label,
             options: PRIORITIES,
         },
         { key: "comments", label: t("colComments"), type: "string", isDisabled: () => true }, // Read-only

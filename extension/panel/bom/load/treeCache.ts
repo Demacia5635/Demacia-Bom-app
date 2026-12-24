@@ -37,7 +37,9 @@ import { tLoad } from "../../i18n/texts/load";
 //     A version-13 copy gets the mark; a Part type already changed in it is kept.
 // 15: each size of a configured part is its own item (partRecordId adds the configuration's tag).
 //     Older copies are migrated (migrateTo15), keeping their unpublished edits.
-const VERSION = 15;
+// 16: Onshape's base64 configuration is decoded before its tag is made, so those ids changed;
+//     a version-15 copy is migrated the same way (migrateTo15 gives each its current id).
+const VERSION = 16;
 const PREFIX = "demacia-bom-tree:";
 const INDEX_KEY = "demacia-bom-tree-index";
 const MAX_ENTRIES = 20;
@@ -90,7 +92,7 @@ export function readTreeCache(key: string): CachedTree | null {
     // Then mirrored copies whose old tick was saved: Standard, as a fresh load makes them.
     if (parsed.v === 12) return { ...parsed, v: VERSION, rows: markMirroredBought(markVendorPurchased(parsed.rows.map(migrateFrom12))).map(migrateTo15) };
     if (parsed.v === 13) return { ...parsed, v: VERSION, rows: markVendorPurchased(parsed.rows).map(migrateTo15) };
-    if (parsed.v === 14) return { ...parsed, v: VERSION, rows: parsed.rows.map(migrateTo15) };
+    if (parsed.v === 14 || parsed.v === 15) return { ...parsed, v: VERSION, rows: parsed.rows.map(migrateTo15) };
     return parsed.v === VERSION ? parsed : null;
   } catch {
     return null;
@@ -135,9 +137,10 @@ export function migrateFrom12(old: AssemblyBomRow): AssemblyBomRow {
 
 /**
  * A row saved before configured parts had their own records (cache version
- * 14 and older), as this version would have it: a configured part's row gets
- * its size's id (partRecordId). The record it showed was the one every size
- * shared, so it's no longer linked: the row is "not saved yet" with no saved
+ * 14 and older), or before their configuration was decoded (15), as this
+ * version would have it: a configured part's row gets its size's current id
+ * (partRecordId). The record it showed may be another's (the one every size
+ * shared, or one saved under the undecoded id), so it's no longer linked: the row is "not saved yet" with no saved
  * files (Publish creates its own record and never deletes the shared one's
  * files). Its unpublished edits are kept. Other rows are unchanged.
  */

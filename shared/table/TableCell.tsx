@@ -1,6 +1,7 @@
 import type { CSSProperties, MouseEvent } from "react";
 import { AuthenticatedImage } from "../components/AuthenticatedImage";
 import type { ColumnConfig, RowData } from "./Table";
+import { shownText } from "./cellGrid";
 import CellEditor from "./grid/CellEditor";
 import type { EditingCell, EditMove } from "./grid/useGrid";
 import { TREE_INDENT } from "./tableLayout";
@@ -59,8 +60,6 @@ const Chevron = ({ open }: { open: boolean }) => (
     </svg>
 );
 
-const isEmpty = (v: unknown) => v === null || v === undefined || v === "";
-
 /**
  * One cell of a Table row, drawn as text (Excel-like: no always-on inputs);
  * its editor opens only while it's being edited. Buttons, ticks and pictures
@@ -81,11 +80,7 @@ export default function TableCell<T extends RowData>({
     const t = strings.useT();
 
     // What the cell shows (the column's `display`, e.g. a translated word); the value itself is unchanged.
-    const text = (() => {
-        if (col.type === "number" && col.blankZero && (value === 0 || value === "0" || value == null || value === "")) return "";
-        if (isEmpty(value)) return "";
-        return col.display ? col.display(String(value), row) : String(value);
-    })();
+    const text = shownText(col, value, row);
     // Free text takes its own direction (a Hebrew name, or `90°, 1/8"`), whatever the page's.
     const textDir = col.type === "string" || col.type === "select" ? "auto" : undefined;
 

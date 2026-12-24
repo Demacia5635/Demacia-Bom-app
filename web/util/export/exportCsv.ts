@@ -1,3 +1,4 @@
+import { shownText } from "../../../shared/table/cellGrid";
 import type { ColumnConfig, RowData } from "../../../shared/table/Table";
 
 /**
@@ -13,9 +14,22 @@ export function csvField(value: unknown): string {
 }
 
 /**
+ * A cell's value for the CSV: what the table shows (shownText: a part type's
+ * label, not its stored key; in the site's language), "" for an empty cell.
+ * A number the column shows as it is stays a number; a tick is TRUE / FALSE.
+ */
+export function csvCellValue<T extends RowData>(col: ColumnConfig<T>, row: T): unknown {
+  const value = (row as unknown as Record<string, unknown>)[col.key];
+  if (col.type === "boolean") return value ? "TRUE" : "FALSE";
+  const shown = shownText(col, value, row);
+  if (shown !== "" && col.type === "number" && !col.display && typeof value === "number") return value;
+  return shown;
+}
+
+/**
  * Downloads a CSV of a Table as shown (QW9): the rows in the order and with
  * the filter the table shows, the columns visible and in their order (from
- * the header's data-col-key). Button and image columns are left out. UTF-8
+ * the header's data-col-key), each cell as the table shows it (csvCellValue). Button and image columns are left out. UTF-8
  * with a BOM and CRLF, so Excel opens it with Hebrew intact.
  */
 export function downloadTableCsv<T extends RowData>(
@@ -34,7 +48,7 @@ export function downloadTableCsv<T extends RowData>(
 
   const lines = [
     shownColumns.map((c) => csvField(c.label)).join(","),
-    ...rows.map((row) => shownColumns.map((c) => csvField((row as unknown as Record<string, unknown>)[c.key])).join(",")),
+    ...rows.map((row) => shownColumns.map((c) => csvField(csvCellValue(c, row))).join(",")),
   ];
   const blob = new Blob(["\uFEFF" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
