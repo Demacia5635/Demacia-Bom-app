@@ -7,7 +7,7 @@ import type { ApiError } from "../../../../shared/util/api/ApiService";
 import type { BomModel, PartModel } from "../../../../shared/util/misc/models";
 import { getBomByOnshapeKey, getOnshapeBom, getPartByOnshapeKey, resolvePartRecords, type OnshapeKey } from "../api/bomApi";
 import type { OnshapeBomTable } from "./onshapeBom";
-import { configTag, keyString, normalizeConfiguration, partRecordId } from "../models/onshapeKeys";
+import { configTag, configurationForServer, keyString, normalizeConfiguration, partRecordId } from "../models/onshapeKeys";
 import { normalizeCatalogNumber } from "../rows/sameParts";
 import { acceptsRecord, createPartResolver, type ResolveItem, type ResolvePart } from "./partResolver";
 import { describePanelError, errorText } from "../../errors/panelError";
@@ -52,9 +52,9 @@ function partResolver(limit: Limiter = (request) => request()): ResolvePart {
 /** The record for one part through `resolve`, rejecting like a 404 when there is none. */
 async function lookUpPart(resolve: ResolvePart, key: OnshapeKey, partID: string, catalogNumber?: string, configuration?: string): Promise<PartModel> {
   const number = normalizeCatalogNumber(catalogNumber);
-  const config = normalizeConfiguration(configuration);
+  const config = configurationForServer(configuration);
   const item: ResolveItem = {
-    key: partRecordId(key, partID, config),
+    key: partRecordId(key, partID, configuration),
     ...(number ? { catalogNumber: String(catalogNumber).trim() } : {}),
     ...(config ? { configuration: config } : {}),
   };

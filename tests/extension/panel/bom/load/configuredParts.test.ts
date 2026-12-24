@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 // Every size of a configured part is its own record (2026-12-24): an M5 and an
 // M10 nut from one library part used to share one, mixing names, masses and counts.
 (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
-const { configTag, normalizeConfiguration, partRecordId, recordId } = await import("../../../../../extension/panel/bom/models/onshapeKeys");
+const { configTag, configurationForServer, normalizeConfiguration, partRecordId, recordId } = await import("../../../../../extension/panel/bom/models/onshapeKeys");
 const { acceptsRecord } = await import("../../../../../extension/panel/bom/load/partResolver");
 const { migrateTo15 } = await import("../../../../../extension/panel/bom/load/treeCache");
 const { testRow } = await import("../rows/testRows");
@@ -27,6 +27,26 @@ describe("a configured part's record id", () => {
     expect(normalizeConfiguration("Default")).toBe("");
     expect(normalizeConfiguration(undefined)).toBe("");
     expect(normalizeConfiguration("%E0%A4%A")).toBe("%E0%A4%A"); // not decodable: kept as it is
+  });
+});
+
+describe("the configuration sent to the server (lookups and saves alike)", () => {
+  it("is the normalised text when the server accepts it", () => {
+    expect(configurationForServer(M5)).toBe(M5);
+    expect(configurationForServer("default")).toBe("");
+    expect(configurationForServer("x".repeat(500))).toBe("x".repeat(500));
+  });
+  it("is '#' + its tag when longer than 500 characters", () => {
+    const long = `Size=${"x".repeat(600)}`;
+    expect(configurationForServer(long)).toBe(`#${configTag(long)}`);
+  });
+  it("is '#' + its tag when a control character shows after decoding", () => {
+    expect(configurationForServer("Size=M%0A5")).toBe(`#${configTag("Size=M\n5")}`);
+    expect(configurationForServer("Size=M%7F5")).toBe(`#${configTag("Size=M\u007f5")}`);
+    expect(configurationForServer("Size=M\t5")).toMatch(/^#_c[0-9a-f]{8}$/);
+  });
+  it("never changes the record id, which comes from the configuration itself", () => {
+    expect(partRecordId(key, "JHD", "Size=M%0A5")).toBe(recordId(key, "JHD") + configTag("Size=M\n5"));
   });
 });
 

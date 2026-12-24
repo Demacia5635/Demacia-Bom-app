@@ -23,7 +23,7 @@ import {
 } from "../api/bomApi";
 import { membersOf } from "../rows/copyRows";
 import { assemblyPictureVersion, partFilesVersion, type ModelVersions } from "../load/modelVersions";
-import { keyOf, keyString, normalizeConfiguration, recordIdOf } from "../models/onshapeKeys";
+import { configurationForServer, keyOf, keyString, recordIdOf } from "../models/onshapeKeys";
 import { documentMicroversionReader, readGeometryHash } from "../load/geometryHash";
 import { isSavedSizeStale, needsSize, readPartSize } from "../load/partSize";
 import { describePublishError } from "./publishErrors";
@@ -423,7 +423,7 @@ async function preparePart(
         ...key,
         partID: row.entityID,
         // Which size it is: a later lookup by Onshape key matches only this one (acceptsRecord).
-        configuration: normalizeConfiguration(row.configuration),
+        configuration: configurationForServer(row.configuration),
       },
       vendor: row.vendor,
       // Work orders treat these as purchased (no catalog number needed).
