@@ -87,6 +87,18 @@ describe("the configuration sent to the server (lookups and saves alike)", () =>
     expect(configurationForServer("Size=M%7F5")).toBe(`#${configTag("Size=M\u007f5")}`);
     expect(configurationForServer("Size=M\t5")).toMatch(/^#_c[0-9a-f]{8}$/);
   });
+  it("is '#' + its tag for C1 and bidi controls too, as the server refuses them", () => {
+    for (const ch of ["\u0085", "\u009f", "\u200e", "\u200f", "\u202a", "\u202e", "\u2066", "\u2069"]) {
+      const text = `Size=M${ch}5`;
+      expect(configurationForServer(text)).toBe(`#${configTag(normalizeConfiguration(text))}`);
+    }
+    expect(configurationForServer("Size=M\u20225")).toBe("Size=M\u20225"); // a bullet is ordinary text
+  });
+  it("doesn't take base64 decoding to C1 or bidi controls as a configuration", () => {
+    const b64 = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+    for (const ch of ["\u0085", "\u200f", "\u202e", "\u2067"]) expect(normalizeConfiguration(b64(`Size=M${ch}5`))).toBe(b64(`Size=M${ch}5`));
+    expect(normalizeConfiguration(b64("Size=M5"))).toBe("Size=M5");
+  });
   it("never changes the record id, which comes from the configuration itself", () => {
     expect(partRecordId(key, "JHD", "Size=M%0A5")).toBe(recordId(key, "JHD") + configTag("Size=M\n5"));
   });
