@@ -9,6 +9,7 @@ import { tBomUi as t } from "../../../i18n/texts/bomComponents";
 import { tRows } from "../../../i18n/texts/rows";
 import { mirrorListText } from "../../rows/mirrorLabels";
 import { quoted } from "../../rows/sameParts";
+import { gramsCell } from "../../rows/mass";
 
 /** Why a cell's value would stop a work order, if it would. */
 type CellProblem = (row: AssemblyBomRow, key: string) => string | undefined;
@@ -91,7 +92,8 @@ export default function buildAssemblyBomColumns(
     { key: "quantity", label: t("colQuantity"), type: "number", isDisabled: () => true },
     editable("material", t("colMaterial"), "string"),
     // Mass is computed by Onshape from geometry + material - never user-settable.
-    { key: "mass", label: t("colMass"), type: "number", isDisabled: () => true },
+    // Kept in kg, shown in grams (sorting and filtering use the kilograms).
+    { key: "mass", label: t("colMass"), type: "number", isDisabled: () => true, blankZero: true, placeholder: () => "—", display: (v) => gramsCell(v) },
     editable("price", t("colPrice"), "number"),
     editable("comments", t("colComments"), "string"),
     {

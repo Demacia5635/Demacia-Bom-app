@@ -151,6 +151,42 @@ function cellValue(raw: unknown, asNumber: boolean): string | number {
   return v == null ? "" : String(v);
 }
 
+/** Kilograms per unit Onshape may show a BOM's Mass in (the document's units). */
+const KG_PER_UNIT: Record<string, number> = {
+  kg: 1, kilogram: 1, kilograms: 1,
+  g: 0.001, gram: 0.001, grams: 0.001,
+  mg: 0.000001, milligram: 0.000001, milligrams: 0.000001,
+  lb: 0.45359237, lbs: 0.45359237, lbm: 0.45359237, pound: 0.45359237, pounds: 0.45359237,
+  oz: 0.028349523125, ounce: 0.028349523125, ounces: 0.028349523125,
+};
+
+/**
+ * A BOM Mass cell in kilograms, as the database keeps it. Onshape shows it in
+ * the document's units ("12.058 g", "0.03 lb"); the unit used to be dropped,
+ * so grams were saved as kilograms (an M10 nut shown as 12,058 g). A bare
+ * number, or a unit we don't know, stays as it is (kilograms).
+ */
+export function massKg(raw: unknown): number {
+  let v: unknown = raw;
+  let unit = "";
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    const u = o.units ?? o.unit;
+    if (typeof u === "string") unit = u;
+    v = typeof o.value === "number" || typeof o.value === "string" ? o.value : o.displayName ?? o.name ?? "";
+  }
+  let n: number;
+  if (typeof v === "number") n = v;
+  else {
+    const m = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*([a-z]*)/i.exec(String(v ?? "").replace(/,/g, ""));
+    if (!m) return 0;
+    n = parseFloat(m[1]);
+    if (!unit) unit = m[2];
+  }
+  if (!Number.isFinite(n)) return 0;
+  return n * (KG_PER_UNIT[unit.trim().toLowerCase()] ?? 1);
+}
+
 /** Normalized, easy-to-consume row pulled out of one raw Onshape BOM item. */
 export interface ParsedOnshapeBomRow {
   /** Values of the optional fields this BOM has columns for (absent key = no column). */
@@ -188,7 +224,9 @@ function toParsedRow(
     onshapeFields[field] =
       field === "material"
         ? materialToString(item[itemKey] as OnshapeBomItem["material"])
-        : cellValue(item[itemKey], field === "price" || field === "mass");
+        : field === "mass"
+          ? massKg(item[itemKey])
+          : cellValue(item[itemKey], field === "price");
   }
 
   return {
