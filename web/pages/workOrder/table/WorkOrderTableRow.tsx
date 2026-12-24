@@ -3,6 +3,7 @@ import type { RowData } from "../../../../shared/table/Table";
 
 export default interface WorkOrderTableRow extends RowData {
     avatar: string;
+    /** "Last updated": when the part's revision last changed (Part.revisionAt), "—" for bought items. */
     lastUpadte: Date | string;
     productionMakingOwner: string;
     catalogNumber: string;
