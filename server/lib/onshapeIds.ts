@@ -25,11 +25,12 @@ const text = (value: unknown): value is string => typeof value === "string";
 /**
  * A part's Onshape configuration, as the panel sends it: decoded, parameters
  * sorted, "" for the default. Plain text of at most 500 characters without
- * control characters; only ever compared as a whole string.
+ * control characters (C0, DEL, C1) or bidi controls (U+200E/F, U+202A-E,
+ * U+2066-9); only ever compared as a whole string.
  */
 export const MAX_CONFIGURATION = 500;
 export const isConfiguration = (value: unknown): value is string =>
-    text(value) && value.length <= MAX_CONFIGURATION && !/[\u0000-\u001f\u007f]/.test(value);
+    text(value) && value.length <= MAX_CONFIGURATION && !/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/.test(value);
 
 /** An onshapeID object (document, workspace type and ID, element) with valid values. */
 export function isOnshapeKey(value: unknown): value is { documentID: string; wvmType: string; wvmID: string; elementID: string } {
