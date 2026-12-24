@@ -52,7 +52,6 @@ export const strings = defineStrings(
     // Tree diagram page
     treeDocTitle: "Tree: {name}",
     docTitleKind: "Assembly",
-    standardItemEngineer: "Standard Item",
     assemblyTree: "Product tree",
     bomTable: "BOM table",
     treeLoadFailed: "Couldn't load the product tree",
@@ -162,7 +161,6 @@ export const strings = defineStrings(
 
     treeDocTitle: "עץ: {name}",
     docTitleKind: "מכלול",
-    standardItemEngineer: "פריט סטנדרטי",
     assemblyTree: "עץ מוצר",
     bomTable: "טבלת בום",
     treeLoadFailed: "לא הצלחנו לטעון את עץ המוצר",

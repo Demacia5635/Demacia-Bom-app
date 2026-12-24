@@ -4,7 +4,7 @@ import type BomTableRow from "../../../shared/util/misc/bomTableRow";
 import { onshapeLinkFor } from "../../util/onshapeLink";
 import { fillIn } from "../../../shared/i18n/language";
 import { strings } from "./bom.strings";
-import { STANDARD_PART_ENGINEER } from "../../util/standardItems";
+import { designerText } from "../../../shared/util/parts/designer.strings";
 import { partTypeLabel, strings as partTypeStrings } from "../../util/partTypeLabel";
 import { isPartType } from "../../../shared/util/parts/partType";
 
@@ -38,8 +38,9 @@ export function buildBomColumns(t: Translate = strings.t, { quantity = true }: {
     // Shown only (#44): picked in the extension. In the language of `t` (English for the CSV).
     { key: "partType", label: t("colPartType"), type: "string", isDisabled: locked,
       display: (v) => (isPartType(v) ? partTypeLabel(v, t === englishT ? (k) => partTypeStrings.en[k] : undefined) : String(v ?? "")) },
-    // Bought items store the engineer "Standard Part": shown as "Standard Item" / "פריט סטנדרטי".
-    { key: "engineer", label: t("colEngineer"), type: "string", isDisabled: locked, display: (v) => (v === STANDARD_PART_ENGINEER ? t("standardItemEngineer") : v) },
+    // Shown only (designerText): a purchased item's producer, "Standard Item" for a standard one,
+    // else the saved designer. English with englishT (the CSV).
+    { key: "engineer", label: t("colEngineer"), type: "string", isDisabled: locked, shown: (row) => designerText(row, t === englishT) },
     { key: "material", label: t("colMaterial"), type: "string", isDisabled: locked },
     // From Onshape only (saved by Publish BOM). 0 means not set: shown as "—".
     { key: "mass", label: t("colMass"), type: "number", isDisabled: locked, blankZero: true, placeholder: () => "—" },

@@ -37,8 +37,9 @@ describe("csvCellValue: each cell as the table shows it", () => {
     expect(csvCellValue(col("partType"), { ...row, partType: "standard" })).toBe("Standard");
   });
 
-  it("a bought item's designer is shown as Standard Item", () => {
-    expect(csvCellValue(col("engineer"), row)).toBe("Standard Item");
+  it("a standard item's designer is shown as Standard Item; a purchased one's as its producer", () => {
+    expect(csvCellValue(col("engineer"), { ...row, partType: "standard" })).toBe("Standard Item");
+    expect(csvCellValue(col("engineer"), { ...row, catalogNumber: "wcp-0123" } as BomTableRow)).toBe("West Coast Products");
   });
 
   it("numbers stay numbers; a blank zero is empty, as in the table", () => {

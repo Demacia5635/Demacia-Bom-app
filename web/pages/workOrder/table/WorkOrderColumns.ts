@@ -5,6 +5,10 @@ import type WorkOrderTableRow from "./WorkOrderTableRow";
 import { isPurchasedPart } from "../../../../shared/util/misc/models";
 import { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, optionLabel, PRIORITIES, valueColour } from "./workOrderOptions";
 import { englishOptionLabel } from "../../../../shared/util/workOrders/workOrders.strings";
+import { designerText } from "../../../../shared/util/parts/designer.strings";
+
+/** A work-order row's Designer text: the row holds the saved designer under `designer`. */
+export const designerOfRow = (row: WorkOrderTableRow, english = false) => designerText({ ...row, engineer: row.designer }, english);
 import { strings } from "../workOrder.strings";
 import { fillIn } from "../../../../shared/i18n/language";
 import { isPurchasedRow } from "../filters/useWorkOrderFilters";
@@ -34,7 +38,8 @@ export function workOrderColumns(t: Translate = strings.t): ColumnConfig<WorkOrd
         // Name, catalogue number and quantity come from the BOM: not changed here.
         { key: "name", label: t("colName"), type: "string", isDisabled: () => true },
         // The part's designer, from the part record: shown only (it's changed in Onshape / Publish BOM).
-        { key: "designer", label: t("colDesigner"), type: "string", isDisabled: () => true },
+        // A purchased item's producer, "Standard Item" for a standard one (designerText); English with englishT.
+        { key: "designer", label: t("colDesigner"), type: "string", isDisabled: () => true, shown: (row) => designerOfRow(row, t === englishT) },
         // Shown by the "Show size" checkbox (WorkOrderDetailsPage); saved by Publish BOM.
         { key: "size", label: t("colSize"), type: "string", isDisabled: () => true },
         { key: "lastUpadte", label: t("colLastUpdated"), type: "string", isDisabled: () => true },

@@ -1,4 +1,4 @@
-import { isBoughtType, partTypeOf } from "../../../../shared/util/parts/partType";
+import { partTypeOf } from "../../../../shared/util/parts/partType";
 import { useEffect, useRef, useState } from "react";
 import { fetchFromApi, type ApiError } from "../../../../shared/util/api/ApiService";
 import { loadBomTree, workOrderLines } from "../../../../shared/util/bom/bomTree";
@@ -189,9 +189,8 @@ export function useWorkOrderRows(workOrderID: string | undefined, onLoaded: (wor
             };
             // A bought item shows its own status list (stored values mapped, not rewritten).
             if (isPurchasedRow(partRow)) partRow.statusCode = boughtStatus(partRow.statusCode, partRow.Priority);
-            // Bought items (part type Standard or Purchased) have no designer, like no files or revision:
-            // "—", whatever their record holds.
-            if (isBoughtType(partRow)) partRow.designer = "—";
+            // A bought item's designer is shown as its producer or "Standard Item" (designerText:
+            // the table's Designer column, the cards and the PDF); the row keeps the saved one.
             collectedRows.push(partRow);
         }
         return collectedRows;
