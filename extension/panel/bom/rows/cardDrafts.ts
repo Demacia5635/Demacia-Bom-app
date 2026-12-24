@@ -15,6 +15,7 @@
 import type AssemblyBomRow from "../models/assemblyBomRow";
 import { applyTableEdit } from "./tableEdit";
 import { EDITABLE_FIELDS } from "./rowRules";
+import { isPartType } from "./partType";
 
 const PREFIX = "demacia-card-draft:";
 /** Drafts older than this are dropped (the user's rule: about 30 days). */
@@ -23,6 +24,29 @@ export const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const DRAFT_FIELDS = EDITABLE_FIELDS.filter((f) => f !== "catalogNumber");
 
 type DraftValue = string | number | boolean;
+
+/** Longest text a draft keeps for a field (a longer one is dropped, not cut). */
+const MAX_TEXT = 500;
+/** How far ahead of this computer's clock an edit time may be (a clock change): anything later is dropped. */
+const CLOCK_SLACK_MS = 60 * 1000;
+
+/**
+ * Whether a stored value fits its field: anything else in localStorage (an
+ * object, a list, a huge text) is dropped, never put on a row or published.
+ */
+function validValue(field: string, v: unknown): v is DraftValue {
+  switch (field) {
+    case "price":
+      return typeof v === "number" && Number.isFinite(v);
+    case "wantStl":
+    case "wantParasolid":
+      return typeof v === "boolean";
+    case "partType":
+      return typeof v === "string" && isPartType(v);
+    default:
+      return typeof v === "string" && v.length <= MAX_TEXT;
+  }
+}
 interface Draft {
   /** By field: the value and when it was edited (ms). */
   fields: Record<string, { v: DraftValue; at: number }>;
@@ -51,8 +75,14 @@ function readDraft(key: string, now: number): Draft | null {
     if (!raw) return null;
     const draft = JSON.parse(raw) as Draft;
     if (!draft || typeof draft.fields !== "object") return null;
-    // Expired fields go; a draft left with none is removed.
-    const fields = Object.fromEntries(Object.entries(draft.fields).filter(([f, e]) => DRAFT_FIELDS.includes(f) && e && now - Number(e.at) <= DRAFT_MAX_AGE_MS));
+    // Expired, unknown, wrongly typed or future-dated fields go; a draft left with none is removed.
+    const fields = Object.fromEntries(
+      Object.entries(draft.fields).filter(([f, e]) => {
+        if (!DRAFT_FIELDS.includes(f) || !e || typeof e !== "object") return false;
+        const at = e.at;
+        return typeof at === "number" && Number.isFinite(at) && at <= now + CLOCK_SLACK_MS && now - at <= DRAFT_MAX_AGE_MS && validValue(f, e.v);
+      })
+    );
     if (Object.keys(fields).length === 0) {
       store.removeItem(key);
       return null;
@@ -62,6 +92,29 @@ function readDraft(key: string, now: number): Draft | null {
     return null;
   }
 }
+
+/**
+ * Removes expired or broken drafts, also of parts never opened again. Once
+ * per page (applyCardDrafts runs it on the first load).
+ */
+export function sweepCardDrafts(now: number = Date.now()): void {
+  const store = storage();
+  if (!store) return;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
+      if (k?.startsWith(PREFIX)) keys.push(k);
+    }
+    for (const k of keys) {
+      const draft = readDraft(k, now); // removes it when nothing valid is left
+      if (draft) writeDraft(k, draft); // keeps only the valid fields
+    }
+  } catch {
+    /* storage blocked: nothing to sweep */
+  }
+}
+let swept = false;
 
 function writeDraft(key: string, draft: Draft): void {
   const store = storage();
@@ -107,6 +160,10 @@ export function clearCardDraft(row: AssemblyBomRow): void {
  * Returns the rows unchanged (same array) when no draft applies.
  */
 export function applyCardDrafts(rows: AssemblyBomRow[], editsAt: number = 0, now: number = Date.now()): AssemblyBomRow[] {
+  if (!swept) {
+    swept = true;
+    sweepCardDrafts(now);
+  }
   const drafts = new Map<string, Draft | null>();
   const draftOf = (row: AssemblyBomRow): Draft | null => {
     const key = draftKeyOf(row);
