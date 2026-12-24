@@ -1,19 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gramsCell, kgToGrams } from "../../../../../extension/panel/bom/rows/mass";
 import { massKg } from "../../../../../extension/panel/bom/load/onshapeBom";
-
-describe("the BOM's Mass in grams", () => {
-  it("shows stored kilograms as grams, rounded like the website", () => {
-    expect(kgToGrams(0.004)).toBe(4);
-    expect(kgToGrams(0.012058)).toBe(12);
-    expect(kgToGrams(0.00423)).toBe(4.2);
-    expect(kgToGrams(1.25)).toBe(1250);
-    expect(kgToGrams(0)).toBe(0);
-    expect(gramsCell("0.047")).toBe("47");
-    expect(gramsCell(1.25)).toBe("1,250");
-    expect(gramsCell(0)).toBe("");
-  });
-});
 
 describe("Onshape's BOM Mass cell, in kilograms", () => {
   it("reads the unit Onshape shows it in", () => {

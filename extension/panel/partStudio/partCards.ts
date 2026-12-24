@@ -10,6 +10,7 @@ import { findWorkOrderProblems } from "../bom/problems/workOrderProblems";
 import { listPublishChecks, type SavedRecords } from "../bom/publish/publishSummary";
 import type { PublishCheck } from "../bom/components/dialogs/PublishBomModel";
 import { CATALOG_NUMBER_FORMAT } from "../../../shared/util/parts/catalogNumbers";
+import { formatGrams } from "../../../shared/util/parts/mass";
 import { describeFieldValue, FIELD_LABELS, hasNoRevision, isLockedRow, MATERIAL_IN_ONSHAPE_NOTE, needsCatalogNumber } from "../bom/rows/rowRules";
 import { normalizeCatalogNumber } from "../bom/rows/sameParts";
 import type { SavedExtras } from "./loadPartStudio";
@@ -37,9 +38,7 @@ export interface CardFacts {
 
 /** Mass as the card shows it: grams, from the row's kilograms. */
 export function formatMass(kg: number | undefined): string {
-  if (!kg) return "—";
-  const g = kg * 1000;
-  return g >= 1000 ? `${(g / 1000).toFixed(2)} kg` : `${g >= 100 ? Math.round(g) : Math.round(g * 10) / 10} g`;
+  return formatGrams(kg) || "—";
 }
 
 /** What differs from the saved record: edits (and Onshape's changes), mass, size, shape. */
