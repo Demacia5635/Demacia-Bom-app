@@ -16,6 +16,7 @@ let boms: Rec[] = [];
 let orders: Rec[] = [];
 let trashed: string[] = [];
 let deleteUnusedParts: typeof import("../../../../server/controllers/parts/orphanParts").deleteUnusedParts;
+let getOrphanParts: typeof import("../../../../server/controllers/parts/orphanParts").getOrphanParts;
 
 const matchOrder = (o: Rec, q: Rec) => q.$or.some((c: Rec) =>
     ("parts.partID" in c && (o.parts ?? []).some((l: Rec) => l.partID === c["parts.partID"]))
@@ -37,11 +38,12 @@ beforeAll(async () => {
     });
     const WorkOrder = (await import("../../../../server/models/WorkOrder")).default as any;
     WorkOrder.findOne = (q: Rec) => ({ lean: async () => orders.find((o) => matchOrder(o, q)) ?? null });
+    WorkOrder.find = () => ({ lean: async () => structuredClone(orders) });
     ((await import("../../../../server/models/AuditEntry")).default as any).create = async (a: Rec) => a;
     ((await import("../../../../server/models/Event")).default as any).create = async (e: Rec) => e;
     const { drive } = await import("../../../../server/services/drive/driveClient");
     Object.assign(drive, { isInTeamFolders: async () => true, deleteFile: async (id: string) => { trashed.push(id); } });
-    ({ deleteUnusedParts } = await import("../../../../server/controllers/parts/orphanParts"));
+    ({ deleteUnusedParts, getOrphanParts } = await import("../../../../server/controllers/parts/orphanParts"));
 });
 
 beforeEach(() => {
@@ -76,5 +78,15 @@ describe("deleteUnusedParts keeps parts a work order uses", () => {
         orders[0].parts = [];
         const result = await deleteUnusedParts(["inOrder"], "Dana", "[part cleanup after publish test]");
         expect(result.deleted.map((d) => d.id)).toEqual(["inOrder"]);
+    });
+});
+
+describe("GET /db/part/orphans matches the delete", () => {
+    it("leaves out parts a work order uses (lines or a hidden order's CNC group), as well as BOM-used ones", async () => {
+        let body: Rec[] = [];
+        const res: any = { status: () => res, json: (v: Rec[]) => { body = v; return res; } };
+        await getOrphanParts({} as any, res, (err: unknown) => { throw err; });
+        expect(body.map((p) => p.id)).toEqual(["free"]);
+        expect(body[0].filesToTrash).toBe(1);
     });
 });

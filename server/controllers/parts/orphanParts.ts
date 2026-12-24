@@ -94,17 +94,29 @@ const ownFilesOf = (part: Rec, counts: Map<string, number>) => driveFilesOf(part
 
 const createdTime = (part: Rec) => (part.createdAt ? new Date(part.createdAt).getTime() : 0) || 0;
 
+/** Every part ID a work order's lines or CNC groups point at (hidden work orders too). */
+async function workOrderPartIDs(): Promise<Set<string>> {
+    const orders = await WorkOrder.find({}, { "parts.partID": 1, "cncGroups.partIDs": 1 }).lean<Rec[]>();
+    const ids = new Set<string>();
+    for (const order of orders) {
+        for (const line of order.parts ?? []) if (typeof line?.partID === "string") ids.add(line.partID);
+        for (const group of order.cncGroups ?? []) for (const id of group?.partIDs ?? []) if (typeof id === "string") ids.add(id);
+    }
+    return ids;
+}
+
 /**
- * GET /db/part/orphans: every part no BOM uses, newest first, as full part
- * records plus filesToTrash (how many of its Drive files no other record
- * uses, i.e. what deleting it would move to Drive's trash).
+ * GET /db/part/orphans: every part no BOM and no work order uses (the ones the
+ * delete would take), newest first, as full part records plus filesToTrash
+ * (how many of its Drive files no other record uses, i.e. what deleting it
+ * would move to Drive's trash).
  */
 export async function getOrphanParts(req: Request, res: Response, next: NextFunction) {
     try {
-        const [{ boms, used }, parts] = await Promise.all([loadUsage(), Part.find({}).lean<Rec[]>()]);
+        const [{ boms, used }, parts, inOrders] = await Promise.all([loadUsage(), Part.find({}).lean<Rec[]>(), workOrderPartIDs()]);
         const counts = fileReferenceCounts([...boms, ...parts]);
         const orphans = parts
-            .filter((part) => !used.has(part.id))
+            .filter((part) => !used.has(part.id) && !inOrders.has(part.id))
             .sort((a, b) => createdTime(b) - createdTime(a) || String(a.id).localeCompare(String(b.id)))
             .map(({ _id, __v, ...part }) => ({ ...part, filesToTrash: ownFilesOf(part, counts).length }));
         return res.status(200).json(orphans);
