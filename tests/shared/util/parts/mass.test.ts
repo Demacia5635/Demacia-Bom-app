@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGrams, kgToGrams } from "../../../web/util/mass";
+import { formatGrams, kgToGrams } from "../../../../shared/util/parts/mass";
 
 describe("mass in grams", () => {
   it("shows stored kilograms as grams, rounded sensibly", () => {
@@ -16,5 +16,18 @@ describe("mass in grams", () => {
     expect(formatGrams(0.004)).toBe("4 g");
     expect(formatGrams(1.25)).toBe("1,250 g");
     expect(formatGrams(0)).toBe("");
+  });
+});
+
+describe("one formatting for the website and the panel", () => {
+  it("the website's web/util/mass is the shared one", async () => {
+    const web = await import("../../../../web/util/mass");
+    expect(web.kgToGrams).toBe(kgToGrams);
+    expect(web.formatGrams).toBe(formatGrams);
+  });
+
+  it("a gram figure saved as kilograms shows 1000× too big (the 12058 g nut): the display converts once", () => {
+    expect(kgToGrams(12.058)).toBe(12058);
+    expect(kgToGrams(0.012058)).toBe(12);
   });
 });
