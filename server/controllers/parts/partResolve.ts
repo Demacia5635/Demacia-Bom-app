@@ -16,7 +16,8 @@
  *    normalised by the panel; its key may end in "_c" + 8 hex, dropped here)
  *    matches only a record with that same onshapeID.configuration, so sizes
  *    never share a record; records without one never match it this way. An
- *    item without one ("" or absent) matches as before.
+ *    item without one ("" or absent) matches only records without one (all
+ *    those saved before), so a default row never lands on a size's record.
  * Read-only and open, like POST /ids; at most 500 items per request. Without
  * a session it costs 1 read plus 1 per 25 items (services/limits/readLimiter.ts).
  */
@@ -107,11 +108,11 @@ export async function resolveParts(req: Request, res: Response, next: NextFuncti
             for (const part of found) {
                 const key = partKey(part.onshapeID);
                 if (!key) continue;
-                // Unconfigured items: any record of that part, as before.
-                add(key, part);
-                // Configured items: only the record of that configuration.
                 const configuration = part.onshapeID.configuration;
+                // Configured items: only the record of that configuration;
+                // unconfigured items: only records without one.
                 if (typeof configuration === "string" && configuration) add(`${key}|c|${configuration}`, part);
+                else add(key, part);
             }
             for (const [key, parts] of groups) byOnshape.set(key, preferredOf(parts)!);
         }

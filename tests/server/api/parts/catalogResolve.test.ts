@@ -142,15 +142,21 @@ describe("POST /db/part/resolve: configured parts (one record per size)", () => 
         const [hit] = await results([{ key: keyID("RSCR_c22222222"), configuration: "Size=M10" }]);
         expect(hit).toMatchObject({ matchedBy: "id", record: { id: keyID("RSCR_c22222222") } });
     });
-    it("without a configuration (absent, null or \"\") it matches as before: any record of that part", async () => {
+    it("without a configuration (absent, null or \"\") it matches records without one, as before", async () => {
+        const [absent, empty, legacy] = await results([
+            { key: keyID("RNUT", `v_${V}`) },
+            { key: keyID("RNUT", `v_${V}`), configuration: "" },
+            { key: keyID("RNUT", `v_${V}`), configuration: null },
+        ]);
+        for (const hit of [absent, empty, legacy]) expect(hit).toMatchObject({ matchedBy: "onshapeID", record: { id: keyID("RNUT") } });
+    });
+    it("without a configuration it never lands on a size's record", async () => {
         const [absent, empty, legacy] = await results([
             { key: keyID("RSCR", `v_${V}`) },
             { key: keyID("RSCR", `v_${V}`), configuration: "" },
-            { key: keyID("RNUT", `v_${V}`), configuration: null },
+            { key: keyID("RSCR", `v_${V}`), configuration: null },
         ]);
-        expect(absent).toMatchObject({ matchedBy: "onshapeID", record: { id: keyID("RSCR_c11111111") } });
-        expect(empty).toMatchObject({ matchedBy: "onshapeID", record: { id: keyID("RSCR_c11111111") } });
-        expect(legacy).toMatchObject({ matchedBy: "onshapeID", record: { id: keyID("RNUT") } });
+        for (const hit of [absent, empty, legacy]) expect(hit).toEqual({ record: null, matchedBy: null });
     });
     it.each([
         ["a number", 5],
