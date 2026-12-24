@@ -66,6 +66,22 @@ export function normalizeConfiguration(configuration: string | null | undefined)
   return c;
 }
 
+/** The server's limit for a configuration it stores or compares (isConfiguration). */
+const SERVER_CONFIGURATION_MAX = 500;
+
+/**
+ * The configuration as sent to the server, in lookups and in a saved part's
+ * onshapeID (both through here, so they always match): the normalised text,
+ * or "#" + its tag when the server would refuse that text (longer than 500
+ * characters, or a control character after decoding). A refused one would
+ * fail the whole lookup batch (then up to 500 single lookups) and the save.
+ */
+export function configurationForServer(configuration: string | null | undefined): string {
+  const c = normalizeConfiguration(configuration);
+  // eslint-disable-next-line no-control-regex
+  return c.length > SERVER_CONFIGURATION_MAX || /[\u0000-\u001f\u007f]/.test(c) ? `#${configTag(c)}` : c;
+}
+
 /**
  * A part's record ID: its Onshape key and part ID, plus the configuration's
  * tag when it has one (2026-12-24: every size of a configured part, e.g. an
