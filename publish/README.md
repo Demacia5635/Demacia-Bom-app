@@ -15,6 +15,7 @@ Website changes are logged in `web/changelog/`, server changes in `server/change
 
 | Version | Built | Highlights |
 |---|---|---|
+| [6.6.10](6.6.10/v6.6.10.md) | 2026-12-24 (hosted panel) | Tree view hides bought assemblies too; "Hide bought/standard parts" |
 | [6.6.9](6.6.9/v6.6.9.md) | 2026-12-24 (hosted panel) | Card edits reach the assembly; old assemblies refresh; each standard-part size is its own item |
 | [6.6.8](6.6.8/v6.6.8.md) | 2026-12-24 (hosted panel) | Mass in grams and read with its unit; columns shrink; numbers centred |
 | [6.6.7](6.6.7/v6.6.7.md) | 2026-12-23 (hosted panel) | No more false "no catalog number" warning on assemblies |

@@ -250,10 +250,15 @@ export default function AssemblyTreeView({ input, boxHref, boxLinkHint, viewport
   };
 
   const countOf = (n: number, one: "assemblyCountOne" | "partCountOne", many: "assemblyCount" | "partCount") => (n === 1 ? t(one) : t(many, { n }));
-  const counts = t(settings.hidePurchased ? "countsHidden" : "counts", {
+  const shownCounts = {
     assemblies: countOf(layout.boxes.length, "assemblyCountOne", "assemblyCount"),
     parts: countOf(layout.parts.length, "partCountOne", "partCount"),
-  });
+  };
+  // With items hidden: how many (bought/standard parts and whole sub-assemblies).
+  const counts =
+    settings.hidePurchased && layout.hidden > 0
+      ? layout.hidden === 1 ? t("countsHiddenOne", shownCounts) : t("countsHidden", { ...shownCounts, n: layout.hidden })
+      : t("counts", shownCounts);
 
   return (
     <div className="assembly-tree-view space-y-2">
