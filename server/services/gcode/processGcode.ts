@@ -154,17 +154,48 @@ export function looksProcessed(text: string): boolean {
     return text.includes(RESET_G92);
 }
 
-/** Process one G-code file's text. Line endings: the input's (CRLF if it has any), always ending with one. */
-export function processGcode(text: string, tools: ReadonlyMap<number, Tool> = TOOLS): string {
+/** Guards (not the Java's): the most input lines, and output bytes (the production file cap). */
+export const MAX_INPUT_LINES = 200_000;
+export const MAX_OUTPUT_BYTES = 20 * 1024 * 1024;
+/** Longest piece of a file's line quoted in an error. */
+const QUOTE_MAX = 120;
+const quote = (rawLine: string) => {
+    const t = javaTrim(rawLine);
+    return t.length > QUOTE_MAX ? `${t.slice(0, QUOTE_MAX)}…` : t;
+};
+
+export interface ProcessLimits {
+    maxInputLines?: number;
+    maxOutputBytes?: number;
+}
+
+/**
+ * Process one G-code file's text. Line endings: the input's (CRLF if it has
+ * any), always ending with one. Throws GcodeProcessError past the limits, as
+ * soon as the output would pass maxOutputBytes (the output can be many times
+ * the input: every M6 adds three lines).
+ */
+export function processGcode(text: string, tools: ReadonlyMap<number, Tool> = TOOLS, limits: ProcessLimits = {}): string {
+    const maxInputLines = limits.maxInputLines ?? MAX_INPUT_LINES;
+    const maxOutputBytes = limits.maxOutputBytes ?? MAX_OUTPUT_BYTES;
     const input = text.replace(/^\uFEFF/, "");
     const eol = input.includes("\r\n") ? "\r\n" : "\n";
     // Like Files.readAllLines: \n, \r\n or \r; a final line break adds no empty line.
     const inputLines = input.split(/\r\n|\r|\n/);
     if (inputLines.length && inputLines[inputLines.length - 1] === "") inputLines.pop();
+    if (inputLines.length > maxInputLines) {
+        throw new GcodeProcessError(`The file has ${inputLines.length} lines; up to ${maxInputLines} can be processed.`);
+    }
 
     let lineNumber = -1;
     const str = (line: string) => (lineNumber > 0 ? `N${lineNumber++} ${line}` : line);
     const output: string[] = [];
+    let outputBytes = 0;
+    const emit = (line: string) => {
+        outputBytes += Buffer.byteLength(line, "utf8") + eol.length;
+        if (outputBytes > maxOutputBytes) throw new GcodeProcessError("The processed file would be larger than 20 MB.");
+        output.push(line);
+    };
 
     let firstTool: Tool | null = null;
     let nextTool: Tool | null = null;
@@ -179,7 +210,7 @@ export function processGcode(text: string, tools: ReadonlyMap<number, Tool> = TO
             // Integer.parseInt: whole numbers within int range only.
             const lastN = Number(nMatch[1]);
             if (nMatch[2] !== undefined || lastN > 2147483647 || lastN < -2147483648) {
-                throw new GcodeProcessError(`Bad line number at line: "${javaTrim(rawLine)}". N numbers must be whole numbers.`);
+                throw new GcodeProcessError(`Bad line number at line: "${quote(rawLine)}". N numbers must be whole numbers.`);
             }
             if (lineNumber === -1) lineNumber = lastN;
             line = javaTrim(line.substring(nMatch.index + nMatch[0].length));
@@ -187,7 +218,7 @@ export function processGcode(text: string, tools: ReadonlyMap<number, Tool> = TO
 
         const g80 = G80.exec(line);
         if (g80) {
-            output.push(str(line.substring(0, g80.index + 3)));
+            emit(str(line.substring(0, g80.index + 3)));
             line = "G00 " + line.substring(g80.index + 4);
         }
 
@@ -207,38 +238,38 @@ export function processGcode(text: string, tools: ReadonlyMap<number, Tool> = TO
             if (nextZ === SETUP_CHANGE_Z_MARKER) {
                 setupNum++;
                 nextZ = Math.ceil((lastZ + SETUP_CHANGE_CLEARANCE) / SETUP_CHANGE_ROUNDING) * SETUP_CHANGE_ROUNDING;
-                output.push(str("G00 Z" + formatNumber(nextZ)));
-                output.push(str(`M00 (Setup Change - Setup ${setupNum})`));
+                emit(str("G00 Z" + formatNumber(nextZ)));
+                emit(str(`M00 (Setup Change - Setup ${setupNum})`));
                 lastZ = nextZ;
                 continue;
             }
             lastZ = nextZ;
         }
 
-        output.push(str(line));
+        emit(str(line));
         if (M06.test(line)) {
             if (!nextTool) {
-                throw new GcodeProcessError(`Unknown or missing tool at line: "${javaTrim(rawLine)}". Check that a valid T-word (defined in tools.csv) precedes this M06.`);
+                throw new GcodeProcessError(`Unknown or missing tool at line: "${quote(rawLine)}". Check that a valid T-word (defined in tools.csv) precedes this M06.`);
             }
             let offset = 0.0;
             if (!firstTool) {
                 firstTool = nextTool;
-                output.push(str(RESET_G92));
-                output.push(str("M00 (  Make SURE that the tool tip is set to the correct height for the first move!)"));
+                emit(str(RESET_G92));
+                emit(str("M00 (  Make SURE that the tool tip is set to the correct height for the first move!)"));
             } else {
                 offset = nextTool.offset - firstTool.offset;
-                if (offset !== 0) output.push(str("G92 Z" + formatNumber(lastZ + offset)));
+                if (offset !== 0) emit(str("G92 Z" + formatNumber(lastZ + offset)));
             }
             const offsetStr = offset < 0 ? ` ${javaDouble(offset)}mm BELOW current`
                 : offset > 0 ? ` ${javaDouble(offset)}mm ABOVE current` : " SAME as current";
-            output.push(str(`M00 (Tool Change - ${nextTool.description}      Spindel ${javaDouble(nextTool.spindel)}      Feed ${javaDouble(nextTool.feed)}      Height ${offsetStr})`));
+            emit(str(`M00 (Tool Change - ${nextTool.description}      Spindel ${javaDouble(nextTool.spindel)}      Feed ${javaDouble(nextTool.feed)}      Height ${offsetStr})`));
         }
     }
     // The Java crashes here on an empty result.
     if (output.length === 0) throw new GcodeProcessError("The file has no G-code lines to process.");
     const last = output[output.length - 1];
     lineNumber--;
-    output.push(str(RESET_G92));
-    output.push(str(last.substring(last.indexOf(" ") + 1)));
+    emit(str(RESET_G92));
+    emit(str(last.substring(last.indexOf(" ") + 1)));
     return output.join(eol) + eol;
 }

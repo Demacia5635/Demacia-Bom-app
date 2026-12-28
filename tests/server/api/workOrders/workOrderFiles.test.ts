@@ -796,6 +796,13 @@ describe("Process (#59): a line's G-code through the processor, saved as its new
         expect(files[0].state).toBe("current");
         expect(driveCalls.filter((c) => c.startsWith("upload")).length).toBe(uploads);
     });
+    it("over 5 MB isn't processed: 422, nothing changes", async () => {
+        const big = await (await upload({}, Buffer.alloc(5 * 1024 * 1024 + 1, "G0 X1\n"), "worker")).json();
+        const r = await processOf(big.id);
+        expect(r.status).toBe(422);
+        expect(await r.json()).toMatchObject({ code: "PROCESS_FAILED", message: "Files over 5 MB can't be processed" });
+        expect(files).toHaveLength(1);
+    });
     it("a file processed by hand already is refused", async () => {
         const old = await (await upload({}, Buffer.from("T1 M6\nG92.1 (reset G92 offsets)\nM30\n"))).json();
         expect(await (await processOf(old.id)).json()).toMatchObject({ code: "ALREADY_PROCESSED" });

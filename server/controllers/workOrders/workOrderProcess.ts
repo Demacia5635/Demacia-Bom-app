@@ -26,6 +26,9 @@ import { FILE_ID, isLineOf, needsProductionFolder, takeUploaderTurn, takeUploadS
 
 type Rec = Record<string, any>;
 
+/** Bigger G-code isn't processed (the output can be many times the input; security review of #59). */
+export const PROCESS_MAX_INPUT_BYTES = 5 * 1024 * 1024;
+
 export async function processWorkOrderFile(req: Request<{ id: string; fileId: string }>, res: Response, next: NextFunction) {
     try {
         const fileId = req.params.fileId;
@@ -55,6 +58,7 @@ export async function processWorkOrderFile(req: Request<{ id: string; fileId: st
             console.error(`>>> [PRODUCTION FILE] couldn't read ${fileId} from Drive to process it:`, err?.message ?? err);
             return fail(res, 502, "DRIVE_FAILED", "Couldn't read the file from Google Drive");
         }
+        if (content.data.length > PROCESS_MAX_INPUT_BYTES) return fail(res, 422, "PROCESS_FAILED", "Files over 5 MB can't be processed");
         let text: string;
         try {
             text = new TextDecoder("utf-8", { fatal: true }).decode(content.data);
@@ -64,7 +68,7 @@ export async function processWorkOrderFile(req: Request<{ id: string; fileId: st
         if (looksProcessed(text)) return fail(res, 409, "ALREADY_PROCESSED", "This G-code was processed already");
         let processed: string;
         try {
-            processed = processGcode(text);
+            processed = processGcode(text, undefined, { maxOutputBytes: PRODUCTION_MAX_BYTES });
         } catch (err) {
             if (err instanceof GcodeProcessError) return fail(res, 422, "PROCESS_FAILED", err.message);
             throw err;
