@@ -32,8 +32,16 @@ export function cadLinkColumn<Row extends RowData>(options: { label: string; but
   };
 }
 
-/** "Export STL" and "Export Parasolid" downloads; `blocked` rows (e.g. sub-assemblies) never download. */
-export function fileDownloadColumns<Row extends RowData & FileRow>(blocked: (row: Row) => boolean = () => false): ColumnConfig<Row>[] {
+/**
+ * "Export STL" and "Export Parasolid" downloads; `blocked` rows (e.g. sub-assemblies) never download.
+ * `stlName`: the STL's file name, when not "<name>.stl" (the work order adds the quantity).
+ */
+export function fileDownloadColumns<Row extends RowData & FileRow>(
+  blocked: (row: Row) => boolean = () => false,
+  stlName?: (row: Row) => string,
+): ColumnConfig<Row>[] {
+  const fileName = (row: Row, extension: string) =>
+    extension === "stl" && stlName ? stlName(row) : `${row.name || "part"}.${extension}`;
   const column = (key: "exportSTL" | "exportParasolid", label: string, extension: string): ColumnConfig<Row> => ({
     key,
     label,
@@ -43,7 +51,7 @@ export function fileDownloadColumns<Row extends RowData & FileRow>(blocked: (row
     onButtonClick: (row: Row) => {
       const fileId = row[key];
       if (blocked(row) || !fileId) return;
-      void downloadDriveFile(fileId, `${row.name || "part"}.${extension}`);
+      void downloadDriveFile(fileId, fileName(row, extension));
     },
   });
   return [column("exportSTL", t("exportStl"), "stl"), column("exportParasolid", t("exportParasolid"), "x_t")];

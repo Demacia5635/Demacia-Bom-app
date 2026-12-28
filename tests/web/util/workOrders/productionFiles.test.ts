@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canProcess,
   downloadable,
   downloadName,
   fileCounts,
@@ -183,5 +184,21 @@ describe("pairFiles", () => {
       [p("pNow", { state: "current" }), p("pOld", { state: "old", seq: 3, createdAt: "2026-12-19T10:00:00Z" })],
     );
     expect(ids(pairs)).toEqual(["gNow+pNow", "gOld+pOld"]);
+  });
+});
+
+describe("canProcess", () => {
+  it("allows G-code in use that wasn't processed yet", () => {
+    expect(canProcess(f({}))).toBe(true);
+    expect(canProcess(f({ state: "pending" }))).toBe(true);
+  });
+
+  it("refuses old, obsolete, trashed or already processed files, and other kinds", () => {
+    expect(canProcess(f({ state: "old" }))).toBe(false);
+    expect(canProcess(f({ state: "obsolete" }))).toBe(false);
+    expect(canProcess(f({ trashedAt: "2026-12-20T10:00:00Z" }))).toBe(false);
+    expect(canProcess(f({ processedFrom: "f-old" }))).toBe(false);
+    expect(canProcess(f({ kind: "picture", mimeType: "image/png" }))).toBe(false);
+    expect(canProcess(f({ kind: "drawing", mimeType: "application/pdf" }))).toBe(false);
   });
 });

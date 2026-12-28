@@ -299,11 +299,39 @@ async function fileBlobFromResponse(response: Response, mimeType?: string): Prom
   return new Blob([arrayBuffer], { type: mimeType ?? responseContentType });
 }
 
+/**
+ * A file saved in Google Drive (an STL / Parasolid saved on publish), as a
+ * Blob: the same request as downloadDriveFile. Throws when it fails.
+ */
+export function fetchDriveFileBlob(fileId: string): Promise<Blob> {
+  return fetchFileBlob(`/api/drive/file/id/${encodeURIComponent(fileId)}`);
+}
+
+/** Saves a Blob as a download named `filename`, never opening it; the blob URL is revoked a minute later. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const objectUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename || "file";
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+
+  document.body.removeChild(link);
+  // Not straight away: some browsers start the download after click() returns,
+  // and would cancel it if the URL were already gone.
+  setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
+}
+
 async function downloadFile(
   url: string,
   filename: string,
   mimeType?: string
 ): Promise<void> {
+  saveBlob(await fetchFileBlob(url, mimeType), filename);
+}
+
+async function fetchFileBlob(url: string, mimeType?: string): Promise<Blob> {
   const secret = import.meta.env.VITE_CLIENT_SECRET;
   if (!secret) {
     throw new Error("VITE_CLIENT_SECRET is missing from environment variables.");
@@ -321,19 +349,7 @@ async function downloadFile(
     throw new Error(`Download failed with status ${response.status}`);
   }
 
-  const blob = await fileBlobFromResponse(response, mimeType);
-
-  const objectUrl = window.URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = objectUrl;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-
-  document.body.removeChild(link);
-  // Not straight away: some browsers start the download after click() returns,
-  // and would cancel it if the URL were already gone.
-  setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
+  return fileBlobFromResponse(response, mimeType);
 }
 
 // Image loading lives in images.ts and shared/components/AuthenticatedImage.tsx; these

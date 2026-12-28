@@ -9,7 +9,7 @@ import { INTRO, SECTIONS } from "../../../../../web/pages/info/tutorials/tutoria
  */
 const ALLOWED = [
   // Product and format names.
-  "Demacia PIM", "Demacia", "Onshape", "Part Studio", "STL", "Parasolid", "CNC", "CSV", "PDF", "CAD", "Excel",
+  "Demacia PIM", "Demacia", "Onshape", "Part Studio", "STL", "Parasolid", "CNC", "CSV", "PDF", "ZIP", "CAD", "Excel",
   "Google Drive", "Google", "Drive", "G-code", "Chrome",
   // Key names.
   "Ctrl", "Shift", "Alt", "Enter", "Esc", "Tab", "F2", "PageUp", "PageDown", "Home", "End",

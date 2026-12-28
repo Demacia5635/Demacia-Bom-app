@@ -40,6 +40,7 @@ import { usePartInAddress } from "../../hooks/usePartInAddress";
 import SaveStatus from "../../components/SaveStatus";
 import { SkeletonTable } from "../../components/Skeleton";
 import { downloadTableCsv, safeFileName } from "../../util/export/exportCsv";
+import { useStlZipExport } from "./export/useStlZipExport";
 import { revisionLabel } from "../../util/partRevision";
 import { progressOfLines } from "../../util/workOrders/workOrderProgress";
 import { SlidersHorizontal } from "lucide-react";
@@ -292,6 +293,9 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
         files: woFiles,
     });
 
+    // ---- Every line's STL in one ZIP (#58), named after the work order ----
+    const { stlProgress, exportStls } = useStlZipExport(rows, safeFileName(`${workOrderTitle(workOrderData, true)} STLs`, "zip"));
+
     // The pictures of the rows as shown (filter and sort), for ← / → in the viewer.
     const shownImages = () =>
         [...new Set(Array.from(tableAreaRef.current?.querySelectorAll("tr[data-row-id]") ?? [])
@@ -484,6 +488,17 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                             className={`rounded-lg border px-3 py-1 text-xs font-semibold ${theme.border} ${theme.textValue} hover:bg-zinc-500/10 disabled:opacity-50 disabled:cursor-default`}
                         >
                             {t("exportCsv")}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void exportStls()}
+                            disabled={stlProgress !== null || !rows.some((r) => r.exportSTL)}
+                            title={t("exportStlsTitle")}
+                            className={`rounded-lg border px-3 py-1 text-xs font-semibold ${theme.border} ${theme.textValue} hover:bg-zinc-500/10 disabled:opacity-50 disabled:cursor-default`}
+                        >
+                            {stlProgress === null
+                                ? t("exportStls")
+                                : t("exportingStls", { done: stlProgress.done, total: stlProgress.total })}
                         </button>
                         <button
                             type="button"

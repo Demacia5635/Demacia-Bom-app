@@ -49,6 +49,8 @@ export interface ProductionFile {
   onshapeURL?: string;
   /** A drawing's first page as a PNG, drawn by the server (shown like a picture); missing until drawn, or if it couldn't be. */
   previewId?: string;
+  /** G-code made by Process (#59): the file it was made from (which became Old). */
+  processedFrom?: string;
 }
 
 export interface WorkOrderFiles {
@@ -151,21 +153,30 @@ export const isShownPicture = (blob: Blob, file: Pick<ProductionFile, "mimeType"
   SHOWN_PICTURE_TYPES.has(blob.type) && blob.type === String(file.mimeType ?? "").toLowerCase();
 
 /** Saves a blob as a download, never opening it; its URL is revoked afterwards. */
-export function saveBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName || "file";
-  link.rel = "noopener";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  // Not straight away: some browsers start the download after click() returns.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+export { saveBlob } from "../../../shared/util/api/ApiService";
 
 /** The file name to save as: the server's own name for it (never the uploader's label). */
 export const downloadName = (file: ProductionFile) => file.name || `${file.kind}-${file.id.slice(0, 8)}`;
+
+/**
+ * Whether Process (#59) may run on a file: G-code in use (Up to date or
+ * waiting), not in the trash, and not already processed (the server refuses
+ * the others too).
+ */
+export const canProcess = (file: ProductionFile) =>
+  file.kind === "gcode" && (file.state === "current" || file.state === "pending") && !file.trashedAt && !file.processedFrom;
+
+/**
+ * Runs the production team's G-code processor on the server (#59). The answer
+ * is the new file; the one processed becomes Old. Errors as ApiRequestError
+ * (422 PROCESS_FAILED carries the processor's own words).
+ */
+export function processFile(workOrderID: string, fileId: string): Promise<ProductionFile> {
+  return fetchFromApi<ProductionFile>(
+    `/db/workOrder/id/${encodeURIComponent(workOrderID)}/files/${encodeURIComponent(fileId)}/process`,
+    { method: "POST", headers: updatedByHeader() },
+  );
+}
 
 /** Admin: make a file obsolete: it goes to Drive's trash and disappears from the site. */
 export function trashFile(fileId: string): Promise<void> {

@@ -156,6 +156,8 @@ const EXPECTED_CODES = new Set([
   "FILE_IN_USE",
   "WORK_ORDER_DELETED",
   "CONFLICT",
+  // The G-code processor's own words (#59), e.g. an unknown tool.
+  "PROCESS_FAILED",
 ]);
 /** The server is restarting or waking up (503), or didn't answer at all. */
 /** Made by this app when a reply isn't what it should be: always unexpected, whatever the status (its message names the endpoint). */
@@ -286,6 +288,14 @@ function serverWords(err: ApiRequestError): string | null {
       return t("tooManyDownloads");
     case "DRIVE_FAILED":
       return t("driveFailed");
+    case "NOT_GCODE":
+      return t("notGcode");
+    case "FILE_NOT_CURRENT":
+      return t("fileNotCurrent");
+    case "ALREADY_PROCESSED":
+      return t("alreadyProcessed");
+    case "FILE_CHANGED":
+      return t("fileChanged");
     default:
       return null;
   }

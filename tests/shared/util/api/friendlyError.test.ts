@@ -105,9 +105,18 @@ describe("describeError: the server's expected problems, in our own words", () =
     [409, "CATALOG_NUMBER_TAKEN", { name: "Gearbox" }, 'This catalog number is also used by the assembly "⁨Gearbox⁩". Give this assembly its own number in Onshape, then publish again.'],
     [409, "FILE_IN_USE", { name: "Top plate", kind: "part" }, "This file can't be deleted: \"⁨Top plate⁩\" still uses it."],
     [409, "WORK_ORDER_DELETED", { deletionState: "pending" }, "This work order is waiting for the team's admin to approve its deletion, so it can't be changed right now."],
+    [409, "ALREADY_PROCESSED", undefined, "This G-code was already processed."],
+    [409, "FILE_CHANGED", undefined, "Someone replaced this file meanwhile, so nothing was saved. Look at the files again."],
+    [409, "FILE_NOT_CURRENT", undefined, "Only a G-code in use (Up to date or waiting) can be processed, not an old one."],
+    [400, "NOT_GCODE", undefined, "Only a G-code file can be processed."],
   ])("%i %s", (status, code, about, message) => {
     const d = describeError(new ApiRequestError("The server's English, with ids 0123abcd", status, { code, requestId: "abcdef1234", about }), "Saving a part");
     expect(d).toEqual({ expected: true, message, detail: "" });
+  });
+
+  it("shows the G-code processor's own words (422 PROCESS_FAILED)", () => {
+    const d = describeError(api(422, "Unknown tool T7 on line 12.", { code: "PROCESS_FAILED" }), "Processing a G-code");
+    expect(d).toEqual({ expected: true, message: "Unknown tool T7 on line 12.", detail: "" });
   });
 
   it("the two 400s a person can act on: a text too long, a BOM changed meanwhile", () => {
