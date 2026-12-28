@@ -119,6 +119,14 @@ describe("describeError: the server's expected problems, in our own words", () =
     expect(d).toEqual({ expected: true, message: "Unknown tool T7 on line 12.", detail: "" });
   });
 
+  it("cuts a long processor message (it quotes a line of the user's file)", () => {
+    const long = `Unknown or missing tool at line: "${"G1X1".repeat(200)}"`;
+    const message = describeError(api(422, long, { code: "PROCESS_FAILED" })).message;
+    expect(message).toHaveLength(300);
+    expect(message.endsWith("…")).toBe(true);
+    expect(message.startsWith("Unknown or missing tool at line:")).toBe(true);
+  });
+
   it("the two 400s a person can act on: a text too long, a BOM changed meanwhile", () => {
     expect(describeError(api(400, "comments may be up to 2000 characters", { code: "TEXT_TOO_LONG", about: { max: 2000 } })).message).toBe("This text is too long: it can have at most 2000 characters.");
     expect(describeError(api(400, "Not in the work order's BOM: a_b_c. Reload", { code: "LINES_NOT_IN_BOM" })).message).toBe("The BOM changed since this page was opened. Reload the page, then try again.");
