@@ -48,6 +48,8 @@ const productionFileSchema = new mongoose.Schema(
     decidedAt: { type: Date },
     /** The file that replaced it. */
     replacedBy: { type: String },
+    /** G-code made by "Process" (#59, services/gcode/processGcode.ts) from this file (_id); set by the server only. */
+    processedFrom: { type: String },
     uploadedBy: { type: String },
     actedVia: { type: String },
     /** Drawings: the Onshape drawing tab it was exported from (checked IDs). */

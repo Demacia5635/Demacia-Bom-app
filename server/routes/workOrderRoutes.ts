@@ -3,6 +3,7 @@ import * as workOrderController from '../controllers/workOrders/workOrderControl
 import { getWorkOrderSummary } from '../controllers/workOrders/workOrderSummary';
 import { deleteWorkOrderByID, refuseHiddenOrder } from '../controllers/workOrders/workOrderDeletes';
 import { checkWorkOrderUpload, getProductionFileContent, listWorkOrderFiles, productionBody, uploadWorkOrderFile } from '../controllers/workOrders/workOrderFiles';
+import { processWorkOrderFile } from '../controllers/workOrders/workOrderProcess';
 
 const router = express.Router();
 
@@ -23,5 +24,7 @@ router.delete('/id/:id', deleteWorkOrderByID);
 router.get('/id/:id/files', listWorkOrderFiles);
 router.post('/id/:id/files', checkWorkOrderUpload, ...productionBody, uploadWorkOrderFile);
 router.get('/files/:fileId/content', getProductionFileContent);
+// #59: run a line's G-code through the processor; the result becomes its new version.
+router.post('/id/:id/files/:fileId/process', processWorkOrderFile);
 
 export default router;

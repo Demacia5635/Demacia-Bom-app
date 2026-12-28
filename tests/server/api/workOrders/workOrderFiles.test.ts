@@ -79,11 +79,13 @@ beforeAll(async () => {
     process.env.GOOGLE_DRIVE_CNC_FOLDER_ID = "cncRoot00000001";
     process.env.GOOGLE_DRIVE_DRAWINGS_FOLDER_ID = "drawRoot0000001";
     const emails = join(mkdtempSync(join(tmpdir(), "emails-")), "allowed.csv");
-    writeFileSync(emails, ["email,name", "member@example.com,Dana Bar", "team@example.com,Team", ""].join("\n"));
+    writeFileSync(emails, ["email,name", "member@example.com,Dana Bar", "worker@example.com,Noa Levi", "team@example.com,Team", ""].join("\n"));
     process.env.ALLOWED_EMAILS_FILE = emails;
     const session = await import("../../../../server/services/auth/session");
     tokens.website = session.createSession({ email: "member@example.com", name: "Dana Bar", role: "member", client: "website" }).token;
     tokens.extension = session.createSession({ email: "member@example.com", name: "Dana Bar", role: "member", client: "extension" }).token;
+    // The Process tests' own member: the file's other tests use up Dana's 60 uploads an hour.
+    tokens.worker = session.createSession({ email: "worker@example.com", name: "Noa Levi", role: "member", client: "website" }).token;
     tokens.admin = session.createSession({ email: "admin@example.com", name: "Admin", role: "admin", client: "website" }).token;
     const shared = await import("../../../../server/services/auth/sharedAccount");
     tokens.pending = shared.createPending({ sub: "google-sub", client: "website" }).token;
@@ -117,6 +119,11 @@ beforeAll(async () => {
         const doc = first(files, f);
         if (doc) apply(doc, update);
         return { modifiedCount: doc ? 1 : 0 };
+    };
+    ProductionFile.deleteOne = async (f: Rec) => {
+        const before = files.length;
+        files = files.filter((d) => !matches(d, f));
+        return { deletedCount: before - files.length };
     };
     ProductionFile.findOneAndUpdate = (f: Rec, update: Rec) => query(() => {
         const doc = first(files, f);
@@ -754,5 +761,55 @@ describe("not configured", () => {
     it("is covered by productionRoots.test.ts (env read at start): one root unset, only that kind answers 503", () => {
         expect(process.env.GOOGLE_DRIVE_CNC_FOLDER_ID).toBeTruthy();
         expect(process.env.GOOGLE_DRIVE_DRAWINGS_FOLDER_ID).toBeTruthy();
+    });
+});
+
+describe("Process (#59): a line's G-code through the processor, saved as its new version", () => {
+    const SOURCE = "N10 T1 M6\nN20 G00 Z5\nN30 G28\nN40 M30\n";
+    const processOf = (id: string, as = "worker", wo = "wo-1") => fetch(`${api}/db/workOrder/id/${wo}/files/${id}/process`, { method: "POST", headers: headersFor(as) });
+    it("the result is a new current file (processedFrom); the old one becomes Old, pointing at it", async () => {
+        const old = await (await upload({}, Buffer.from(SOURCE), "worker")).json();
+        const r = await processOf(old.id);
+        expect(r.status).toBe(201);
+        const made = await r.json();
+        expect(made).toMatchObject({ kind: "gcode", partID: PART, workOrderID: "wo-1", label: "plate op1.nc", state: "current", processedFrom: old.id, seq: 2, revision: 3, uploadedBy: "Noa Levi" });
+        const { processGcode } = await import("../../../../server/services/gcode/processGcode");
+        const stored = files.find((f) => f._id === made.id)!;
+        expect(driveFiles.get(stored.driveFileId)!.data.toString("utf8")).toBe(processGcode(SOURCE));
+        expect(files.find((f) => f._id === old.id)).toMatchObject({ state: "old", replacedBy: made.id, decidedBy: "Noa Levi" });
+        await vi.waitFor(() => expect(events.some((e) => e.message?.includes("processed the G-code for Plate"))).toBe(true));
+        const listed = await (await get("/db/workOrder/id/wo-1/files", "worker")).json();
+        expect(JSON.stringify(listed)).toContain(`"processedFrom":"${old.id}"`);
+        // Once only: neither the result nor the replaced file can be processed again.
+        const again = await processOf(made.id);
+        expect(again.status).toBe(409);
+        expect(await again.json()).toMatchObject({ code: "ALREADY_PROCESSED" });
+        expect(await (await processOf(old.id)).json()).toMatchObject({ code: "FILE_NOT_CURRENT" });
+    });
+    it("a processor error: 422 with its message, and nothing changes", async () => {
+        const old = await (await upload({}, Buffer.from("T9 M6\nM30\n"))).json();
+        const uploads = driveCalls.filter((c) => c.startsWith("upload")).length;
+        const r = await processOf(old.id);
+        expect(r.status).toBe(422);
+        expect(await r.json()).toMatchObject({ code: "PROCESS_FAILED", message: 'Unknown or missing tool at line: "T9 M6". Check that a valid T-word (defined in tools.csv) precedes this M06.' });
+        expect(files).toHaveLength(1);
+        expect(files[0].state).toBe("current");
+        expect(driveCalls.filter((c) => c.startsWith("upload")).length).toBe(uploads);
+    });
+    it("a file processed by hand already is refused", async () => {
+        const old = await (await upload({}, Buffer.from("T1 M6\nG92.1 (reset G92 offsets)\nM30\n"))).json();
+        expect(await (await processOf(old.id)).json()).toMatchObject({ code: "ALREADY_PROCESSED" });
+        expect(files).toHaveLength(1);
+    });
+    it("only this work order's G-code, signed in", async () => {
+        const gcode = await (await upload({}, Buffer.from(SOURCE), "worker")).json();
+        const picture = await (await upload({ kind: "picture", label: "p.png" }, PNG, "worker")).json();
+        expect(await (await processOf(picture.id)).json()).toMatchObject({ code: "NOT_GCODE" });
+        orders.push({ id: "wo-2", name: "Other", bomID: "bom-1", parts: [{ partID: PART }] });
+        expect((await processOf(gcode.id, "worker", "wo-2")).status).toBe(404);
+        expect((await processOf(gcode.id, "worker", "wo-gone")).status).not.toBe(201);
+        expect((await processOf(gcode.id, "none")).status).toBe(401);
+        expect((await processOf("not-an-id")).status).toBe(400);
+        expect(files.filter((f) => f.kind === "gcode")).toHaveLength(1);
     });
 });

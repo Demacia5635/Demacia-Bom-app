@@ -23,6 +23,8 @@ export interface NewFile {
     inBom: boolean;
     uploadedBy: string;
     actedVia: string;
+    /** G-code made by "Process" from this file (_id). */
+    processedFrom?: string;
     onshape?: { documentID: string; wvmType: string; wvmID: string; elementID: string; microversion: string };
 }
 
@@ -47,6 +49,7 @@ export async function storeFile(input: NewFile): Promise<Rec> {
         state: "current",
         uploadedBy: input.uploadedBy,
         actedVia: input.actedVia,
+        ...(input.processedFrom ? { processedFrom: input.processedFrom } : {}),
         ...(input.onshape ? { onshape: input.onshape } : {}),
     };
     const folderId = await partFolder(part.id, kind);

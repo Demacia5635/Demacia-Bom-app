@@ -394,6 +394,7 @@ export function publicFile(file: Rec, previewId?: string) {
         state: file.state,
         ...(file.pendingReason ? { pendingReason: file.pendingReason } : {}),
         ...(file.replacedBy ? { replacedBy: file.replacedBy } : {}),
+        ...(file.processedFrom ? { processedFrom: file.processedFrom } : {}),
         ...(previewId ? { previewId } : {}),
         uploadedBy: file.uploadedBy ?? "",
         createdAt: file.createdAt,
