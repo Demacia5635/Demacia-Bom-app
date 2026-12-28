@@ -37,6 +37,8 @@ import {
   fetchFileBlob,
   filesOfPart,
   isOpen,
+  canProcess,
+  processFile,
   isShownPicture,
   kindOfDropped,
   pairFiles,
@@ -433,6 +435,7 @@ function FileItem({
   const [busy, setBusy] = useState(false);
   const [replacing, setReplacing] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
+  const [processing, setProcessing] = useState(false);
 
   const state = stateText(file, t);
   const canDownload = downloadable(file);
@@ -455,6 +458,20 @@ function FileItem({
       } catch (err) {
         showErrorToast(t("couldntDownload"), err, "Downloading a work-order file");
         onChanged(); // e.g. it became obsolete meanwhile
+      }
+    });
+
+  const process = () =>
+    run(async () => {
+      setProcessing(true);
+      try {
+        await processFile(workOrderID, file.id);
+        showToast(t("processed", { name: downloadName(file) }), "success");
+      } catch (err) {
+        showErrorToast(t("couldntProcess"), err, "Processing a G-code");
+      } finally {
+        setProcessing(false);
+        onChanged();
       }
     });
 
@@ -485,6 +502,7 @@ function FileItem({
           <bdi dir="ltr">{downloadName(file)}</bdi>
         </span>
         <span className={`text-xs ${TONES[state.tone]}`}>{state.text}</span>
+        {file.processedFrom && <span className={`text-xs ${theme.textMuted}`}>{t("processedTag")}</span>}
       </div>
       <div className={`text-xs ${theme.textMuted}`}>{meta}</div>
       {pendingWhy && (
@@ -502,6 +520,11 @@ function FileItem({
           <a href={tab} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-500 hover:underline">
             {t("openDrawingTab")}
           </a>
+        )}
+        {!readOnly && canProcess(file) && !replacing && (
+          <button type="button" disabled={busy} onClick={() => void process()} title={t("processTitle")} className={button}>
+            {processing ? t("processing") : t("process")}
+          </button>
         )}
         {!readOnly && isOpen(file) && !replacing && (
           <button type="button" disabled={busy} onClick={() => setReplacing(true)} className={button}>

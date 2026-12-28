@@ -156,6 +156,8 @@ const EXPECTED_CODES = new Set([
   "FILE_IN_USE",
   "WORK_ORDER_DELETED",
   "CONFLICT",
+  // The G-code processor's own words (#59), e.g. an unknown tool.
+  "PROCESS_FAILED",
 ]);
 /** The server is restarting or waking up (503), or didn't answer at all. */
 /** Made by this app when a reply isn't what it should be: always unexpected, whatever the status (its message names the endpoint). */
@@ -163,6 +165,10 @@ const ALWAYS_UNEXPECTED_CODES = new Set(["NOT_JSON"]);
 const SERVER_BUSY_CODES = new Set(["DEPLOYING", "STARTING", "DB_UNAVAILABLE", "NO_ANSWER"]);
 /** A page's code that can't be loaded any more (a deploy replaced it). */
 const STALE_CHUNK = /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError/i;
+
+/** The longest G-code processor message shown (#59): it can quote a long line of the file. */
+const PROCESS_MESSAGE_MAX = 300;
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
 /** The page, without a query (which could hold anything). */
 function currentPage(): string {
@@ -286,6 +292,14 @@ function serverWords(err: ApiRequestError): string | null {
       return t("tooManyDownloads");
     case "DRIVE_FAILED":
       return t("driveFailed");
+    case "NOT_GCODE":
+      return t("notGcode");
+    case "FILE_NOT_CURRENT":
+      return t("fileNotCurrent");
+    case "ALREADY_PROCESSED":
+      return t("alreadyProcessed");
+    case "FILE_CHANGED":
+      return t("fileChanged");
     default:
       return null;
   }
@@ -329,6 +343,8 @@ export function describeError(err: unknown, action = "", context: ErrorContext =
       (status === 401 || status === 403 || status === 404 || status === 429 ||
       EXPECTED_CODES.has(code) ||
       (status === 400 && !!err.fields && Object.keys(err.fields).length > 0));
+    // The G-code processor's words quote a line of the user's file: cut a long one.
+    if (expected && text && code === "PROCESS_FAILED") return { expected: true, message: clip(text, PROCESS_MESSAGE_MAX), detail: "" };
     if (expected && text) return { expected: true, message: text, detail: "" };
     const detail = [status ? `${status}${code ? ` ${code}` : ""}` : code, ...where, err.requestId ? `ref ${err.requestId.slice(0, 8)}` : ""];
     // For the details' trail: its status and code only.

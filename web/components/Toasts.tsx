@@ -34,7 +34,8 @@ export default function Toasts() {
           className={`pointer-events-auto cursor-pointer max-w-sm text-start rounded-lg px-4 py-2.5 text-sm shadow-lg whitespace-pre-line flex items-start gap-2 ${KIND_CLASS[toast.kind]}`}
         >
           {toast.kind === "error" && <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />}
-          <span className="min-w-0">
+          {/* A long word (e.g. a G-code line quoted by the processor) breaks instead of running out of the toast. */}
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             {toast.kind === "error" ? <ErrorMessage text={toast.message} detail={toast.detail} onDetailsOpen={() => pinToast(toast.id)} /> : toast.message}
             {toast.detail && <span dir="ltr" className="block mt-1 text-[11px] font-mono opacity-70 break-all">{toast.detail}</span>}
           </span>

@@ -99,7 +99,7 @@ export const productionBody = [
 ];
 
 /** Whether the part is one of the work order's lines: stored, or in its live BOM. */
-async function isLineOf(order: Rec, partID: string): Promise<boolean> {
+export async function isLineOf(order: Rec, partID: string): Promise<boolean> {
     if ((order.parts ?? []).some((p: Rec) => p?.partID === partID)) return true;
     return typeof order.bomID === "string" && order.bomID !== "" && (await bomLineIDs(order.bomID)).has(partID);
 }
