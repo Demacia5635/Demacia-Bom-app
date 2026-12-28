@@ -91,6 +91,30 @@ describe("processGcode (port of GCodeProcessor.java)", () => {
         expect(() => processGcode("G28\n")).toThrow(GcodeProcessError);
     });
 
+    it("guards: input lines, output bytes (stops as soon as it's past), quoted lines cut to 120 characters", () => {
+        expect(() => processGcode("G00 X1\n".repeat(11), TOOLS, { maxInputLines: 10 })).toThrow(/11 lines; up to 10/);
+        expect(processGcode("G00 X1\n".repeat(10), TOOLS, { maxInputLines: 10 })).toContain("G00 X1");
+        // Every M6 adds three lines: a small input passes a small output cap.
+        expect(() => processGcode("T1 M6\n".repeat(50), TOOLS, { maxOutputBytes: 1000 })).toThrow(new GcodeProcessError("The processed file would be larger than 20 MB."));
+        expect(() => processGcode("Z999\n".repeat(50), TOOLS, { maxOutputBytes: 500 })).toThrow(GcodeProcessError);
+        const out = processGcode("G00 X1\nM30\n");
+        expect(processGcode("G00 X1\nM30\n", TOOLS, { maxOutputBytes: Buffer.byteLength(out) })).toBe(out);
+        expect(() => processGcode("G00 X1\nM30\n", TOOLS, { maxOutputBytes: Buffer.byteLength(out) - 1 })).toThrow(GcodeProcessError);
+        const long = `T9 M6 (${"x".repeat(5000)})`;
+        try {
+            processGcode(long);
+            expect.unreachable();
+        } catch (err) {
+            expect((err as Error).message).toContain(`"${long.slice(0, 120)}…"`);
+            expect((err as Error).message.length).toBeLessThan(250);
+        }
+        // The defaults: 200k lines in, 20 MB out (the worst case stops early, not after building it all).
+        const started = Date.now();
+        expect(() => processGcode(`T1 M6 (${"x".repeat(30)})\n`.repeat(200_000))).toThrow(/larger than 20 MB/);
+        expect(Date.now() - started).toBeLessThan(5000);
+        expect(() => processGcode("G0\n".repeat(200_001))).toThrow(/up to 200000/);
+    });
+
     it("looksProcessed sees its own output", () => {
         expect(looksProcessed(processGcode("G00 X1\nM30\n"))).toBe(true);
         expect(looksProcessed("G00 X1\nM30\n")).toBe(false);
