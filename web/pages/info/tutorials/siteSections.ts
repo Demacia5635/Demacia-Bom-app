@@ -562,17 +562,17 @@ export const SITE_SECTIONS: TutorialSection[] = [
       },
       {
         id: "export",
-        title: { en: "Export CSV, Export all STLs, Export PDF, Copy list", he: "[[ייצוא CSV]], [[ייצוא כל קובצי ה־STL]], [[ייצוא PDF]], [[העתקת הרשימה]]" },
+        title: { en: "Export CSV, Export PDF, Copy list, all STLs / Parasolids", he: "[[ייצוא CSV]], [[ייצוא PDF]], [[העתקת הרשימה]], כל קובצי ה־STL / Parasolid" },
         points: {
           en: [
             "Export CSV saves the parts shown, with their columns in order, for Excel.",
-            "Export all STLs saves the STL of every line in the work order as one ZIP file. When a line needs more than one, the file's name ends with its quantity, e.g. \"2714-2006 x8.stl\" (the same when you download one STL here). Lines with no STL are skipped, and a message says how many.",
+            "The download icon in the Export STL column's header saves the STL of every line in the work order as one ZIP file; the one in the Export Parasolid header does the same with the Parasolids. When a line needs more than one, the file's name ends with its quantity, e.g. \"2714-2006 x8.stl\" (the same when you download one file here). Lines with no file are skipped, and a message says how many.",
             "Export PDF makes one compact document of the work order: its details (number, assembly, owner, dates, progress, comments), then the parts shown, one short row each with a small picture, all their work-order data and an empty Done box to tick by hand. No links or STL / Parasolid files. It opens the print window: choose Save as PDF.",
             "Copy list copies the parts shown as text (\"9901-1101 – Wheel fork ×1\" per line, with the work order's number and date) to paste in a message to a supplier or WhatsApp. It keeps the right order in Hebrew messages too.",
           ],
           he: [
             "[[ייצוא CSV]] שומר את החלקים שמוצגים, עם העמודות לפי הסדר, לאקסל.",
-            "[[ייצוא כל קובצי ה־STL]] שומר את קובץ ה־STL של כל שורה בפקודת העבודה כקובץ ZIP אחד. כשצריך יותר מאחד מהשורה, שם הקובץ מסתיים בכמות שצריך (כך גם כשמורידים כאן STL אחד). שורות בלי STL מדלגים עליהן, והודעה אומרת כמה.",
+            "סמל ההורדה בכותרת העמודה [[ייצוא STL]] שומר את קובץ ה־STL של כל שורה בפקודת העבודה כקובץ ZIP אחד; זה שבכותרת [[ייצוא Parasolid]] עושה אותו דבר עם קובצי ה־Parasolid. כשצריך יותר מאחד מהשורה, שם הקובץ מסתיים בכמות שצריך (כך גם כשמורידים כאן קובץ אחד). שורות בלי קובץ מדלגים עליהן, והודעה אומרת כמה.",
             "[[ייצוא PDF]] מכין מסמך אחד ותמציתי של פקודת העבודה: הפרטים שלה (מספר, מכלול, אחראי, תאריכים, התקדמות, הערות), ואחריהם החלקים שמוצגים, שורה קצרה לכל אחד עם תמונה קטנה, כל הנתונים שלו בפקודה ותיבת [[בוצע]] ריקה לסימון ביד. בלי קישורים ובלי קובצי STL / Parasolid. הוא פותח את חלון ההדפסה: בוחרים לשמור כ-PDF.",
             "[[העתקת הרשימה]] מעתיק את החלקים שמוצגים כטקסט (מק״ט, שם וכמות בכל שורה, עם מספר הפקודה והתאריך) כדי להדביק בהודעה לספק או בוואטסאפ. הסדר נשמר נכון גם בהודעה בעברית.",
           ],

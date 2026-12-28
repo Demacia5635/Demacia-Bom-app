@@ -2,7 +2,7 @@ import { isBoughtType } from "../../../../shared/util/parts/partType";
 import type { ColumnConfig } from "../../../../shared/table/Table";
 import { cadLinkColumn, fileDownloadColumns } from "../../shared/partColumns";
 import type WorkOrderTableRow from "./WorkOrderTableRow";
-import { workOrderStlName } from "../export/stlZip";
+import { workOrderFileName } from "../export/filesZip";
 import { isPurchasedPart } from "../../../../shared/util/misc/models";
 import { BOUGHT_STATUSES, MADE_STATUSES, MANUFACTURING_METHODS, optionLabel, PRIORITIES, valueColour } from "./workOrderOptions";
 import { englishOptionLabel } from "../../../../shared/util/workOrders/workOrders.strings";
@@ -87,8 +87,8 @@ export function workOrderColumns(t: Translate = strings.t): ColumnConfig<WorkOrd
         // Actions / Links at the end
         // The same Onshape link rule as the BOM table and Part Portal (onshapeLinkFor).
         cadLinkColumn<WorkOrderTableRow>({ label: t("colCadLink"), buttonText: t("openCad"), url: (row) => onshapeLinkFor(row) ?? undefined }),
-        // The STL's name carries the line's quantity when it's more than one (#58).
-        ...fileDownloadColumns<WorkOrderTableRow>(undefined, (row) => workOrderStlName(row.name, row.quantityTotal)),
+        // A file's name carries the line's quantity when it's more than one (#58).
+        ...fileDownloadColumns<WorkOrderTableRow>(undefined, (row, extension) => workOrderFileName(row.name, row.quantityTotal, extension)),
     ];
 }
 

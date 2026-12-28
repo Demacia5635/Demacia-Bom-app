@@ -40,7 +40,8 @@ import { usePartInAddress } from "../../hooks/usePartInAddress";
 import SaveStatus from "../../components/SaveStatus";
 import { SkeletonTable } from "../../components/Skeleton";
 import { downloadTableCsv, safeFileName } from "../../util/export/exportCsv";
-import { useStlZipExport } from "./export/useStlZipExport";
+import { useFilesZipExport } from "./export/useFilesZipExport";
+import { ZIP_KINDS, zipKindOfColumn } from "./export/filesZip";
 import { revisionLabel } from "../../util/partRevision";
 import { progressOfLines } from "../../util/workOrders/workOrderProgress";
 import { SlidersHorizontal } from "lucide-react";
@@ -293,8 +294,28 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
         files: woFiles,
     });
 
-    // ---- Every line's STL in one ZIP (#58), named after the work order ----
-    const { stlProgress, exportStls } = useStlZipExport(rows, safeFileName(`${workOrderTitle(workOrderData, true)} STLs`, "zip"));
+    // ---- Every line's STL / Parasolid in one ZIP (#58): a button on the Export STL / Export Parasolid headers ----
+    const { zipProgress, exportZip } = useFilesZipExport();
+    const tableColumns = useMemo(() => {
+        const name = workOrderTitle(workOrderData, true);
+        const cols = hidden ? (showSize ? columns.readOnly : columns.readOnlyWithoutSize) : showSize ? columns.all : columns.withoutSize;
+        return cols.map((col) => {
+                const kind = zipKindOfColumn(col.key);
+                if (!kind) return col;
+                const label = t(kind === "stl" ? "exportAllStl" : "exportAllParasolid");
+                const busy = zipProgress !== null;
+                return {
+                    ...col,
+                    headerAction: {
+                        label,
+                        title: t("exportAllTitle", { label, kind: ZIP_KINDS[kind].label }),
+                        onClick: () => void exportZip(kind, rows, name),
+                        busy,
+                        busyTitle: zipProgress ? t("exportingFiles", { kind: ZIP_KINDS[zipProgress.kind].label, done: zipProgress.done, total: zipProgress.total }) : undefined,
+                    },
+                };
+            });
+    }, [rows, workOrderData, zipProgress, hidden, showSize, columns, exportZip, t]);
 
     // The pictures of the rows as shown (filter and sort), for ← / → in the viewer.
     const shownImages = () =>
@@ -491,17 +512,6 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                         </button>
                         <button
                             type="button"
-                            onClick={() => void exportStls()}
-                            disabled={stlProgress !== null || !rows.some((r) => r.exportSTL)}
-                            title={t("exportStlsTitle")}
-                            className={`rounded-lg border px-3 py-1 text-xs font-semibold ${theme.border} ${theme.textValue} hover:bg-zinc-500/10 disabled:opacity-50 disabled:cursor-default`}
-                        >
-                            {stlProgress === null
-                                ? t("exportStls")
-                                : t("exportingStls", { done: stlProgress.done, total: stlProgress.total })}
-                        </button>
-                        <button
-                            type="button"
                             onClick={handleExportPdf}
                             disabled={pdfProgress !== null || shownCount === 0}
                             title={t("exportPdfTitle")}
@@ -616,7 +626,7 @@ export default function WorkOrderDetailsPage({ workOrderID }: { workOrderID: str
                     ) : (
                     <Table
                         data={displayRows}
-                        columnsData={hidden ? (showSize ? columns.readOnly : columns.readOnlyWithoutSize) : showSize ? columns.all : columns.withoutSize}
+                        columnsData={tableColumns}
                         newRowFunction={undefined}
                         storageKey="work-order"
                         setData={handleTableDataChange}

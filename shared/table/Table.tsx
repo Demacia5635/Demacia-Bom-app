@@ -83,6 +83,13 @@ export interface ColumnConfig<T extends RowData = any> {
     rowButtonClass?: (row: T) => string | undefined;
     /** The button's tooltip (and accessible name), e.g. what an icon button does. */
     buttonTitle?: string;
+    /**
+     * A small download button in the column's header (e.g. "Export all STLs"):
+     * it lives in the header, so it moves, resizes and hides with the column.
+     * `label` is its accessible name; `title` its tooltip; while `busy` it
+     * spins, is disabled and shows `busyTitle`.
+     */
+    headerAction?: { label: string; title: string; onClick: () => void; busy?: boolean; busyTitle?: string };
     onButtonClick?: (row: T) => void;
     options?: string[];
     /** A select's choices for one row, instead of `options` (e.g. bought items' own status list). */
@@ -694,6 +701,27 @@ function Table<T extends RowData>({ data, columnsData, newRowFunction, setData, 
                                                 <span className="th-text" dir="auto">{col.label}</span>
                                             </button>
                                             <span className="th-side th-side-right">
+                                                {col.headerAction && (
+                                                    <button
+                                                        type="button"
+                                                        className={`th-action-btn${col.headerAction.busy ? ' busy' : ''}`}
+                                                        onMouseDown={(e) => e.stopPropagation()}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            col.headerAction?.onClick();
+                                                        }}
+                                                        disabled={col.headerAction.busy}
+                                                        aria-label={col.headerAction.label}
+                                                        aria-busy={col.headerAction.busy || undefined}
+                                                        title={col.headerAction.busy ? (col.headerAction.busyTitle ?? col.headerAction.title) : col.headerAction.title}
+                                                    >
+                                                        {col.headerAction.busy ? (
+                                                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+                                                        ) : (
+                                                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7M4.8 6.6 8 9.8l3.2-3.2M3 12.5h10" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                                        )}
+                                                    </button>
+                                                )}
                                                 {sorted && <span className="sort-indicator" aria-hidden="true">{sorted === 'asc' ? '↑' : '↓'}</span>}
                                                 {col.type !== 'image' && col.type !== 'button' && (
                                                     <button
