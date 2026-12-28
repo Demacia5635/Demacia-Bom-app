@@ -554,6 +554,27 @@ body.light-theme-active .cell-pill.status-bg-red    { background: #fef2f2; color
   opacity: 0.55;
 }
 .th-filter-btn svg { width: 14px; height: 14px; }
+/* A column's own header button (ColumnConfig.headerAction), e.g. "Export all STLs": always shown, in the accent colour. */
+.th-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--tbl-line);
+  border-radius: 5px;
+  background: none;
+  color: var(--tbl-accent);
+  cursor: pointer;
+}
+.th-action-btn svg { width: 14px; height: 14px; }
+.th-action-btn:hover:not(:disabled) { background: var(--tbl-hover); }
+.th-action-btn:focus-visible { outline: 2px solid var(--tbl-accent); outline-offset: 1px; }
+.th-action-btn:disabled { cursor: progress; }
+.th-action-btn.busy svg { animation: th-action-spin 0.9s linear infinite; }
+@keyframes th-action-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .th-action-btn.busy svg { animation: none; } }
 .table-th:hover .th-filter-btn,
 .th-filter-btn:focus-visible,
 .th-filter-btn.open,

@@ -34,14 +34,12 @@ export function cadLinkColumn<Row extends RowData>(options: { label: string; but
 
 /**
  * "Export STL" and "Export Parasolid" downloads; `blocked` rows (e.g. sub-assemblies) never download.
- * `stlName`: the STL's file name, when not "<name>.stl" (the work order adds the quantity).
+ * `fileName`: the saved file's name, when not "<name>.<extension>" (the work order adds the quantity).
  */
 export function fileDownloadColumns<Row extends RowData & FileRow>(
   blocked: (row: Row) => boolean = () => false,
-  stlName?: (row: Row) => string,
+  fileName: (row: Row, extension: string) => string = (row, extension) => `${row.name || "part"}.${extension}`,
 ): ColumnConfig<Row>[] {
-  const fileName = (row: Row, extension: string) =>
-    extension === "stl" && stlName ? stlName(row) : `${row.name || "part"}.${extension}`;
   const column = (key: "exportSTL" | "exportParasolid", label: string, extension: string): ColumnConfig<Row> => ({
     key,
     label,

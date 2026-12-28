@@ -14,22 +14,23 @@ vi.mock("../../../../../shared/util/api/ApiService", async (orig) => ({
   saveBlob: vi.fn((blob: Blob, name: string) => saved.push({ blob, name })),
 }));
 
-const { exportStlZip, uniqueNames, workOrderStlName, zipEntryName } = await import("../../../../../web/pages/workOrder/export/stlZip");
-const { stlZipMessage } = await import("../../../../../web/pages/workOrder/export/useStlZipExport");
+const { exportFilesZip, uniqueNames, workOrderFileName, zipEntryName, zipKindOfColumn } = await import("../../../../../web/pages/workOrder/export/filesZip");
+const { zipMessage } = await import("../../../../../web/pages/workOrder/export/useFilesZipExport");
 
-describe("workOrderStlName", () => {
+describe("workOrderFileName", () => {
   it("adds the quantity when it is more than one", () => {
-    expect(workOrderStlName("2714-2006", 8)).toBe("2714-2006 x8.stl");
+    expect(workOrderFileName("2714-2006", 8, "stl")).toBe("2714-2006 x8.stl");
+    expect(workOrderFileName("2714-2006", 8, "x_t")).toBe("2714-2006 x8.x_t");
   });
 
   it("leaves a single part's name as it is", () => {
-    expect(workOrderStlName("2714-2006", 1)).toBe("2714-2006.stl");
-    expect(workOrderStlName("2714-2006", 0)).toBe("2714-2006.stl");
-    expect(workOrderStlName("2714-2006", undefined)).toBe("2714-2006.stl");
+    expect(workOrderFileName("2714-2006", 1, "stl")).toBe("2714-2006.stl");
+    expect(workOrderFileName("2714-2006", 0, "stl")).toBe("2714-2006.stl");
+    expect(workOrderFileName("2714-2006", undefined, "stl")).toBe("2714-2006.stl");
   });
 
   it("names a line with no name \"part\"", () => {
-    expect(workOrderStlName("  ", 3)).toBe("part x3.stl");
+    expect(workOrderFileName("  ", 3, "stl")).toBe("part x3.stl");
   });
 });
 
@@ -41,7 +42,8 @@ describe("zipEntryName", () => {
   });
 
   it("is never empty", () => {
-    expect(zipEntryName("...")).toBe("part.stl");
+    expect(zipEntryName("...")).toBe("part");
+    expect(zipEntryName("...", "part.x_t")).toBe("part.x_t");
   });
 
   it("keeps Hebrew names", () => {
@@ -55,7 +57,15 @@ describe("uniqueNames", () => {
   });
 });
 
-describe("exportStlZip", () => {
+describe("zipKindOfColumn", () => {
+  it("knows the Export STL and Export Parasolid columns only", () => {
+    expect(zipKindOfColumn("exportSTL")).toBe("stl");
+    expect(zipKindOfColumn("exportParasolid")).toBe("parasolid");
+    expect(zipKindOfColumn("links")).toBeNull();
+  });
+});
+
+describe("exportFilesZip", () => {
   beforeEach(() => {
     saved.length = 0;
     for (const key of Object.keys(files)) delete files[key];
@@ -65,12 +75,13 @@ describe("exportStlZip", () => {
     files.f1 = "one";
     files.f2 = "two";
     const progress: string[] = [];
-    const result = await exportStlZip(
+    const result = await exportFilesZip(
       [
-        { name: "2714-2006", quantityTotal: 8, exportSTL: "f1" },
-        { name: "2714-3000", quantityTotal: 1, exportSTL: "" },
-        { name: "2714-2001", quantityTotal: 1, exportSTL: "f2" },
+        { name: "2714-2006", quantityTotal: 8, fileId: "f1" },
+        { name: "2714-3000", quantityTotal: 1, fileId: "" },
+        { name: "2714-2001", quantityTotal: 1, fileId: "f2" },
       ],
+      "stl",
       "Work order 1042 STLs.zip",
       (done, total) => progress.push(`${done}/${total}`),
     );
@@ -88,38 +99,40 @@ describe("exportStlZip", () => {
   it("leaves out an STL that fails and counts it", async () => {
     files.f1 = "one";
     files.f2 = new Error("404");
-    const result = await exportStlZip(
+    const result = await exportFilesZip(
       [
-        { name: "a", exportSTL: "f1" },
-        { name: "b", exportSTL: "f2" },
+        { name: "a", quantityTotal: 2, fileId: "f1" },
+        { name: "b", fileId: "f2" },
       ],
+      "x_t",
       "x.zip",
     );
     expect(result).toEqual({ saved: 1, skipped: 0, failed: 1 });
-    expect(Object.keys(unzipSync(new Uint8Array(await saved[0].blob.arrayBuffer())))).toEqual(["a.stl"]);
+    expect(Object.keys(unzipSync(new Uint8Array(await saved[0].blob.arrayBuffer())))).toEqual(["a x2.x_t"]);
   });
 
   it("saves nothing when no STL could be fetched", async () => {
-    const result = await exportStlZip([{ name: "a", exportSTL: "" }], "x.zip");
+    const result = await exportFilesZip([{ name: "a", fileId: "" }], "stl", "x.zip");
     expect(result).toEqual({ saved: 0, skipped: 1, failed: 0 });
     expect(saved).toHaveLength(0);
   });
 });
 
-describe("stlZipMessage", () => {
+describe("zipMessage", () => {
   it("says how many were saved and skipped", () => {
-    expect(stlZipMessage({ saved: 3, skipped: 2, failed: 0 })).toEqual({
-      text: "Saved 3 STL files in one ZIP. Lines with no STL (skipped): 2.",
+    expect(zipMessage({ saved: 3, skipped: 2, failed: 0 }, "stl")).toEqual({
+      text: "STL files saved in one ZIP: 3. Lines with no STL file (skipped): 2.",
       kind: "success",
     });
+    expect(zipMessage({ saved: 1, skipped: 0, failed: 0 }, "parasolid").text).toBe("Parasolid files saved in one ZIP: 1.");
   });
 
   it("mentions failures, and is an error when nothing was saved", () => {
-    expect(stlZipMessage({ saved: 1, skipped: 0, failed: 1 }).kind).toBe("info");
-    expect(stlZipMessage({ saved: 0, skipped: 0, failed: 2 })).toEqual({
-      text: "None of the STLs could be downloaded. STLs that failed to download (left out): 2.",
+    expect(zipMessage({ saved: 1, skipped: 0, failed: 1 }, "stl").kind).toBe("info");
+    expect(zipMessage({ saved: 0, skipped: 0, failed: 2 }, "parasolid")).toEqual({
+      text: "None of the Parasolid files could be downloaded. Parasolid files that failed to download (left out): 2.",
       kind: "error",
     });
-    expect(stlZipMessage({ saved: 0, skipped: 4, failed: 0 })).toEqual({ text: "No line in this work order has an STL.", kind: "info" });
+    expect(zipMessage({ saved: 0, skipped: 4, failed: 0 }, "stl")).toEqual({ text: "No STL files in this work order.", kind: "info" });
   });
 });
